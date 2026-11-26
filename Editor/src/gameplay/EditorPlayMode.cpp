@@ -507,7 +507,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return false;
 	renderer_.SetParticles(std::move(particles));
 	if (!renderer_.SetUIButtonVisuals(session_.GetUI().GetVisuals()) ||
-	    !renderer_.SetLighting(lighting_) ||
+	    !renderer_.SetFallbackAmbient(lighting_.ambient) ||
 	    !renderer_.SetCameraPose(session_.GetCameraPose()) ||
 	    !renderer_.SetCameraSettings(session_.GetCameraSettings()) ||
 	    !renderer_.Update(texture_->GetWidth(), texture_->GetHeight())) {
@@ -534,7 +534,7 @@ bool EditorPlayMode::UpdatePreview(const Scene &scene,
 	// 無効なカメラでは過去のシーンを捨て、空のワールドを描画して古い画像を残さない。
 	preview_.Prepare(scene, fallback);
 
-	if (!previewRenderer_.SetLighting(lighting_) ||
+	if (!previewRenderer_.SetFallbackAmbient(lighting_.ambient) ||
 	    !previewRenderer_.SetCameraPose(preview_.GetPose()) ||
 	    !previewRenderer_.SetCameraSettings(preview_.GetSettings()) ||
 	    !previewRenderer_.Update(texture_->GetWidth(), texture_->GetHeight())) {

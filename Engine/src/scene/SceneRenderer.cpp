@@ -32,11 +32,11 @@ SceneRenderer::SceneRenderer(const Scene &scene, ModelManager &models,
 
 SceneRenderer::~SceneRenderer() = default;
 
-bool SceneRenderer::SetLighting(const LightingSettings &fallback) {
-	if (!world_ || !fallback.IsValid())
+bool SceneRenderer::SetFallbackAmbient(float fallback) {
+	if (!world_ || !(fallback >= 0.0f && fallback <= 1.0f))
 		return false;
 
-	fallbackAmbient_ = fallback.ambient;
+	fallbackAmbient_ = fallback;
 	return true;
 }
 

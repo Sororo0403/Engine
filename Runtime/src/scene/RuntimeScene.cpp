@@ -239,7 +239,7 @@ bool RuntimeScene::Update(float seconds) {
 	renderer_.SetParticles(std::move(particles));
 	const bool renderReady =
 	       renderer_.SetUIButtonVisuals(simulation_.GetUI().GetVisuals()) &&
-	       renderer_.SetLighting(config_.lighting) &&
+	       renderer_.SetFallbackAmbient(config_.lighting.ambient) &&
 	       renderer_.SetCameraPose(cameraPose) &&
 	       renderer_.SetCameraSettings(simulation_.GetCameraSettings()) &&
 	       renderer_.Update();
