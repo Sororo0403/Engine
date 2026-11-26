@@ -142,8 +142,9 @@ void ControlsPanel::Draw() {
 	         "rotation and scale affect descendants. Copy, duplicate and "
 	         "delete "
 	         "include descendants. Keeping world placement may be rejected "
-	         "when it requires local shear; Keep Local can retain the existing "
-	         "local SRT. Copying a branch without its external parent also "
+	         "when it requires local shear. Hold Alt while dropping onto a "
+	         "parent or Scene Root to retain the existing local SRT. "
+	         "Copying a branch without its external parent also "
 	         "requires a representable root SRT."},
 	        {"Hierarchy > Options > Sort by Name",
 	         "Toggle between creation order and name A-Z. Range selection, Select "

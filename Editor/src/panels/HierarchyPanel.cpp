@@ -399,14 +399,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 						result.keepWorld = true;
 					}
 
-					if (canUnparent && ui.MenuItem("Unparent (Keep Local)")) {
-						result.action = Action::REPARENT_OBJECTS;
-						result.parentObjects.assign(selection.GetIds().begin(),
-						                            selection.GetIds().end());
-						result.parentId = 0;
-						result.keepWorld = false;
-					}
-
 					if (ui.MenuItem("Copy", "Ctrl+C")) {
 						result.action = Action::COPY_OBJECTS;
 					}
