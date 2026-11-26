@@ -11,9 +11,10 @@ class WinApp {
 	/// <param name="title">ウィンドウのタイトル</param>
 	/// <param name="width">ウィンドウの幅</param>
 	/// <param name="height">ウィンドウの高さ</param>
+	/// <param name="fullscreen">枠なし全画面で起動するか</param>
 	/// <returns>true:初期化成功 false:初期化失敗</returns>
 	bool Initialize(HINSTANCE hInstance, const std::wstring &title, int width,
-	                int height, bool fullscreen = false);
+	                int height, bool fullscreen);
 
 	/// <summary>
 	/// Windowsメッセージを処理する

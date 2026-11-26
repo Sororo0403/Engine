@@ -20,9 +20,10 @@ class Window {
 	/// <param name="title">ウィンドウのタイトル</param>
 	/// <param name="width">ウィンドウの幅</param>
 	/// <param name="height">ウィンドウの高さ</param>
+	/// <param name="fullscreen">枠なし全画面で起動するか</param>
 	/// <returns>true:生成成功 false:生成失敗</returns>
 	bool Create(HINSTANCE hInstance, const std::wstring &title, int width,
-	            int height, bool fullscreen = false);
+	            int height, bool fullscreen);
 
 	/// <summary>
 	/// ウィンドウを廃棄する
