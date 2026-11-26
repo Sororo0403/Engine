@@ -426,18 +426,16 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					canEnablePicking |= disabled;
 				}
 
-				if (ui.MenuItem("Disable Scene Picking", nullptr,
-				                canDisablePicking) &&
-				    editable &&
+				if (editable && canDisablePicking &&
+				    ui.MenuItem("Disable Scene Picking") &&
 				    SetScenePickingDisabled(scene, selection.GetIds(), true)) {
 					result.selectionChanged |= selection.Clear();
 					rangeAnchorId_ = 0;
 					scrollToId_ = 0;
 				}
 
-				if (ui.MenuItem("Enable Scene Picking", nullptr,
-				                canEnablePicking) &&
-				    editable) {
+				if (editable && canEnablePicking &&
+				    ui.MenuItem("Enable Scene Picking")) {
 					SetScenePickingDisabled(scene, selection.GetIds(), false);
 				}
 
