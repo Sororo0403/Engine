@@ -2417,15 +2417,15 @@ void EditorScene::WriteGameExport() {
 		exportConfig_ = options.config;
 	}
 	preferences_.RememberGameExport(project_.GetRoot(), directory);
-	const auto packageId = GameExporter::ReadPackageId(directory);
+	auto package = GameExporter::ReadPackageMetadata(directory);
 	preferences_.RememberExportSceneSources(project_.GetRoot(), directory, sceneSources,
-	                                       packageId);
+	                                       package.id);
 	exportDialog_.CompleteExport();
 	preferences_.gameExportDrafts.erase(project_.GetRoot());
 	if (canSavePreferences_) {
 		preferences_.Save();
 	}
-	exportResultDialog_.Show(directory, project_.GetRoot(), std::move(sceneSources), packageId);
+	exportResultDialog_.Show(directory, project_.GetRoot(), std::move(sceneSources), std::move(package));
 	stage_ = DialogStage::EXPORT_RESULT;
 }
 
@@ -2585,15 +2585,15 @@ bool EditorScene::OpenGameExport(std::filesystem::path directory) {
 	if (historyChanged) {
 		preferences_.RememberOpenedGameExport(root, directory);
 	}
-	const auto packageId = GameExporter::ReadPackageId(directory);
-	auto sceneSources = preferences_.ExportSceneSources(root, directory, packageId);
-	if (historyChanged && !packageId.empty() && !sceneSources.empty()) {
-		preferences_.RememberExportSceneSources(root, directory, sceneSources, packageId);
+	auto package = GameExporter::ReadPackageMetadata(directory);
+	auto sceneSources = preferences_.ExportSceneSources(root, directory, package.id);
+	if (historyChanged && !package.id.empty() && !sceneSources.empty()) {
+		preferences_.RememberExportSceneSources(root, directory, sceneSources, package.id);
 	}
 	if (historyChanged && canSavePreferences_) {
 		preferences_.Save();
 	}
-	exportResultDialog_.Show(std::move(directory), root, std::move(sceneSources), packageId, true);
+	exportResultDialog_.Show(std::move(directory), root, std::move(sceneSources), std::move(package), true);
 	stage_ = DialogStage::EXPORT_RESULT;
 	return true;
 }

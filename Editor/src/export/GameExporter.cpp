@@ -1420,21 +1420,19 @@ nlohmann::json ReadPackageSettings(const std::filesystem::path &directory) {
 }
 } // namespace
 
-std::string GameExporter::ReadPackageId(const std::filesystem::path &directory) {
+GameExporter::PackageMetadata GameExporter::ReadPackageMetadata(const std::filesystem::path &directory) {
 	const auto data = ReadPackageSettings(directory);
+	PackageMetadata metadata;
 	if (const auto id = data.find("exportId"); id != data.end() && id->is_string()) {
 		const auto &value = id->get_ref<const std::string &>();
 		if (value.size() == 32 && value.find_first_not_of("0123456789abcdef") == std::string::npos) {
-			return value;
+			metadata.id = value;
 		}
 	}
-	return {};
-}
-
-bool GameExporter::SupportsFreshStart(const std::filesystem::path &directory) {
-	const auto data = ReadPackageSettings(directory);
 	const auto support = data.find("supportsFreshStart");
-	return support != data.end() && support->is_boolean() && support->get<bool>();
+	metadata.supportsFreshStart =
+	    support != data.end() && support->is_boolean() && support->get<bool>();
+	return metadata;
 }
 
 bool GameExporter::Check(const Scene &scene, const GameExportOptions &options,

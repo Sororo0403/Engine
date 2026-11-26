@@ -69,14 +69,14 @@ struct GameExportIssue {
 
 namespace GameExporter {
 /// <summary>
-/// 配布時に付けた識別子を取得する。識別子のない旧配布版は空文字列を返す
+/// 配布時の識別子と試遊の対応機能。旧配布版では空の識別子とfalseを使う
 /// </summary>
-std::string ReadPackageId(const std::filesystem::path &directory);
+struct PackageMetadata {
+	std::string id;
+	bool supportsFreshStart = false;
+};
 
-/// <summary>
-/// 配布版がセーブを読み書きしない試遊に対応しているか確認する
-/// </summary>
-bool SupportsFreshStart(const std::filesystem::path &directory);
+PackageMetadata ReadPackageMetadata(const std::filesystem::path &directory);
 
 /// <summary>
 /// 配布パッケージ内の相対パスと、編集中のシーンの絶対パスの対応

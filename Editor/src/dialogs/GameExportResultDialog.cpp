@@ -197,22 +197,22 @@ std::string_view LeadingLogError(std::string_view log) {
 void GameExportResultDialog::Show(std::filesystem::path directory,
                                   const std::filesystem::path &projectRoot,
                                   std::vector<GameExporter::SceneSource> sources,
-                                  std::string packageId, bool reopening) {
+                                  GameExporter::PackageMetadata package, bool reopening) {
 	directory_ = std::move(directory);
 	auto run = runs_.try_emplace(directory_).first;
-	if (run->second.sourcePackageId != packageId &&
-	    run->second.launchedPackageId != packageId &&
+	if (run->second.sourcePackageId != package.id &&
+	    run->second.launchedPackageId != package.id &&
 	    !run->second.process.IsTracking()) {
 		runs_.erase(run);
 		run = runs_.try_emplace(directory_).first;
 	}
 	run->second.sourceProjectRoot = projectRoot;
 	run->second.sceneSources = std::move(sources);
-	run->second.sourcePackageId = std::move(packageId);
+	run->second.sourcePackageId = std::move(package.id);
 	reopening_ = reopening;
 	error_.clear();
 	GameConfig config;
-	ReloadGameSettings(config);
+	ReloadGameSettings(config, package.supportsFreshStart);
 	if (run->second.showLog) {
 		RefreshLog();
 	}
@@ -228,7 +228,7 @@ void GameExportResultDialog::OnAssetsMoved(
 	}
 }
 
-void GameExportResultDialog::ReloadGameSettings(GameConfig &config) {
+void GameExportResultDialog::ReloadGameSettings(GameConfig &config, bool supportsFreshStart) {
 	supportsFreshStart_ = false;
 	const auto path = directory_ / L"game.json";
 	if (!config.Load(path, packageSettingsError_)) {
@@ -237,8 +237,7 @@ void GameExportResultDialog::ReloadGameSettings(GameConfig &config) {
 		return;
 	}
 
-	supportsFreshStart_ = config.HasPersistentScriptSettings() &&
-	    GameExporter::SupportsFreshStart(directory_);
+	supportsFreshStart_ = config.HasPersistentScriptSettings() && supportsFreshStart;
 }
 
 void GameExportResultDialog::RefreshLog() {
@@ -384,8 +383,9 @@ bool GameExportResultDialog::OpenLogAtCrashCause() {
 
 bool GameExportResultDialog::StartGame(bool freshStart) {
 	auto &run = runs_.at(directory_);
+	auto package = GameExporter::ReadPackageMetadata(directory_);
 	GameConfig config;
-	ReloadGameSettings(config);
+	ReloadGameSettings(config, package.supportsFreshStart);
 	if (freshStart && !supportsFreshStart_ && packageSettingsError_.empty()) {
 		error_ = "This export does not support running without save data.";
 		return false;
@@ -413,7 +413,7 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 			}
 		}
 	}
-	run.launchedPackageId = GameExporter::ReadPackageId(directory_);
+	run.launchedPackageId = std::move(package.id);
 	auto launchError = packageSettingsError_;
 	run.crashError.clear();
 	run.startupScenePath.clear();
@@ -565,7 +565,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	const bool canOpenSource = run.sourceProjectRoot == projectRoot && !run.sourcePackageId.empty() &&
 	                           !run.sceneSources.empty();
 	const auto openSource = [&](const std::filesystem::path &sourcePath) {
-		if (GameExporter::ReadPackageId(directory_) != run.sourcePackageId) {
+		if (GameExporter::ReadPackageMetadata(directory_).id != run.sourcePackageId) {
 			error_ = "The export has changed. Reopen it from the File menu to find its source scenes.";
 			return;
 		}

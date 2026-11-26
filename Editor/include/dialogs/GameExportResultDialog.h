@@ -33,11 +33,11 @@ class GameExportResultDialog {
 	/// <param name="reopening">前回の出力として開くか</param>
 	/// <param name="projectRoot">編集元プロジェクト</param>
 	/// <param name="sources">配布先と編集元のシーンの対応</param>
-	/// <param name="packageId">配布パッケージの識別子</param>
+	/// <param name="package">配布パッケージの識別子と対応機能</param>
 	void Show(std::filesystem::path directory,
 	          const std::filesystem::path &projectRoot,
 	          std::vector<GameExporter::SceneSource> sources,
-	          std::string packageId, bool reopening = false);
+	          GameExporter::PackageMetadata package, bool reopening = false);
 
 	/// <summary>
 	/// 素材の移動後に、元のシーンを開くためのパスを更新する
@@ -102,7 +102,7 @@ class GameExportResultDialog {
 	/// <summary>
 	/// 配布版の画面設定と起動シーンを読み直し、表示内容と読み込みエラーを更新する
 	/// </summary>
-	void ReloadGameSettings(GameConfig &config);
+	void ReloadGameSettings(GameConfig &config, bool supportsFreshStart);
 
 	/// <summary>
 	/// 出力したゲームのログの指定ページまたは末尾を読み直す
