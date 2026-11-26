@@ -318,7 +318,6 @@ void GameExportResultDialog::RefreshLog() {
 			*run.logStart = 0;
 		run.earlierLogPages.clear();
 		run.logPageOffset = 0;
-		run.lastMatch.reset();
 		logError_ = "Game log hasn't been created yet.";
 		return;
 	}
@@ -334,7 +333,6 @@ void GameExportResultDialog::RefreshLog() {
 		*run.logStart = 0;
 		run.earlierLogPages.clear();
 		run.logPageOffset = 0;
-		run.lastMatch.reset();
 	}
 	const auto firstIncluded = run.sinceLaunchOnly && run.logStart
 	                               ? static_cast<std::streamoff>(*run.logStart)
@@ -471,101 +469,7 @@ bool GameExportResultDialog::OpenLogAtError(ErrorSearch search, bool reportMissi
 	}
 
 	OpenLogAtOffset(*match);
-	run.lastMatch.reset();
 	return true;
-}
-
-bool GameExportResultDialog::FindLogMatch(MatchSearch direction) {
-	const bool next = direction == MatchSearch::NEXT;
-	const bool previous = direction == MatchSearch::PREVIOUS;
-	const bool relativeSearch = next || previous;
-	auto &run = runs_.at(directory_);
-	if (relativeSearch && !run.lastMatch) {
-		return false;
-	}
-	auto query = relativeSearch ? run.lastMatch->query : run.logFilter;
-	const auto searchPath = PathUtils::FromPathSearch(query);
-	const auto minimumLevel = relativeSearch ? run.lastMatch->minimumLevel
-	                                        : run.minimumLogLevel;
-	std::ifstream input(directory_ / kGameLogPath, std::ios::binary | std::ios::ate);
-	const auto end = static_cast<std::streamoff>(input.tellg());
-	if (end < 0) {
-		error_ = "Could not read the game log.";
-		return false;
-	}
-
-	const auto start = run.sinceLaunchOnly && run.logStart &&
-	                           *run.logStart <= static_cast<std::uintmax_t>(end)
-	                       ? static_cast<std::streamoff>(*run.logStart) : 0;
-	const auto anchor = relativeSearch ? run.lastMatch->offset : 0;
-	if (relativeSearch && anchor >= static_cast<std::uintmax_t>(end - start)) {
-		run.lastMatch.reset();
-		error_ = "The game log changed. Start the search again.";
-		return false;
-	}
-	const auto scanStart = start + static_cast<std::streamoff>(next ? anchor : 0);
-	input.seekg(scanStart);
-	auto entryLevel = next ? run.lastMatch->entryLevel : LogLevel::LOG_INFO;
-	auto entryOffset = next ? run.lastMatch->entryOffset : std::uintmax_t{0};
-	std::optional<GameRun::LogMatch> found;
-	std::uintmax_t pageOffset = 0;
-	auto displayLevel = LogLevel::LOG_INFO;
-	const auto scanEnd = previous ? start + static_cast<std::streamoff>(anchor) : end;
-	std::string line;
-	for (auto offset = scanStart; offset < scanEnd && std::getline(input, line);
-	     offset = static_cast<std::streamoff>(input.tellg())) {
-		const auto relative = static_cast<std::uintmax_t>(offset - start);
-		const auto level = ParseLogLevel(line);
-		if (level) {
-			entryLevel = *level;
-			entryOffset = relative;
-		}
-		auto match = std::string_view::npos;
-		if ((!next || relative > anchor) && entryLevel >= minimumLevel) {
-			if (!query.empty()) {
-				match = FindLogText(line, query, searchPath);
-			} else if (level) {
-				match = 0;
-			}
-		}
-		if (match != std::string_view::npos) {
-			// 見出しから開くと一致行がページ外になる場合は、一致行を優先する。
-			const auto lineEnd = input.eof() ? end : static_cast<std::streamoff>(input.tellg());
-			const bool fits = lineEnd - start - static_cast<std::streamoff>(entryOffset) <=
-			                  kLogPageBytes;
-			pageOffset = fits ? entryOffset : relative;
-			if (!fits) {
-				// 長い1行では、一致した文字列を含む位置から開く。
-				const auto context = static_cast<std::size_t>(kLogPageBytes / 4);
-				if (match >= context) {
-					auto first = match - context;
-					while (first > 0 && (line[first] & 0xc0) == 0x80) {
-						--first;
-					}
-					pageOffset += first;
-				}
-			}
-			displayLevel = fits ? minimumLevel : LogLevel::LOG_INFO;
-			found = GameRun::LogMatch{query, relative, entryOffset, minimumLevel, entryLevel};
-			if (!previous) {
-				break;
-			}
-		}
-		if (input.eof()) {
-			break;
-		}
-	}
-	if (found && !input.bad()) {
-		OpenLogAtOffset(pageOffset);
-		run.minimumLogLevel = displayLevel;
-		run.lastMatch = std::move(found);
-		return true;
-	}
-	error_ = input.bad() ? "Could not search the game log."
-	         : previous  ? "No earlier matching lines in the selected log range."
-	         : next      ? "No later matching lines in the selected log range."
-	                               : "No matching lines in the selected log range.";
-	return false;
 }
 
 void GameExportResultDialog::OpenLogAtOffset(std::uintmax_t offset) {
@@ -664,7 +568,6 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	run.showLogBeginning = false;
 	run.earlierLogPages.clear();
 	run.logPageOffset = 0;
-	run.lastMatch.reset();
 	if (run.showLog)
 		RefreshLog();
 	return run.showLog;
@@ -920,7 +823,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		}
 		if (run.logStart &&
 		    ImGui::Checkbox("Since Run Game", &run.sinceLaunchOnly)) {
-			run.lastMatch.reset();
 			run.earlierLogPages.clear();
 			run.logPageOffset = 0;
 			RefreshLog();
@@ -966,37 +868,13 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		const bool changedLevel = ImGui::Combo("Log Level", &levelIndex, levelLabels.data(),
 		                                  static_cast<int>(levelLabels.size()));
 		run.minimumLogLevel = static_cast<LogLevel>(levelIndex);
-		ImGui::SetItemTooltip("Filter the log page and search results by severity.");
+		ImGui::SetItemTooltip("Filter the displayed log by severity.");
 		const bool changedSearch = ui.InputText("Search Log Page", run.logFilter);
 		ImGui::SetItemTooltip("Filter the current page by text or paste an absolute file path.");
 		if (changedSearch && run.logFilter.empty()) {
 			error_.clear();
 		}
 		const bool changedFilter = changedLevel || changedSearch;
-		if (changedFilter) {
-			run.lastMatch.reset();
-		}
-		ui.SameLine();
-		const bool canSearchLog =
-		    !run.logFilter.empty() || run.minimumLogLevel != LogLevel::LOG_INFO;
-		ui.BeginDisabled(!canSearchLog);
-		if (ui.Button("Find First in Log")) {
-			jumpToBeginning |= FindLogMatch(MatchSearch::FIRST);
-		}
-		ui.EndDisabled();
-		ImGui::SetItemTooltip("Search the selected log range by text or log level.");
-		if (run.lastMatch) {
-			ui.SameLine();
-			if (ui.Button("Find Previous in Log")) {
-				jumpToBeginning |= FindLogMatch(MatchSearch::PREVIOUS);
-			}
-			ImGui::SetItemTooltip("Find the previous line matching the same search.");
-			ui.SameLine();
-			if (ui.Button("Find Next in Log")) {
-				jumpToBeginning |= FindLogMatch(MatchSearch::NEXT);
-			}
-			ImGui::SetItemTooltip("Find the next line matching the same search.");
-		}
 		ui.BeginDisabled(log_.empty() || jumpToLatest);
 		if (ui.Button("Latest Log Error")) {
 			jumpToBeginning |= OpenLogAtError(ErrorSearch::LATEST);

@@ -86,13 +86,6 @@ class GameExportResultDialog {
 
   private:
 	struct GameRun {
-		struct LogMatch {
-			std::string query;
-			std::uintmax_t offset;
-			std::uintmax_t entryOffset;
-			LogLevel minimumLevel;
-			LogLevel entryLevel;
-		};
 		ShellUtils::ExecutableProcess process;
 		std::string status;
 		std::string crashError;
@@ -110,7 +103,6 @@ class GameExportResultDialog {
 		std::vector<std::uintmax_t> earlierLogPages;
 		std::uintmax_t logPageOffset = 0;
 		std::string logFilter;
-		std::optional<LogMatch> lastMatch;
 		bool sinceLaunchOnly = false;
 		bool showLog = false;
 		LogLevel minimumLogLevel = LogLevel::LOG_INFO;
@@ -139,13 +131,6 @@ class GameExportResultDialog {
 	/// 選択中の実行範囲で、直近のエラーまたは異常終了の原因から表示する
 	/// </summary>
 	bool OpenLogAtError(ErrorSearch search, bool reportMissing = true);
-
-	enum class MatchSearch { FIRST, PREVIOUS, NEXT };
-
-	/// <summary>
-	/// 選択中の実行範囲を検索語とログレベルで絞り込み、一致する行へ移動する
-	/// </summary>
-	bool FindLogMatch(MatchSearch direction);
 
 	/// <summary>
 	/// 指定のオフセットでログのページを開き、周辺の行を表示する
