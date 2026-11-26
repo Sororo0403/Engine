@@ -422,8 +422,6 @@ exit /b 0</Command>
   <ItemGroup>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\lighting\LightingControls.h" />
-    <ClCompile Include="src\lighting\LightingControls.cpp" />
     <ClInclude Include="include\lighting\PointLightInspector.h" />
     <ClCompile Include="src\lighting\PointLightInspector.cpp" />
   </ItemGroup>

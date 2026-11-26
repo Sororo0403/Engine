@@ -8,7 +8,6 @@
 #include "gameplay/MotionPathInspector.h"
 #include "lighting/PointLightInspector.h"
 #include "lighting/SpotLightInspector.h"
-#include "lighting/LightingControls.h"
 #include "particles/ParticleEmitterInspector.h"
 #include "physics/RigidBodyInspector.h"
 #include "scene/SceneActivity.h"
@@ -33,12 +32,42 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <initializer_list>
 #include <set>
 #include <string>
 #include <string_view>
 #include <utility>
 
 namespace {
+
+void DrawDirectionalShadows(ShadowSettings &shadows) {
+	ImGui::SeparatorText("Directional Shadows");
+	ImGui::Checkbox("Enable Shadows", &shadows.enabled);
+	if (!shadows.enabled) {
+		return;
+	}
+	const auto resolution = std::to_string(shadows.resolution);
+
+	if (ImGui::BeginCombo("Shadow Resolution", resolution.c_str())) {
+		for (int size : {512, 1024, 2048}) {
+			const auto label = std::to_string(size);
+			if (ImGui::Selectable(label.c_str(),
+			                      shadows.resolution == size))
+				shadows.resolution = size;
+		}
+
+		ImGui::EndCombo();
+	}
+
+	ImGui::DragFloat("Shadow Extent", &shadows.extent, .1f, 1, 1000,
+	                 "%.1f", ImGuiSliderFlags_AlwaysClamp);
+	ImGui::SliderFloat("Shadow Strength", &shadows.strength, 0, 1);
+	ImGui::DragFloat("Shadow Depth Bias", &shadows.bias, .00001f, 0,
+	                 .02f, "%.5f", ImGuiSliderFlags_AlwaysClamp);
+	ImGui::DragFloat("Shadow Normal Bias", &shadows.normalBias, .001f,
+	                 0, 1, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+}
+
 
 /// <summary>
 /// 表示名を大文字と小文字の区別なく検索する
@@ -769,7 +798,7 @@ bool InspectorPanel::Draw(
 			ImGui::ColorEdit3("Light Color", draft.color.data());
 			ImGui::SliderFloat("Light Intensity", &draft.intensity, 0.0f,
 			                   LightingSettings::kMaxIntensity);
-			LightingControls::DrawShadows(draft.shadows);
+			DrawDirectionalShadows(draft.shadows);
 
 			const bool changedLight = draft != *object->directionalLight;
 			if (changedLight && draft.IsValid()) {
