@@ -1513,16 +1513,21 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		}
 
 		const auto &recentProjects = preferences_.recentProjects;
-		if (!recentProjects.empty() && ImGui::BeginMenu("Recent Projects", enabled)) {
-			const auto &activeRoot = project_.GetRoot();
+		const auto &activeRoot = project_.GetRoot();
+		const auto isActiveProject = [&](const auto &root) {
+			return !activeRoot.empty() && PathUtils::IsSameFile(activeRoot, root);
+		};
+		if (!recentProjects.empty() &&
+		    (recentProjects.size() > 1 || !isActiveProject(recentProjects.front())) &&
+		    ImGui::BeginMenu("Recent Projects", enabled)) {
 			std::size_t index = 0;
 			for (const auto &root : recentProjects) {
+				if (isActiveProject(root))
+					continue;
+
 				const auto label = std::format("{}###RecentProject{}",
 				                               RecentPathName(root, recentProjects), index++);
-				const bool isCurrent =
-				    !activeRoot.empty() && PathUtils::IsSameFile(activeRoot, root);
-				if (ImGui::MenuItem(label.c_str(), nullptr, isCurrent,
-				                    !isCurrent)) {
+				if (ui_.MenuItem(label.c_str(), nullptr, enabled)) {
 					pendingOpenPath_ = root;
 					action = EditorAction::OPEN_PROJECT_PATH;
 				}
