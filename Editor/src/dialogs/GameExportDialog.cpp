@@ -504,10 +504,18 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 					result = GameExportResult::OPEN_ISSUE;
 				}
 				if (issue.transitionObjectId != 0) {
+					bool showTransitionSource = false;
 					if (hasObject) {
-						ui.SameLine();
+						ImGui::SetItemTooltip("Right-click to show the transition source.");
+						ImGui::OpenPopupOnItemClick("ExportIssueSource");
+						if (ImGui::BeginPopup("ExportIssueSource")) {
+							showTransitionSource = ui.MenuItem("Show Transition Source");
+							ImGui::EndPopup();
+						}
+					} else {
+						showTransitionSource = ui.Button("Show Transition Source");
 					}
-					if (ui.Button("Show Transition Source")) {
+					if (showTransitionSource) {
 						selectedIssue_ = i;
 						result = GameExportResult::OPEN_TRANSITION_SOURCE;
 					}
