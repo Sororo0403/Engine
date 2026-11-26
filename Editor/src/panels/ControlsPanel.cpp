@@ -312,8 +312,6 @@ void ControlsPanel::Draw() {
 	         "the size while keeping each axis's reflection sign. Use the "
 	         "Inspector Scale fields to change reflection signs. Zero scale "
 	         "is not allowed. Gizmo edits support Undo/Redo."},
-	        {"Edit > Reset Transforms",
-	         "Reset position, rotation and scale when multiple objects are selected."},
 	        {"Right-click Transform",
 	         "Copy, paste or reset the inspected object's Transform. Transform "
 	         "copies keep the object clipboard intact."},

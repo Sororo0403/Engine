@@ -173,7 +173,6 @@ class EditorScene final : public IScene {
 		COPY_OBJECTS,
 		CUT_OBJECTS,
 		PASTE_OBJECTS,
-		RESET_TRANSFORMS,
 		ADD_COLLIDERS,
 		FIT_COLLIDERS,
 		REMOVE_COLLIDERS,
@@ -778,11 +777,6 @@ class EditorScene final : public IScene {
 	/// コピーした物体を1操作として貼り付け、作成した物体を選択する
 	/// </summary>
 	void PasteObjects();
-
-	/// <summary>
-	/// 選択した全物体のTransformを初期値へ戻す
-	/// </summary>
-	void ResetSelectedTransforms();
 
 	/// <summary>
 	/// 選択した全物体の名前を保持し、一括リネームのプレビューを開く

@@ -479,11 +479,11 @@ class EditorHistory {
 	                      const Transform &afterPivot);
 
 	/// <summary>
-	/// 全物体の位置・回転・拡大率を初期値へ戻し、1操作として記録する
+	/// 指定物体の位置・回転・拡大率を初期値へ戻し、1操作として記録する
 	/// </summary>
-	/// <param name="objectIds">重複のない編集対象ID一覧</param>
-	/// <returns>true:成功、または変更なし false:対象なし、重複、またはデータが無効</returns>
-	bool ResetTransforms(std::span<const SceneObjectId> objectIds);
+	/// <param name="objectId">編集対象ID</param>
+	/// <returns>true:成功、または変更なし false:対象なし、またはデータが無効</returns>
+	bool ResetTransform(SceneObjectId objectId);
 
 	/// <summary>
 	/// モデル参照を差し替え、その変更を1操作として履歴に記録する

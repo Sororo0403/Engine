@@ -1757,15 +1757,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::DELETE_OBJECTS;
 		}
 
-		const bool hasTransformToReset = objectEnabled && selection_.GetCount() > 1 &&
-		    std::ranges::any_of(selection_.GetIds(), [&](SceneObjectId id) {
-			    const auto *object = document_.GetScene().FindObject(id);
-			    return object && !TransformUtils::AreEqual(object->transform, Transform{});
-		    });
-		if (hasTransformToReset && ui_.MenuItem("Reset Transforms")) {
-			action = EditorAction::RESET_TRANSFORMS;
-		}
-
 		const bool multiple = selection_.GetCount() > 1;
 		const auto *activeObject = document_.GetScene().FindObject(selection_.GetActiveId());
 		if ((multiple || (activeObject && activeObject->collider)) &&
@@ -2302,9 +2293,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		cameraController_.Reset();
 		frameRequest_ = FrameRequest::NONE;
 		ShowSceneView();
-		return;
-	case EditorAction::RESET_TRANSFORMS:
-		ResetSelectedTransforms();
 		return;
 	case EditorAction::ADD_COLLIDERS:
 		ConfigureSelectedColliders(ColliderOperation::ADD_MISSING);
@@ -5906,7 +5894,7 @@ void EditorScene::ApplyInspectorRequest(
 			}
 		} else if (request.action ==
 		           InspectorPanel::ObjectAction::RESET_TRANSFORM) {
-			applied = document_.GetHistory().ResetTransforms(ids);
+			applied = document_.GetHistory().ResetTransform(request.objectId);
 		} else if (request.action ==
 		               InspectorPanel::ObjectAction::ALIGN_CAMERA_VIEW) {
 			applied = document_.GetHistory().AlignCameraView(
@@ -6611,22 +6599,6 @@ void EditorScene::PasteObjects() {
 		Logger::Error(std::format(
 		    "EditorScene: 物体の貼り付けに失敗しました: {}", error.what()));
 		ShowError("Could not paste objects. See the log for details.");
-	}
-}
-
-void EditorScene::ResetSelectedTransforms() {
-	if (!HasSelection()) {
-		return;
-	}
-
-	try {
-		if (!document_.GetHistory().ResetTransforms(selection_.GetIds())) {
-			ShowError("Could not reset the selected transforms.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(std::format(
-		    "EditorScene: Transformの初期化に失敗しました: {}", error.what()));
-		ShowError("Could not reset transforms. See the log for details.");
 	}
 }
 

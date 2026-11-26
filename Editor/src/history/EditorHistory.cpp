@@ -528,46 +528,26 @@ bool EditorHistory::UpdateTransforms(const Transform &beforePivot,
 	return true;
 }
 
-bool EditorHistory::ResetTransforms(std::span<const SceneObjectId> objectIds) {
+bool EditorHistory::ResetTransform(SceneObjectId objectId) {
 	CommitEdit();
 
-	if (objectIds.empty()) {
+	const auto *object = scene_.FindObject(objectId);
+	if (objectId == 0 || !object || !TransformUtils::IsValid(object->transform)) {
 		return false;
 	}
 
-	std::set<SceneObjectId> seen;
-	std::vector<CommandGroup::Command> commands;
-	commands.reserve(objectIds.size());
 	const Transform reset;
-
-	for (const SceneObjectId id : objectIds) {
-		const SceneObject *object = scene_.FindObject(id);
-
-		if (id == 0 || !seen.insert(id).second || !object ||
-		    !TransformUtils::IsValid(object->transform)) {
-			return false;
-		}
-
-		if (!TransformUtils::AreEqual(object->transform, reset)) {
-			commands.emplace_back(
-			    TransformCommand{id, object->transform, reset});
-		}
-	}
-
-	if (commands.empty()) {
+	if (TransformUtils::AreEqual(object->transform, reset)) {
 		return true;
 	}
 
-	CommandGroup group{std::move(commands)};
-	const std::uint64_t next = PrepareAppend();
-
-	if (!group.Redo(scene_)) {
+	TransformCommand command{objectId, object->transform, reset};
+	const auto next = PrepareAppend();
+	if (!command.Redo(scene_)) {
 		return false;
 	}
 
-	AppendPrepared(Command{std::move(group)}, next,
-	               objectIds.size() == 1 ? "Reset Transform"
-	                                     : "Reset Transforms");
+	AppendPrepared(Command{std::move(command)}, next, "Reset Transform");
 	return true;
 }
 
