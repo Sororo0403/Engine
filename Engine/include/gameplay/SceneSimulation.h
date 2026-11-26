@@ -459,14 +459,14 @@ class SceneSimulation {
 	/// <summary>
 	/// 開始または有効設定の変更を、作業シーンで検証してから確定する
 	/// </summary>
-	/// <param name="source">反映する設定</param>
+	/// <param name="working">呼び出し元が用意する使い捨ての作業シーン</param>
 	/// <param name="error">失敗理由</param>
 	/// <param name="fallbackPose">Primaryがない場合の固定姿勢</param>
 	/// <param name="invalidObject">問題のIDの出力先</param>
 	/// <param name="preserve">継続するコンポーネントの実行状態を引き継ぐか</param>
 	/// <param name="deferTriggerUpdate">呼び出し側で瞬間移動を判定してからTriggerを更新するか</param>
 	/// <returns>true:確定成功 false:検証失敗。現在のシーンと実行状態は保持する</returns>
-	bool Configure(const Scene &source, std::string &error,
+	bool Configure(Scene &working, std::string &error,
 	               const CameraPose &fallbackPose, SceneObjectId *invalidObject,
 	               bool preserve, bool deferTriggerUpdate = false);
 

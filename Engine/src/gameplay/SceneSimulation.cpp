@@ -207,7 +207,9 @@ bool SceneSimulation::StartScene(const Scene &source, std::string &error,
 		working.sharedScriptData_ =
 		    preserveSharedData ? std::string_view(sharedScriptData_)
 		                       : initialScriptData;
-		if (!working.Configure(*initialScene, error, fallbackPose,
+		Scene candidate;
+		candidate.CopyFrom(*initialScene);
+		if (!working.Configure(candidate, error, fallbackPose,
 		                       invalidObject, false)) {
 			return false;
 		}
@@ -326,7 +328,7 @@ bool SceneSimulation::SetActive(std::span<const SceneActiveChange> changes,
 	}
 }
 
-bool SceneSimulation::Configure(const Scene &original, std::string &error,
+bool SceneSimulation::Configure(Scene &working, std::string &error,
                                 const CameraPose &fallbackPose,
                                 SceneObjectId *invalidObject, bool preserve,
                                 bool deferTriggerUpdate) {
@@ -336,8 +338,6 @@ bool SceneSimulation::Configure(const Scene &original, std::string &error,
 
 	try {
 		error.clear();
-		Scene working;
-		working.CopyFrom(original);
 		auto animations = animations_;
 		if (!animations.Configure(working, preserve, error, invalidObject))
 			return false;
