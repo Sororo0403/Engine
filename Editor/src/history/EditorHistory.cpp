@@ -23,40 +23,6 @@
 #include <type_traits>
 #include <utility>
 
-namespace {
-/// <summary>
-/// 選択の重複と存在を検証し、合成済みのワールド位置を集める
-/// </summary>
-/// <param name="scene">変更しないシーン</param>
-/// <param name="ids">重複のない既存IDの一覧</param>
-/// <param name="positions">成功時だけ置き換えるワールド位置</param>
-/// <returns>true:成功 false:対象なし、または選択・変形が無効</returns>
-bool ReadWorldPositions(const Scene &scene, std::span<const SceneObjectId> ids,
-                        std::map<SceneObjectId, DirectX::XMFLOAT3> &positions) {
-	SceneHierarchy::WorldTransforms transforms;
-
-	if (ids.empty() ||
-	    !SceneHierarchy::BuildWorldTransforms(scene, transforms)) {
-		return false;
-	}
-
-	std::map<SceneObjectId, DirectX::XMFLOAT3> result;
-
-	for (const auto id : ids) {
-		const auto found = transforms.find(id);
-
-		if (found == transforms.end() ||
-		    !result.emplace(id, found->second.GetPosition()).second) {
-			return false;
-		}
-	}
-
-	positions.swap(result);
-	return true;
-}
-
-} // namespace
-
 EditorHistory::EditorHistory(Scene &scene) noexcept : scene_(scene) {
 }
 
@@ -1017,26 +983,6 @@ bool EditorHistory::SetTransforms(std::span<const SceneObjectId> objectIds,
 	               objectIds.size() == 1 ? "Transform Object"
 	                                     : "Transform Objects");
 	return true;
-}
-
-bool EditorHistory::SnapObjectsToGrid(std::span<const SceneObjectId> objectIds,
-                                      const DirectX::XMFLOAT3 &step) {
-	CommitEdit();
-	std::map<SceneObjectId, DirectX::XMFLOAT3> positions;
-
-	if (!ReadWorldPositions(scene_, objectIds, positions)) {
-		return false;
-	}
-
-	for (auto &[id, position] : positions) {
-		(void)id;
-
-		if (!MathUtils::SnapToGrid(position, step, position)) {
-			return false;
-		}
-	}
-
-	return ApplyWorldPositions(positions, "Snap Positions to Grid");
 }
 
 bool EditorHistory::RenameObjects(std::span<const ObjectRename> renames) {
@@ -2321,44 +2267,6 @@ bool EditorHistory::SetTexturePaths(std::span<const SceneObjectId> ids,
 	}
 
 	AppendPrepared(Command{std::move(group)}, next, "Assign Textures");
-	return true;
-}
-
-bool EditorHistory::ApplyWorldPositions(
-    const std::map<SceneObjectId, DirectX::XMFLOAT3> &positions,
-    std::string_view description) {
-	Scene working;
-	working.ReplaceObjects(scene_.GetObjects());
-
-	if (!SceneHierarchy::SetWorldPositions(working, positions)) {
-		return false;
-	}
-
-	std::vector<CommandGroup::Command> commands;
-	commands.reserve(positions.size());
-
-	for (const auto &[id, position] : positions) {
-		(void)position;
-		const auto &before = scene_.FindObject(id)->transform;
-		const auto &after = working.FindObject(id)->transform;
-
-		if (!TransformUtils::AreEqual(before, after)) {
-			commands.emplace_back(TransformCommand{id, before, after});
-		}
-	}
-
-	if (commands.empty()) {
-		return true;
-	}
-
-	CommandGroup group{std::move(commands)};
-	const auto next = PrepareAppend();
-
-	if (!group.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(group)}, next, description);
 	return true;
 }
 

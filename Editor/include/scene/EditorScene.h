@@ -174,7 +174,6 @@ class EditorScene final : public IScene {
 		CUT_OBJECTS,
 		PASTE_OBJECTS,
 		RESET_TRANSFORMS,
-		SNAP_POSITIONS,
 		ADD_COLLIDERS,
 		FIT_COLLIDERS,
 		REMOVE_COLLIDERS,
@@ -784,11 +783,6 @@ class EditorScene final : public IScene {
 	/// 選択した全物体のTransformを初期値へ戻す
 	/// </summary>
 	void ResetSelectedTransforms();
-
-	/// <summary>
-	/// 選択物体の原点を、ギズモの移動スナップ間隔で個別に丸めて1操作として記録する
-	/// </summary>
-	void SnapSelectedPositions();
 
 	/// <summary>
 	/// 選択した全物体の名前を保持し、一括リネームのプレビューを開く

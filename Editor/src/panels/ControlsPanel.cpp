@@ -1128,19 +1128,6 @@ void ControlsPanel::Draw() {
 	         "at the aspect ratio in Game Settings. Follow Camera previews "
 	         "its starting view using the current target position."},
 
-	        {"Edit > Snap Positions to Grid",
-	         "Round each selected object's world position using the Move step (X/Y/Z) under Scene > Right-click Snap, "
-	         "even when gizmo snapping is off. "
-	         "Halfway values round away from zero. This snaps individual "
-	         "origins, so distances between objects may change; model bounds "
-	         "and collider faces are not aligned. Rotation, scale and other "
-	         "components stay unchanged. Hidden and filtered selections are "
-	         "included; selection and Inspector locks are kept. The visual "
-	         "grid spacing is separate. One Undo/Redo restores the batch; "
-	         "aligned values add no history. Invalid targets cancel all "
-	         "changes. "
-	         "Pending edits finish first. Unavailable during Play."},
-
 	        {"Inspector > Character Controller > Step Height",
 	         "Set Step Height above zero to walk onto small steps while "
 	         "grounded. The controller checks clearance above and ahead, "

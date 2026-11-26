@@ -554,16 +554,6 @@ class EditorHistory {
 	                   const Transform &transform);
 
 	/// <summary>
-	/// 各物体の原点をワールド座標のグリッドへ揃え、全変更を1操作として記録する
-	/// </summary>
-	/// <param name="objectIds">重複のない対象ID。編集中の内容は先に確定する</param>
-	/// <param name="step">各軸の正で有限の間隔。中間点は0から遠い方へ丸める</param>
-	/// <returns>true:全件成功または同値 false:対象・値が無効。失敗時は全対象を保持する</returns>
-	/// <remarks>回転・拡大率・他コンポーネントは保持する。成功時は物体参照を取得し直す</remarks>
-	bool SnapObjectsToGrid(std::span<const SceneObjectId> objectIds,
-	                       const DirectX::XMFLOAT3 &step);
-
-	/// <summary>
 	/// 全対象の名前を変更し、1操作として記録する。編集中の内容は先に確定する
 	/// </summary>
 	/// <param name="renames">重複のない対象と変更前後の名前。変更後の名前は空にしない</param>
@@ -818,16 +808,6 @@ class EditorHistory {
 	};
 
   private:
-	/// <summary>
-	/// ワールド位置をローカル変形へ変換し、全変更を1つの履歴として反映する
-	/// </summary>
-	/// <param name="positions">既存IDとワールド位置。空は無効</param>
-	/// <param name="description">履歴に保持する、静的な寿命を持つ表示名</param>
-	/// <returns>true:成功または同値 false:位置・関係・変形が無効。失敗時は全物体を保持する</returns>
-	bool ApplyWorldPositions(
-	    const std::map<SceneObjectId, DirectX::XMFLOAT3> &positions,
-	    std::string_view description);
-
 	/// <summary>
 	/// 新しい状態の識別番号を発行する
 	/// </summary>

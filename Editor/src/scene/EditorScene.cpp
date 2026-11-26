@@ -1766,11 +1766,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::RESET_TRANSFORMS;
 		}
 
-		if (HasSelection() &&
-		    ui_.MenuItem("Snap Positions to Grid", nullptr, objectEnabled)) {
-			action = EditorAction::SNAP_POSITIONS;
-		}
-
 		const bool multiple = selection_.GetCount() > 1;
 		const auto *activeObject = document_.GetScene().FindObject(selection_.GetActiveId());
 		if ((multiple || (activeObject && activeObject->collider)) &&
@@ -2511,9 +2506,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::CREATE_CAMERA:
 		CreateCameraFromView();
-		return;
-	case EditorAction::SNAP_POSITIONS:
-		SnapSelectedPositions();
 		return;
 
 	case EditorAction::DUPLICATE_OBJECTS:
@@ -6635,27 +6627,6 @@ void EditorScene::ResetSelectedTransforms() {
 		Logger::Error(std::format(
 		    "EditorScene: Transformの初期化に失敗しました: {}", error.what()));
 		ShowError("Could not reset transforms. See the log for details.");
-	}
-}
-
-void EditorScene::SnapSelectedPositions() {
-	if (!HasSelection()) {
-		return;
-	}
-
-	try {
-		FinishEdit();
-
-		if (!document_.GetHistory().SnapObjectsToGrid(
-		        selection_.GetIds(), gizmo_.GetSnapSettings().translation)) {
-			ShowError("Could not snap all selected positions to the grid. "
-			          "Check the Transforms and move snap intervals. No "
-			          "positions were changed.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorScene::SnapSelectedPositions: {}",
-		                          error.what()));
-		ShowError("Could not snap positions. See the log for details.");
 	}
 }
 
