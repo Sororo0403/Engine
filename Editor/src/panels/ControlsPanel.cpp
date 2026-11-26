@@ -313,8 +313,8 @@ void ControlsPanel::Draw() {
 	         "Folder settings are saved when Editor closes."},
 	        {"Assets > Explorer",
 	         "Open the current Assets folder in Windows Explorer. The Assets "
-	         "list refreshes when you return to Editor. Use Refresh to update "
-	         "the list after other external changes. For moves and renames "
+	         "list refreshes when you return to Editor. After other external "
+	         "changes, right-click Explorer and choose Refresh Assets. For moves and renames "
 	         "that need to update existing references, use the Assets panel."},
 	        {"Game Settings > Load Game Configuration",
 	         "Open a game configuration file as a draft. Apply adopts its "

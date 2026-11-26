@@ -484,17 +484,21 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 	};
 
-	const bool refreshRequested = hasAssetRoot && ui.Button("Refresh");
+	bool refreshRequested = false;
 	const auto explorerDirectory = assets.GetRootDirectory() / currentDirectory_;
 	const auto directoryLabel = PathUtils::ToUtf8(explorerDirectory);
 	if (hasAssetRoot) {
-		ui.SameLine();
 		if (ui.Button("Explorer")) {
 			unavailableRevealPath_.clear();
 			if (ShellUtils::OpenDirectory(explorerDirectory, revealMessage_))
 				trackExplorer();
 		}
-		ImGui::SetItemTooltip("Open in Explorer\n%s", directoryLabel.c_str());
+		ImGui::SetItemTooltip("Open in Explorer\nRight-click to refresh Assets.\n%s",
+		                      directoryLabel.c_str());
+		if (ImGui::BeginPopupContextItem("AssetExplorerActions")) {
+			refreshRequested = ui.MenuItem("Refresh Assets");
+			ImGui::EndPopup();
+		}
 	}
 
 	if (canWriteAssets) {
@@ -752,8 +756,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	if (!hasAssetRoot) {
 		ImGui::TextWrapped("Choose an Assets folder before importing or organizing assets.");
 	} else if (!assets.GetError().empty()) {
-		ImGui::TextWrapped("Showing the last successful listing. Use Refresh to retry.");
+		ImGui::TextWrapped("Showing the last successful listing.");
 		ImGui::TextWrapped("%s", assets.GetError().c_str());
+		refreshRequested |= ui.Button("Retry Refresh");
 	}
 
 	if (clipboardHasMissingItems_) {
