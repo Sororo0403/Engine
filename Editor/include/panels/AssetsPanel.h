@@ -24,15 +24,9 @@ class AssetsPanel {
 	void RequestReveal(const std::filesystem::path &path);
 
 	/// <summary>
-	/// 移動・複製の結果を選択する。複数フォルダにまたがる場合は結果の一覧を表示する
+	/// 移動・複製の結果のうち、表示中の項目を選択する
 	/// </summary>
 	void RequestSelectResults(std::vector<std::filesystem::path> paths);
-
-	/// <summary>
-	/// 素材が現在の一覧にあれば選択し、Assetsパネルの表示を予約する
-	/// </summary>
-	bool RevealIndexedAsset(const std::filesystem::path &path,
-	                       const AssetDatabase &assets);
 
 	/// <summary>
 	/// 移動が完了した素材と、その配下にある一覧・選択・クリップボードの参照を更新する

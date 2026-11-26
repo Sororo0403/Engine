@@ -110,16 +110,6 @@ void AssetsPanel::RequestSelectResults(std::vector<std::filesystem::path> paths)
 	focusRequested_ = true;
 }
 
-bool AssetsPanel::RevealIndexedAsset(const std::filesystem::path &path,
-                                     const AssetDatabase &assets) {
-	if (!SelectAsset(path, assets)) {
-		return false;
-	}
-	ClearNavigationRequests();
-	focusRequested_ = true;
-	return true;
-}
-
 void AssetsPanel::RelocatePaths(
     std::span<const std::pair<std::filesystem::path, std::filesystem::path>> moves,
     const std::filesystem::path &root) {

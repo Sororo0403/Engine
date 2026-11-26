@@ -1372,7 +1372,7 @@ void ControlsPanel::Draw() {
 	         "or launch requests keep the result screen available for retry. "
 	         "The exported game can also run directly from its folder."},
 	        {"File > Return to Export Check",
-	         "After opening a reported scene or asset, return to the same "
+	         "After opening a reported scene, return to the same "
 	         "export settings and check again. Save linked scenes before checking "
 	         "to include their edits."},
 	        {"Export Result > Source Scenes",

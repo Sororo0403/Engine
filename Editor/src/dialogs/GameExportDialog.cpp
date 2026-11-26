@@ -607,13 +607,6 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 					    issue.assetPath, statusError);
 					const bool missing =
 					    status.type() == std::filesystem::file_type::not_found;
-					if (!missing) {
-						if (ui.Button("Show in Assets")) {
-							selectedIssue_ = i;
-							result = GameExportResult::REVEAL_ISSUE_ASSET;
-						}
-						ui.SameLine();
-					}
 					if (ui.Button(missing ? "Open Folder in Explorer" : "Show in Explorer")) {
 						selectedIssue_ = i;
 						ShellUtils::RevealLocationInExplorer(issue.assetPath, error_);
@@ -646,8 +639,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	const bool navigatingIssue = result == GameExportResult::OPEN_ISSUE ||
 	                             result == GameExportResult::OPEN_TRANSITION_SOURCE ||
 	                             result == GameExportResult::EDIT_ISSUE_SCRIPT ||
-	                             result == GameExportResult::EDIT_ISSUE_INPUT ||
-	                             result == GameExportResult::REVEAL_ISSUE_ASSET;
+	                             result == GameExportResult::EDIT_ISSUE_INPUT;
 	ui.SameLine();
 	const bool keepDraft = ui.Button("Keep Draft and Close");
 	ImGui::SetItemTooltip(
@@ -768,9 +760,6 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	if (result == GameExportResult::CANCELLED ||
 	    result == GameExportResult::ACCEPTED ||
 	    result == GameExportResult::CHOOSE_STARTUP_SCENE ||
-	    result == GameExportResult::OPEN_ISSUE ||
-	    result == GameExportResult::OPEN_TRANSITION_SOURCE ||
-	    result == GameExportResult::REVEAL_ISSUE_ASSET ||
 	    navigatingIssue) {
 		resumeDraft_ = result != GameExportResult::CANCELLED || keepDraft;
 		ui.CloseCurrentPopup();
