@@ -172,7 +172,20 @@ bool TriggerActionsInspector::Draw(
     std::filesystem::path &sceneLocationRequest,
     std::span<const std::filesystem::path> scenes,
     std::span<const GameActionBinding> inputBindings) {
-	if (!object.triggerActions || !ui.CollapsingHeader("Trigger Actions")) {
+	if (!object.triggerActions) {
+		return false;
+	}
+	const bool open = ui.CollapsingHeader("Trigger Actions");
+	ImGui::SetItemTooltip("Right-click for component actions.");
+	if (ImGui::BeginPopupContextItem("TriggerActionsMenu")) {
+		const bool remove = ui.MenuItem("Remove Trigger Actions");
+		ImGui::EndPopup();
+		if (remove) {
+			arrivalCheck_.reset();
+			return history.SetTriggerActions(id, std::nullopt);
+		}
+	}
+	if (!open) {
 		return false;
 	}
 
@@ -778,14 +791,8 @@ bool TriggerActionsInspector::Draw(
 	}
 
 	ui.EndDisabled();
-	const bool removeComponent = ImGui::Button("Remove Trigger Actions");
 	ImGui::PopID();
 	ImGui::PopID();
-
-	if (removeComponent) {
-		arrivalCheck_.reset();
-		return history.SetTriggerActions(id, std::nullopt);
-	}
 
 	if (changed) {
 		arrivalCheck_.reset();
