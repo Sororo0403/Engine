@@ -793,9 +793,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	// 対象がある時だけ一覧の下に主操作を出す。
 	const auto primaryPath = selectedPath_;
 	const auto primaryType = selectedType;
-	const bool hasPrimaryAction = !primaryPath.empty() &&
-	    (primaryType == AssetType::MODEL ||
-	     (canEditAssets && (primaryType == AssetType::SCENE || primaryType == AssetType::PREFAB)));
+	const bool hasPrimaryAction = canEditAssets && !primaryPath.empty() &&
+	    (primaryType == AssetType::MODEL || primaryType == AssetType::SCENE ||
+	     primaryType == AssetType::PREFAB);
 	const bool drawEntries = ui.BeginChild(
 	    "AssetEntries", 0.0f, hasPrimaryAction ? -ImGui::GetFrameHeightWithSpacing() : 0.0f);
 	std::filesystem::path nextDirectory;
@@ -899,8 +899,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				selectContext(assetPath);
 				drawAssetMenu(assetPath);
 
-				if (assetType == AssetType::SCENE &&
-				    ui.MenuItem("Add Objects", nullptr, canEditAssets)) {
+				if (assetType == AssetType::SCENE && canEditAssets &&
+				    ui.MenuItem("Add Objects")) {
 					sceneAppendPath_ = assetPath;
 				}
 
