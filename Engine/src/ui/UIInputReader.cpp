@@ -34,6 +34,9 @@ UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
 		result.pointerDown = bindings.pointer && mouse->IsDown(*bindings.pointer);
 	}
 
+	if (!result.navigationEnabled)
+		return result;
+
 	using UI = GameInputBindings::UI;
 	const auto pressed = [&](UI::Action action) {
 		const auto key = bindings.keys[action];
