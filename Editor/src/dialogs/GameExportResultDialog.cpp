@@ -195,31 +195,28 @@ std::string_view LeadingLogError(std::string_view log) {
 }
 
 void GameExportResultDialog::Show(std::filesystem::path directory,
-                                  bool reopening) {
+                                  const std::filesystem::path &projectRoot,
+                                  std::vector<GameExporter::SceneSource> sources,
+                                  std::string packageId, bool reopening) {
 	directory_ = std::move(directory);
-	runs_.try_emplace(directory_);
+	auto run = runs_.try_emplace(directory_).first;
+	if (run->second.sourcePackageId != packageId &&
+	    run->second.launchedPackageId != packageId &&
+	    !run->second.process.IsTracking()) {
+		runs_.erase(run);
+		run = runs_.try_emplace(directory_).first;
+	}
+	run->second.sourceProjectRoot = projectRoot;
+	run->second.sceneSources = std::move(sources);
+	run->second.sourcePackageId = std::move(packageId);
 	reopening_ = reopening;
 	error_.clear();
 	GameConfig config;
 	ReloadGameSettings(config);
-	if (runs_.at(directory_).showLog) {
+	if (run->second.showLog) {
 		RefreshLog();
 	}
 	opening_ = true;
-}
-
-void GameExportResultDialog::SetSceneSources(const std::filesystem::path &projectRoot,
-                                             std::vector<GameExporter::SceneSource> sources,
-                                             std::string packageId) {
-	auto *run = &runs_.at(directory_);
-	if (run->sourcePackageId != packageId && run->launchedPackageId != packageId &&
-	    !run->process.IsTracking()) {
-		runs_.erase(directory_);
-		run = &runs_.try_emplace(directory_).first->second;
-	}
-	run->sourceProjectRoot = projectRoot;
-	run->sceneSources = std::move(sources);
-	run->sourcePackageId = std::move(packageId);
 }
 
 void GameExportResultDialog::OnAssetsMoved(

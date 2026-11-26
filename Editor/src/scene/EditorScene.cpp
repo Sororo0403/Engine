@@ -2425,8 +2425,7 @@ void EditorScene::WriteGameExport() {
 	if (canSavePreferences_) {
 		preferences_.Save();
 	}
-	exportResultDialog_.Show(directory);
-	exportResultDialog_.SetSceneSources(project_.GetRoot(), std::move(sceneSources), packageId);
+	exportResultDialog_.Show(directory, project_.GetRoot(), std::move(sceneSources), packageId);
 	stage_ = DialogStage::EXPORT_RESULT;
 }
 
@@ -2594,8 +2593,7 @@ bool EditorScene::OpenGameExport(std::filesystem::path directory) {
 	if (historyChanged && canSavePreferences_) {
 		preferences_.Save();
 	}
-	exportResultDialog_.Show(std::move(directory), true);
-	exportResultDialog_.SetSceneSources(root, std::move(sceneSources), packageId);
+	exportResultDialog_.Show(std::move(directory), root, std::move(sceneSources), packageId, true);
 	stage_ = DialogStage::EXPORT_RESULT;
 	return true;
 }

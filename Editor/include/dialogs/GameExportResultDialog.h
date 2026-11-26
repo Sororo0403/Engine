@@ -31,14 +31,13 @@ class GameExportResultDialog {
 	/// </summary>
 	/// <param name="directory">出力済みパッケージの絶対パス</param>
 	/// <param name="reopening">前回の出力として開くか</param>
-	void Show(std::filesystem::path directory, bool reopening = false);
-
-	/// <summary>
-	/// 今回の出力と編集元シーンの対応を、Editorのセッション内で保持する
-	/// </summary>
-	void SetSceneSources(const std::filesystem::path &projectRoot,
-	                     std::vector<GameExporter::SceneSource> sources,
-	                     std::string packageId);
+	/// <param name="projectRoot">編集元プロジェクト</param>
+	/// <param name="sources">配布先と編集元のシーンの対応</param>
+	/// <param name="packageId">配布パッケージの識別子</param>
+	void Show(std::filesystem::path directory,
+	          const std::filesystem::path &projectRoot,
+	          std::vector<GameExporter::SceneSource> sources,
+	          std::string packageId, bool reopening = false);
 
 	/// <summary>
 	/// 素材の移動後に、元のシーンを開くためのパスを更新する
