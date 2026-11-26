@@ -10,6 +10,7 @@
 #include <fstream>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 namespace {
 constexpr bool kEnableDebugLines = false;
@@ -90,7 +91,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
 	config.enableDebugLines = kEnableDebugLines;
 	config.enableGamepad = game.gamepadEnabled;
 	const auto result = Engine::Run(config, [&game, saveMode](const EngineContext &context) {
-		return std::make_unique<RuntimeScene>(context, game, saveMode);
+		return std::make_unique<RuntimeScene>(context, std::move(game), saveMode);
 	});
 
 	if (result != 0 && !launchedFromEditor) {
