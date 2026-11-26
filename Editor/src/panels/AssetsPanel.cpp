@@ -747,15 +747,14 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			if (ShellUtils::RevealInExplorer(path, revealMessage_))
 				trackExplorer();
 		}
-		if (canManageFiles) {
+		if (canManageFiles && !selectedItems_.empty()) {
 			ImGui::Separator();
-			const bool hasSelection = !selectedItems_.empty();
-			if (ui.MenuItem("Copy", "Ctrl+C", hasSelection))
+			if (ui.MenuItem("Copy", "Ctrl+C"))
 				storeClipboard(false);
-			if (ui.MenuItem("Cut", "Ctrl+X", hasSelection))
+			if (ui.MenuItem("Cut", "Ctrl+X"))
 				storeClipboard(true);
 			ImGui::Separator();
-			if (ui.MenuItem("Rename...", "F2", selectedItems_.size() == 1))
+			if (selectedItems_.size() == 1 && ui.MenuItem("Rename...", "F2"))
 				renamePath_ = path;
 			if (ui.MenuItem("Move to Recycle Bin...", "Delete"))
 				recyclePaths_ = SelectedAssetRoots(selectedItems_);
