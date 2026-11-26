@@ -778,14 +778,6 @@ bool EditorScene::Update(float deltaTime) {
 			}
 		}
 
-		if (!checkedRequest.inputAction.empty() && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			FinishEdit();
-			gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(),
-			                         std::move(checkedRequest.inputAction));
-			stage_ = DialogStage::GAME_SETTINGS;
-		}
 		const auto &inspectorScript = inspectorPanel_.GetScriptEditRequest();
 		const auto &scriptEdit = !checkedRequest.scriptPath.empty() ? checkedRequest.scriptPath
 		                         : !consoleScript.path.empty() ? consoleScript.path

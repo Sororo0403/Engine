@@ -246,19 +246,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			ui.EndDisabled();
 		}
 
-		if (!issue.inputAction.empty()) {
-			if (issue.objectId != 0) {
-				ui.SameLine();
-			}
-			ui.BeginDisabled(resultsOutdated || !error_.empty());
-			if (ui.Button("Edit Input Binding")) {
-				lastIssue_ = i;
-				requested = {};
-				requested.inputAction = issue.inputAction;
-			}
-			ui.EndDisabled();
-		}
-
 		if (!issue.assetPath.empty()) {
 			const auto path = PathUtils::ToUtf8(issue.assetPath);
 			const auto *object = scene.FindObject(issue.objectId);

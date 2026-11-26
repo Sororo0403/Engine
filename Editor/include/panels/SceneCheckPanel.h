@@ -25,7 +25,6 @@ class SceneCheckPanel {
 		std::filesystem::path scenePath;
 		SceneObjectId destinationObjectId = 0;
 		std::filesystem::path reloadPath;
-		std::string inputAction;
 	};
 
 	/// <summary>
