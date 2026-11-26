@@ -414,6 +414,9 @@ bool GameSettingsDialog::BuildConfiguration(GameConfig &candidate) {
 		    !GameActionBinding::IsValid(value.actions)
 		        ? "Use unique action names (1-64 UTF-8 bytes) and supported "
 		          "bindings (up to 32 actions)."
+		    : !value.input.HasValidAxisThresholds()
+		        ? "In Gamepad Sensitivity, set the axis release threshold below "
+		          "the press threshold. Both must be between 0 and 1."
 		    : !value.input.IsValid()
 		        ? "Choose different supported keys for every gameplay action."
 		    : !value.lighting.IsValid()
