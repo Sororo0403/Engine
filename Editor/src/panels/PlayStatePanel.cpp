@@ -95,12 +95,6 @@ SceneObjectId PlayStatePanel::Draw(
 		ui.Text(character->grounded ? "Grounded: Yes" : "Grounded: No");
 		ui.Text(std::format("Respawns: {}", character->respawnCount));
 
-		if (character->lastRespawnPosition) {
-			vector("Last Respawn", *character->lastRespawnPosition);
-		} else {
-			ui.Text("Last Respawn: None");
-		}
-
 		const auto *ground =
 		    session.GetScene().FindObject(character->groundObjectId);
 		const bool hasGround = ground && ground->collider;

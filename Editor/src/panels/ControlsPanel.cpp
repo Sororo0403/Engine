@@ -1209,9 +1209,8 @@ void ControlsPanel::Draw() {
 	        {"View > Play State",
 	         "Inspect the live character position, vertical velocity and "
 	         "grounded state, plus the rendered camera pose and lens. "
-	         "Respawns counts successful fall recoveries; Last Respawn shows "
-	         "the most recent recovery position. Both reset on Start, Restart "
-	         "and Stop, and are unchanged by failed updates. The "
+	         "Respawns counts successful fall recoveries and resets on Start, "
+	         "Restart and Stop. The "
 	         "panel is read-only and can be opened during Play. Pause freezes "
 	         "the values; Step shows the next simulated frame. Stop clears "
 	         "the live display. Simulated Time accumulates only successful "

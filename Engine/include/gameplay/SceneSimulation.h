@@ -574,7 +574,6 @@ class SceneSimulation {
 	std::map<SceneObjectId, FollowCameraOrbit> orbitStates_;
 	std::map<SceneObjectId, DirectX::XMFLOAT3> spawns_;
 	std::uint64_t respawnCount_ = 0;
-	std::optional<DirectX::XMFLOAT3> lastRespawnPosition_;
 
 	/// <summary>
 	/// 切り替え開始時の描画姿勢と、シミュレーションで経過した時間

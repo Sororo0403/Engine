@@ -631,7 +631,6 @@ bool SceneSimulation::Configure(const Scene &original, std::string &error,
 
 		if (!sameInputTarget) {
 			respawnCount_ = 0;
-			lastRespawnPosition_.reset();
 		}
 
 		if (!cameraTransition_)
@@ -680,7 +679,6 @@ void SceneSimulation::Stop() {
 	followPoses_.clear();
 	orbitStates_.clear();
 	respawnCount_ = 0;
-	lastRespawnPosition_.reset();
 }
 
 bool SceneSimulation::Update(float seconds, const CharacterInput &input,
@@ -1131,7 +1129,6 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 
 		if (respawned.contains(character_)) {
 			++respawnCount_;
-			lastRespawnPosition_ = controllers_.at(character_).GetTransform().translation;
 		}
 
 		return true;
@@ -1158,7 +1155,6 @@ SceneSimulation::GetCharacterState() const {
 	                             controller.GetVerticalVelocity(),
 	                             controller.IsGrounded(),
 	                             respawnCount_,
-	                             lastRespawnPosition_,
 	                             groundObject};
 }
 

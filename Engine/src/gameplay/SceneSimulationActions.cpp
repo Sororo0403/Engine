@@ -57,7 +57,6 @@ void SceneSimulation::CopyFrom(const SceneSimulation &source) {
 	orbitStates_ = source.orbitStates_;
 	spawns_ = source.spawns_;
 	respawnCount_ = source.respawnCount_;
-	lastRespawnPosition_ = source.lastRespawnPosition_;
 	pose_ = source.pose_;
 	cameraTransition_ = source.cameraTransition_;
 	fallbackPose_ = source.fallbackPose_;
@@ -106,7 +105,6 @@ void SceneSimulation::Adopt(SceneSimulation &source) {
 	orbitStates_ = std::move(source.orbitStates_);
 	spawns_ = std::move(source.spawns_);
 	respawnCount_ = source.respawnCount_;
-	lastRespawnPosition_ = source.lastRespawnPosition_;
 	pose_ = source.pose_;
 	cameraTransition_ = std::move(source.cameraTransition_);
 	fallbackPose_ = source.fallbackPose_;
@@ -771,7 +769,6 @@ bool SceneSimulation::ApplyTriggerActions(
 	}
 	if (const auto found = respawnPositions.find(character_); found != respawnPositions.end()) {
 		++respawnCount_;
-		lastRespawnPosition_ = found->second;
 	}
 
 	for (const auto &[id, playback] : motionPlayback) {
