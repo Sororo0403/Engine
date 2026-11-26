@@ -387,7 +387,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 
 		if (ui.Button("Refresh")) {
 			Refresh();
-			projectSceneRefreshRequested_ = !projectRoot_.empty();
+			projectSceneRefreshRequested_ = searchProjectScenes_;
 		}
 
 		if (!searchProjectScenes_) {
@@ -401,12 +401,14 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			projectSearchChange_ = searchProjectScenes_;
 			fileName_.clear();
 			error_.clear();
-			if (!searchProjectScenes_)
+			if (searchProjectScenes_)
+				projectSceneRefreshRequested_ = true;
+			else
 				Refresh();
 			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
 		}
 		const bool choosingProject = filter_ == FileDialogFilter::PROJECT;
-		if (!projectSceneRefreshError_.empty()) {
+		if (searchProjectScenes_ && !projectSceneRefreshError_.empty()) {
 			ImGui::TextWrapped("%s\n%s", projectScenes_.empty()
 			                                  ? "Could not load the project scene list."
 			                                  : "Could not refresh project scenes. Showing the previous list.",
