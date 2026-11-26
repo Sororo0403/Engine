@@ -118,20 +118,6 @@ void AssetsPanel::RelocatePaths(
 			path = PathUtils::AfterMove(path, moves);
 		}
 	};
-	const auto relocateDirectory = [&](const std::filesystem::path &folder) {
-		auto relative =
-		    PathUtils::AfterMove(root / folder, moves).lexically_relative(root);
-		return relative == L"." ? std::filesystem::path{} : relative;
-	};
-	const auto relocateSearch = [&](std::string &filter) {
-		const auto path = FullSearchPath(NormalizeSearch(filter));
-		if (!path.empty()) {
-			const auto relocated = PathUtils::AfterMove(path, moves);
-			if (relocated.native() != path.native()) {
-				filter = PathUtils::ToUtf8(relocated);
-			}
-		}
-	};
 	relocateList(clipboardItems_);
 	relocateList(resultPaths_);
 	relocateList(selectedItems_);
@@ -139,8 +125,16 @@ void AssetsPanel::RelocatePaths(
 	selectionAnchor_ = PathUtils::AfterMove(selectionAnchor_, moves);
 	revealPath_ = PathUtils::AfterMove(revealPath_, moves);
 	unavailableRevealPath_ = PathUtils::AfterMove(unavailableRevealPath_, moves);
-	currentDirectory_ = relocateDirectory(currentDirectory_);
-	relocateSearch(filter_);
+	auto relative =
+	    PathUtils::AfterMove(root / currentDirectory_, moves).lexically_relative(root);
+	currentDirectory_ = relative == L"." ? std::filesystem::path{} : std::move(relative);
+
+	const auto path = FullSearchPath(NormalizeSearch(filter_));
+	if (!path.empty()) {
+		const auto relocated = PathUtils::AfterMove(path, moves);
+		if (relocated.native() != path.native())
+			filter_ = PathUtils::ToUtf8(relocated);
+	}
 }
 
 void AssetsPanel::RemoveMissingPaths() {
