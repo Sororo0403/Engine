@@ -451,9 +451,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					result.action = Action::DUPLICATE_OBJECTS;
 				}
 
-				if (ui.MenuItem("Paste Colliders", nullptr,
-				                canPasteCollider &&
-				                    selection.GetCount() != 0)) {
+				if (canPasteCollider && selection.GetCount() != 0 &&
+				    ui.MenuItem("Paste Colliders")) {
 					result.action = Action::PASTE_COLLIDERS;
 				}
 
@@ -470,11 +469,11 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					}
 				}
 
-				if (ui.MenuItem("Hide Selected", nullptr, canHide)) {
+				if (canHide && ui.MenuItem("Hide Selected")) {
 					result.action = Action::HIDE_OBJECTS;
 				}
 
-				if (ui.MenuItem("Show Selected", nullptr, canShow)) {
+				if (canShow && ui.MenuItem("Show Selected")) {
 					result.action = Action::SHOW_OBJECTS;
 				}
 
@@ -484,7 +483,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					result.action = Action::DELETE_OBJECTS;
 				}
 
-				if (ui.MenuItem("Drop to Ground", "Shift+G", canGround)) {
+				if (canGround && ui.MenuItem("Drop to Ground", "Shift+G")) {
 					result.action = Action::DROP_TO_GROUND;
 				}
 
