@@ -41,27 +41,20 @@ void SceneCheckPanel::OnSceneOpened(const std::filesystem::path &previous,
 
 void SceneCheckPanel::OnAssetsMoved(
     std::span<const std::pair<std::filesystem::path, std::filesystem::path>> moves) {
-	const auto relocateIssue = [&](SceneValidationIssue &issue) {
-		issue.assetPath = PathUtils::AfterMove(issue.assetPath, moves);
-		issue.modelPath = PathUtils::AfterMove(issue.modelPath, moves);
-	};
-	const auto relocateFilter = [&](std::string &filter) {
-		auto path = PathUtils::FromPathSearch(filter);
-		if (!path.is_absolute()) {
-			return;
-		}
+	auto path = PathUtils::FromPathSearch(filter_);
+	if (path.is_absolute()) {
 		path = path.lexically_normal();
 		if (!path.has_filename() && path.has_relative_path()) {
 			path = path.parent_path();
 		}
 		const auto relocated = PathUtils::AfterMove(path, moves);
 		if (relocated.native() != path.native()) {
-			filter = PathUtils::ToUtf8(relocated);
+			filter_ = PathUtils::ToUtf8(relocated);
 		}
-	};
-	relocateFilter(filter_);
+	}
 	for (auto &issue : issues_) {
-		relocateIssue(issue);
+		issue.assetPath = PathUtils::AfterMove(issue.assetPath, moves);
+		issue.modelPath = PathUtils::AfterMove(issue.modelPath, moves);
 	}
 	RequestRecheckIfOpen();
 }
