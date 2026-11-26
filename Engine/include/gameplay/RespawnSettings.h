@@ -18,16 +18,6 @@ struct RespawnSettings {
 		return axis == Axis::X ? point.x : axis == Axis::Z ? point.z : point.y;
 	}
 
-	DirectX::XMFLOAT3 OnBoundary(DirectX::XMFLOAT3 point) const {
-		if (axis == Axis::X)
-			point.x = threshold;
-		else if (axis == Axis::Z)
-			point.z = threshold;
-		else
-			point.y = threshold;
-		return point;
-	}
-
 	bool HasCrossed(const DirectX::XMFLOAT3 &point) const {
 		return whenAbove ? Coordinate(point) > threshold : Coordinate(point) < threshold;
 	}
