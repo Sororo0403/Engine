@@ -38,8 +38,8 @@ int WriteBuildInfo() {
 		     << "\",\"gameConfigVersion\":" << GameConfig::kCurrentVersion
 		     << ",\"sceneVersion\":" << SceneSerializer::kCurrentVersion
 		     << ",\"scriptApiVersion\":" << LuaScript::kApiVersion
-	     << ",\"supportsFreshStart\":true,\"requiresDebugLineShaders\":"
-	     << std::boolalpha << kEnableDebugLines << "}\n";
+		     << ",\"requiresDebugLineShaders\":" << std::boolalpha
+		     << kEnableDebugLines << "}\n";
 		file.close();
 		return file ? 0 : 1;
 	} catch (const std::exception &) {
