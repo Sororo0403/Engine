@@ -150,12 +150,12 @@ class GameExportResultDialog {
 	enum class MatchSearch { FIRST, PREVIOUS, NEXT };
 
 	/// <summary>
-	/// 選択中の実行範囲で検索語またはシーンの準備完了に一致する行へ移動する
+	/// 選択中の実行範囲を検索語とログレベルで絞り込み、一致する行へ移動する
 	/// </summary>
 	bool FindLogMatch(MatchSearch direction);
 
 	/// <summary>
-	/// 元の閲覧位置を記録してから、指定のオフセットでページを開く
+	/// 指定のオフセットでログのページを開き、周辺の行を表示する
 	/// </summary>
 	void OpenLogAtOffset(std::uintmax_t offset);
 
