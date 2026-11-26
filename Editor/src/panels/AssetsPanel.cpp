@@ -745,25 +745,27 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			pasteRequest_ = {clipboardItems_, currentFolder()};
 		}
 	};
-	const auto drawClipboardMenu = [&] {
-		const bool enabled = canManageFiles && !selectedItems_.empty();
-
-		if (ui.MenuItem("Copy", "Ctrl+C", enabled)) {
-			storeClipboard(false);
-		}
-
-		if (ui.MenuItem("Cut", "Ctrl+X", enabled)) {
-			storeClipboard(true);
-		}
-	};
-
-	const auto drawLocationMenu = [&](const std::filesystem::path &path) {
+	const auto drawAssetMenu = [&](const std::filesystem::path &path) {
 		if (ui.MenuItem("Show in Explorer")) {
 			unavailableRevealPath_.clear();
-			if (ShellUtils::RevealInExplorer(path, revealMessage_)) {
+			if (ShellUtils::RevealInExplorer(path, revealMessage_))
 				trackExplorer();
-			}
 		}
+		if (canManageFiles) {
+			ImGui::Separator();
+			const bool hasSelection = !selectedItems_.empty();
+			if (ui.MenuItem("Copy", "Ctrl+C", hasSelection))
+				storeClipboard(false);
+			if (ui.MenuItem("Cut", "Ctrl+X", hasSelection))
+				storeClipboard(true);
+			ImGui::Separator();
+			if (ui.MenuItem("Rename...", "F2", selectedItems_.size() == 1))
+				renamePath_ = path;
+			if (ui.MenuItem("Move to Recycle Bin...", "Delete"))
+				recyclePaths_ = SelectedAssetRoots(selectedItems_);
+		}
+		if (canEditAssets && root.is_absolute() && ui.MenuItem("Find References..."))
+			referencePaths_ = selectedItems_;
 	};
 
 	if (!assets.GetError().empty()) {
@@ -847,25 +849,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 			if (ImGui::BeginPopupContextItem()) {
 				selectContext(directory);
-				drawLocationMenu(directory);
-				if (canManageFiles) {
-					ImGui::Separator();
-					drawClipboardMenu();
-					ImGui::Separator();
-
-					if (ui.MenuItem("Rename...", "F2", selectedItems_.size() == 1)) {
-						renamePath_ = directory;
-					}
-
-					if (ui.MenuItem("Move to Recycle Bin...", "Delete")) {
-						recyclePaths_ = SelectedAssetRoots(selectedItems_);
-					}
-
-				}
-				if (ui.MenuItem("Find References...", nullptr,
-				                canEditAssets && root.is_absolute())) {
-					referencePaths_ = selectedItems_;
-				}
+				drawAssetMenu(directory);
 				ImGui::EndPopup();
 			}
 
@@ -913,25 +897,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 			if (ImGui::BeginPopupContextItem()) {
 				selectContext(assetPath);
-				drawLocationMenu(assetPath);
-				if (canManageFiles) {
-					ImGui::Separator();
-					drawClipboardMenu();
-					ImGui::Separator();
-
-					if (ui.MenuItem("Rename...", "F2", selectedItems_.size() == 1)) {
-						renamePath_ = assetPath;
-					}
-					if (ui.MenuItem("Move to Recycle Bin...", "Delete")) {
-						recyclePaths_ = SelectedAssetRoots(selectedItems_);
-					}
-				}
-
-				if (ui.MenuItem("Find References...", nullptr,
-				                canEditAssets &&
-				                    assets.GetRootDirectory().is_absolute())) {
-					referencePaths_ = selectedItems_;
-				}
+				drawAssetMenu(assetPath);
 
 				if (assetType == AssetType::SCENE &&
 				    ui.MenuItem("Add Objects", nullptr, canEditAssets)) {
