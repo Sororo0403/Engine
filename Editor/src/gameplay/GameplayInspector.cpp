@@ -61,13 +61,6 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		characterOpen = ui.CollapsingHeader("Character Controller");
 		ImGui::SetItemTooltip("Right-click for component actions.");
 		if (ImGui::BeginPopupContextItem("characterActions")) {
-			if (ui.MenuItem("Reset Character Settings")) {
-				const auto before = object.character;
-				changed |= history.ResetComponentSettings(
-				               id, EditorHistory::ComponentSettings::CHARACTER) &&
-				           object.character != before;
-			}
-
 			if (ui.MenuItem("Remove Character Controller")) {
 				changed |= history.SetCharacter(id, std::nullopt);
 			}
@@ -247,13 +240,6 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		respawnOpen = ui.CollapsingHeader("Respawn");
 		ImGui::SetItemTooltip("Right-click for component actions.");
 		if (ImGui::BeginPopupContextItem("respawnActions")) {
-			if (ui.MenuItem("Reset Respawn Settings")) {
-				const auto before = object.respawn;
-				changed |= history.ResetComponentSettings(
-				               id, EditorHistory::ComponentSettings::RESPAWN) &&
-				           object.respawn != before;
-			}
-
 			if (ui.MenuItem("Remove Respawn")) {
 				changed |= history.SetRespawn(id, std::nullopt);
 			}

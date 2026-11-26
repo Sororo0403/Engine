@@ -2299,14 +2299,6 @@ bool EditorHistory::ResetComponentSettings(SceneObjectId id,
 	};
 
 	switch (settings) {
-	case ComponentSettings::CHARACTER:
-		if (!object->character || !object->character->IsValid()) {
-			return false;
-		}
-
-		return reset(
-		    CharacterCommand{id, object->character, CharacterSettings{}},
-		    "Reset Character Settings");
 	case ComponentSettings::FOLLOW_CAMERA: {
 		if (!object->followCamera || !object->followCamera->IsValid()) {
 			return false;
@@ -2318,13 +2310,6 @@ bool EditorHistory::ResetComponentSettings(SceneObjectId id,
 		return reset(FollowCameraCommand{id, object->followCamera, defaults},
 		             "Reset Follow Settings");
 	}
-	case ComponentSettings::RESPAWN:
-		if (!object->respawn || !object->respawn->IsValid()) {
-			return false;
-		}
-
-		return reset(RespawnCommand{id, object->respawn, RespawnSettings{}},
-		             "Reset Respawn Settings");
 	case ComponentSettings::CAMERA_LENS: {
 		if (!object->camera || !object->camera->IsValid()) {
 			return false;

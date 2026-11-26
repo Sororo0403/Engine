@@ -223,9 +223,7 @@ class EditorHistory {
 	/// 初期設定へ戻すコンポーネントの範囲
 	/// </summary>
 	enum class ComponentSettings {
-		CHARACTER,
 		FOLLOW_CAMERA,
-		RESPAWN,
 		CAMERA_LENS,
 	};
 
