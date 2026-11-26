@@ -649,9 +649,10 @@ void RenderWorld::Draw(MeshRenderer &renderer,
 	}
 
 	const auto &settings = impl_->fog_;
-	const MeshFogData fog{impl_->camera_.GetViewOrigin(), settings.start,
-	                      settings.color, settings.end,
-	                      settings.enabled ? settings.strength : 0.0f};
+	const MeshFogData fog = settings.enabled && settings.strength > 0.0f
+	    ? MeshFogData{impl_->camera_.GetViewOrigin(), settings.start,
+	                  settings.color, settings.end, settings.strength}
+	    : MeshFogData{};
 	for (const auto &slot : impl_->slots_) {
 		if (!slot.object_ || !slot.object_->visibleInCamera_) {
 			continue;
