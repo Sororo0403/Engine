@@ -88,18 +88,17 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			current = source.id;
 			const auto old = entries_.find(source.id);
 			if (!restart && old != entries_.end() &&
-			    old->second.component.clipPath == source.component.clipPath &&
-			    old->second.component.loop == source.component.loop &&
-			    old->second.component.spatial == source.component.spatial) {
+			    old->second.clipPath == source.component.clipPath &&
+			    old->second.loop == source.component.loop &&
+			    old->second.spatial == source.component.spatial) {
 				next.emplace(source.id, old->second);
-				next.at(source.id).component = source.component;
-				next.at(source.id).playback = source.playback;
 				continue;
 			}
 
 			Entry entry;
-			entry.component = source.component;
-			entry.playback = source.playback;
+			entry.clipPath = source.component.clipPath;
+			entry.loop = source.component.loop;
+			entry.spatial = source.component.spatial;
 			entry.clip = clips_.Load(source.component.clipPath, error);
 
 			if (!entry.clip) {

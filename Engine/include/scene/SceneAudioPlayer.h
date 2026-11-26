@@ -60,10 +60,11 @@ class SceneAudioPlayer {
 
   private:
 	struct Entry {
-		AudioSourceComponent component;
+		std::filesystem::path clipPath;
 		AudioClipHandle clip;
-		AudioPlaybackSettings playback;
 		AudioPlaybackHandle handle;
+		bool loop = false;
+		bool spatial = false;
 		bool pending = false;
 	};
 
