@@ -152,6 +152,7 @@ void ScriptEditorDialog::ReloadFromDisk() {
 	saveConflict_ = false;
 	saveWriteFailed_ = false;
 	pendingLine_ = 0;
+	findRequested_ = searchMissed_ = false;
 	++inputRevision_;
 }
 
@@ -236,8 +237,10 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 		flags |= ImGuiInputTextFlags_CallbackAlways;
 	}
 	const auto codeId = ImGui::GetID("Code");
-	ImGui::InputTextMultiline("Code", &source_, {-1, height}, flags, NavigateCode,
-	                          this);
+	if (ImGui::InputTextMultiline("Code", &source_, {-1, height}, flags, NavigateCode,
+	                             this)) {
+		searchMissed_ = false;
+	}
 	if ((flags & ImGuiInputTextFlags_CallbackAlways) && pendingLine_ == 0 &&
 	    !findRequested_) {
 		if (auto *state = ImGui::GetInputTextState(codeId))
