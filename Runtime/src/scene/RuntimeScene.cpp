@@ -219,7 +219,6 @@ bool RuntimeScene::Update(float seconds) {
 		simulation_.CancelUIInput();
 	std::string audioError;
 	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
-	const auto *destination = sceneChanged ? simulation_.GetLoadedScenePath() : nullptr;
 	if (sceneChanged && !renderer_.PrepareSceneModels(audioError, &invalidObject)) {
 		reportSceneError(audioError);
 		return false;
@@ -264,8 +263,6 @@ bool RuntimeScene::Update(float seconds) {
 	       renderer_.Update();
 	if (!renderReady) {
 		reportSceneError("Could not prepare the scene for rendering.");
-	} else if (destination) {
-		Logger::Info("Destination scene ready: " + PathUtils::ToUtf8(*destination), *destination);
 	}
 	return renderReady;
 }
