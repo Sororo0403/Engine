@@ -393,8 +393,7 @@ std::vector<GameExporter::SceneSource> EditorPreferences::ExportSceneSources(
 }
 
 bool EditorPreferences::RememberOpenedGameExport(
-    const std::filesystem::path &root, const std::filesystem::path &directory,
-    const std::filesystem::path &previousDirectory) {
+    const std::filesystem::path &root, const std::filesystem::path &directory) {
 	if ((!root.empty() && !root.is_absolute()) ||
 	    root.native().find(L'\0') != std::wstring::npos ||
 	    !directory.is_absolute() ||
@@ -403,16 +402,8 @@ bool EditorPreferences::RememberOpenedGameExport(
 	}
 
 	auto normalized = directory.lexically_normal();
-	const auto previous = previousDirectory.lexically_normal();
 	const auto key = root.lexically_normal();
 	auto &recent = recentGameExports_[key];
-	if (!previous.empty()) {
-		std::erase(recent, previous);
-		const auto last = lastGameExports_.find(key);
-		if (last != lastGameExports_.end() && last->second == previous) {
-			last->second = normalized;
-		}
-	}
 	std::erase(recent, normalized);
 	recent.insert(recent.begin(), std::move(normalized));
 	if (recent.size() > kMaximumRecentGameExports) {

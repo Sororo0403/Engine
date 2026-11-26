@@ -1731,32 +1731,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			}
 		}
 
-		const auto exportHistory = preferences_.RecentGameExports(project_.GetRoot());
-		std::vector<std::filesystem::path> recentExports(exportHistory.begin(), exportHistory.end());
-		const auto lastExport = preferences_.LastGameExport(project_.GetRoot());
-		if (!lastExport.empty() &&
-		    std::ranges::find(recentExports, lastExport) == recentExports.end()) {
-			recentExports.push_back(lastExport);
-		}
-		if (ImGui::BeginMenu("Recent Game Exports", enabled && !recentExports.empty())) {
-			std::size_t index = 0;
-			for (const auto &directory : recentExports) {
-				const auto problem = FileDialog::GameExportOpenProblem(directory);
-				const auto label = std::format("{}{}###RecentGameExport{}",
-				                               RecentPathName(directory, recentExports),
-				                               problem.empty() ? "" : " (unavailable)", index++);
-				if (ImGui::MenuItem(label.c_str())) {
-					pendingOpenPath_ = directory;
-					action = EditorAction::OPEN_GAME_EXPORT;
-				}
-				const auto tooltip = problem.empty()
-				    ? PathUtils::ToUtf8(directory)
-				    : std::format("{}\n{}", PathUtils::ToUtf8(directory), problem);
-				ImGui::SetItemTooltip("%s", tooltip.c_str());
-			}
-			ui_.EndMenu();
-		}
-
 		if (ui_.MenuItem("Reload Scene...", nullptr,
 		                 enabled && !document_.GetFilePath().empty())) {
 			action = EditorAction::RELOAD_SCENE;
@@ -2427,31 +2401,14 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 
 	case EditorAction::OPEN_GAME_EXPORT: {
-		auto directory = std::exchange(pendingOpenPath_, std::filesystem::path{});
-		pendingGameExportReplacement_.clear();
-		if (OpenGameExport(directory)) {
-			return;
-		}
-
-		pendingGameExportReplacement_ = directory;
-		if (directory.empty()) {
-			const auto recent = preferences_.RecentGameExports(project_.GetRoot());
-			if (!recent.empty())
-				directory = recent.front();
-		}
+		const auto recent = preferences_.RecentGameExports(project_.GetRoot());
+		auto directory = recent.empty() ? std::filesystem::path{} : recent.front();
 		directory = FindExistingDirectory(std::move(directory));
 		if (directory.empty())
 			directory = project_.GetRoot();
 		fileDialog_.Show(FileDialogMode::SELECT_DIRECTORY, directory,
 		                 FileDialogFilter::GAME_EXPORT,
 		                 "Open Game Export###FileDialog");
-		if (!pendingGameExportReplacement_.empty()) {
-			fileDialog_.RetrySelection(
-			    std::format("{}\n{}\nChoose a valid export folder to update the history.",
-			                PathUtils::ToUtf8(pendingGameExportReplacement_),
-			                FileDialog::GameExportOpenProblem(pendingGameExportReplacement_)),
-			    pendingGameExportReplacement_);
-		}
 		stage_ = DialogStage::SELECT_GAME_EXPORT;
 		return;
 	}
@@ -3014,12 +2971,10 @@ bool EditorScene::OpenGameExport(std::filesystem::path directory) {
 		return false;
 
 	const auto &root = project_.GetRoot();
-	const auto previous =
-	    std::exchange(pendingGameExportReplacement_, std::filesystem::path{});
 	const auto recent = preferences_.RecentGameExports(root);
-	const bool historyChanged = !previous.empty() || recent.empty() || recent.front() != directory;
+	const bool historyChanged = recent.empty() || recent.front() != directory;
 	if (historyChanged) {
-		preferences_.RememberOpenedGameExport(root, directory, previous);
+		preferences_.RememberOpenedGameExport(root, directory);
 	}
 	const auto packageId = GameExporter::ReadPackageId(directory);
 	auto sceneSources = preferences_.ExportSceneSources(root, directory, packageId);
@@ -4992,15 +4947,13 @@ void EditorScene::UpdateDialogs() {
 	case DialogStage::SELECT_GAME_EXPORT: {
 		const auto result = fileDialog_.Draw(ui_);
 		if (result == FileDialogResult::CANCELLED) {
-			pendingGameExportReplacement_.clear();
 			stage_ = DialogStage::IDLE;
 		} else if (result == FileDialogResult::ACCEPTED &&
 		           !OpenGameExport(fileDialog_.GetSelectedPath())) {
 			fileDialog_.RetrySelection(std::format(
 			                               "{}\n{}",
 			                               PathUtils::ToUtf8(fileDialog_.GetSelectedPath()),
-			                               FileDialog::GameExportOpenProblem(fileDialog_.GetSelectedPath())),
-			                           pendingGameExportReplacement_);
+			                               FileDialog::GameExportOpenProblem(fileDialog_.GetSelectedPath())));
 		}
 		return;
 	}

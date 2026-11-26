@@ -898,7 +898,6 @@ class EditorScene final : public IScene {
 	bool gridSettingsRequested_ = false;
 	RecentScenes recentScenes_;
 	std::filesystem::path pendingOpenPath_;
-	std::filesystem::path pendingGameExportReplacement_;
 	std::filesystem::path missingRecentProject_;
 	std::filesystem::path failedRestoredScene_;
 	std::filesystem::path locatedScenePreviousPath_;

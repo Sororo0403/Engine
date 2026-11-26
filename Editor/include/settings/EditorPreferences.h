@@ -79,13 +79,11 @@ class EditorPreferences {
 	    std::string_view packageId = {}) const;
 
 	/// <summary>
-	/// 開いた配布先を履歴へ追加する。最後の出力を移動した場合はその場所も更新する
+	/// 開いた配布先を履歴へ追加する
 	/// </summary>
-	/// <param name="previousDirectory">移動前の出力先。指定した場合は履歴から除く</param>
 	/// <returns>true:有効なパスを記録 false:無効なパス</returns>
 	bool RememberOpenedGameExport(const std::filesystem::path &root,
-	                              const std::filesystem::path &directory,
-	                              const std::filesystem::path &previousDirectory = {});
+	                              const std::filesystem::path &directory);
 
 	/// <summary>
 	/// 最後の出力先を取得する。プロジェクトなしの場合は空のルートを指定する
