@@ -677,18 +677,25 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		}
 	}
 
+	if (run.showLog && run.logErrorOffset) {
+		ImGui::SetItemTooltip("Right-click to return to the latest logs.");
+		ImGui::OpenPopupOnItemClick("ExportLogOptions");
+		if (ImGui::BeginPopup("ExportLogOptions")) {
+			if (ui.MenuItem("Show Latest Logs")) {
+				run.logErrorOffset.reset();
+				RefreshLog();
+				jumpToBeginning = false;
+				jumpToLatest = true;
+			}
+			ImGui::EndPopup();
+		}
+	}
 	ui.SameLine();
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 
 	if (run.showLog) {
 		if (run.launchFailed) {
 			ui.Text("Previous game log. The latest attempt did not start.");
-		}
-		if (run.logErrorOffset && ui.Button("Show Latest Logs")) {
-			run.logErrorOffset.reset();
-			RefreshLog();
-			jumpToBeginning = false;
-			jumpToLatest = true;
 		}
 		if (run.process.IsTracking() &&
 		    std::chrono::steady_clock::now() >= nextLogRefresh_) {
