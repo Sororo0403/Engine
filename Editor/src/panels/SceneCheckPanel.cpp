@@ -250,12 +250,19 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				                               : issue.assetPath,
 				    status);
 			};
+			const bool canOpenAsset = (script || sceneFile) && assetExists();
+			const char *openLabel = script ? "Edit Script"
+			                        : issue.destinationObjectId != 0 ? "Show Destination Object"
+			                                                        : "Open Referenced Scene";
+			bool openAsset = false;
 			if (canSelectObject) {
 				ImGui::SetItemTooltip("Right-click for asset actions.");
 				ImGui::OpenPopupOnItemClick("SceneIssueObjectOptions");
 				if (ImGui::BeginPopup("SceneIssueObjectOptions")) {
 					revealAsset = ui.MenuItem("Show in Explorer");
 					ImGui::SetItemTooltip("%s", path.c_str());
+					if (canOpenAsset)
+						openAsset = ui.MenuItem(openLabel);
 					const auto matchesAsset = [&](const std::filesystem::path &reference) {
 						return validPath(reference) && PathUtils::IsSameFile(issue.assetPath, reference);
 					};
@@ -287,6 +294,14 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					}
 					ImGui::EndPopup();
 				}
+			} else if (canOpenAsset) {
+				openAsset = ui.Button(openLabel);
+				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
+				if (ImGui::BeginPopupContextItem("SceneIssueAssetOptions")) {
+					revealAsset = ui.MenuItem("Show in Explorer");
+					ImGui::SetItemTooltip("%s", path.c_str());
+					ImGui::EndPopup();
+				}
 			} else {
 				revealAsset = ui.Button("Show in Explorer");
 				ImGui::SetItemTooltip("%s", path.c_str());
@@ -295,20 +310,15 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				lastIssue_ = i;
 				ShellUtils::RevealLocationInExplorer(issue.assetPath, assetActionError_);
 			}
-			if ((script || sceneFile) && assetExists()) {
-				const char *label = script ? "Edit Script"
-				                    : issue.destinationObjectId != 0 ? "Show Destination Object"
-				                                                    : "Open Referenced Scene";
-				if (ui.Button(label)) {
-					lastIssue_ = i;
-					requested = {};
-					if (script) {
-						requested.scriptPath = issue.assetPath;
-						requested.scriptDiagnostic = issue.message;
-					} else {
-						requested.scenePath = issue.assetPath;
-						requested.destinationObjectId = issue.destinationObjectId;
-					}
+			if (openAsset) {
+				lastIssue_ = i;
+				requested = {};
+				if (script) {
+					requested.scriptPath = issue.assetPath;
+					requested.scriptDiagnostic = issue.message;
+				} else {
+					requested.scenePath = issue.assetPath;
+					requested.destinationObjectId = issue.destinationObjectId;
 				}
 			}
 		}
