@@ -88,32 +88,35 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	}
 	if (!value.asset.empty() && ui.Button("Edit Script"))
 		edit_ = value.asset;
-	if (ImGui::InputTextMultiline("Initial State", &draft_, {0, 100}))
-		initialStateError_.clear();
-	ImGui::SetItemTooltip("JSON object used at Play / Restart. Apply to record "
-	                      "one undo step. Right-click to reload saved values.");
-	if (draft_ != initial_ && ImGui::BeginPopupContextItem("InitialStateActions")) {
-		if (ui.MenuItem("Reload Initial State")) {
-			initial_ = object.script->initialState;
-			draft_ = initial_;
+	if (ImGui::TreeNode("Initial State")) {
+		if (ImGui::InputTextMultiline("##InitialStateJson", &draft_, {0, 100}))
 			initialStateError_.clear();
-		}
-		ImGui::EndPopup();
-	}
-	if (draft_ != initial_) {
-		if (ui.Button("Apply Initial State")) {
-			std::string normalized;
-
-			if (LuaScript::NormalizeState(draft_, normalized, initialStateError_)) {
-				value.initialState = std::move(normalized);
-				changed |= history.SetScript(id, value);
-				initial_ = value.initialState;
+		ImGui::SetItemTooltip("JSON object used at Play / Restart. Apply to record "
+		                      "one undo step. Right-click to reload saved values.");
+		if (draft_ != initial_ && ImGui::BeginPopupContextItem("InitialStateActions")) {
+			if (ui.MenuItem("Reload Initial State")) {
+				initial_ = object.script->initialState;
 				draft_ = initial_;
+				initialStateError_.clear();
+			}
+			ImGui::EndPopup();
+		}
+		if (draft_ != initial_) {
+			if (ui.Button("Apply Initial State")) {
+				std::string normalized;
+
+				if (LuaScript::NormalizeState(draft_, normalized, initialStateError_)) {
+					value.initialState = std::move(normalized);
+					changed |= history.SetScript(id, value);
+					initial_ = value.initialState;
+					draft_ = initial_;
+				}
 			}
 		}
+		if (!initialStateError_.empty())
+			ImGui::TextWrapped("%s", initialStateError_.c_str());
+		ImGui::TreePop();
 	}
-	if (!initialStateError_.empty())
-		ImGui::TextWrapped("%s", initialStateError_.c_str());
 
 	std::size_t remove = value.references.size();
 
