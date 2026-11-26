@@ -1872,10 +1872,10 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		                     !gizmo_.IsUsing() &&
 		                     !sceneViewPanel_.IsSelecting();
 
-		if (ui_.MenuItem("Frame Selected", "F",
-		                 enabled && (playMode_.IsPlaying()
-		                                 ? playSelection_.GetCount() > 0
-		                                 : HasSelection()))) {
+		const bool hasFrameSelection = playMode_.IsPlaying()
+		                                   ? playSelection_.GetCount() > 0
+		                                   : HasSelection();
+		if (hasFrameSelection && ui_.MenuItem("Frame Selected", "F", enabled)) {
 			action = EditorAction::FRAME_SELECTED;
 			ShowSceneView();
 		}
