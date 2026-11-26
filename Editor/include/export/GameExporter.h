@@ -38,7 +38,7 @@ struct GameExportDraft {
 };
 
 /// <summary>
-/// 配布前検査から直接修正できる設定
+/// 配布画面の入力欄
 /// </summary>
 enum class GameExportField {
 	NONE,

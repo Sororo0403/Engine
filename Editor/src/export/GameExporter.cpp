@@ -686,15 +686,13 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			issues->clear();
 		}
 		if (!options.config.HasValidWindowTitle()) {
-			appendIssue("Enter a valid game title.", {}, 0, {}, {}, {}, GameExportField::TITLE);
+			reportIssue("Enter a valid game title.");
 		}
 		if (!GameConfig::IsValidWindowDimension(options.config.width)) {
-			appendIssue("Window width must be between 1 and 8192.", {}, 0, {}, {}, {},
-			            GameExportField::WIDTH);
+			reportIssue("Window width must be between 1 and 8192.");
 		}
 		if (!GameConfig::IsValidWindowDimension(options.config.height)) {
-			appendIssue("Window height must be between 1 and 8192.", {}, 0, {}, {}, {},
-			            GameExportField::HEIGHT);
+			reportIssue("Window height must be between 1 and 8192.");
 		}
 		const bool startupSettingsValid = options.config.HasValidStartupSettings();
 		if (!startupSettingsValid) {
