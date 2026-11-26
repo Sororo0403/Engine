@@ -249,7 +249,6 @@ void GameExportResultDialog::Show(std::filesystem::path directory,
 	runs_.try_emplace(directory_);
 	reopening_ = reopening;
 	error_.clear();
-	saveConflictExport_.clear();
 	GameConfig config;
 	ReloadGameSettings(config);
 	log_.clear();
@@ -585,7 +584,6 @@ void GameExportResultDialog::OpenLogAtOffset(std::uintmax_t offset) {
 
 bool GameExportResultDialog::StartGame(bool freshStart) {
 	auto &run = runs_.at(directory_);
-	saveConflictExport_.clear();
 	GameConfig config;
 	ReloadGameSettings(config);
 	if (freshStart && !supportsFreshStart_ && packageSettingsError_.empty()) {
@@ -609,7 +607,6 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 			std::optional<std::uint32_t> exitCode;
 			std::string processError;
 			if (!other.process.Poll(exitCode, processError) || !exitCode) {
-				saveConflictExport_ = directory;
 				error_ = "Another export is using this test save. Close it or choose Run Without Save Data.\n" +
 				         PathUtils::ToUtf8(directory);
 				return false;
@@ -875,9 +872,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	if (!error_.empty()) {
 		ImGui::TextWrapped("%s", error_.c_str());
 	}
-	const bool openTestSaveOwner =
-	    !saveConflictExport_.empty() && ui.Button("Open Export Using Test Save");
-
 	if (ui.Button("Open Output Folder")) {
 		ShellUtils::OpenDirectory(directory_, error_);
 	}
@@ -919,12 +913,12 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 	GameExportResultAction action = GameExportResultAction::NONE;
 	if (close || newExport || !requestedSourceScene_.empty() ||
-	    openTestSaveOwner || !requestedInputAction_.empty()) {
+	    !requestedInputAction_.empty()) {
 		action = close ? GameExportResultAction::CLOSE
 		               : newExport ? GameExportResultAction::NEW_EXPORT
 		               : !requestedSourceScene_.empty() ? GameExportResultAction::OPEN_SOURCE_SCENE
 		               : !requestedInputAction_.empty() ? GameExportResultAction::EDIT_INPUT_BINDING
-		               : GameExportResultAction::OPEN_TEST_SAVE_OWNER;
+		                                               : GameExportResultAction::NONE;
 		ui.CloseCurrentPopup();
 	}
 

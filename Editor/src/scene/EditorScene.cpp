@@ -5152,14 +5152,6 @@ void EditorScene::UpdateDialogs() {
 			stage_ = DialogStage::IDLE;
 			if (result == GameExportResultAction::NEW_EXPORT) {
 				ShowGameExport(exportResultDialog_.GetDirectory());
-			} else if (result == GameExportResultAction::OPEN_TEST_SAVE_OWNER) {
-				const auto target = exportResultDialog_.GetTestSaveOwnerExport();
-				if (!OpenGameExport(target)) {
-					exportResultDialog_.ReopenWithError(std::format(
-					    "Could not open {}.\n{}", PathUtils::ToUtf8(target),
-					    FileDialog::GameExportOpenProblem(target)));
-					stage_ = DialogStage::EXPORT_RESULT;
-				}
 			} else if (result == GameExportResultAction::EDIT_INPUT_BINDING) {
 				gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(),
 				                         exportResultDialog_.GetRequestedInputAction());
