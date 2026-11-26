@@ -45,8 +45,6 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 
 	if (history.IsEditing()) {
 		ImGui::TextDisabled("Finish the current edit to navigate history.");
-	} else if (enabled) {
-		ImGui::TextUnformatted("Click a state to undo or redo up to that point.");
 	}
 
 	std::optional<std::size_t> requested;
