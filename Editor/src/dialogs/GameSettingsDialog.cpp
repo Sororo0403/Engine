@@ -79,14 +79,17 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 	ImGui::Checkbox("Vertical Sync", &verticalSync_);
 	ImGui::DragFloat3("Rigid Body Gravity", rigidBodyGravity_.data(), .1f, -1000.f, 1000.f,
 	                  "%.2f", ImGuiSliderFlags_AlwaysClamp);
-	bool synchronizedTime = frameTimeLimit_ > 0.0f;
-	if (ImGui::Checkbox("Limit Simulation Frame Time", &synchronizedTime))
-		frameTimeLimit_ = synchronizedTime ? GameConfig::kMaximumFrameTimeLimit : 0.0f;
-	if (synchronizedTime) {
-		float milliseconds = frameTimeLimit_ * 1000.0f;
-		if (ImGui::SliderFloat("Maximum Frame Time (ms)", &milliseconds, 1.0f, 100.0f,
+	bool limitFrameTime = frameTimeLimit_ > 0.0f;
+	if (ImGui::Checkbox("Limit Simulation Frame Time", &limitFrameTime))
+		frameTimeLimit_ = limitFrameTime ? GameConfig::kMaximumFrameTimeLimit : 0.0f;
+	if (limitFrameTime) {
+		constexpr float millisecondsPerSecond = 1000.0f;
+		float milliseconds = frameTimeLimit_ * millisecondsPerSecond;
+		if (ImGui::SliderFloat("Maximum Frame Time (ms)", &milliseconds,
+		                       GameConfig::kMinimumFrameTimeLimit * millisecondsPerSecond,
+		                       GameConfig::kMaximumFrameTimeLimit * millisecondsPerSecond,
 		                       "%.1f", ImGuiSliderFlags_AlwaysClamp))
-			frameTimeLimit_ = milliseconds / 1000.0f;
+			frameTimeLimit_ = milliseconds / millisecondsPerSecond;
 	}
 
 	ImGui::Checkbox("Camera Relative Movement", &cameraRelativeMovement_);
