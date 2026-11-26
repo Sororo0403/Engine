@@ -374,9 +374,7 @@ void ControlsPanel::Draw() {
 	         "Unsaved changes offer Save, Discard or Cancel before opening. "
 	         "Invalid or missing files keep the current scene. Opening is "
 	         "disabled "
-	         "during Play and other modal operations. Save and Save Copy "
-	         "refresh "
-	         "the list. Older scenes named only *.json still open with File > "
+	         "during Play and other modal operations. Saving refreshes the list. Older scenes named only *.json still open with File > "
 	         "Open."},
 	        {"Missing or unreadable models",
 	         "Open and Reload Scene keep Mesh references even when a model "
@@ -536,10 +534,9 @@ void ControlsPanel::Draw() {
 	         "contents. External edits, including formatting changes, block "
 	         "overwriting it. Missing or unreadable active files also block "
 	         "Save. Your scene, destination and saved history point are kept. "
-	         "Use Save As or Save Copy to a different file to preserve your "
-	         "editing work, or Reload to read the external version after "
-	         "confirming unsaved changes. Save Copy keeps the active "
-	         "destination and its comparison baseline."},
+	         "Use Save As to preserve your edits in a different file, or "
+	         "choose Save Copy and Reload to keep a copy before reading the "
+	         "external version."},
 
 	        {"Inspector > Color Tint",
 	         "Add Color Tint from Add Component to multiply the model's "
@@ -1262,8 +1259,6 @@ void ControlsPanel::Draw() {
 	         "Open a scene from the current project's export in the Editor. "
 	         "Open Source Scene takes you directly to a scene with a run error. "
 	         "Use File > Open Existing Game Export to see its logs."},
-	        {"File > Save Copy", "Save a separate scene file and keep the "
-	                             "active file and saved state."},
 	        {"Ctrl + Z", "Undo the last edit."},
 	        {"Ctrl + Y / Ctrl + Shift + Z", "Redo an edit."},
 	        {"View > History", "Inspect operations, current and saved states. "

@@ -1582,10 +1582,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::SAVE_AS;
 		}
 
-		if (ui_.MenuItem("Save Copy...", nullptr, enabled)) {
-			action = EditorAction::SAVE_COPY;
-		}
-
 		if (ui_.MenuItem("Recover Scene...", nullptr, enabled)) {
 			action = EditorAction::RECOVER_SCENE;
 		}
@@ -2361,10 +2357,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 
 		return;
 
-	case EditorAction::SAVE_COPY:
-		pendingAction_ = EditorAction::NONE;
-		StartSaveCopy();
-		return;
 	case EditorAction::CREATE_CANVAS:
 	case EditorAction::CREATE_UI_TEXT:
 	case EditorAction::CREATE_UI_IMAGE:
@@ -3244,18 +3236,15 @@ std::filesystem::path EditorScene::GetSceneCopyPath() const {
 	}
 }
 
-void EditorScene::StartSaveCopy(bool reload, bool fromConflict) {
+void EditorScene::StartSaveCopyAndReload(bool fromConflict) {
 	try {
 		fileDialog_.Show(FileDialogMode::SAVE_COPY, GetSceneCopyPath());
-		if (reload || recoverySourceFile_) {
-			fileDialog_.RequireNewFile();
-		}
+		fileDialog_.RequireNewFile();
 		stage_ = fromConflict ? DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD
-		         : reload     ? DialogStage::SAVE_COPY_AND_RELOAD
-		                      : DialogStage::SAVE_COPY_FILE;
+		         : DialogStage::SAVE_COPY_AND_RELOAD;
 	} catch (const std::exception &error) {
 		Logger::Error(
-		    std::format("EditorScene::StartSaveCopy: {}", error.what()));
+		    std::format("EditorScene::StartSaveCopyAndReload: {}", error.what()));
 		if (fromConflict) {
 			errorActionMessage_ = error.what();
 			errorOpenRequested_ = true;
@@ -4155,41 +4144,34 @@ void EditorScene::UpdateDialogs() {
 		} else if (result == SceneReloadResult::RELOAD) {
 			ReloadScene();
 		} else if (result == SceneReloadResult::SAVE_COPY_AND_RELOAD) {
-			StartSaveCopy(true, fromConflict);
+			StartSaveCopyAndReload(fromConflict);
 		}
 
 		return;
 	}
 
-	case DialogStage::SAVE_COPY_FILE:
 	case DialogStage::SAVE_COPY_AND_RELOAD:
 	case DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD: {
 		const bool fromSaveError = stage_ == DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD;
-		const bool reload = stage_ == DialogStage::SAVE_COPY_AND_RELOAD || fromSaveError;
 		const auto result = fileDialog_.Draw(ui_);
 
 		if (result == FileDialogResult::CANCELLED) {
 			if (fromSaveError) {
 				errorOpenRequested_ = true;
 				stage_ = DialogStage::ERROR;
-			} else if (reload) {
-				stage_ = DialogStage::IDLE;
-				StartAction(EditorAction::RELOAD_SCENE);
 			} else {
 				stage_ = DialogStage::IDLE;
+				StartAction(EditorAction::RELOAD_SCENE);
 			}
 		} else if (result == FileDialogResult::ACCEPTED) {
 			if (document_.SaveCopy(fileDialog_.GetSelectedPath(),
-			                       !reload && !recoverySourceFile_ &&
-			                           fileDialog_.IsOverwriteConfirmed())) {
+			                       false)) {
 				const auto &copy = fileDialog_.GetSelectedPath();
 				recentScenes_.Add(copy);
 				SaveEditorSession(false, copy);
 				assets_.Refresh();
 				stage_ = DialogStage::IDLE;
-				if (reload) {
-					ReloadScene(copy);
-				}
+				ReloadScene(copy);
 			} else {
 				fileDialog_.RetrySelection(document_.GetError(), fileDialog_.GetSelectedPath());
 			}

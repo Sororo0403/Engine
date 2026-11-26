@@ -138,7 +138,6 @@ class EditorScene final : public IScene {
 		OPEN,
 		SAVE,
 		SAVE_AS,
-		SAVE_COPY,
 		IMPORT_SCENE,
 		EXPORT_GAME,
 		RETURN_TO_EXPORT_CHECK,
@@ -213,7 +212,6 @@ class EditorScene final : public IScene {
 		OPEN_FILE,
 		SAVE_FILE,
 		SAVE_FILE_AFTER_ERROR,
-		SAVE_COPY_FILE,
 		SAVE_COPY_AND_RELOAD,
 		SAVE_CONFLICT_COPY_AND_RELOAD,
 		IMPORT_TEXTURE,
@@ -480,7 +478,7 @@ class EditorScene final : public IScene {
 	/// <summary>
 	/// 現在の保存先と保存地点を保持するコピーの保存先選択を開始する
 	/// </summary>
-	void StartSaveCopy(bool reload = false, bool fromConflict = false);
+	void StartSaveCopyAndReload(bool fromConflict);
 
 	/// <summary>
 	/// 保存済みのシーンを読み直し、失敗時は編集内容を保持して再試行できるようにする
