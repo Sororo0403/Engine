@@ -531,14 +531,11 @@ void ControlsPanel::Draw() {
 	         "Ctrl+A and range selection use the filtered list. Existing "
 	         "selections remain selected when filtered out; Reveal Active "
 	         "clears filters to show the active object."},
-	        {"Edit > Colliders",
-	         "Use Add Component > Collider in Inspector for one object. Add "
-	         "Missing adds colliders to a multi-selection and keeps existing "
-	         "colliders. Fit All to Models and Remove All "
-	         "apply to multiple selected objects. Use the Collider header in "
-	         "Inspector to fit or remove one model's collider. For a single "
-	         "object without a model, Reset Collider Bounds restores the default "
-	         "center and size. Each operation supports Undo and Redo."},
+	        {"Collider editing",
+	         "Use Add Component > Collider in Inspector to add a collider. "
+	         "Use the Collider header to fit it to a model or remove it. "
+	         "For an object without a model, Edit > Reset Collider Bounds "
+	         "restores the default center and size."},
 	        {"Mesh and Mesh Renderer components",
 	         "Mesh stores the model's geometry reference. Mesh Renderer stores "
 	         "visibility and texture slot assignments. Add or remove them "

@@ -1757,36 +1757,11 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::DELETE_OBJECTS;
 		}
 
-		const bool multiple = selection_.GetCount() > 1;
 		const auto *activeObject = document_.GetScene().FindObject(selection_.GetActiveId());
-		if ((multiple || (activeObject && activeObject->collider)) &&
-		    ImGui::BeginMenu("Colliders", objectEnabled)) {
-			bool hasCollider = false;
-			bool hasMissing = false;
-			bool hasModel = false;
-
-			for (const auto id : selection_.GetIds()) {
-				if (const auto *object = document_.GetScene().FindObject(id)) {
-					hasCollider |= object->collider.has_value();
-					hasMissing |= !object->collider.has_value();
-					hasModel |= object->HasMesh();
-				}
-			}
-
-			if (multiple && hasMissing && ui_.MenuItem("Add Missing")) {
-				action = EditorAction::ADD_COLLIDERS;
-			}
-
-			if (hasCollider && (multiple || !hasModel) &&
-			    ui_.MenuItem(multiple ? "Fit All to Models" : "Reset Collider Bounds")) {
-				action = EditorAction::FIT_COLLIDERS;
-			}
-
-			if (hasCollider && multiple && ui_.MenuItem("Remove All")) {
-				action = EditorAction::REMOVE_COLLIDERS;
-			}
-
-			ui_.EndMenu();
+		if (selection_.GetCount() == 1 && activeObject && activeObject->collider &&
+		    !activeObject->HasMesh() &&
+		    ui_.MenuItem("Reset Collider Bounds", nullptr, objectEnabled)) {
+			action = EditorAction::RESET_COLLIDER_BOUNDS;
 		}
 
 		if (ui_.MenuItem("Rename", "F2", objectEnabled)) {
@@ -2294,14 +2269,8 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		frameRequest_ = FrameRequest::NONE;
 		ShowSceneView();
 		return;
-	case EditorAction::ADD_COLLIDERS:
-		ConfigureSelectedColliders(ColliderOperation::ADD_MISSING);
-		return;
-	case EditorAction::FIT_COLLIDERS:
-		ConfigureSelectedColliders(ColliderOperation::FIT_ALL);
-		return;
-	case EditorAction::REMOVE_COLLIDERS:
-		ConfigureSelectedColliders(ColliderOperation::REMOVE_ALL);
+	case EditorAction::RESET_COLLIDER_BOUNDS:
+		ResetSelectedColliderBounds();
 		return;
 	case EditorAction::SHOW_ALL_MODELS:
 		ShowAllModels();
@@ -3182,53 +3151,25 @@ bool EditorScene::GetFittedCollider(const SceneObject &object,
 	return true;
 }
 
-void EditorScene::ConfigureSelectedColliders(ColliderOperation operation) {
-	if (!HasSelection()) {
-		return;
-	}
-
+void EditorScene::ResetSelectedColliderBounds() {
 	try {
 		FinishEdit();
-		std::vector<EditorHistory::ColliderEdit> edits;
-		edits.reserve(selection_.GetCount());
-
-		for (const auto id : selection_.GetIds()) {
-			const auto &object = *document_.GetScene().FindObject(id);
-
-			if ((operation == ColliderOperation::ADD_MISSING &&
-			     object.collider) ||
-			    (operation == ColliderOperation::REMOVE_ALL &&
-			     !object.collider)) {
-				continue;
-			}
-
-			std::optional<Collider> collider;
-
-			if (operation != ColliderOperation::REMOVE_ALL) {
-				Collider fitted;
-
-				if (!GetFittedCollider(object, fitted)) {
-					ShowError(std::format("Could not fit a collider to '{}'. "
-					                      "No colliders were changed.",
-					                      object.name));
-					return;
-				}
-
-				collider = fitted;
-			}
-
-			edits.push_back({id, collider});
+		const auto id = selection_.GetActiveId();
+		const auto *object = document_.GetScene().FindObject(id);
+		if (selection_.GetCount() != 1 || !object || !object->collider ||
+		    object->HasMesh()) {
+			return;
 		}
 
-		if (!edits.empty() && !document_.GetHistory().SetColliders(edits)) {
-			ShowError("Could not configure the selected colliders. No "
-			          "colliders were changed.");
+		Collider collider;
+		if (!GetFittedCollider(*object, collider) ||
+		    !document_.GetHistory().SetCollider(id, collider)) {
+			ShowError("Could not reset collider bounds.");
 		}
 	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorScene::ConfigureSelectedColliders: {}",
+		Logger::Error(std::format("EditorScene::ResetSelectedColliderBounds: {}",
 		                          error.what()));
-		ShowError("Could not configure the selected colliders. See the log for "
-		          "details.");
+		ShowError("Could not reset collider bounds. See the log for details.");
 	}
 }
 

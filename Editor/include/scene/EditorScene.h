@@ -173,9 +173,7 @@ class EditorScene final : public IScene {
 		COPY_OBJECTS,
 		CUT_OBJECTS,
 		PASTE_OBJECTS,
-		ADD_COLLIDERS,
-		FIT_COLLIDERS,
-		REMOVE_COLLIDERS,
+		RESET_COLLIDER_BOUNDS,
 		RESET_CAMERA,
 		VIEW_FRONT,
 		VIEW_BACK,
@@ -540,11 +538,6 @@ class EditorScene final : public IScene {
 	void FitCollider(SceneObjectId id);
 
 	/// <summary>
-	/// 選択物体へ一括適用する衝突形状の操作
-	/// </summary>
-	enum class ColliderOperation { ADD_MISSING, FIT_ALL, REMOVE_ALL };
-
-	/// <summary>
 	/// モデルに合うローカル形状を作る。モデルなしは単位ボックスを使用する
 	/// </summary>
 	/// <param name="object">形状を作る物体</param>
@@ -552,11 +545,7 @@ class EditorScene final : public IScene {
 	/// <returns>true:取得成功 false:モデルまたは外接ボックスを取得できない</returns>
 	bool GetFittedCollider(const SceneObject &object, Collider &collider);
 
-	/// <summary>
-	/// 選択全体の衝突形状を準備し、全件成功時だけ1操作として反映する
-	/// </summary>
-	/// <param name="operation">追加・全件の形状合わせ・削除のいずれか</param>
-	void ConfigureSelectedColliders(ColliderOperation operation);
+	void ResetSelectedColliderBounds();
 
 	/// <summary>
 	/// コピーしたローカル衝突形状を全選択へ一括適用する。失敗時は全対象を保持する
