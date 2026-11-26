@@ -106,12 +106,15 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 		return {};
 	}
 
-	if (ui.Button("Clear Console")) {
-		Logger::ClearEntries();
-		selectedId_ = 0;
+	Logger::ReadEntries(revision_, entries_);
+	if (!entries_.empty()) {
+		if (ui.Button("Clear Console")) {
+			Logger::ClearEntries();
+			Logger::ReadEntries(revision_, entries_);
+			selectedId_ = 0;
+		}
+		ImGui::SetItemTooltip("Clear recent messages. File output is kept.");
 	}
-
-	ImGui::SetItemTooltip("Clear recent messages. File output is kept.");
 
 	ImGui::Checkbox("Info", &showInfo_);
 	ui.SameLine();
@@ -128,7 +131,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	const bool clearedSearch = ui.InputText("Search", filter_) && filter_.empty();
 	ImGui::SetItemTooltip("Search message text or paste a source file path.");
 	auto searchPath = PathUtils::FromPathSearch(filter_);
-	Logger::ReadEntries(revision_, entries_);
 	std::optional<LogEntry> retainedError;
 	const auto findError = [&](std::uint64_t id) -> const LogEntry * {
 		const auto found = std::ranges::find(entries_, id, &LogEntry::id);
