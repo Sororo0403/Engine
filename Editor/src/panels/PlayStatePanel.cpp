@@ -90,7 +90,6 @@ SceneObjectId PlayStatePanel::Draw(
 		ui.Text(std::format("Vertical Velocity: {:.3f}",
 		                    character->verticalVelocity));
 		ui.Text(character->grounded ? "Grounded: Yes" : "Grounded: No");
-		ui.Text(std::format("Respawns: {}", character->respawnCount));
 
 		const auto *ground =
 		    session.GetScene().FindObject(character->groundObjectId);
