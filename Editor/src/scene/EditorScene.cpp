@@ -5496,11 +5496,17 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 			if (errorReplayPath_ && !playMode_.IsPlaying()) {
-				const bool withoutSave = errorTestSave_ && ui_.Button("Play Without Test Save");
+				const bool retry = ui_.Button("Play Scene Again");
+				bool withoutSave = false;
 				if (errorTestSave_) {
-					ui_.SameLine();
+					ImGui::SetItemTooltip("Right-click to retry without the test save.");
+					ImGui::OpenPopupOnItemClick("PlayErrorRetryOptions");
+					if (ImGui::BeginPopup("PlayErrorRetryOptions")) {
+						withoutSave = ui_.MenuItem("Play Without Test Save");
+						ImGui::EndPopup();
+					}
 				}
-				if (ui_.Button("Play Scene Again") || withoutSave) {
+				if (retry || withoutSave) {
 					auto path = *errorReplayPath_;
 					const auto camera = errorReplayCameraOverride_;
 					ui_.CloseCurrentPopup();
