@@ -234,16 +234,12 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 		const bool canSelectObject = issue.objectId != 0 && scene.Contains(issue.objectId);
 		bool revealAsset = false;
-		if (issue.objectId != 0) {
-			ui.BeginDisabled(!canSelectObject);
-
+		if (canSelectObject) {
 			if (ui.Button("Select Object")) {
 				lastIssue_ = i;
 				requested = {};
 				requested.objectId = issue.objectId;
 			}
-
-			ui.EndDisabled();
 		}
 
 		if (!issue.assetPath.empty()) {
