@@ -216,6 +216,12 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::PushID(static_cast<int>(i));
 			auto &action = actions_[i];
 			ui.InputText("Name", action.name);
+			ImGui::SetItemTooltip("Right-click to remove this action.");
+			bool remove = false;
+			if (ImGui::BeginPopupContextItem("NamedActionOptions")) {
+				remove = ui.MenuItem("Remove Action");
+				ImGui::EndPopup();
+			}
 			drawKeyCombo("Keyboard", action.keyboard);
 			drawButtonCombo("Mouse", action.mouse, GameActionBinding::kMouseOptions);
 			if (gamepadEnabled_) {
@@ -224,7 +230,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 				drawButtonCombo("Gamepad Axis", action.gamepadAxis,
 				        GameActionBinding::kGamepadAxisOptions);
 			}
-			const bool remove = ui.Button("Remove Action");
 			ImGui::Separator();
 			ImGui::PopID();
 			if (remove)
