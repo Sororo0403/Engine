@@ -36,8 +36,7 @@ namespace fs = std::filesystem;
 
 constexpr std::array kRuntimeBinaries{
     L"dxcompiler.dll", L"dxil.dll", L"GameInputRedist.dll",
-    L"GameInputRawInputProxy.exe"};
-constexpr std::array kRuntimeLibraries{
+    L"GameInputRawInputProxy.exe",
     L"msvcp140.dll", L"vcruntime140.dll", L"vcruntime140_1.dll"};
 constexpr std::array kRuntimeShaders{
     L"shaders/mesh/Mesh.VS.hlsl", L"shaders/mesh/Mesh.PS.hlsl",
@@ -762,8 +761,6 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			checkRuntimeFile(runtimeRoot / L"Runtime.exe");
 			for (const auto *name : kRuntimeBinaries)
 				checkRuntimeFile(runtimeRoot / name);
-			for (const auto *name : kRuntimeLibraries)
-				checkRuntimeFile(runtimeRoot / name);
 			for (const auto *shader : kRuntimeShaders)
 				checkRuntimeFile(runtimeRoot / L"resources/engine" / shader);
 			if (requiresDebugLineShaders) {
@@ -1168,6 +1165,11 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 
 		for (const auto &entry : fs::directory_iterator(runtimeRoot)) {
 			const auto name = entry.path().filename().native();
+			if (std::ranges::any_of(kRuntimeBinaries, [&](const wchar_t *required) {
+				    return name == required;
+			    })) {
+				continue;
+			}
 
 			if (PathUtils::HasExtension(entry.path(), ".dll") &&
 			    (name.starts_with(L"msvcp140") ||
