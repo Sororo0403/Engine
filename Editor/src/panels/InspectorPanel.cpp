@@ -338,7 +338,7 @@ bool InspectorPanel::Draw(
 			objectRequest_ = {ObjectAction::COPY_TRANSFORM, inspectedObjectId};
 		}
 
-		if (ui.MenuItem("Paste Transform", nullptr, canPasteTransform)) {
+		if (canPasteTransform && ui.MenuItem("Paste Transform")) {
 			objectRequest_ = {ObjectAction::PASTE_TRANSFORM, inspectedObjectId};
 		}
 
