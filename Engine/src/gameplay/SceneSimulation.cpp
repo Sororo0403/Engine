@@ -1150,7 +1150,6 @@ SceneSimulation::GetCharacterState() const {
 	}
 
 	return CharacterRuntimeState{character_,
-	                             controller.GetTransform().translation,
 	                             controller.GetVerticalVelocity(),
 	                             controller.IsGrounded(),
 	                             respawnCount_,
