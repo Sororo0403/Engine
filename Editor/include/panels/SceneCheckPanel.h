@@ -20,7 +20,6 @@ class SceneCheckPanel {
 	/// </summary>
 	struct Request {
 		SceneObjectId objectId = 0;
-		std::filesystem::path assetPath;
 		std::filesystem::path scriptPath;
 		std::string scriptDiagnostic;
 		std::filesystem::path scenePath;

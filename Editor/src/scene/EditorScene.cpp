@@ -556,10 +556,6 @@ bool EditorScene::Update(float deltaTime) {
 	    checkedRequest.objectId != 0 || !checkedRequest.scenePath.empty();
 	SceneObjectId sceneOpenObject = 0;
 
-	if (!wasBusy && !checkedRequest.assetPath.empty()) {
-		assetsPanel_.RequestReveal(checkedRequest.assetPath);
-	}
-
 	if (!wasBusy && checkedRequest.objectId != 0) {
 		FinishEdit();
 

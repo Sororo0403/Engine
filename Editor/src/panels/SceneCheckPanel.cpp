@@ -304,14 +304,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					requested.reloadPath = modelDependency ? issue.modelPath : issue.assetPath;
 				}
 			}
-			if (!missing) {
-				if (ui.Button("Show in Assets")) {
-					lastIssue_ = i;
-					requested = {};
-					requested.assetPath = issue.assetPath;
-				}
-				ui.SameLine();
-			}
 			if (ui.Button(missing ? "Open Folder in Explorer" : "Show Location in Explorer")) {
 				lastIssue_ = i;
 				ShellUtils::RevealLocationInExplorer(issue.assetPath, assetActionError_);
