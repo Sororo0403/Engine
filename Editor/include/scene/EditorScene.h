@@ -150,7 +150,6 @@ class EditorScene final : public IScene {
 		GAME_SETTINGS,
 		SCENE_SETTINGS,
 		ASSETS_FOLDER,
-		RESUME_ASSET_RECYCLE,
 		RELOAD_SCENE,
 		EXIT,
 		UNDO,
@@ -896,8 +895,6 @@ class EditorScene final : public IScene {
 	bool startupProjectPicker_ = false;
 	SceneObjectId pendingOpenObject_ = 0;
 	std::vector<std::filesystem::path> pendingAssetPaths_;
-	std::vector<std::filesystem::path> suspendedRecyclePaths_;
-	std::string suspendedRecycleFilter_;
 	std::vector<AssetUsage::Reference> assetReferences_;
 	std::string assetReferenceFilter_;
 	std::filesystem::path pendingRenamePath_;
