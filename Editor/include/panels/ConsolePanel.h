@@ -51,9 +51,9 @@ class ConsolePanel {
 	/// <param name="retryScript">移動後のLuaパス。空ならログのパスを使う</param>
 	/// <param name="failedScene">エラーが起きた編集元シーン。空パスは未保存の編集中シーン、nulloptは操作なし</param>
 	/// <param name="failedTestSave">テスト用セーブの読み込みが失敗したか</param>
-	/// <returns>Luaや入力の編集、シーンを開く操作、または再試遊の要求</returns>
-	Request Draw(const ImGuiSystem &ui, bool canEditScript = false,
-	             bool stopPlayToEdit = false, std::uint64_t retryPlayLogId = 0,
+	/// <returns>Luaの編集、シーンを開く操作、または再試遊の要求</returns>
+	Request Draw(const ImGuiSystem &ui, bool canEditScript,
+	             bool stopPlayToEdit, std::uint64_t retryPlayLogId = 0,
 	             const std::filesystem::path &retryScene = {},
 	             const std::filesystem::path &retryScript = {},
 	             const std::optional<std::filesystem::path> &failedScene = {},
