@@ -920,7 +920,6 @@ class EditorScene final : public IScene {
 	std::string suspendedRecycleFilter_;
 	std::vector<AssetUsage::Reference> assetReferences_;
 	std::string assetReferenceFilter_;
-	std::string assetReferenceLocationError_;
 	bool confirmClearAssetUndoHistory_ = false;
 	std::filesystem::path pendingRenamePath_;
 	std::filesystem::path assetRenameFailurePath_;

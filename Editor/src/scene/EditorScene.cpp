@@ -4082,7 +4082,6 @@ void EditorScene::RestoreRecovery() {
 
 std::vector<std::filesystem::path>
 EditorScene::CheckAssetReferences(bool recycle) {
-	assetReferenceLocationError_.clear();
 	confirmClearAssetUndoHistory_ = false;
 	try {
 		const auto &assets = assets_.GetRootDirectory();
@@ -4229,12 +4228,10 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 					if (ui_.Button("Show Source in Assets")) {
 						sourceToReveal = source.sourcePath;
 					}
-					ui_.SameLine();
-					if (ui_.Button("Show Source in Explorer")) {
-						ShellUtils::RevealLocationInExplorer(source.sourcePath,
-						                                     assetReferenceLocationError_);
+					const auto sourcePath = PathUtils::ToUtf8(source.sourcePath);
+					if (source.message.find(sourcePath) == std::string::npos) {
+						ImGui::TextWrapped("Source: %s", sourcePath.c_str());
 					}
-					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(source.sourcePath).c_str());
 					ImGui::PopID();
 				}
 			}
@@ -4264,9 +4261,6 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 		ui_.SameLine();
 	} else if (!recycle) {
 		ui_.Text("No external references found.");
-	}
-	if (!assetReferenceLocationError_.empty()) {
-		ImGui::TextWrapped("%s", assetReferenceLocationError_.c_str());
 	}
 	const bool historyOnly = recycle && !assetReferences_.empty() &&
 	                         std::ranges::all_of(assetReferences_,
