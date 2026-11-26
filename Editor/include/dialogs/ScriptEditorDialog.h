@@ -55,6 +55,7 @@ class ScriptEditorDialog {
 	/// ディスク上のLuaを読み直し、成功時にだけ下書きと保存時の比較元を更新する
 	/// </summary>
 	void ReloadFromDisk();
+	void BeginEditing(int diagnosticLine);
 
 	/// <summary>
 	/// コード欄で行移動または次の検索結果への移動を実行する

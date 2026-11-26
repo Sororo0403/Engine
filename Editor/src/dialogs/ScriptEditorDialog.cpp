@@ -83,7 +83,6 @@ bool ScriptEditorDialog::ShowCreate(const std::filesystem::path &assets,
 		assets_ = assets;
 		folder_ = folder;
 		path_.clear();
-		saved_.clear();
 		name_ = kDefaultScriptName;
 		source_ = "return {\n    start = function(self, state)\n        -- "
 		          "Initialize per-object values in state.\n    end,\n\n    "
@@ -92,15 +91,7 @@ bool ScriptEditorDialog::ShowCreate(const std::filesystem::path &assets,
 		original_ = source_;
 		error_.clear();
 		creating_ = true;
-		saveConflict_ = false;
-		saveWriteFailed_ = false;
-		confirmation_ = Confirmation::NONE;
-		pendingLine_ = 0;
-		targetLine_ = 1;
-		search_.clear();
-		findRequested_ = searchMissed_ = false;
-		++inputRevision_;
-		opening_ = true;
+		BeginEditing(0);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
@@ -119,27 +110,32 @@ bool ScriptEditorDialog::ShowEdit(const std::filesystem::path &path,
 	path_ = path;
 	source_ = source;
 	original_ = std::move(source);
-	saved_.clear();
 	error_ = diagnostic;
 	creating_ = false;
-	saveConflict_ = false;
-	saveWriteFailed_ = false;
-	confirmation_ = Confirmation::NONE;
-	pendingLine_ = 0;
+	int diagnosticLine = 0;
 	if (!diagnostic.empty()) {
 		auto absolute = PathUtils::ResolveFromExecutable(
 		    diagnosticPath.empty() ? path : diagnosticPath);
 		absolute.make_preferred();
-		pendingLine_ = LuaScript::FindErrorLine(PathUtils::ToUtf8(absolute),
+		diagnosticLine = LuaScript::FindErrorLine(PathUtils::ToUtf8(absolute),
 		                                       diagnostic);
 	}
+	BeginEditing(diagnosticLine);
+	error.clear();
+	return true;
+}
+
+void ScriptEditorDialog::BeginEditing(int diagnosticLine) {
+	saved_.clear();
+	saveConflict_ = false;
+	saveWriteFailed_ = false;
+	confirmation_ = Confirmation::NONE;
+	pendingLine_ = diagnosticLine;
 	targetLine_ = (std::max)(1, pendingLine_);
 	search_.clear();
 	findRequested_ = searchMissed_ = false;
 	++inputRevision_;
 	opening_ = true;
-	error.clear();
-	return true;
 }
 
 void ScriptEditorDialog::ReloadFromDisk() {
