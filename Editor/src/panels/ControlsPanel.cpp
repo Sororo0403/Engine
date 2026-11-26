@@ -1318,11 +1318,9 @@ void ControlsPanel::Draw() {
 	         "new scene file; import does not add the package to Open Recent."},
 	        {"File > Export Game",
 	         "Choose a new folder, game title and window size. Build Release "
-	         "first. Runtime must report the same game configuration and scene "
-	         "format versions as the Editor. Missing, malformed or mismatched "
-	         "build information asks you to rebuild Release Runtime before "
-	         "creating output. A missing Runtime output folder also asks "
-	         "you to build Release Runtime. Export keeps the active scene "
+	         "first. Runtime must match the Editor's game configuration, scene "
+	         "format and Lua API versions. Right-click Startup Scene to change "
+	         "the project's startup scene. Export keeps the active scene "
 	         "and saved "
 	         "state. Explicit "
 	         "texture assignments are decoded before and after copying, "
