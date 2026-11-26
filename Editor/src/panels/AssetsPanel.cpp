@@ -542,8 +542,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			OpenDirectory(currentDirectory_.parent_path());
 		else
 			acceptFolder(assets.GetRootDirectory() / currentDirectory_.parent_path());
-	}
-	if (!currentDirectory_.empty()) {
 		ui.SameLine();
 		const auto folder = PathUtils::ToUtf8(currentDirectory_.filename());
 		ImGui::TextUnformatted(folder.c_str());
@@ -783,7 +781,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		if (!unavailableRevealPath_.empty()) {
 			if (ui.Button("Show Location in Explorer")) {
 				std::string error;
-				if (!ShellUtils::RevealLocationInExplorer(unavailableRevealPath_, error)) {
+				if (ShellUtils::RevealLocationInExplorer(unavailableRevealPath_, error)) {
+					trackExplorer();
+				} else {
 					revealMessage_ = std::move(error);
 				}
 			}
