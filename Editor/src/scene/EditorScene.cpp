@@ -3925,24 +3925,14 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 			       (source.editingScene &&
 			        PathUtils::MatchesPathSearch(document_.GetFilePath(), searchPath));
 		};
-		const auto matchingCount = assetReferenceFilter_.empty()
-		                               ? assetReferences_.size()
-		                               : static_cast<std::size_t>(
-		                                     std::ranges::count_if(assetReferences_, matches));
-		if (!assetReferenceFilter_.empty()) {
-			ui_.Text(std::format("Matching references: {} / {}", matchingCount,
-			                     assetReferences_.size()));
-		}
-
 		if (ui_.BeginChild("AssetReferences", 500.0f, 160.0f)) {
-			if (matchingCount == 0) {
-				ui_.Text("No references match the search.");
-			}
+			bool hasMatches = false;
 			for (std::size_t i = 0; i < assetReferences_.size(); ++i) {
 				const auto &source = assetReferences_[i];
 				if (!matches(source)) {
 					continue;
 				}
+				hasMatches = true;
 				ImGui::TextWrapped("%s", source.message.c_str());
 				if (recycle && source.startupScene && ui_.Button("Choose Startup Scene...")) {
 					ui_.EndChild();
@@ -3971,6 +3961,9 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 					}
 					ImGui::PopID();
 				}
+			}
+			if (!hasMatches) {
+				ui_.Text("No references match the search.");
 			}
 		}
 
