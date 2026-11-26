@@ -55,6 +55,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	// 検索で隠れた物体は残し、削除済みの物体だけ取り除く
 	result.selectionChanged = selection.RemoveMissing(scene);
+	if (scenePickingDisabled_.empty())
+		pickingDisabledOnly_ = false;
 
 	// Sceneビューや複製など、Hierarchy以外で変わった選択も基準へ反映する
 	const SceneObjectId activeId = selection.GetActiveId();
@@ -129,7 +131,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	if (ImGui::BeginPopup("HierarchyOptions")) {
 		ImGui::Checkbox("Hidden only", &filter_.hiddenOnly);
-		ImGui::Checkbox("Scene picking disabled only", &pickingDisabledOnly_);
+		if (!scenePickingDisabled_.empty())
+			ImGui::Checkbox("Scene picking disabled only", &pickingDisabledOnly_);
 		using Component = HierarchyFilter::Component;
 		struct ComponentOption {
 			Component component;
@@ -195,7 +198,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 		ImGui::SetItemTooltip("Names ignore ASCII letter case; ties keep creation "
 		                      "order. Selection is kept.");
-		if (editable && (!scenePickingDisabled_.empty() || pickingDisabledOnly_)) {
+		if (editable && !scenePickingDisabled_.empty()) {
 			ImGui::Separator();
 			if (ui.MenuItem("Enable All Scene Picking")) {
 				scenePickingDisabled_.clear();
