@@ -782,11 +782,9 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	ImGui::SetItemTooltip("Runs with separate Editor test save data.");
 	if (supportsFreshStart_) {
 		ui.SameLine();
-		ui.BeginDisabled(run.process.IsTracking());
 		if (ui.Button("Run Without Save Data")) {
 			jumpToLatest |= StartGame(true);
 		}
-		ui.EndDisabled();
 		ImGui::SetItemTooltip("Start with default progress. This run will not read or write save data.");
 	}
 	ui.EndDisabled();
