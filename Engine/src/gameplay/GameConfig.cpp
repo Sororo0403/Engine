@@ -151,7 +151,7 @@ float GameConfig::LimitFrameTime(float seconds, float limit) {
 }
 
 bool GameConfig::IsValidWindowDimension(int value) {
-	return value >= 1 && value <= 8192;
+	return value >= kMinimumWindowDimension && value <= kMaximumWindowDimension;
 }
 
 bool GameConfig::HasValidStartupSettings() const {
@@ -365,8 +365,10 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			throw std::runtime_error("Unsupported game configuration.");
 		}
 
-		if (data.at("width") < 1 || data.at("width") > 8192 ||
-		    data.at("height") < 1 || data.at("height") > 8192) {
+		if (data.at("width") < kMinimumWindowDimension ||
+		    data.at("width") > kMaximumWindowDimension ||
+		    data.at("height") < kMinimumWindowDimension ||
+		    data.at("height") > kMaximumWindowDimension) {
 			throw std::runtime_error(
 			    "Window dimensions are outside the supported range.");
 		}

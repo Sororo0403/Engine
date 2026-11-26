@@ -85,6 +85,8 @@ struct GameConfig {
 	/// ウィンドウの幅または高さが有効な範囲内か確認する
 	/// </summary>
 	static bool IsValidWindowDimension(int value);
+	static constexpr int kMinimumWindowDimension = 1;
+	static constexpr int kMaximumWindowDimension = 8192;
 
 	/// <summary>
 	/// シーン、カメラ、入力、照明、永続化の起動設定を検証する
