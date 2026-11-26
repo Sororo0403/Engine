@@ -1035,12 +1035,14 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	std::optional<Transform> copied;
 
 	const bool transformOpen = ui.CollapsingHeader("Local Transform###Transform");
-	ImGui::SetItemTooltip("Right-click to copy the current transform.");
-	if (ImGui::BeginPopupContextItem("RuntimeTransformActions")) {
-		if (ui.MenuItem("Copy Transform", nullptr, TransformUtils::IsValid(object->transform))) {
-			copied = object->transform;
+	if (TransformUtils::IsValid(object->transform)) {
+		ImGui::SetItemTooltip("Right-click to copy the current transform.");
+		if (ImGui::BeginPopupContextItem("RuntimeTransformActions")) {
+			if (ui.MenuItem("Copy Transform")) {
+				copied = object->transform;
+			}
+			ImGui::EndPopup();
 		}
-		ImGui::EndPopup();
 	}
 
 	if (transformOpen) {
