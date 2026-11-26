@@ -122,12 +122,10 @@ class GameExportResultDialog {
 	/// </summary>
 	void RefreshLog();
 
-	enum class ErrorSearch { LATEST, CRASH_CAUSE };
-
 	/// <summary>
-	/// 選択中の実行範囲で、直近のエラーまたは異常終了の原因から表示する
+	/// 異常終了した実行のログを原因の行から表示する
 	/// </summary>
-	bool OpenLogAtError(ErrorSearch search, bool reportMissing = true);
+	bool OpenLogAtCrashCause();
 
 	/// <summary>
 	/// 指定のオフセットでログのページを開き、周辺の行を表示する

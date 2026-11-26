@@ -380,13 +380,11 @@ void GameExportResultDialog::RefreshLog() {
 	}
 }
 
-bool GameExportResultDialog::OpenLogAtError(ErrorSearch search, bool reportMissing) {
+bool GameExportResultDialog::OpenLogAtCrashCause() {
 	auto &run = runs_.at(directory_);
 	std::ifstream input(directory_ / kGameLogPath, std::ios::binary | std::ios::ate);
 	const auto end = static_cast<std::streamoff>(input.tellg());
 	if (end < 0) {
-		if (reportMissing)
-			error_ = "Could not read the game log.";
 		return false;
 	}
 	const auto start = run.logStart &&
@@ -409,9 +407,8 @@ bool GameExportResultDialog::OpenLogAtError(ErrorSearch search, bool reportMissi
 		if (level.starts_with(" [ERROR] ")) {
 			const auto position = static_cast<std::uintmax_t>(offset - start);
 			// 異常終了時の自動表示では、原因がある場合に終了・初期化の通知を優先しない。
-			if (search == ErrorSearch::CRASH_CAUSE &&
-			    (level.starts_with(" [ERROR] Engineを異常終了しました。") ||
-			     level.starts_with(" [ERROR] 次のシーンの初期化に失敗しました。"))) {
+			if (level.starts_with(" [ERROR] Engineを異常終了しました。") ||
+			     level.starts_with(" [ERROR] 次のシーンの初期化に失敗しました。")) {
 				summary = position;
 			} else {
 				match = position;
@@ -423,17 +420,12 @@ bool GameExportResultDialog::OpenLogAtError(ErrorSearch search, bool reportMissi
 		offset = next;
 	}
 	if (input.bad()) {
-		if (reportMissing)
-			error_ = "Could not search the game log.";
 		return false;
 	}
 	if (!match) {
 		match = summary;
 	}
 	if (!match) {
-		if (reportMissing) {
-			error_ = "No errors in the selected log range.";
-		}
 		return false;
 	}
 
@@ -560,7 +552,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 	run.showLog = true;
 	// 実行中にログが切り詰められた場合は、検索前に開始位置を更新する。
 	RefreshLog();
-	if (run.logStart && OpenLogAtError(ErrorSearch::CRASH_CAUSE, false)) {
+	if (run.logStart && OpenLogAtCrashCause()) {
 		run.crashError = LeadingLogError(log_);
 		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
 		const auto lineEnd = run.crashError.find_first_of("\r\n");
@@ -792,12 +784,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		const bool changedSearch = ui.InputText("Filter Log", run.logFilter);
 		ImGui::SetItemTooltip("Filter displayed entries by text or absolute file path.");
 		const bool changedFilter = changedLevel || changedSearch;
-		ui.BeginDisabled(log_.empty() || jumpToLatest);
-		if (ui.Button("Latest Log Error")) {
-			jumpToBeginning |= OpenLogAtError(ErrorSearch::LATEST);
-		}
-		ImGui::SetItemTooltip("Find the latest error across the selected log range.");
-		ui.EndDisabled();
 		const auto filtered = run.logFilter.empty() ? std::string{}
 		                                           : FilterLogEntries(log_, run.logFilter);
 		const auto &matching = run.logFilter.empty() ? log_ : filtered;
