@@ -21,7 +21,6 @@ class ConsolePanel {
 		std::uint64_t logId = 0;
 		bool retryPlay = false;
 		std::filesystem::path diagnosticPath;
-		bool editInput = false;
 		bool openFailedScene = false;
 		bool playWithoutTestSave = false;
 	};
@@ -50,7 +49,6 @@ class ConsolePanel {
 	/// <param name="retryPlayLogId">再試遊を許可するエラーログのID。0なら無効</param>
 	/// <param name="retryScene">再試遊の開始先。空なら編集中のシーン</param>
 	/// <param name="retryScript">移動後のLuaパス。空ならログのパスを使う</param>
-	/// <param name="retryInput">直近の試遊失敗で修正が必要な名前付き入力。空なら編集操作を表示しない</param>
 	/// <param name="failedScene">エラーが起きた編集元シーン。空パスは未保存の編集中シーン、nulloptは操作なし</param>
 	/// <param name="failedTestSave">テスト用セーブの読み込みが失敗したか</param>
 	/// <returns>Luaや入力の編集、シーンを開く操作、または再試遊の要求</returns>
@@ -58,7 +56,6 @@ class ConsolePanel {
 	             bool stopPlayToEdit = false, std::uint64_t retryPlayLogId = 0,
 	             const std::filesystem::path &retryScene = {},
 	             const std::filesystem::path &retryScript = {},
-	             std::string_view retryInput = {},
 	             const std::optional<std::filesystem::path> &failedScene = {},
 	             bool failedTestSave = false);
 

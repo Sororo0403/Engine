@@ -240,7 +240,6 @@ class EditorScene final : public IScene {
 		EDIT_SCENE_CHECK_SCRIPT,
 		EDIT_PLAY_SCRIPT,
 		EDIT_PLAY_ERROR_SCRIPT,
-		EDIT_CONSOLE_PLAY_INPUT,
 		EDIT_EXPORT_SCRIPT,
 		EDIT_ANIMATION_CLIP,
 		SELECT_ASSET_FOLDER,
@@ -926,7 +925,6 @@ class EditorScene final : public IScene {
 		SceneObjectId camera;
 		bool followsEditingScene;
 		std::filesystem::path scriptPath;
-		std::string inputAction;
 		std::optional<std::filesystem::path> failedScene;
 		SceneObjectId failedObject;
 		bool failedTestSave;
@@ -966,7 +964,6 @@ class EditorScene final : public IScene {
 	std::string errorMessage_;
 	std::filesystem::path errorScriptPath_;
 	std::filesystem::path unavailablePasteAsset_;
-	std::string errorInputAction_;
 	bool errorLoadingPlayScene_ = false;
 	std::filesystem::path errorScenePath_;
 	std::filesystem::path failedOpenScenePath_;

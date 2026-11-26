@@ -18,18 +18,15 @@ class GameSettingsDialog {
 	/// </summary>
 	/// <param name="config">変更前のゲーム設定</param>
 	/// <param name="directory">設定保存の初期フォルダ。空の場合は実行ファイルのフォルダ</param>
-	/// <param name="inputAction">検査から移動したときに表示する名前付き操作</param>
 	void Show(const GameConfig &config,
-	          const std::filesystem::path &directory = {},
-	          std::string inputAction = {});
+	          const std::filesystem::path &directory = {});
 
 	/// <summary>
 	/// 編集用の値と設定の読み込み・保存を表示し、有効な値の適用か取り消しを受け付ける
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
-	/// <param name="retryPlay">設定適用後に呼び出し側が試遊をやり直すか</param>
 	/// <returns>適用・取り消し・編集中</returns>
-	GameSettingsResult Draw(const ImGuiSystem &ui, bool retryPlay = false);
+	GameSettingsResult Draw(const ImGuiSystem &ui);
 
 	/// <summary>
 	/// 設定の保存に失敗した理由を表示し、編集内容を保持したまま開き直す
@@ -85,8 +82,6 @@ class GameSettingsDialog {
 	float frameTimeLimit_ = 0.0f;
 	std::array<float, 3> rigidBodyGravity_{0, -9.8f, 0};
 	std::string title_, error_;
-	std::string inputAction_;
-	bool focusInputAction_ = false;
 	int width_ = 1280;
 	int height_ = 720;
 	bool opening_ = false;

@@ -87,7 +87,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
                                          std::uint64_t retryPlayLogId,
                                          const std::filesystem::path &retryScene,
                                          const std::filesystem::path &retryScript,
-                                         std::string_view retryInput,
                                          const std::optional<std::filesystem::path> &failedScene,
                                          bool failedTestSave) {
 	if (!open_) {
@@ -351,21 +350,13 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 					request.logId = selected->id;
 					request.retryPlay = true;
 				}
-				const bool hasRetryOptions = failedTestSave || !retryInput.empty();
+				const bool hasRetryOptions = failedTestSave;
 				ImGui::SetItemTooltip(hasRetryOptions ? "Start Play in %s. Right-click for retry options." : "Start Play in %s.",
 				                      retryScene.empty() ? "the editing scene"
 				                                         : PathUtils::ToUtf8(retryScene).c_str());
 				if (hasRetryOptions) {
 					ImGui::OpenPopupOnItemClick("ConsoleRetryPlayOptions");
 					if (ImGui::BeginPopup("ConsoleRetryPlayOptions")) {
-						if (!retryInput.empty()) {
-							if (ui.MenuItem("Edit Input Binding")) {
-								request.logId = selected->id;
-								request.editInput = true;
-							}
-							ImGui::SetItemTooltip("Edit the input binding for %.*s.",
-							                      static_cast<int>(retryInput.size()), retryInput.data());
-						}
 						if (failedTestSave) {
 							if (ui.MenuItem("Play Without Test Save")) {
 								request.logId = selected->id;

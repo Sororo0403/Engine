@@ -463,7 +463,6 @@ bool EditorScene::Update(float deltaTime) {
 	    ui_, !IsBusy(), false, replay ? replay->logId : 0,
 	    replay ? replay->path : std::filesystem::path{},
 	    replay ? replay->scriptPath : std::filesystem::path{},
-	    replay ? std::string_view{replay->inputAction} : std::string_view{},
 	    replay ? replay->failedScene : std::nullopt,
 	    replay && replay->failedTestSave);
 	if (consoleScript.openFailedScene && replay && replay->failedScene &&
@@ -491,14 +490,6 @@ bool EditorScene::Update(float deltaTime) {
 		const auto retry = *playFailureReplay_;
 		StartPlay(retry.path, retry.camera, true,
 		          consoleScript.playWithoutTestSave && retry.failedTestSave);
-		UpdateDialogs();
-		return true;
-	}
-	if (consoleScript.editInput && replay && consoleScript.logId == replay->logId &&
-	    !replay->inputAction.empty() && !playMode_.IsPlaying()) {
-		FinishEdit();
-		gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(), replay->inputAction);
-		stage_ = DialogStage::EDIT_CONSOLE_PLAY_INPUT;
 		UpdateDialogs();
 		return true;
 	}
@@ -4868,10 +4859,8 @@ void EditorScene::UpdateDialogs() {
 
 		return;
 	}
-	case DialogStage::GAME_SETTINGS:
-	case DialogStage::EDIT_CONSOLE_PLAY_INPUT: {
-		const bool fromConsole = stage_ == DialogStage::EDIT_CONSOLE_PLAY_INPUT;
-		const auto result = gameSettingsDialog_.Draw(ui_, fromConsole);
+	case DialogStage::GAME_SETTINGS: {
+		const auto result = gameSettingsDialog_.Draw(ui_);
 
 		if (result == GameSettingsResult::ACCEPTED) {
 			const auto &settings = gameSettingsDialog_.GetConfig();
@@ -4894,15 +4883,7 @@ void EditorScene::UpdateDialogs() {
 				assets_.Refresh();
 			}
 
-			if (fromConsole) {
-				stage_ = DialogStage::IDLE;
-				if (result == GameSettingsResult::ACCEPTED && playFailureReplay_) {
-					const auto retry = *playFailureReplay_;
-					StartPlay(retry.path, retry.camera, true);
-				}
-			} else {
-				stage_ = DialogStage::IDLE;
-			}
+			stage_ = DialogStage::IDLE;
 		}
 
 		return;
@@ -5469,16 +5450,14 @@ void EditorScene::StartPlay(const std::filesystem::path &path,
 	                                       : exportConfig_.fallbackCamera;
 	std::string error;
 	SceneObjectId invalidObject = 0;
-	std::string invalidInputAction;
 	std::optional<std::filesystem::path> failedTestSave;
 	std::filesystem::path failedModelFile;
 	if (!playMode_.Start(*scene, error, fallback, exportConfig_, &invalidObject,
-	                     cameraOverride, &invalidInputAction, &failedTestSave,
+	                     cameraOverride, nullptr, &failedTestSave,
 	                     &failedModelFile, skipTestSave)) {
 		auto scriptPath = SceneScripts::FindFailedScript(*scene, invalidObject, error);
 		ShowError(std::move(error), usesEditingScene ? invalidObject : 0,
 		          std::move(scriptPath));
-		errorInputAction_ = std::move(invalidInputAction);
 		errorTestSave_ = std::move(failedTestSave);
 		errorPlayModelFile_ = std::move(failedModelFile);
 		errorReplayPath_ = usesEditingScene ? document_.GetFilePath()
@@ -5542,7 +5521,6 @@ void EditorScene::ReportPlayUpdateFailure(SceneObjectId invalidObject,
 	if (const auto failed = session.GetFailedSceneDestination()) {
 		auto path = failed->path;
 		auto scriptPath = failed->scriptPath;
-		auto inputAction = failed->inputAction;
 		const auto object = failed->objectId;
 		const auto &current = document_.GetFilePath();
 		const bool isEditingScene =
@@ -5550,7 +5528,6 @@ void EditorScene::ReportPlayUpdateFailure(SceneObjectId invalidObject,
 		playMode_.Stop();
 		ShowError(std::move(message), isEditingScene ? object : 0,
 		          std::move(scriptPath));
-		errorInputAction_ = std::move(inputAction);
 		// 到着タグや共有状態を使う遷移を再現できるよう、最初のシーンから試遊する。
 		errorReplayPath_ = playInitialScenePath_;
 		errorReplayCameraOverride_ = playInitialCameraOverride_;
@@ -5609,7 +5586,7 @@ void EditorScene::LogPlayFailure() {
 		const bool canReveal = !failedScene.empty() || (followsEditingScene && errorObjectId_ != 0);
 		playFailureReplay_ = PlayFailureReplay{
 		    logId, followsEditingScene ? editingPath : *errorReplayPath_,
-		    errorReplayCameraOverride_, followsEditingScene, errorScriptPath_, errorInputAction_,
+		    errorReplayCameraOverride_, followsEditingScene, errorScriptPath_,
 		    canReveal ? std::optional{std::move(failedScene)} : std::nullopt,
 		    errorObjectId_, errorTestSave_.has_value()};
 	}
@@ -5964,7 +5941,6 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	errorMessage_ = std::move(message);
 	errorScriptPath_ = std::move(scriptPath);
 	unavailablePasteAsset_.clear();
-	errorInputAction_.clear();
 	errorLoadingPlayScene_ = false;
 	errorScenePath_.clear();
 	failedOpenScenePath_.clear();
