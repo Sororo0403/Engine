@@ -323,22 +323,18 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 	}
 
 	FileDialogResult result = FileDialogResult::NONE;
-	const bool requireNewFile = mode_ == FileDialogMode::SAVE_NEW ||
-	                            mode_ == FileDialogMode::SAVE_COPY;
 
 	if (destinationExists_) {
 		ui.Text("This file already exists:");
 		ui.Text(PathUtils::ToUtf8(selectedPath_));
-		ui.Text(requireNewFile ? "Choose a new filename." : "Overwrite it?");
+		ui.Text("Overwrite it?");
 		ui.Separator();
 
-		if (!requireNewFile) {
-			if (ui.Button("Overwrite")) {
-				overwriteConfirmed_ = true;
-				result = FileDialogResult::ACCEPTED;
-			}
-			ui.SameLine();
+		if (ui.Button("Overwrite")) {
+			overwriteConfirmed_ = true;
+			result = FileDialogResult::ACCEPTED;
 		}
+		ui.SameLine();
 
 		if (ui.Button("Back")) {
 			destinationExists_ = false;
@@ -539,7 +535,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		bool fileSubmitted = false;
 
 		if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
-			const bool enterSubmits = mode_ == FileDialogMode::OPEN || requireNewFile;
+			const bool enterSubmits = mode_ != FileDialogMode::SAVE;
 			const bool submittedByEnter = ImGui::InputText(
 			    "File name", &fileName_, enterSubmits ? ImGuiInputTextFlags_EnterReturnsTrue
 			                                         : ImGuiInputTextFlags_None);
@@ -851,7 +847,12 @@ bool FileDialog::AcceptSelection() {
 				ChangeDirectory(selectedPath_.parent_path());
 				fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
 			}
-			destinationExists_ = true;
+			if (mode_ == FileDialogMode::SAVE) {
+				destinationExists_ = true;
+			} else {
+				error_ = "Choose a new filename. This file already exists:\n" +
+				         PathUtils::ToUtf8(selectedPath_);
+			}
 			return false;
 		}
 
