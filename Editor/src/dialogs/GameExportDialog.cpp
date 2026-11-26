@@ -509,7 +509,9 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 					selectedIssue_ = i;
 					result = GameExportResult::OPEN_ISSUE;
 				}
-				const bool hasTransition = issue.transitionObjectId != 0;
+				const bool hasTransition = issue.transitionObjectId != 0 &&
+				    (issue.transitionObjectId != issue.objectId ||
+				     issue.transitionScenePath != issue.scenePath);
 				const bool hasScript = !issue.scriptPath.empty();
 				const bool hasAsset = !issue.assetPath.empty();
 				bool showTransitionSource = false;
