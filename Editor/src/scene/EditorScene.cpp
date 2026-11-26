@@ -1893,12 +1893,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 				action = EditorAction::FIT_COLLIDERS;
 			}
 
-			if (ui_.MenuItem("Paste Colliders", nullptr,
-			                 objectEnabled &&
-			                     clipboard_.GetCollider() != nullptr)) {
-				action = EditorAction::PASTE_COLLIDERS;
-			}
-
 			if (ui_.MenuItem("Remove All", nullptr,
 			                 objectEnabled && hasCollider)) {
 				action = EditorAction::REMOVE_COLLIDERS;
@@ -2736,10 +2730,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::SNAP_POSITIONS:
 		SnapSelectedPositions();
-		return;
-
-	case EditorAction::PASTE_COLLIDERS:
-		PasteCollidersToSelection();
 		return;
 
 	case EditorAction::DUPLICATE_OBJECTS:

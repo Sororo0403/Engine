@@ -634,7 +634,7 @@ void ControlsPanel::Draw() {
 	         "saving, duplication and Play. Objects sharing one model keep "
 	         "independent colors. Hierarchy > Options > Component > Color Tint finds "
 	         "objects with the component. During Play it is read-only."},
-	        {"Edit > Colliders > Paste Colliders",
+	        {"Hierarchy right-click > Paste Colliders",
 	         "Apply the copied local collider shape to every selected object, "
 	         "including hidden objects and objects without models. Missing "
 	         "colliders are added; existing shapes are replaced. All targets "

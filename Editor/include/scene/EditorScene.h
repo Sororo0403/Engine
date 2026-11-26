@@ -185,7 +185,6 @@ class EditorScene final : public IScene {
 		ADD_COLLIDERS,
 		FIT_COLLIDERS,
 		REMOVE_COLLIDERS,
-		PASTE_COLLIDERS,
 		ALIGN_X,
 		ALIGN_Y,
 		ALIGN_Z,
