@@ -3021,11 +3021,11 @@ void EditorScene::FitCollider(SceneObjectId id) {
 
 bool EditorScene::GetFittedCollider(const SceneObject &object,
                                     Collider &collider) {
-	if (!object.HasMesh()) {
+	if (!object.collider || !object.HasMesh()) {
 		return false;
 	}
 
-	Collider fitted = object.collider.value_or(Collider{});
+	Collider fitted = *object.collider;
 	const auto model = models_.Load(object.mesh->modelPath);
 	std::array<DirectX::XMFLOAT3, 8> corners;
 
