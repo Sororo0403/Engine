@@ -5404,18 +5404,6 @@ void EditorScene::UpdateDialogs() {
 				ImGui::TextWrapped("%s", errorActionMessage_.c_str());
 			}
 
-			if (!errorInputAction_.empty() && errorReplayPath_ && !playMode_.IsPlaying()) {
-				if (ui_.Button("Edit Input Binding")) {
-					gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(),
-					                         errorInputAction_);
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					stage_ = DialogStage::EDIT_PLAY_INPUT;
-					return;
-				}
-				ui_.SameLine();
-			}
-
 			if (!errorScriptPath_.empty()) {
 				if (ui_.Button(playMode_.IsPlaying() ? "Stop and Edit Script" : "Edit Script")) {
 					std::string error;
@@ -5498,13 +5486,24 @@ void EditorScene::UpdateDialogs() {
 			if (errorReplayPath_ && !playMode_.IsPlaying()) {
 				const bool retry = ui_.Button("Play Scene Again");
 				bool withoutSave = false;
-				if (errorTestSave_) {
-					ImGui::SetItemTooltip("Right-click to retry without the test save.");
+				bool editInput = false;
+				if (errorTestSave_ || !errorInputAction_.empty()) {
+					ImGui::SetItemTooltip("Right-click for retry options.");
 					ImGui::OpenPopupOnItemClick("PlayErrorRetryOptions");
 					if (ImGui::BeginPopup("PlayErrorRetryOptions")) {
-						withoutSave = ui_.MenuItem("Play Without Test Save");
+						if (errorTestSave_)
+							withoutSave = ui_.MenuItem("Play Without Test Save");
+						if (!errorInputAction_.empty())
+							editInput = ui_.MenuItem("Edit Input Binding");
 						ImGui::EndPopup();
 					}
+				}
+				if (editInput) {
+					gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(), errorInputAction_);
+					ui_.CloseCurrentPopup();
+					ui_.EndPopup();
+					stage_ = DialogStage::EDIT_PLAY_INPUT;
+					return;
 				}
 				if (retry || withoutSave) {
 					auto path = *errorReplayPath_;
