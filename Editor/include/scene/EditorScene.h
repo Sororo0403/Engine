@@ -215,7 +215,6 @@ class EditorScene final : public IScene {
 		CREATE_PREFAB,
 		EDIT_SCRIPT,
 		EDIT_SCENE_CHECK_SCRIPT,
-		EDIT_PLAY_SCRIPT,
 		EDIT_PLAY_ERROR_SCRIPT,
 		EDIT_EXPORT_SCRIPT,
 		EDIT_ANIMATION_CLIP,
@@ -807,7 +806,6 @@ class EditorScene final : public IScene {
 	bool playSelectionActive_ = false;
 	bool playUsesEditingScene_ = true;
 	std::filesystem::path playInitialScenePath_;
-	std::filesystem::path scriptReplayPath_;
 	struct PlayFailureReplay {
 		std::uint64_t logId;
 		std::filesystem::path path;
@@ -820,7 +818,6 @@ class EditorScene final : public IScene {
 	};
 	std::optional<PlayFailureReplay> playFailureReplay_;
 	SceneObjectId playInitialCameraOverride_ = 0;
-	SceneObjectId scriptReplayCameraOverride_ = 0;
 	FrameRequest playFrameRequest_ = FrameRequest::NONE;
 	EditorClipboard clipboard_;
 

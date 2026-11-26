@@ -151,8 +151,7 @@ void ScriptEditorDialog::ReloadFromDisk() {
 	++inputRevision_;
 }
 
-ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
-                                                    const std::filesystem::path *playScene) {
+ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui) {
 	constexpr const char *title = "Lua Script###ScriptEditorDialog";
 
 	if (opening_) {
@@ -260,16 +259,7 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 			ImGui::EndPopup();
 		}
 	}
-	bool saveAndPlay = false;
-	if (playScene) {
-		ui.SameLine();
-		saveAndPlay = ui.Button("Save and Play");
-		const auto scene = playScene->empty() ? "Current editing scene"
-		                                      : PathUtils::ToUtf8(*playScene);
-		ImGui::SetItemTooltip("Starts in: %s", scene.c_str());
-	}
-
-	if (save || saveCopy || saveAndPlay) {
+	if (save || saveCopy) {
 		try {
 			if (!LuaScript::Validate(source_, error_)) {
 				pendingLine_ = LuaScript::FindErrorLine("Script", error_);
@@ -313,7 +303,7 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 				throw std::runtime_error(error_);
 			}
 			saved_.swap(reference);
-			result = saveAndPlay ? Result::SAVED_AND_PLAY : Result::SAVED;
+			result = Result::SAVED;
 		} catch (const std::exception &exception) {
 			error_ = exception.what();
 		}

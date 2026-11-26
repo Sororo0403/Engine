@@ -349,18 +349,9 @@ bool EditorScene::Update(float deltaTime) {
 			std::string error;
 			if (scriptEditorDialog_.ShowEdit(script.path, error, script.diagnostic,
 			                                 script.diagnosticPath)) {
-				if (playFailureReplay_ &&
-				    script.logId == playFailureReplay_->logId) {
-					scriptReplayPath_ = playFailureReplay_->path;
-					scriptReplayCameraOverride_ = playFailureReplay_->camera;
-				} else {
-					const auto *loaded = playSession.GetLoadedScenePath();
-					scriptReplayPath_ = loaded ? *loaded : playInitialScenePath_;
-					scriptReplayCameraOverride_ = loaded ? 0 : playInitialCameraOverride_;
-				}
 				playMode_.Stop();
 				ClearPlaySelection();
-				stage_ = DialogStage::EDIT_PLAY_SCRIPT;
+				stage_ = DialogStage::EDIT_SCRIPT;
 			} else {
 				ShowError(std::move(error));
 			}
@@ -768,17 +759,6 @@ bool EditorScene::Update(float deltaTime) {
 			if (opened) {
 				stage_ = checkedRequest.scriptPath.empty() ? DialogStage::EDIT_SCRIPT
 				                                          : DialogStage::EDIT_SCENE_CHECK_SCRIPT;
-				if (checkedRequest.scriptPath.empty() && playFailureReplay_ &&
-				    consoleScript.logId == playFailureReplay_->logId) {
-					scriptReplayPath_ = playFailureReplay_->path;
-					scriptReplayCameraOverride_ = playFailureReplay_->camera;
-					stage_ = DialogStage::EDIT_PLAY_SCRIPT;
-				} else if (checkedRequest.scriptPath.empty() &&
-				           consoleScript.path.empty() && !inspectorScript.empty()) {
-					scriptReplayPath_.clear();
-					scriptReplayCameraOverride_ = 0;
-					stage_ = DialogStage::EDIT_PLAY_SCRIPT;
-				}
 			} else {
 				ShowError(error);
 			}
@@ -4126,17 +4106,13 @@ void EditorScene::UpdateDialogs() {
 
 	case DialogStage::EDIT_SCRIPT:
 	case DialogStage::EDIT_SCENE_CHECK_SCRIPT:
-	case DialogStage::EDIT_PLAY_SCRIPT:
 	case DialogStage::EDIT_PLAY_ERROR_SCRIPT:
 	case DialogStage::EDIT_EXPORT_SCRIPT: {
 		const bool fromExport = stage_ == DialogStage::EDIT_EXPORT_SCRIPT;
 		const bool fromSceneCheck = stage_ == DialogStage::EDIT_SCENE_CHECK_SCRIPT;
 		const bool fromPlayError = stage_ == DialogStage::EDIT_PLAY_ERROR_SCRIPT;
-		const auto *playScene = fromPlayError || stage_ == DialogStage::EDIT_PLAY_SCRIPT
-		                            ? &scriptReplayPath_ : nullptr;
-		const auto result = scriptEditorDialog_.Draw(ui_, playScene);
-		const bool playAfterSave = result == ScriptEditorDialog::Result::SAVED_AND_PLAY;
-		const bool saved = result == ScriptEditorDialog::Result::SAVED || playAfterSave;
+		const auto result = scriptEditorDialog_.Draw(ui_);
+		const bool saved = result == ScriptEditorDialog::Result::SAVED;
 		if (saved) {
 			sceneCheckPanel_.RequestRecheckIfOpen();
 		}
@@ -4159,20 +4135,8 @@ void EditorScene::UpdateDialogs() {
 				sceneCheckPanel_.Show();
 			}
 			const auto &savedScript = scriptEditorDialog_.GetSavedPath();
-			if (!assets_.Refresh() && playAfterSave) {
-				Logger::Warning("The script was saved, but Assets could not refresh: " +
-				                    assets_.GetError(),
-				                savedScript);
-				consolePanel_.Show();
-			}
+			assets_.Refresh();
 			assetsPanel_.RequestReveal(savedScript);
-			if (playAfterSave) {
-				if (playMode_.IsPlaying()) {
-					RestartPlay(true);
-				} else {
-					StartPlay(scriptReplayPath_, scriptReplayCameraOverride_, true);
-				}
-			}
 		} else if (result == ScriptEditorDialog::Result::CANCELLED) {
 			if (fromPlayError) {
 				errorOpenRequested_ = true;
@@ -4738,8 +4702,6 @@ void EditorScene::UpdateDialogs() {
 								playMode_.Stop();
 								ClearPlaySelection();
 							}
-							scriptReplayPath_ = *errorReplayPath_;
-							scriptReplayCameraOverride_ = errorReplayCameraOverride_;
 							stage_ = DialogStage::EDIT_PLAY_ERROR_SCRIPT;
 						} else {
 							stage_ = DialogStage::EDIT_SCRIPT;
