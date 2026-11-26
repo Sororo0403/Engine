@@ -550,7 +550,9 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 				matching.push_back(i);
 			}
 		}
-		ui.Text(std::format("Matching issues: {} / {}", matching.size(), checkIssues_.size()));
+		if (!issueFilter_.empty()) {
+			ui.Text(std::format("Matching issues: {} / {}", matching.size(), checkIssues_.size()));
+		}
 		const auto lastPage = matching.empty() ? 0 : (matching.size() - 1) / kIssuesPerPage;
 		if (issueToScrollTo_) {
 			const auto found = std::ranges::lower_bound(matching, *issueToScrollTo_);
