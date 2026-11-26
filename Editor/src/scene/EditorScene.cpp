@@ -1625,13 +1625,8 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			std::size_t index = 0;
 
 			for (const auto &path : recent) {
-				std::error_code status;
-				const bool missing = std::filesystem::status(path, status).type() ==
-				                     std::filesystem::file_type::not_found;
-				const auto label =
-				    std::format("{}{}###RecentScene{}",
-				                RecentPathName(path, recent),
-				                missing ? " (Missing)" : "", index++);
+				const auto label = std::format("{}###RecentScene{}",
+				                               RecentPathName(path, recent), index++);
 
 				if (ui_.MenuItem(label.c_str(), nullptr, enabled)) {
 					// 保存確認中に一覧が更新されても、開くパスは変えない
