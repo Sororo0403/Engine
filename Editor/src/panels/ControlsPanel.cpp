@@ -1049,8 +1049,9 @@ void ControlsPanel::Draw() {
 	         "history are preserved."},
 	        {"Game > Play / Stop",
 	         "Run the current scene, including empty scenes. Stop returns to "
-	         "editing and keeps your changes and Undo history."},
-	        {"Game > Play Startup Scene",
+	         "editing and keeps your changes and Undo history. Right-click Stop "
+	         "to open the source scene or show its source object when available."},
+	        {"Game > Right-click Play > Play Startup Scene",
 	         "Run the project's startup scene while keeping the current scene "
 	         "open for editing after Stop."},
 	        {"F5 / F6 / F7 / F8",
@@ -1086,7 +1087,7 @@ void ControlsPanel::Draw() {
 	         "Game is hidden but Scene is visible; hiding both or switching "
 	         "away from the application suspends simulation. Stop restores "
 	         "the unchanged editing scene; the Scene camera view is kept."},
-	        {"Game > Load Test Save",
+	        {"Game > Right-click Play > Load Test Save",
 	         "Start Play with the test save written by Run Game in the export "
 	         "result. In-Editor Play keeps changes in memory. Restart Play "
 	         "returns to the data loaded when Play began. If the save cannot "
