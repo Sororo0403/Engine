@@ -341,35 +341,38 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::TextWrapped("%s", error_.c_str());
 		}
 	} else {
-		const bool folderSubmitted = ImGui::InputText(
-		    "Folder", &directoryText_, ImGuiInputTextFlags_EnterReturnsTrue);
-		if (filter_ == FileDialogFilter::PROJECT) {
-			ImGui::SetItemTooltip("Paste the project folder or the full path to project.json.");
-		} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
-			ImGui::SetItemTooltip("Paste the export folder or the full path to Game.exe or game.json.");
-		} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
-			ImGui::SetItemTooltip("Press Enter to show this folder.");
-		}
-
-		const bool choosingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
-		const bool goClicked = choosingFolder && ui.Button("Go");
-		if (goClicked || (folderSubmitted && !choosingFolder)) {
-			try {
-				ChangeDirectory(ReadFolderInput());
-			} catch (const std::exception &error) {
-				error_ = error.what();
+		bool folderSubmitted = false;
+		if (!searchProjectScenes_) {
+			folderSubmitted = ImGui::InputText(
+			    "Folder", &directoryText_, ImGuiInputTextFlags_EnterReturnsTrue);
+			if (filter_ == FileDialogFilter::PROJECT) {
+				ImGui::SetItemTooltip("Paste the project folder or the full path to project.json.");
+			} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
+				ImGui::SetItemTooltip("Paste the export folder or the full path to Game.exe or game.json.");
+			} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
+				ImGui::SetItemTooltip("Press Enter to show this folder.");
 			}
-		}
 
-		if (choosingFolder) {
-			ui.SameLine();
-		}
-		const auto parent = directory_.parent_path();
-		if (!parent.empty() && parent != directory_) {
-			if (ui.Button("Up")) {
-				ChangeDirectory(parent);
+			const bool choosingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
+			const bool goClicked = choosingFolder && ui.Button("Go");
+			if (goClicked || (folderSubmitted && !choosingFolder)) {
+				try {
+					ChangeDirectory(ReadFolderInput());
+				} catch (const std::exception &error) {
+					error_ = error.what();
+				}
 			}
-			ui.SameLine();
+
+			if (choosingFolder) {
+				ui.SameLine();
+			}
+			const auto parent = directory_.parent_path();
+			if (!parent.empty() && parent != directory_) {
+				if (ui.Button("Up")) {
+					ChangeDirectory(parent);
+				}
+				ui.SameLine();
+			}
 		}
 
 		if (ui.Button("Browse in Windows...")) {
@@ -387,9 +390,10 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			projectSceneRefreshRequested_ = !projectRoot_.empty();
 		}
 
-		const auto listedDirectory = PathUtils::ToUtf8(directory_);
-		if (directoryText_ != listedDirectory) {
-			ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
+		if (!searchProjectScenes_) {
+			const auto listedDirectory = PathUtils::ToUtf8(directory_);
+			if (directoryText_ != listedDirectory)
+				ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
 		}
 
 		if (!projectRoot_.empty() &&
