@@ -732,14 +732,15 @@ bool InspectorPanel::Draw(
 			const bool valid = animationClipDraft_.IsValid();
 			if (!valid)
 				ImGui::TextUnformatted("Use distinct key times within the duration and one track per target property.");
-			ImGui::BeginDisabled(!valid);
-			if (ui.Button("Apply Timeline")) {
-				animationClipChange.emplace(animationClipDraft_);
-				ui.CloseCurrentPopup();
+			const bool changedTimeline = animationClipDraft_ != *object->animationClip;
+			if (valid && changedTimeline) {
+				if (ui.Button("Apply Timeline")) {
+					animationClipChange.emplace(animationClipDraft_);
+					ui.CloseCurrentPopup();
+				}
+				ui.SameLine();
 			}
-			ImGui::EndDisabled();
-			ui.SameLine();
-			if (ui.Button("Cancel"))
+			if (ui.Button(changedTimeline ? "Cancel" : "Close"))
 				ui.CloseCurrentPopup();
 			ui.EndPopup();
 		}
