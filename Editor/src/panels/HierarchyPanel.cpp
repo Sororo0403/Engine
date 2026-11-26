@@ -386,113 +386,111 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					scrollToId_ = 0;
 				}
 
-				std::vector<SceneObjectId> selectionRoots;
-				const bool canUnparent = editable &&
-				    SceneHierarchy::GetSelectionRoots(scene, selection.GetIds(), selectionRoots) &&
-				    std::ranges::any_of(selectionRoots, [&](SceneObjectId selectedId) {
-					    const auto *selected = scene.FindObject(selectedId);
-					    return selected && selected->GetParentId() != 0;
-				    });
-				if (canUnparent && ui.MenuItem("Unparent (Keep World)")) {
-					result.action = Action::REPARENT_OBJECTS;
-					result.parentObjects.assign(selection.GetIds().begin(),
-					                            selection.GetIds().end());
-					result.parentId = 0;
-					result.keepWorld = true;
-				}
-
-				if (canUnparent && ui.MenuItem("Unparent (Keep Local)")) {
-					result.action = Action::REPARENT_OBJECTS;
-					result.parentObjects.assign(selection.GetIds().begin(),
-					                            selection.GetIds().end());
-					result.parentId = 0;
-					result.keepWorld = false;
-				}
-
-				if (ui.MenuItem("Copy", "Ctrl+C", editable)) {
-					result.action = Action::COPY_OBJECTS;
-				}
-
-				if (ui.MenuItem("Frame Selected", "F", true)) {
+				if (ui.MenuItem("Frame Selected", "F")) {
 					result.action = Action::FRAME_SELECTED;
 				}
 
-				ui.BeginDisabled(!editable);
+				if (editable) {
+					std::vector<SceneObjectId> selectionRoots;
+					const bool canUnparent =
+					    SceneHierarchy::GetSelectionRoots(scene, selection.GetIds(), selectionRoots) &&
+					    std::ranges::any_of(selectionRoots, [&](SceneObjectId selectedId) {
+						    const auto *selected = scene.FindObject(selectedId);
+						    return selected && selected->GetParentId() != 0;
+					    });
+					if (canUnparent && ui.MenuItem("Unparent (Keep World)")) {
+						result.action = Action::REPARENT_OBJECTS;
+						result.parentObjects.assign(selection.GetIds().begin(),
+						                            selection.GetIds().end());
+						result.parentId = 0;
+						result.keepWorld = true;
+					}
 
-				bool canDisablePicking = false;
-				bool canEnablePicking = false;
+					if (canUnparent && ui.MenuItem("Unparent (Keep Local)")) {
+						result.action = Action::REPARENT_OBJECTS;
+						result.parentObjects.assign(selection.GetIds().begin(),
+						                            selection.GetIds().end());
+						result.parentId = 0;
+						result.keepWorld = false;
+					}
 
-				for (const auto selectedId : selection.GetIds()) {
-					const bool disabled =
-					    std::find(scenePickingDisabled_.begin(),
-					              scenePickingDisabled_.end(),
-					              selectedId) != scenePickingDisabled_.end();
-					canDisablePicking |= !disabled;
-					canEnablePicking |= disabled;
-				}
+					if (ui.MenuItem("Copy", "Ctrl+C")) {
+						result.action = Action::COPY_OBJECTS;
+					}
 
-				if (editable && canDisablePicking &&
-				    ui.MenuItem("Disable Scene Picking") &&
-				    SetScenePickingDisabled(scene, selection.GetIds(), true)) {
-					result.selectionChanged |= selection.Clear();
-					rangeAnchorId_ = 0;
-					scrollToId_ = 0;
-				}
+					bool canDisablePicking = false;
+					bool canEnablePicking = false;
 
-				if (editable && canEnablePicking &&
-				    ui.MenuItem("Enable Scene Picking")) {
-					SetScenePickingDisabled(scene, selection.GetIds(), false);
-				}
+					for (const auto selectedId : selection.GetIds()) {
+						const bool disabled =
+						    std::find(scenePickingDisabled_.begin(),
+						              scenePickingDisabled_.end(),
+						              selectedId) != scenePickingDisabled_.end();
+						canDisablePicking |= !disabled;
+						canEnablePicking |= disabled;
+					}
 
-				if (ui.MenuItem("Rename", "F2", selection.GetCount() != 0)) {
-					result.action = Action::RENAME_OBJECT;
-				}
+					if (canDisablePicking &&
+					    ui.MenuItem("Disable Scene Picking") &&
+					    SetScenePickingDisabled(scene, selection.GetIds(), true)) {
+						result.selectionChanged |= selection.Clear();
+						rangeAnchorId_ = 0;
+						scrollToId_ = 0;
+					}
 
-				if (ui.MenuItem("Cut", "Ctrl+X", true)) {
-					result.action = Action::CUT_OBJECTS;
-				}
+					if (canEnablePicking &&
+					    ui.MenuItem("Enable Scene Picking")) {
+						SetScenePickingDisabled(scene, selection.GetIds(), false);
+					}
 
-				if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
-					result.action = Action::DUPLICATE_OBJECTS;
-				}
+					if (ui.MenuItem("Rename", "F2", selection.GetCount() != 0)) {
+						result.action = Action::RENAME_OBJECT;
+					}
 
-				if (canPasteCollider && selection.GetCount() != 0 &&
-				    ui.MenuItem("Paste Colliders")) {
-					result.action = Action::PASTE_COLLIDERS;
-				}
+					if (ui.MenuItem("Cut", "Ctrl+X", true)) {
+						result.action = Action::CUT_OBJECTS;
+					}
 
-				bool canHide = false;
-				bool canShow = false;
-				bool canGround = false;
+					if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
+						result.action = Action::DUPLICATE_OBJECTS;
+					}
 
-				for (const auto selectedId : selection.GetIds()) {
-					if (const auto *selected = scene.FindObject(selectedId)) {
-						canHide |=
-						    selected->meshRenderer && !selected->IsHidden();
-						canShow |= selected->IsHidden();
-						canGround |= selected->IsRenderable();
+					if (canPasteCollider && selection.GetCount() != 0 &&
+					    ui.MenuItem("Paste Colliders")) {
+						result.action = Action::PASTE_COLLIDERS;
+					}
+
+					bool canHide = false;
+					bool canShow = false;
+					bool canGround = false;
+
+					for (const auto selectedId : selection.GetIds()) {
+						if (const auto *selected = scene.FindObject(selectedId)) {
+							canHide |=
+							    selected->meshRenderer && !selected->IsHidden();
+							canShow |= selected->IsHidden();
+							canGround |= selected->IsRenderable();
+						}
+					}
+
+					if (canHide && ui.MenuItem("Hide Selected")) {
+						result.action = Action::HIDE_OBJECTS;
+					}
+
+					if (canShow && ui.MenuItem("Show Selected")) {
+						result.action = Action::SHOW_OBJECTS;
+					}
+
+					ui.Separator();
+
+					if (ui.MenuItem("Delete", "Delete", true)) {
+						result.action = Action::DELETE_OBJECTS;
+					}
+
+					if (canGround && ui.MenuItem("Drop to Ground", "Shift+G")) {
+						result.action = Action::DROP_TO_GROUND;
 					}
 				}
-
-				if (canHide && ui.MenuItem("Hide Selected")) {
-					result.action = Action::HIDE_OBJECTS;
-				}
-
-				if (canShow && ui.MenuItem("Show Selected")) {
-					result.action = Action::SHOW_OBJECTS;
-				}
-
-				ui.Separator();
-
-				if (ui.MenuItem("Delete", "Delete", true)) {
-					result.action = Action::DELETE_OBJECTS;
-				}
-
-				if (canGround && ui.MenuItem("Drop to Ground", "Shift+G")) {
-					result.action = Action::DROP_TO_GROUND;
-				}
-
-				ui.EndDisabled();
 				ImGui::EndPopup();
 			}
 
