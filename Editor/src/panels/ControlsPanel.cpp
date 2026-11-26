@@ -230,16 +230,6 @@ void ControlsPanel::Draw() {
 	         "an asset in the Assets folder and assigns it to the slot. "
 	         "Save Shared Material updates every slot using the asset. "
 	         "Texture Override replaces the base color image for this slot."},
-	        {"Inspector > Mesh Renderer > Clear Unused Texture Assignments",
-	         "Explicitly remove image assignments whose slot is not used by "
-	         "any mesh in the currently loaded model, including old slot "
-	         "numbers outside its range. Used images, UVs, visibility and "
-	         "other components stay unchanged. A locked Inspector acts on "
-	         "its displayed object. One Undo/Redo restores all removed "
-	         "assignments. The action requires a loaded Mesh and valid "
-	         "Mesh Renderer; no assignments are automatically deleted when "
-	         "replacing or reloading a model. Image files are not deleted. "
-	         "Unavailable during Play."},
 	        {"Inspector > Mesh Renderer > Texture Slots",
 	         "Each slot shows the source material name and how many model "
 	         "meshes use it. Unused slots keep their original numbers and "

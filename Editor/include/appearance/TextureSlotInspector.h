@@ -21,7 +21,6 @@ class TextureSlotInspector {
 		std::filesystem::path revealTexture;
 		bool copyUv = false;
 		bool pasteUvToSelection = false;
-		bool clearUnusedTextures = false;
 	};
 
 	/// <summary>
