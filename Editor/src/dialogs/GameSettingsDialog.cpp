@@ -166,36 +166,36 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		mouseButton("Orbit Drag", input_.camera.rotate);
 		mouseButton("Mouse Camera Reset", input_.camera.mouseReset);
 	}
+	const auto drawKeyCombo = [&](const char *label, std::optional<Key> &value) {
+		if (ImGui::BeginCombo(label, value ? GameActionBinding::GetKeyName(*value).data() : "None")) {
+			if (ui.Selectable("None", !value))
+				value.reset();
+			for (const auto &option : GameInputBindings::kOptions)
+				if (ui.Selectable(option.name.data(), value == option.key))
+					value = option.key;
+			for (const auto &option : GameActionBinding::kAdditionalKeyboardOptions)
+				if (ui.Selectable(option.name.data(), value == option.key))
+					value = option.key;
+			ImGui::EndCombo();
+		}
+	};
 	if (ImGui::CollapsingHeader("Game UI Input")) {
-		const auto key = [&](const char *label, std::optional<Key> &value) {
-			if (ImGui::BeginCombo(label, value ? GameActionBinding::GetKeyName(*value).data() : "None")) {
-				if (ui.Selectable("None", !value))
-					value.reset();
-				for (const auto &option : GameInputBindings::kOptions)
-					if (ui.Selectable(option.name.data(), value == option.key))
-						value = option.key;
-				for (const auto &option : GameActionBinding::kAdditionalKeyboardOptions)
-					if (ui.Selectable(option.name.data(), value == option.key))
-						value = option.key;
-				ImGui::EndCombo();
-			}
-		};
 		constexpr std::array uiLabels{"Left", "Right", "Up", "Down", "Submit"};
 		for (std::size_t i = 0; i < uiLabels.size(); ++i) {
 			const auto keyLabel = std::string("UI Key ") + uiLabels[i];
-			key(keyLabel.c_str(), input_.ui.keys[i]);
+			drawKeyCombo(keyLabel.c_str(), input_.ui.keys[i]);
 			if (gamepadEnabled_) {
 				const auto buttonLabel = std::string("UI Gamepad ") + uiLabels[i];
 				gamepadButton(buttonLabel.c_str(), input_.ui.buttons[i]);
 			}
 		}
-		key("UI Cycle Focus", input_.ui.next);
+		drawKeyCombo("UI Cycle Focus", input_.ui.next);
 		if (input_.ui.next) {
 			int reverse = static_cast<int>(input_.ui.reverseModifier);
 			if (ImGui::Combo("UI Reverse Focus Modifier", &reverse, "None\0Shift\0Ctrl\0Alt\0"))
 				input_.ui.reverseModifier = static_cast<GameInputBindings::UI::ReverseModifier>(reverse);
 		}
-		key("UI Alternate Submit", input_.ui.alternateSubmit);
+		drawKeyCombo("UI Alternate Submit", input_.ui.alternateSubmit);
 		mouseButton("UI Pointer Button", input_.ui.pointer);
 		ImGui::Checkbox("UI Captures Gameplay Input", &input_.ui.capturesGameplay);
 	}
@@ -207,26 +207,7 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::PushID(static_cast<int>(i));
 			auto &action = actions_[i];
 			ui.InputText("Name", action.name);
-			if (ImGui::BeginCombo(
-			        "Keyboard",
-			        action.keyboard
-			            ? GameActionBinding::GetKeyName(*action.keyboard).data()
-			            : "None")) {
-				if (ui.Selectable("None", !action.keyboard))
-					action.keyboard.reset();
-				for (const auto &option : GameActionBinding::kAdditionalKeyboardOptions) {
-					if (ui.Selectable(option.name.data(),
-					                  action.keyboard == option.key))
-						action.keyboard = option.key;
-				}
-				for (const auto &option : GameInputBindings::kOptions) {
-					if (ui.Selectable(option.name.data(),
-					                  action.keyboard == option.key))
-						action.keyboard = option.key;
-				}
-
-				ImGui::EndCombo();
-			}
+			drawKeyCombo("Keyboard", action.keyboard);
 			const auto buttons = [&](const char *label, auto &selected,
 			                         const auto &options) {
 				const char *preview = "None";
