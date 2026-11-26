@@ -20,10 +20,9 @@ void SceneViewPanel::Show() {
 
 bool SceneViewPanel::DrawUI(const ImGuiSystem &ui, TransformGizmo &gizmo,
                             TransformGizmo::SelectionMode selectionMode,
-                            bool editable, bool allowReadOnlySelection) {
+                            bool editable) {
 	visible_ = false;
 	editable_ = editable;
-	selectionEnabled_ = editable || allowReadOnlySelection;
 	input_ = {};
 	modelDrop_ = {};
 	objectDrop_ = {};
@@ -54,10 +53,6 @@ bool SceneViewPanel::DrawUI(const ImGuiSystem &ui, TransformGizmo &gizmo,
 		gizmo.DrawToolbar(selectionMode);
 	} else {
 		gizmo.Cancel();
-
-		if (!selectionEnabled_) {
-			CancelSelection();
-		}
 	}
 
 	const auto size = ui.GetContentSize();
@@ -165,7 +160,7 @@ SceneViewPanel::UpdateSelection(const ImGuiSystem &ui, bool enabled,
 	SelectionRequest request;
 	const auto &io = ImGui::GetIO();
 
-	if (!selectionEnabled_ || !enabled || !visible_ ||
+	if (!enabled || !visible_ ||
 	    !input_.applicationFocused || !input_.windowFocused ||
 	    input_.widgetActive || input_.rightDown || input_.middleDown ||
 	    io.KeyAlt || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||

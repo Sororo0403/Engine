@@ -385,7 +385,7 @@ bool EditorScene::Update(float deltaTime) {
 		const auto previousRevision = playSession.GetSceneRevision();
 		if (!sceneViewPanel_.DrawUI(ui_, gizmo_,
 		                            TransformGizmo::SelectionMode::SINGLE,
-		                            false, true)) {
+		                            false)) {
 			playMode_.Stop();
 			ShowError("Could not create or resize the Scene render target.");
 		} else if (!playMode_.Update(deltaTime, input_,
@@ -597,7 +597,7 @@ bool EditorScene::Update(float deltaTime) {
 	                             ? TransformGizmo::SelectionMode::MULTIPLE
 	                             : TransformGizmo::SelectionMode::SINGLE;
 	const bool sceneViewReady =
-	    sceneViewPanel_.DrawUI(ui_, gizmo_, toolbarMode);
+	    sceneViewPanel_.DrawUI(ui_, gizmo_, toolbarMode, true);
 	const auto &modelDrop = sceneViewPanel_.GetModelDrop();
 	const auto &sceneDrop = sceneViewPanel_.GetObjectDrop();
 	const bool hasAssetDrop =
