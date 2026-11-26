@@ -545,16 +545,8 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::TextWrapped("%s", error_.c_str());
 		}
 
-		std::optional<std::string> folderBeforeRetry;
 		if (!failedProject_.empty()) {
 			ImGui::TextWrapped("Path: %s", PathUtils::ToUtf8(failedProject_).c_str());
-			if (choosingProject) {
-				if (ui.Button("Retry Failed Project")) {
-					folderBeforeRetry = directoryText_;
-					openFolder = failedProject_;
-					directoryText_ = PathUtils::ToUtf8(openFolder);
-				}
-			}
 		}
 
 		if (choosingProject && offerPreviousProjectSession_) {
@@ -580,8 +572,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		     (folderSubmitted && mode_ == FileDialogMode::SELECT_DIRECTORY)) &&
 		    AcceptSelection()) {
 			result = FileDialogResult::ACCEPTED;
-		} else if (folderBeforeRetry) {
-			directoryText_.swap(*folderBeforeRetry);
 		}
 	}
 
