@@ -21,7 +21,6 @@
 namespace {
 using ViewState = EditorCameraController::ViewState;
 constexpr std::size_t kMaximumRecentProjects = 8;
-constexpr std::size_t kMaximumRecentGameExports = 8;
 
 /// <summary>
 /// 保存した位置と向きを読み、Sceneビューで復元できるか検証する
@@ -333,15 +332,12 @@ void EditorPreferences::RememberExportSceneSources(
     const std::filesystem::path &root, const std::filesystem::path &directory,
     std::vector<GameExporter::SceneSource> sources, std::string packageId) {
 	const auto key = std::pair(root.lexically_normal(), directory.lexically_normal());
-	const auto recent = RecentGameExports(root);
-	const auto last = LastGameExport(root);
 	if ((!key.first.empty() && !key.first.is_absolute()) ||
 	    key.first.native().find(L'\0') != std::wstring::npos ||
 	    !key.second.is_absolute() || key.second.native().find(L'\0') != std::wstring::npos) {
 		return;
 	}
-	if (packageId.empty() && std::ranges::find(recent, key.second) == recent.end() &&
-	    last != key.second) {
+	if (packageId.empty()) {
 		return;
 	}
 	std::erase_if(sources, [](const auto &source) {
@@ -359,19 +355,12 @@ void EditorPreferences::RememberExportSceneSources(
 	if (sources.empty()) {
 		exportSceneSources_.erase(key);
 	} else {
-		if (!packageId.empty()) {
-			std::erase_if(exportSceneSources_, [&](const auto &entry) {
-				return entry.first.first == key.first && entry.second.packageId == packageId;
-			});
-		}
+		std::erase_if(exportSceneSources_, [&](const auto &entry) {
+			return entry.first.first == key.first && entry.second.packageId == packageId;
+		});
 		exportSceneSources_.insert_or_assign(key, ExportSceneSourceRecord{
 		    std::move(packageId), std::move(sources)});
 	}
-	std::erase_if(exportSceneSources_, [&](const auto &entry) {
-		const auto &[project, output] = entry.first;
-		return entry.second.packageId.empty() && project == key.first && output != last &&
-		       std::ranges::find(recent, output) == recent.end();
-	});
 }
 
 std::vector<GameExporter::SceneSource> EditorPreferences::ExportSceneSources(
@@ -401,14 +390,8 @@ bool EditorPreferences::RememberOpenedGameExport(
 		return false;
 	}
 
-	auto normalized = directory.lexically_normal();
-	const auto key = root.lexically_normal();
-	auto &recent = recentGameExports_[key];
-	std::erase(recent, normalized);
-	recent.insert(recent.begin(), std::move(normalized));
-	if (recent.size() > kMaximumRecentGameExports) {
-		recent.resize(kMaximumRecentGameExports);
-	}
+	lastOpenedGameExports_.insert_or_assign(root.lexically_normal(),
+	                                        directory.lexically_normal());
 	return true;
 }
 
@@ -418,10 +401,10 @@ std::filesystem::path EditorPreferences::LastGameExport(
 	return last == lastGameExports_.end() ? std::filesystem::path{} : last->second;
 }
 
-std::span<const std::filesystem::path> EditorPreferences::RecentGameExports(
+std::filesystem::path EditorPreferences::LastOpenedGameExport(
     const std::filesystem::path &root) const {
-	const auto found = recentGameExports_.find(root.lexically_normal());
-	if (found == recentGameExports_.end()) {
+	const auto found = lastOpenedGameExports_.find(root.lexically_normal());
+	if (found == lastOpenedGameExports_.end()) {
 		return {};
 	}
 	return found->second;
@@ -1065,16 +1048,10 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 			    {"width", draft.width}, {"height", draft.height}, {"recheck", draft.recheck}};
 		}
 		auto recentGameExportsJson = nlohmann::json::object();
-		for (const auto &[root, directories] : recentGameExports_) {
-			if (directories.empty()) {
-				continue;
-			}
-			const auto key = PathUtils::ToUtf8(root);
-			auto entries = nlohmann::json::array();
-			for (const auto &directory : directories) {
-				entries.push_back(PathUtils::ToUtf8(directory));
-			}
-			recentGameExportsJson[key] = std::move(entries);
+		for (const auto &[root, directory] : lastOpenedGameExports_) {
+			// 旧Editorでも読めるよう配列形式を使う。
+			recentGameExportsJson[PathUtils::ToUtf8(root)] =
+			    nlohmann::json::array({PathUtils::ToUtf8(directory)});
 		}
 		auto projectAssetFoldersJson = nlohmann::json::object();
 		auto exportSceneSourcesJson = nlohmann::json::object();
@@ -1182,7 +1159,7 @@ bool EditorPreferences::operator==(const EditorPreferences &other) const {
 	       recentProjects == other.recentProjects &&
 	       lastGameExports_ == other.lastGameExports_ &&
 	       gameExportDrafts == other.gameExportDrafts &&
-	       recentGameExports_ == other.recentGameExports_ &&
+	       lastOpenedGameExports_ == other.lastOpenedGameExports_ &&
 	       exportSceneSources_ == other.exportSceneSources_ &&
 	       projectAssetFolders_ == other.projectAssetFolders_ &&
 	       projectScenes == other.projectScenes && sceneViews == other.sceneViews &&

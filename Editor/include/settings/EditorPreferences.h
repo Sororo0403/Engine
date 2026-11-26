@@ -79,7 +79,7 @@ class EditorPreferences {
 	    std::string_view packageId = {}) const;
 
 	/// <summary>
-	/// 開いた配布先を履歴へ追加する
+	/// 最後に開いた配布先を記憶する
 	/// </summary>
 	/// <returns>true:有効なパスを記録 false:無効なパス</returns>
 	bool RememberOpenedGameExport(const std::filesystem::path &root,
@@ -91,10 +91,9 @@ class EditorPreferences {
 	std::filesystem::path LastGameExport(const std::filesystem::path &root) const;
 
 	/// <summary>
-	/// プロジェクトの配布先を新しい順に取得する
+	/// プロジェクトで最後に開いた配布先を取得する
 	/// </summary>
-	std::span<const std::filesystem::path>
-	RecentGameExports(const std::filesystem::path &root) const;
+	std::filesystem::path LastOpenedGameExport(const std::filesystem::path &root) const;
 
 	/// <summary>
 	/// 記憶したシーンが現在もプロジェクト内にあれば絶対パスを返す
@@ -192,7 +191,7 @@ class EditorPreferences {
 
   private:
 	std::map<std::filesystem::path, std::filesystem::path> lastGameExports_;
-	std::map<std::filesystem::path, std::vector<std::filesystem::path>> recentGameExports_;
+	std::map<std::filesystem::path, std::filesystem::path> lastOpenedGameExports_;
 	struct ExportSceneSourceRecord {
 		std::string packageId;
 		std::vector<GameExporter::SceneSource> scenes;

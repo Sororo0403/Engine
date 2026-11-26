@@ -2401,9 +2401,8 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 
 	case EditorAction::OPEN_GAME_EXPORT: {
-		const auto recent = preferences_.RecentGameExports(project_.GetRoot());
-		auto directory = recent.empty() ? std::filesystem::path{} : recent.front();
-		directory = FindExistingDirectory(std::move(directory));
+		auto directory = FindExistingDirectory(
+		    preferences_.LastOpenedGameExport(project_.GetRoot()));
 		if (directory.empty())
 			directory = project_.GetRoot();
 		fileDialog_.Show(FileDialogMode::SELECT_DIRECTORY, directory,
@@ -2971,8 +2970,7 @@ bool EditorScene::OpenGameExport(std::filesystem::path directory) {
 		return false;
 
 	const auto &root = project_.GetRoot();
-	const auto recent = preferences_.RecentGameExports(root);
-	const bool historyChanged = recent.empty() || recent.front() != directory;
+	const bool historyChanged = preferences_.LastOpenedGameExport(root) != directory;
 	if (historyChanged) {
 		preferences_.RememberOpenedGameExport(root, directory);
 	}
