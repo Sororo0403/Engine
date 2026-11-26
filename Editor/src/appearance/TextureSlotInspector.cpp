@@ -249,33 +249,25 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			const char *label = "Texture Override";
 
 			if (ImGui::BeginCombo(label, preview.c_str())) {
-				if (ui.Selectable(
-				        "Inherit Texture",
-				        found == object.meshRenderer->textures.slots.end())) {
-					changed |= history.SetTexturePath(
-					    id, static_cast<std::uint32_t>(slot), {});
+				const bool hasOverride = found != object.meshRenderer->textures.slots.end();
+				std::optional<std::filesystem::path> newOverride;
+				if (ui.Selectable("Inherit Texture", !hasOverride)) {
+					newOverride.emplace();
 				}
 
 				for (const auto &path : assets.GetTextures()) {
-					const auto current = std::find_if(
-					    object.meshRenderer->textures.slots.begin(),
-					    object.meshRenderer->textures.slots.end(),
-					    [slot](const auto &binding) {
-						    return binding.first == slot;
-					    });
 					const auto name = PathUtils::ToUtf8(path);
 
-					if (ui.Selectable(
-					        name.c_str(),
-					        current !=
-					                object.meshRenderer->textures.slots.end() &&
-					            current->second == path)) {
-						changed |= history.SetTexturePath(
-						    id, static_cast<std::uint32_t>(slot), path);
+					if (ui.Selectable(name.c_str(), hasOverride && found->second == path)) {
+						newOverride = path;
 					}
 				}
 
 				ImGui::EndCombo();
+				if (newOverride) {
+					changed |= history.SetTexturePath(
+					    id, static_cast<std::uint32_t>(slot), *newOverride);
+				}
 			} else if (found != object.meshRenderer->textures.slots.end()) {
 				ImGui::SetItemTooltip("Right-click to show the assigned texture in Assets.");
 				if (ImGui::BeginPopupContextItem("TextureOverrideActions")) {
