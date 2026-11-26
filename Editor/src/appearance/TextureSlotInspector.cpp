@@ -52,18 +52,17 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 
 	bool create = false;
 	bool edit = false;
+	const bool canCreate = !assets.GetRootDirectory().empty();
 	if (assigned.empty()) {
-		ImGui::BeginDisabled(assets.GetRootDirectory().empty());
-		create = ImGui::SmallButton("New Material...");
-		ImGui::EndDisabled();
+		create = canCreate && ImGui::SmallButton("New Material...");
 	} else {
 		edit = ImGui::SmallButton("Edit Material...");
-		ImGui::SameLine();
-		if (ImGui::SmallButton("...##MaterialActions"))
-			ImGui::OpenPopup("MaterialActions");
-		if (ImGui::BeginPopup("MaterialActions")) {
-			create = ImGui::MenuItem("New Material...", nullptr, false, !assets.GetRootDirectory().empty());
-			ImGui::EndPopup();
+		if (canCreate) {
+			ImGui::SetItemTooltip("Right-click to create a new material for this slot.");
+			if (ImGui::BeginPopupContextItem("MaterialActions")) {
+				create = ImGui::MenuItem("New Material...");
+				ImGui::EndPopup();
+			}
 		}
 	}
 	if (create) {
