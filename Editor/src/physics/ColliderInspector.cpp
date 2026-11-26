@@ -69,7 +69,7 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	if (ImGui::BeginPopupContextItem("ColliderActions")) {
 		if (ui.MenuItem("Copy Collider", nullptr, ColliderUtils::IsValid(*object.collider)))
 			request = {Action::COPY, id};
-		if (ui.MenuItem("Paste Collider", nullptr, canPasteCollider))
+		if (canPasteCollider && ui.MenuItem("Paste Collider"))
 			request = {Action::PASTE, id};
 		if (ui.MenuItem("Fit Collider to Model", nullptr, true))
 			request = {Action::FIT_TO_MODEL, id};
