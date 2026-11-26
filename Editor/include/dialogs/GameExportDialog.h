@@ -103,7 +103,7 @@ class GameExportDialog {
 	/// <summary>
 	/// 出力前検査の結果をダイアログに表示する
 	/// </summary>
-	/// <param name="continueFromIssue">修正した項目の付近から確認を続けるか</param>
+	/// <param name="continueFromIssue">前回と同じ指摘が残っていればその位置に戻る</param>
 	void SetCheckResult(std::string message, std::vector<GameExportIssue> issues = {},
 	                    bool continueFromIssue = false);
 

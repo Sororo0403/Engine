@@ -286,14 +286,6 @@ void GameExportDialog::FollowMovedScene(
 void GameExportDialog::SetCheckResult(std::string message,
                                       std::vector<GameExportIssue> issues,
                                       bool continueFromIssue) {
-	if (!issueFilter_.empty() && !issues.empty()) {
-		const auto searchPath = PathUtils::FromPathSearch(issueFilter_);
-		if (std::ranges::none_of(issues, [&](const auto &issue) {
-			    return MatchesIssue(issue, issueFilter_, searchPath);
-		    })) {
-			issueFilter_.clear();
-		}
-	}
 	issueToScrollTo_.reset();
 	if (!issues.empty() && continueFromIssue && selectedIssue_ &&
 	    *selectedIssue_ < checkIssues_.size()) {
@@ -316,48 +308,8 @@ void GameExportDialog::SetCheckResult(std::string message,
 				       issue.message == target.message;
 			});
 		};
-		auto sameIssue = findIssue(previous);
-		const bool hasSource = previous.objectId != 0 ||
-		                       previous.field != GameExportField::NONE ||
-		                       !previous.scenePath.empty() || !previous.scriptPath.empty() ||
-		                       !previous.assetPath.empty() || !previous.locationPath.empty() ||
-		                       !previous.transitionScenePath.empty() ||
-		                       previous.transitionObjectId != 0;
-		if (sameIssue == issues.end() && hasSource) {
-			// 診断文が変わっても、参照元が一意なら同じ箇所へ戻る。
-			const auto fromPreviousSource = [&](const auto &issue) {
-				return matches(issue) && sameSource(issue, previous);
-			};
-			const auto candidate = std::ranges::find_if(issues, fromPreviousSource);
-			if (candidate != issues.end() &&
-			    std::find_if(candidate + 1, issues.end(), fromPreviousSource) == issues.end()) {
-				sameIssue = candidate;
-			}
-		}
-		if (sameIssue == issues.end()) {
-			// 上の行が増減しても、修正した指摘の次に確認していた行を探す。
-			for (auto next = checkIssues_.begin() + *selectedIssue_ + 1;
-			     next != checkIssues_.end() && sameIssue == issues.end(); ++next) {
-				if (matches(*next)) {
-					sameIssue = findIssue(*next);
-				}
-			}
-		}
-		if (sameIssue != issues.end()) {
+		const auto sameIssue = findIssue(previous);		if (sameIssue != issues.end()) {
 			issueToScrollTo_ = static_cast<std::size_t>(sameIssue - issues.begin());
-		} else {
-			// 修正した問題が消えたときは、検索結果に残る最も近い行へ戻る。
-			auto remaining = std::count_if(checkIssues_.begin(),
-			                               checkIssues_.begin() + *selectedIssue_, matches);
-			for (std::size_t i = 0; i < issues.size(); ++i) {
-				if (matches(issues[i])) {
-					issueToScrollTo_ = i;
-					if (remaining == 0) {
-						break;
-					}
-					--remaining;
-				}
-			}
 		}
 	}
 	selectedIssue_ = issueToScrollTo_;
