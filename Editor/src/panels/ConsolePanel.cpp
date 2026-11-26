@@ -350,21 +350,18 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 					request.logId = selected->id;
 					request.retryPlay = true;
 				}
-				const bool hasRetryOptions = failedTestSave;
-				ImGui::SetItemTooltip(hasRetryOptions ? "Start Play in %s. Right-click for retry options." : "Start Play in %s.",
+				ImGui::SetItemTooltip(failedTestSave ? "Start Play in %s. Right-click for retry options." : "Start Play in %s.",
 				                      retryScene.empty() ? "the editing scene"
 				                                         : PathUtils::ToUtf8(retryScene).c_str());
-				if (hasRetryOptions) {
+				if (failedTestSave) {
 					ImGui::OpenPopupOnItemClick("ConsoleRetryPlayOptions");
 					if (ImGui::BeginPopup("ConsoleRetryPlayOptions")) {
-						if (failedTestSave) {
-							if (ui.MenuItem("Play Without Test Save")) {
-								request.logId = selected->id;
-								request.retryPlay = true;
-								request.playWithoutTestSave = true;
-							}
-							ImGui::SetItemTooltip("Retry the same scene without loading the test save for this run.");
+						if (ui.MenuItem("Play Without Test Save")) {
+							request.logId = selected->id;
+							request.retryPlay = true;
+							request.playWithoutTestSave = true;
 						}
+						ImGui::SetItemTooltip("Retry the same scene without loading the test save for this run.");
 						ImGui::EndPopup();
 					}
 				}
