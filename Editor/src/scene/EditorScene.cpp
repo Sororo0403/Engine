@@ -4644,7 +4644,7 @@ void EditorScene::UpdateDialogs() {
 					failedRestoredScene_.clear();
 				}
 				if (previousPath != document_.GetFilePath()) {
-					sceneCheckPanel_.OnSceneSavedAs(previousPath, document_.GetFilePath());
+					sceneCheckPanel_.RequestRecheckIfOpen();
 				}
 				if (playFailureReplay_ && playFailureReplay_->followsEditingScene &&
 				    playFailureReplay_->path == previousPath) {

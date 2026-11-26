@@ -25,19 +25,6 @@ void SceneCheckPanel::Reset() {
 	*this = SceneCheckPanel{};
 }
 
-void SceneCheckPanel::RememberPosition(const std::filesystem::path &path) {
-	if (path.empty()) {
-		return;
-	}
-	auto issue = lastIssue_ && *lastIssue_ < issues_.size()
-	                 ? std::optional{issues_[*lastIssue_]} : issueToRestore_;
-	if (filter_.empty() && !issue) {
-		scenePositions_.erase(path);
-	} else {
-		scenePositions_.insert_or_assign(path, SceneCheckPosition{filter_, std::move(issue)});
-	}
-}
-
 void SceneCheckPanel::OnSceneOpened(const std::filesystem::path &previous,
                                    const std::filesystem::path &current) {
 	if (!previous.empty() && !current.empty() && PathUtils::IsSameFile(previous, current)) {
@@ -46,28 +33,13 @@ void SceneCheckPanel::OnSceneOpened(const std::filesystem::path &previous,
 		return;
 	}
 
-	RememberPosition(previous);
-	filter_.clear();
-	issueToRestore_.reset();
-	if (const auto found = scenePositions_.find(current); found != scenePositions_.end()) {
-		filter_ = found->second.filter;
-		issueToRestore_ = found->second.issue;
-	}
-
-	issues_.clear();
+	filter_.clear();	issues_.clear();
 	lastIssue_.reset();
 	scrollToIssue_.reset();
 	error_.clear();
 	assetActionError_.clear();
 	focusRequested_ = false;
 	checked_ = false;
-	RequestRecheckIfOpen();
-}
-
-void SceneCheckPanel::OnSceneSavedAs(const std::filesystem::path &previous,
-                                    const std::filesystem::path &current) {
-	RememberPosition(previous);
-	RememberPosition(current);
 	RequestRecheckIfOpen();
 }
 
@@ -95,28 +67,6 @@ void SceneCheckPanel::OnAssetsMoved(
 	for (auto &issue : issues_) {
 		relocateIssue(issue);
 	}
-	if (issueToRestore_) {
-		relocateIssue(*issueToRestore_);
-	}
-
-	// 移動先に過去の表示状態があれば、実際に移動したシーンの状態を優先する。
-	std::map<std::filesystem::path, SceneCheckPosition> movedPositions;
-	for (auto it = scenePositions_.begin(); it != scenePositions_.end();) {
-		relocateFilter(it->second.filter);
-		if (it->second.issue) {
-			relocateIssue(*it->second.issue);
-		}
-		auto destination = PathUtils::AfterMove(it->first, moves);
-		if (destination.native() == it->first.native()) {
-			++it;
-			continue;
-		}
-		movedPositions.insert_or_assign(std::move(destination), std::move(it->second));
-		it = scenePositions_.erase(it);
-	}
-	for (auto &[path, position] : movedPositions) {
-		scenePositions_.insert_or_assign(path, std::move(position));
-	}
 	RequestRecheckIfOpen();
 }
 
@@ -143,11 +93,9 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 		searchPath.clear();
 	}
 
-	if (hadSelection || issueToRestore_) {
-		const auto &previous = hadSelection ? issues_[*lastIssue_] : *issueToRestore_;
-		auto remaining = hadSelection
-		                     ? std::count_if(issues_.begin(), issues_.begin() + *lastIssue_, matches)
-		                     : 0;
+	if (hadSelection) {
+		const auto &previous = issues_[*lastIssue_];
+		auto remaining = std::count_if(issues_.begin(), issues_.begin() + *lastIssue_, matches);
 		std::optional<std::size_t> sameSource;
 		bool ambiguousSource = false;
 		bool matchedPrevious = false;
@@ -175,7 +123,7 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 					sameSource = i;
 				}
 			}
-			if (hadSelection && remaining >= 0) {
+			if (remaining >= 0) {
 				scrollToIssue_ = i;
 				--remaining;
 			}
@@ -183,7 +131,7 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 		// 診断文が変わったときも、同じ参照元が一件ならその行に戻る。
 		if (!matchedPrevious && sameSource && !ambiguousSource) {
 			scrollToIssue_ = sameSource;
-		} else if (!matchedPrevious && hadSelection) {
+		} else if (!matchedPrevious) {
 			// 上の行が減っても、以前の一覧で次に確認する予定だった指摘を探す。
 			for (auto next = issues_.begin() + *lastIssue_ + 1; next != issues_.end(); ++next) {
 				if (!matches(*next)) {
@@ -200,7 +148,6 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 			}
 		}
 	}
-	issueToRestore_.reset();
 	lastIssue_ = scrollToIssue_;
 	issues_.swap(issues);
 	error_.clear();
@@ -300,7 +247,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	}
 
 	if (ui.InputText("Search Issues", filter_)) {
-		issueToRestore_.reset();
 		if (filter_.empty()) {
 			scrollToIssue_ = lastIssue_;
 		} else {

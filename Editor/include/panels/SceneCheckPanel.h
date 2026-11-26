@@ -3,7 +3,6 @@
 #include "gameplay/SceneValidation.h"
 #include "gameplay/GameActionBinding.h"
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -47,7 +46,7 @@ class SceneCheckPanel {
 	void Reset();
 
 	/// <summary>
-	/// 前の結果を破棄し、開いたシーンの検索語を復元する。パネルが開いていれば再検査を予約する
+	/// 別のシーンを開いたら前の結果と検索語を破棄する。パネルが開いていれば再検査を予約する
 	/// </summary>
 	/// <param name="previous">切り替え前のシーン。未保存なら空</param>
 	/// <param name="current">開いたシーンのパス</param>
@@ -55,13 +54,7 @@ class SceneCheckPanel {
 	                   const std::filesystem::path &current);
 
 	/// <summary>
-	/// 別名保存で現在の検索語を元のシーンと新しい保存先に記録する
-	/// </summary>
-	void OnSceneSavedAs(const std::filesystem::path &previous,
-	                    const std::filesystem::path &current);
-
-	/// <summary>
-	/// 移動したシーンに検索語を引き継ぎ、移動後の参照を再検査する
+	/// 表示中の検索語と参照を移動先に合わせ、再検査する
 	/// </summary>
 	void OnAssetsMoved(
 	    std::span<const std::pair<std::filesystem::path, std::filesystem::path>> moves);
@@ -108,16 +101,6 @@ class SceneCheckPanel {
 	std::string error_;
 	std::string assetActionError_;
 	std::string filter_;
-	struct SceneCheckPosition {
-		std::string filter;
-		std::optional<SceneValidationIssue> issue;
-	};
-	/// <summary>
-	/// 現在の検索と選択中の指摘を、指定したシーンに記録する
-	/// </summary>
-	void RememberPosition(const std::filesystem::path &path);
-	std::map<std::filesystem::path, SceneCheckPosition> scenePositions_;
-	std::optional<SceneValidationIssue> issueToRestore_;
 	bool open_ = false;
 	bool checkRequested_ = false;
 	bool focusRequested_ = false;
