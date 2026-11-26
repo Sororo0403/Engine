@@ -1911,11 +1911,12 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 					action = EditorAction::VIEW_BOTTOM;
 				}
 
-				ui_.EndMenu();
-			}
+				ui_.Separator();
+				if (ui_.MenuItem("Reset Camera", nullptr, enabled)) {
+					action = EditorAction::RESET_CAMERA;
+				}
 
-			if (ui_.MenuItem("Reset Camera", nullptr, enabled)) {
-				action = EditorAction::RESET_CAMERA;
+				ui_.EndMenu();
 			}
 
 			if (ui_.MenuItem("Camera Settings...", nullptr, enabled)) {
