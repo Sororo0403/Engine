@@ -33,13 +33,9 @@ void SceneCheckPanel::OnSceneOpened(const std::filesystem::path &previous,
 		return;
 	}
 
-	filter_.clear();	issues_.clear();
-	lastIssue_.reset();
-	scrollToIssue_.reset();
-	error_.clear();
-	assetActionError_.clear();
-	focusRequested_ = false;
-	checked_ = false;
+	const bool wasOpen = open_;
+	Reset();
+	open_ = wasOpen;
 	RequestRecheckIfOpen();
 }
 
