@@ -4779,20 +4779,27 @@ void EditorScene::UpdateDialogs() {
 				ImGui::TextUnformatted("Fog End must be greater than Fog Start (0 or above).");
 			}
 			bool applied = false;
-			ImGui::BeginDisabled(!validFog);
-			if (ui_.Button("Apply")) {
-				std::optional<LightingSettings> lighting;
-				if (sceneAmbientOverride_) {
-					lighting = document_.GetScene().GetLighting().value_or(
-					    exportConfig_.lighting);
-					lighting->ambient = sceneAmbientDraft_;
+			const auto &scene = document_.GetScene();
+			const auto &currentLighting = scene.GetLighting();
+			const bool settingsChanged = sceneAmbientOverride_ != currentLighting.has_value() ||
+			    (sceneAmbientOverride_ && currentLighting && sceneAmbientDraft_ != currentLighting->ambient) ||
+			    sceneFogDraft_ != scene.GetFog();
+			if (settingsChanged && validFog) {
+				if (ui_.Button("Apply")) {
+					auto lighting = currentLighting;
+					if (sceneAmbientOverride_) {
+						if (!lighting)
+							lighting = exportConfig_.lighting;
+						lighting->ambient = sceneAmbientDraft_;
+					} else {
+						lighting.reset();
+					}
+					applied = document_.GetHistory().SetSceneLighting(lighting, sceneFogDraft_);
 				}
-				applied = document_.GetHistory().SetSceneLighting(lighting, sceneFogDraft_);
+				ui_.SameLine();
 			}
-			ImGui::EndDisabled();
 
-			ui_.SameLine();
-			if (ui_.Button("Cancel") || applied) {
+			if (ui_.Button(settingsChanged ? "Cancel" : "Close") || applied) {
 				ui_.CloseCurrentPopup();
 				stage_ = DialogStage::IDLE;
 			}
