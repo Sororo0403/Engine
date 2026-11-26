@@ -32,7 +32,6 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
-#include <initializer_list>
 #include <set>
 #include <string>
 #include <string_view>
@@ -49,7 +48,7 @@ void DrawDirectionalShadows(ShadowSettings &shadows) {
 	const auto resolution = std::to_string(shadows.resolution);
 
 	if (ImGui::BeginCombo("Shadow Resolution", resolution.c_str())) {
-		for (int size : {512, 1024, 2048}) {
+		for (int size : ShadowSettings::kResolutions) {
 			const auto label = std::to_string(size);
 			if (ImGui::Selectable(label.c_str(),
 			                      shadows.resolution == size))

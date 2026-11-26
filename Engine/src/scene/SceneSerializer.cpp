@@ -45,7 +45,8 @@ Json WriteShadows(const ShadowSettings &shadow) {
 ShadowSettings ReadShadows(const Json &shadow) {
 	const auto &resolution = shadow.at("resolution");
 	if (!resolution.is_number_integer() ||
-	    (resolution != 512 && resolution != 1024 && resolution != 2048)) {
+	    std::ranges::none_of(ShadowSettings::kResolutions,
+	                         [&](int size) { return resolution == size; })) {
 		throw std::runtime_error("シーンの影解像度が無効です。");
 	}
 
