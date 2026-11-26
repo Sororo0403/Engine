@@ -41,6 +41,7 @@ constexpr std::array kRuntimeLibraries{
     L"msvcp140.dll", L"vcruntime140.dll", L"vcruntime140_1.dll"};
 constexpr std::array kRuntimeShaders{
     L"shaders/mesh/Mesh.VS.hlsl", L"shaders/mesh/Mesh.PS.hlsl",
+    L"shaders/mesh/Mesh.hlsli",
     L"shaders/mesh/Shadow.VS.hlsl", L"shaders/mesh/SkinnedMesh.VS.hlsl",
     L"shaders/mesh/SkinnedShadow.VS.hlsl", L"shaders/mesh/Skinning.hlsli",
     L"shaders/particles/Particle.VS.hlsl", L"shaders/particles/Particle.PS.hlsl"};
