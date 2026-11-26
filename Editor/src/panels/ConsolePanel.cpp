@@ -118,13 +118,13 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	ImGui::Checkbox("Warnings", &showWarnings_);
 	ui.SameLine();
 	ImGui::Checkbox("Errors", &showErrors_);
-	ui.SameLine();
-	ui.BeginDisabled(playStartBoundary_ == 0);
-	if (ImGui::Checkbox("Latest Play Run", &latestPlayOnly_)) {
-		scrollRequested_ = true;
+	if (playStartBoundary_ != 0) {
+		ui.SameLine();
+		if (ImGui::Checkbox("Latest Play Run", &latestPlayOnly_)) {
+			scrollRequested_ = true;
+		}
+		ImGui::SetItemTooltip("Show messages since the most recent Play or Restart attempt.");
 	}
-	ImGui::SetItemTooltip("Show messages since the most recent Play or Restart attempt.");
-	ui.EndDisabled();
 	const bool clearedSearch = ui.InputText("Search", filter_) && filter_.empty();
 	ImGui::SetItemTooltip("Search message text or paste a source file path.");
 	auto searchPath = PathUtils::FromPathSearch(filter_);
