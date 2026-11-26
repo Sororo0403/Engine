@@ -166,7 +166,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		    {Component::UI_TEXT, "UI Text"},
 		    {Component::PRIMARY_CAMERA, "Primary Camera"},
 		    {Component::INCOMPLETE_RENDERING, "Incomplete Mesh / Renderer"},
-		    {Component::MODELS_WITHOUT_COLLIDER, "Models without Collider"},
 		};
 		const char *componentLabel = options[0].label;
 		for (const auto &option : options) {

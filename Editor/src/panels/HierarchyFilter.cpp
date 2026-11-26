@@ -50,8 +50,6 @@ bool HierarchyFilter::Matches(SceneObjectId id,
 		return true;
 	case Component::BOX_COLLIDER:
 		return object.collider.has_value();
-	case Component::MODELS_WITHOUT_COLLIDER:
-		return object.HasMesh() && !object.collider;
 	case Component::CHARACTER:
 		return object.character.has_value();
 	case Component::CAMERA:

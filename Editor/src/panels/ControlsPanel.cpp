@@ -541,8 +541,7 @@ void ControlsPanel::Draw() {
 	         "supports Undo/Redo and scene saving. Hierarchy has the same "
 	         "creation controls."},
 	        {"Hierarchy > Options > Component",
-	         "Combine component filters with Search and Hidden only. Models "
-	         "without Collider finds model objects missing collision shapes. "
+	         "Combine component filters with Search and Hidden only. "
 	         "Ctrl+A and range selection use the filtered list. Existing "
 	         "selections remain selected when filtered out; Reveal Active "
 	         "clears filters to show the active object."},
