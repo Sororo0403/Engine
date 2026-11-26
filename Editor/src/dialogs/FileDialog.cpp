@@ -551,7 +551,11 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		}
 
 		if (!failedProject_.empty()) {
-			ImGui::TextWrapped("Path: %s", PathUtils::ToUtf8(failedProject_).c_str());
+			const auto failedPath = PathUtils::ToUtf8(failedProject_);
+			if (failedPath != directoryText_ && failedPath != fileName_ &&
+			    error_.find(failedPath) == std::string::npos) {
+				ImGui::TextWrapped("Path: %s", failedPath.c_str());
+			}
 		}
 
 		if (choosingProject && offerPreviousProjectSession_) {
@@ -806,7 +810,7 @@ bool FileDialog::AcceptSelection() {
 
 		const auto path = ReadFilePath();
 		if (choosingJson) {
-			// 親フォルダが消えていても、入力パスから最寄りの場所を案内できるようにする。
+			// 親フォルダが消えている場合も、入力されたパスをエラー画面で確認できるようにする。
 			failedProject_ = path;
 		}
 		const auto folder = std::filesystem::canonical(path.parent_path());
