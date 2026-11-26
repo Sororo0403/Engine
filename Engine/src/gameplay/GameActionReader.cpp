@@ -73,13 +73,14 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 			states_.push_back({binding.name});
 		} else {
 			// 押下と解放で閾値を分け、復帰時も解放側の閾値まで戻るのを待つ。
-			const auto strength =
-			    binding.gamepadAxis && padConnected
-			        ? AxisValue(*binding.gamepadAxis, gamepad->GetState())
-			        : 0.f;
-			const bool axisDown = (h.held[axisIndex] || h.blocked[axisIndex])
-			                          ? strength > releaseThreshold
-			                          : strength >= pressThreshold;
+			float strength = 0.f;
+			bool axisDown = false;
+			if (padConnected && binding.gamepadAxis) {
+				strength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
+				axisDown = (h.held[axisIndex] || h.blocked[axisIndex])
+				               ? strength > releaseThreshold
+				               : strength >= pressThreshold;
+			}
 			const std::array<bool, 4> raw{
 			    binding.keyboard && keyboard.IsDown(*binding.keyboard),
 			    mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse),
