@@ -18,10 +18,10 @@ namespace GameplayInput {
 /// <returns>入力不可の場合は全てゼロの操作</returns>
 inline CharacterInput Read(const Keyboard &keys, const ViewportInput &viewport,
                            bool textEditing,
-                           const GameInputBindings &bindings = {},
-                           const CameraPose *movementCamera = nullptr,
-                           const Gamepad *gamepad = nullptr,
-                           const CharacterSettings *character = nullptr) {
+                           const GameInputBindings &bindings,
+                           const CameraPose *movementCamera,
+                           const Gamepad *gamepad,
+                           const CharacterSettings *character) {
 	if (!viewport.windowFocused || !viewport.applicationFocused ||
 	    viewport.widgetActive || textEditing) {
 		return {};

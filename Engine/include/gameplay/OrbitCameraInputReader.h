@@ -7,14 +7,15 @@
 
 namespace OrbitCameraInputReader {
 /// <summary>
-/// 共通入力から右ドラッグ・ホイール・右スティックの操作を読み取る
+/// ゲームの入力設定に従ってカメラ操作を読み取る
 /// </summary>
 /// <param name="mouse">マウスを許可しない場合はnullptr。ホイールはWindowsの120単位を1目盛りへ変換する</param>
 /// <param name="gamepad">ゲームパッドを許可しない場合はnullptr</param>
-/// <returns>右ドラッグ中の相対回転、ホイールのズーム、右スティックの回転。中ボタンまたは右スティック押下で初期姿勢へ戻す</returns>
+/// <param name="bindings">カメラの回転、ズーム、リセットに使用する入力設定</param>
+/// <returns>マウスとスティックによる回転、ズーム、リセットの入力</returns>
 inline OrbitCameraInput Read(const Mouse *mouse,
-                             const Gamepad *gamepad = nullptr,
-                             const GameInputBindings::Camera &bindings = {}) {
+                             const Gamepad *gamepad,
+                             const GameInputBindings::Camera &bindings) {
 	OrbitCameraInput result;
 
 	if (mouse && mouse->IsConnected()) {
