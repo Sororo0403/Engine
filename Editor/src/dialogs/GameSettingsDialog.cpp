@@ -145,9 +145,12 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		if (ImGui::Combo(label, &selection, "None\0Left Stick\0Right Stick\0"))
 			stick = static_cast<GameInputBindings::MoveStick>(selection);
 	};
-	if (gamepadEnabled_) {
+	if (gamepadEnabled_ && ImGui::TreeNode("Gamepad Bindings")) {
 		drawStickCombo("Gamepad Move Stick", input_.moveStick);
 		ImGui::Checkbox("Also Move with D-Pad", &input_.dpadMovement);
+		drawButtonCombo("Gamepad Jump", input_.gamepadJump, GameActionBinding::kGamepadOptions);
+		drawButtonCombo("Gamepad Interact", input_.gamepadInteract, GameActionBinding::kGamepadOptions);
+		ImGui::TreePop();
 	}
 	const bool invalidAxisThresholds = !input_.HasValidAxisThresholds();
 	if ((gamepadEnabled_ || invalidAxisThresholds) && ui.CollapsingHeader("Gamepad Sensitivity")) {
@@ -162,11 +165,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::SliderFloat("Axis Release Threshold", &input_.axisReleaseThreshold, 0, .99f);
 		}
 	}
-	if (gamepadEnabled_) {
-		drawButtonCombo("Gamepad Jump", input_.gamepadJump, GameActionBinding::kGamepadOptions);
-		drawButtonCombo("Gamepad Interact", input_.gamepadInteract, GameActionBinding::kGamepadOptions);
-	}
-
 	if (ImGui::CollapsingHeader("Camera Input")) {
 		if (gamepadEnabled_) {
 			drawStickCombo("Orbit Stick", input_.camera.stick);

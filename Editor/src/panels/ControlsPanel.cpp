@@ -1125,7 +1125,7 @@ void ControlsPanel::Draw() {
 	         "default. Play captures the option at start; changing settings "
 	         "applies to the next Play. When disabled, gameplay uses only "
 	         "the configured keyboard keys. "
-	         "Game Settings can choose the move stick, D-pad, Jump and Interact "
+	         "Expand Gamepad Bindings to choose the move stick, D-pad, Jump and Interact "
 	         "bindings. Stick strength controls "
 	         "movement speed. Keyboard and gamepad input combine without "
 	         "exceeding the Character Controller move speed. The same input "
