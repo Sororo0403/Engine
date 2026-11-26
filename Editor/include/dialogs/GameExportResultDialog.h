@@ -18,7 +18,7 @@ class ImGuiSystem;
 struct GameConfig;
 
 enum class GameExportResultAction {
-	NONE, CLOSE, NEW_EXPORT, OPEN_SOURCE_SCENE, EDIT_INPUT_BINDING, RELOAD_EXPORT, SWITCH_EXPORT
+	NONE, CLOSE, NEW_EXPORT, OPEN_SOURCE_SCENE, EDIT_INPUT_BINDING, RELOAD_EXPORT, OPEN_TEST_SAVE_OWNER
 };
 
 /// <summary>
@@ -78,7 +78,7 @@ class GameExportResultDialog {
 	/// <summary>
 	/// 切り替えを要求された配布フォルダを取得する
 	/// </summary>
-	const std::filesystem::path &GetRequestedExport() const { return requestedExport_; }
+	const std::filesystem::path &GetTestSaveOwnerExport() const { return saveConflictExport_; }
 
 	/// <summary>
 	/// 出力先を表示し、開く・起動・閉じる操作を受け付ける。失敗時は画面を保持する
@@ -166,7 +166,6 @@ class GameExportResultDialog {
 	std::filesystem::path requestedSourceScene_;
 	SceneObjectId requestedSourceObject_ = 0;
 	std::string requestedInputAction_;
-	std::filesystem::path requestedExport_;
 	std::filesystem::path saveConflictExport_;
 	std::map<std::filesystem::path, GameRun> runs_;
 	std::string error_;

@@ -777,7 +777,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	ui.BeginDisabled(run.process.IsTracking());
 	const bool reload = ui.Button("Reload Export");
 	ui.EndDisabled();
-	requestedExport_.clear();
 
 	if (!run.launchFailurePath.empty()) {
 		const auto path = PathUtils::ToUtf8(run.launchFailurePath);
@@ -879,9 +878,8 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	if (!error_.empty()) {
 		ImGui::TextWrapped("%s", error_.c_str());
 	}
-	if (!saveConflictExport_.empty() && ui.Button("Open Export Using Test Save")) {
-		requestedExport_ = saveConflictExport_;
-	}
+	const bool openTestSaveOwner =
+	    !saveConflictExport_.empty() && ui.Button("Open Export Using Test Save");
 
 	if (ui.Button("Open Output Folder")) {
 		ShellUtils::OpenDirectory(directory_, error_);
@@ -924,12 +922,12 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 	GameExportResultAction action = GameExportResultAction::NONE;
 	if (close || newExport || !requestedSourceScene_.empty() || reload ||
-	    !requestedExport_.empty() || !requestedInputAction_.empty()) {
+	    openTestSaveOwner || !requestedInputAction_.empty()) {
 		action = close ? GameExportResultAction::CLOSE
 		               : newExport ? GameExportResultAction::NEW_EXPORT
 		               : !requestedSourceScene_.empty() ? GameExportResultAction::OPEN_SOURCE_SCENE
 		               : !requestedInputAction_.empty() ? GameExportResultAction::EDIT_INPUT_BINDING
-		               : !requestedExport_.empty() ? GameExportResultAction::SWITCH_EXPORT
+		               : openTestSaveOwner ? GameExportResultAction::OPEN_TEST_SAVE_OWNER
 		                                               : GameExportResultAction::RELOAD_EXPORT;
 		ui.CloseCurrentPopup();
 	}
