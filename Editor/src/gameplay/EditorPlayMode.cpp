@@ -65,7 +65,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 	viewport_ = {};
 
 	if (!IsPlaying()) {
-		lighting_ = config.lighting;
+		fallbackAmbient_ = config.lighting.ambient;
 		gameWidth_ = config.width;
 		gameHeight_ = config.height;
 	}
@@ -300,7 +300,7 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	}
 
 	lastUpdateError_.clear();
-	lighting_ = config.lighting;
+	fallbackAmbient_ = config.lighting.ambient;
 	inputBindings_ = config.input;
 	actionBindings_ = config.actions;
 	actionReader_.Reset();
@@ -507,7 +507,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return false;
 	renderer_.SetParticles(std::move(particles));
 	if (!renderer_.SetUIButtonVisuals(session_.GetUI().GetVisuals()) ||
-	    !renderer_.SetFallbackAmbient(lighting_.ambient) ||
+	    !renderer_.SetFallbackAmbient(fallbackAmbient_) ||
 	    !renderer_.SetCameraPose(session_.GetCameraPose()) ||
 	    !renderer_.SetCameraSettings(session_.GetCameraSettings()) ||
 	    !renderer_.Update(texture_->GetWidth(), texture_->GetHeight())) {
@@ -534,7 +534,7 @@ bool EditorPlayMode::UpdatePreview(const Scene &scene,
 	// 無効なカメラでは過去のシーンを捨て、空のワールドを描画して古い画像を残さない。
 	preview_.Prepare(scene, fallback);
 
-	if (!previewRenderer_.SetFallbackAmbient(lighting_.ambient) ||
+	if (!previewRenderer_.SetFallbackAmbient(fallbackAmbient_) ||
 	    !previewRenderer_.SetCameraPose(preview_.GetPose()) ||
 	    !previewRenderer_.SetCameraSettings(preview_.GetSettings()) ||
 	    !previewRenderer_.Update(texture_->GetWidth(), texture_->GetHeight())) {

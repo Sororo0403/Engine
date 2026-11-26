@@ -180,8 +180,8 @@ class EditorPlayMode {
 	/// 再生開始時、または停止中のプレビューに使用する照明を取得する
 	/// </summary>
 	/// <returns>この再生モードが保持する照明</returns>
-	const LightingSettings &GetLighting() const {
-		return lighting_;
+	float GetFallbackAmbient() const {
+		return fallbackAmbient_;
 	}
 
   private:
@@ -198,7 +198,7 @@ class EditorPlayMode {
 	GameInputBindings inputBindings_;
 	std::vector<GameActionBinding> actionBindings_;
 	GameActionReader actionReader_;
-	LightingSettings lighting_;
+	float fallbackAmbient_ = LightingSettings{}.ambient;
 	bool cameraRelativeMovement_ = false;
 	bool gamepadEnabled_ = true;
 	float frameTimeLimit_ = 0.0f;
