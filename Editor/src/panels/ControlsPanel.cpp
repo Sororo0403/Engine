@@ -1333,10 +1333,9 @@ void ControlsPanel::Draw() {
 	         "right-click Run Game for Run Without Save Data. After a crash, "
 	         "right-click Hide Game Log to return from the error to the latest logs."},
 	        {"Export Game > Check Export",
-	         "Right-click a diagnostic's Open Scene or Show Object button to "
-	         "find related actions, including Show Transition Source, Edit "
-	         "Script and Show in Explorer when available. If Edit Script is shown "
-	         "as a button, right-click it to find the related file in Explorer."},
+	         "Use the diagnostic's source button to open its primary reference. "
+	         "Right-click it for additional actions, such as Show Transition "
+	         "Source, Edit Script or Show in Explorer."},
 	        {"File > Return to Export Check",
 	         "After opening a reported scene, return to the same "
 	         "export settings and check again. Save linked scenes before checking "

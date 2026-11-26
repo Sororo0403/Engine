@@ -517,31 +517,32 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 				bool showTransitionSource = false;
 				bool editScript = false;
 				bool revealAsset = false;
-				if (hasObject && (hasTransition || hasScript || hasAsset)) {
+				if (!hasObject) {
+					if (hasTransition)
+						showTransitionSource = ui.Button("Show Transition Source");
+					else if (hasScript)
+						editScript = ui.Button("Edit Script");
+					else if (hasAsset) {
+						revealAsset = ui.Button("Show in Explorer");
+						ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
+					}
+				}
+				const bool offerTransition = hasObject && hasTransition;
+				const bool offerScript = (hasObject || hasTransition) && hasScript;
+				const bool offerAsset = (hasObject || hasTransition || hasScript) && hasAsset;
+				if (offerTransition || offerScript || offerAsset) {
 					ImGui::SetItemTooltip("Right-click for related source actions.");
 					ImGui::OpenPopupOnItemClick("ExportIssueSource");
 					if (ImGui::BeginPopup("ExportIssueSource")) {
-						showTransitionSource = hasTransition && ui.MenuItem("Show Transition Source");
-						editScript = hasScript && ui.MenuItem("Edit Script");
-						if (hasAsset) {
+						if (offerTransition)
+							showTransitionSource = ui.MenuItem("Show Transition Source");
+						if (offerScript)
+							editScript = ui.MenuItem("Edit Script");
+						if (offerAsset) {
 							revealAsset = ui.MenuItem("Show in Explorer");
 							ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
 						}
 						ImGui::EndPopup();
-					}
-				} else if (!hasObject) {
-					showTransitionSource = hasTransition && ui.Button("Show Transition Source");
-					editScript = hasScript && ui.Button("Edit Script");
-					if (hasAsset && hasScript) {
-						ImGui::SetItemTooltip("Right-click to show the related file in Explorer.");
-						if (ImGui::BeginPopupContextItem("ExportIssueScriptActions")) {
-							revealAsset = ui.MenuItem("Show in Explorer");
-							ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
-							ImGui::EndPopup();
-						}
-					} else if (hasAsset) {
-						revealAsset = ui.Button("Show in Explorer");
-						ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
 					}
 				}
 				if (showTransitionSource || editScript) {
