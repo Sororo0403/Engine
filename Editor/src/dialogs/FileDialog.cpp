@@ -705,11 +705,9 @@ void FileDialog::Refresh(bool clearError) {
 	}
 }
 
-void FileDialog::SetProjectScenes(
-    const std::filesystem::path &root,
-    std::span<const std::filesystem::path> paths, bool searchProject) {
+void FileDialog::SetProjectSceneSearch(const std::filesystem::path &root,
+                                       bool searchProject) {
 	projectRoot_ = root;
-	UpdateProjectScenes(paths);
 	searchProjectScenes_ = searchProject && !projectRoot_.empty();
 	if (searchProjectScenes_ && !fileName_.empty()) {
 		fileName_ = PathUtils::ToUtf8(directory_ / PathUtils::FromUtf8(fileName_));

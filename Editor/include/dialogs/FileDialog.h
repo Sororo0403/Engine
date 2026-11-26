@@ -64,11 +64,9 @@ class FileDialog {
 	void RequireNewFile() { requireNewFile_ = true; }
 
 	/// <summary>
-	/// 開くダイアログで検索できるプロジェクト内のシーン一覧を設定する
+	/// 開くダイアログで検索できるプロジェクトと初期検索範囲を設定する
 	/// </summary>
-	void SetProjectScenes(const std::filesystem::path &root,
-	                      std::span<const std::filesystem::path> paths,
-	                      bool searchProject = false);
+	void SetProjectSceneSearch(const std::filesystem::path &root, bool searchProject);
 
 	/// <summary>
 	/// 検索範囲と入力内容を保ったまま、プロジェクトのシーン一覧を差し替える
