@@ -1599,10 +1599,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		if (ui_.MenuItem("Export Game...", nullptr, enabled)) {
 			action = EditorAction::EXPORT_GAME;
 		}
-		if (CanReturnToExportCheck() &&
-		    ui_.MenuItem("Return to Export Check", nullptr, enabled)) {
-			action = EditorAction::RETURN_TO_EXPORT_CHECK;
-		}
 
 		if (ui_.MenuItem("Open Existing Game Export...", nullptr, enabled)) {
 			action = EditorAction::OPEN_GAME_EXPORT;
@@ -2108,11 +2104,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 	case EditorAction::EXPORT_GAME:
 		pendingAction_ = action;
 		ExecutePendingAction();
-		return;
-	case EditorAction::RETURN_TO_EXPORT_CHECK:
-		if (CanReturnToExportCheck()) {
-			ShowGameExport(true);
-		}
 		return;
 	case EditorAction::WRITE_GAME_EXPORT:
 		pendingAction_ = action;
@@ -2758,7 +2749,7 @@ void EditorScene::ExecutePendingAction() {
 	}
 
 	case EditorAction::EXPORT_GAME:
-		ShowGameExport();
+		ShowGameExport(CanReturnToExportCheck());
 		return;
 
 	case EditorAction::NEW: {

@@ -139,7 +139,6 @@ class EditorScene final : public IScene {
 		SAVE_AS,
 		IMPORT_SCENE,
 		EXPORT_GAME,
-		RETURN_TO_EXPORT_CHECK,
 		WRITE_GAME_EXPORT,
 		OPEN_GAME_EXPORT,
 		OPEN_EXPORTED_SOURCE_SCENE,
@@ -287,7 +286,7 @@ class EditorScene final : public IScene {
 	/// 現在のシーンとプロジェクトの設定で配布画面を開く
 	/// </summary>
 	/// <param name="returningToCheck">問題箇所の確認後に戻るときはtrue</param>
-	void ShowGameExport(bool returningToCheck = false);
+	void ShowGameExport(bool returningToCheck);
 
 	/// <summary>
 	/// 現在の配布設定で出力前検査を実行し、結果を出力画面に表示する

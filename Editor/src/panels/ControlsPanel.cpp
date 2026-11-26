@@ -1235,8 +1235,8 @@ void ControlsPanel::Draw() {
 	         "Use the diagnostic's source button to open its primary reference. "
 	         "Right-click it for additional actions, such as Show Transition "
 	         "Source, Edit Script or Show in Explorer."},
-	        {"File > Return to Export Check",
-	         "After opening a reported scene, return to the same "
+	        {"Export Game > Resume check",
+	         "After opening a reported scene, choose File > Export Game to return to the same "
 	         "export settings and check again. Save linked scenes before checking "
 	         "to include their edits."},
 	        {"Export Result > Source Scenes",
