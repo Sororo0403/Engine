@@ -1055,17 +1055,17 @@ void ControlsPanel::Draw() {
 	         "its starting view using the current target position."},
 
 	        {"Inspector > Character Controller > Step Height",
-	         "Set Step Height above zero to walk onto small steps while "
+	         "Expand Movement Assistance and set Step Height above zero to walk onto small steps while "
 	         "grounded. The controller checks clearance above and ahead, "
 	         "and needs a walkable surface to land on. Zero keeps automatic "
 	         "step-up disabled."},
 	        {"Inspector > Character Controller > Ground Snap",
-	         "Set Ground Snap Distance above zero to stay grounded on shallow "
+	         "In Movement Assistance, set Ground Snap Distance above zero to stay grounded on shallow "
 	         "descents or small drops. After a grounded move, the controller "
 	         "looks down for a walkable floor within this distance. Jumps and "
 	         "larger drops still leave the ground. The default is zero."},
 	        {"Inspector > Character Controller > Jump Grace",
-	         "Coyote Time allows jumping shortly after leaving a platform. "
+	         "Under Movement Assistance, Coyote Time allows jumping shortly after leaving a platform. "
 	         "Jump Buffer Time keeps a press made before landing and consumes "
 	         "it once on contact. Set seconds from 0 to 1; 0 disables that "
 	         "grace. Both default to 0, including scenes saved before version "

@@ -101,17 +101,20 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		                      &EditorHistory::BeginCharacter);
 		field("Terminal Speed", &CharacterSettings::terminalSpeed,
 		      CharacterSettings::kMaximumSpeed);
-		field("Coyote Time (s)", &CharacterSettings::coyoteTime,
-		      CharacterSettings::kMaximumJumpGraceSeconds, 0.0f, 0.005f,
-		      "%.3f");
-		field("Jump Buffer Time (s)", &CharacterSettings::jumpBufferTime,
-		      CharacterSettings::kMaximumJumpGraceSeconds, 0.0f, 0.005f,
-		      "%.3f");
-		field("Ground Snap Distance", &CharacterSettings::groundSnapDistance,
-		      CharacterSettings::kMaximumGroundSnapDistance, 0.0f, 0.005f,
-		      "%.3f");
-		field("Step Height", &CharacterSettings::stepHeight,
-		      CharacterSettings::kMaximumStepHeight, 0.0f, 0.005f, "%.3f");
+		if (ImGui::TreeNode("Movement Assistance")) {
+			field("Coyote Time (s)", &CharacterSettings::coyoteTime,
+			      CharacterSettings::kMaximumJumpGraceSeconds, 0.0f, 0.005f,
+			      "%.3f");
+			field("Jump Buffer Time (s)", &CharacterSettings::jumpBufferTime,
+			      CharacterSettings::kMaximumJumpGraceSeconds, 0.0f, 0.005f,
+			      "%.3f");
+			field("Ground Snap Distance", &CharacterSettings::groundSnapDistance,
+			      CharacterSettings::kMaximumGroundSnapDistance, 0.0f, 0.005f,
+			      "%.3f");
+			field("Step Height", &CharacterSettings::stepHeight,
+			      CharacterSettings::kMaximumStepHeight, 0.0f, 0.005f, "%.3f");
+			ImGui::TreePop();
+		}
 	}
 
 	bool followCameraOpen = false;
