@@ -774,9 +774,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	if (!packageSettingsError_.empty() && packageSettingsError_ != run.status) {
 		ImGui::TextWrapped("%s", packageSettingsError_.c_str());
 	}
-	ui.BeginDisabled(run.process.IsTracking());
-	const bool reload = ui.Button("Reload Export");
-	ui.EndDisabled();
 
 	if (!run.launchFailurePath.empty()) {
 		const auto path = PathUtils::ToUtf8(run.launchFailurePath);
@@ -799,7 +796,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	                           !run.sceneSources.empty();
 	const auto openSource = [&](const std::filesystem::path &sourcePath) {
 		if (GameExporter::ReadPackageId(directory_) != run.sourcePackageId) {
-			error_ = "The export has changed. Use Reload Export to find its source scenes.";
+			error_ = "The export has changed. Reopen it from the File menu to find its source scenes.";
 			return;
 		}
 		std::error_code status;
@@ -849,7 +846,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 						if (GameExporter::ReadPackageId(directory_) == run.sourcePackageId) {
 							requestedInputAction_ = run.failedInputAction;
 						} else {
-							error_ = "The export has changed. Use Reload Export to find its source scenes.";
+							error_ = "The export has changed. Reopen it from the File menu to find its source scenes.";
 						}
 					}
 					ImGui::SetItemTooltip("%s", run.failedInputAction.c_str());
@@ -921,14 +918,13 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	ui.SameLine();
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 	GameExportResultAction action = GameExportResultAction::NONE;
-	if (close || newExport || !requestedSourceScene_.empty() || reload ||
+	if (close || newExport || !requestedSourceScene_.empty() ||
 	    openTestSaveOwner || !requestedInputAction_.empty()) {
 		action = close ? GameExportResultAction::CLOSE
 		               : newExport ? GameExportResultAction::NEW_EXPORT
 		               : !requestedSourceScene_.empty() ? GameExportResultAction::OPEN_SOURCE_SCENE
 		               : !requestedInputAction_.empty() ? GameExportResultAction::EDIT_INPUT_BINDING
-		               : openTestSaveOwner ? GameExportResultAction::OPEN_TEST_SAVE_OWNER
-		                                               : GameExportResultAction::RELOAD_EXPORT;
+		               : GameExportResultAction::OPEN_TEST_SAVE_OWNER;
 		ui.CloseCurrentPopup();
 	}
 

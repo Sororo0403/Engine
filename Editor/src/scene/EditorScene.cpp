@@ -5160,13 +5160,6 @@ void EditorScene::UpdateDialogs() {
 					    FileDialog::GameExportOpenProblem(target)));
 					stage_ = DialogStage::EXPORT_RESULT;
 				}
-			} else if (result == GameExportResultAction::RELOAD_EXPORT) {
-				const auto directory = exportResultDialog_.GetDirectory();
-				const auto &root = project_.GetRoot();
-				const auto id = GameExporter::ReadPackageId(directory);
-				exportResultDialog_.Show(directory, true);
-				exportResultDialog_.SetSceneSources(root, preferences_.ExportSceneSources(root, directory, id), id);
-				stage_ = DialogStage::EXPORT_RESULT;
 			} else if (result == GameExportResultAction::EDIT_INPUT_BINDING) {
 				gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(),
 				                         exportResultDialog_.GetRequestedInputAction());
