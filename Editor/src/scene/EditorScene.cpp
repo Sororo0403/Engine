@@ -1748,7 +1748,12 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::DELETE_OBJECTS;
 		}
 
-		if (ui_.MenuItem("Reset Transform", nullptr, objectEnabled)) {
+		const bool hasTransformToReset = objectEnabled &&
+		    std::ranges::any_of(selection_.GetIds(), [&](SceneObjectId id) {
+			    const auto *object = document_.GetScene().FindObject(id);
+			    return object && !TransformUtils::AreEqual(object->transform, Transform{});
+		    });
+		if (hasTransformToReset && ui_.MenuItem("Reset Transform")) {
 			action = EditorAction::RESET_TRANSFORMS;
 		}
 

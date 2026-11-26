@@ -341,7 +341,8 @@ bool InspectorPanel::Draw(
 			objectRequest_ = {ObjectAction::PASTE_TRANSFORM, inspectedObjectId};
 		}
 
-		if (ui.MenuItem("Reset Transform", nullptr, true)) {
+		if (!TransformUtils::AreEqual(object->transform, Transform{}) &&
+		    ui.MenuItem("Reset Transform")) {
 			objectRequest_ = {ObjectAction::RESET_TRANSFORM, inspectedObjectId};
 		}
 
