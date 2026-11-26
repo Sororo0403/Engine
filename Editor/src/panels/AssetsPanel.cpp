@@ -1005,12 +1005,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				    doubleClicked) {
 					sceneOpenPath_ = assetPath;
 				}
-
-
-				if (assetType == AssetType::TEXTURE && canSetTexture &&
-				    textureSlot_ >= 0 && doubleClicked) {
-					textureSelectionPath_ = assetPath;
-				}
 			}
 
 			if (ImGui::BeginPopupContextItem()) {
