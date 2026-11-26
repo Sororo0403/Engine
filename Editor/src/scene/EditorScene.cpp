@@ -1557,7 +1557,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		const bool canBrowseProjectScenes =
 		    enabled && !project_.GetRoot().empty() && !projectScenes.empty();
 		const bool hasProject = !project_.GetRoot().empty();
-		if (ui_.MenuItem("Choose Startup Scene...", nullptr, enabled && hasProject)) {
+		if (hasProject && ui_.MenuItem("Choose Startup Scene...", nullptr, enabled)) {
 			action = EditorAction::BROWSE_STARTUP_SCENE;
 		}
 		if (!startup.empty()) {
@@ -1689,8 +1689,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			}
 		}
 
-		if (ui_.MenuItem("Reload Scene...", nullptr,
-		                 enabled && !document_.GetFilePath().empty())) {
+		if (!current.empty() && ui_.MenuItem("Reload Scene...", nullptr, enabled)) {
 			action = EditorAction::RELOAD_SCENE;
 		}
 
