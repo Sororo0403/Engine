@@ -606,7 +606,7 @@ void ControlsPanel::Draw() {
 	         "Add Color Tint from Add Component to multiply the model's "
 	         "original material and texture by an RGB color. White restores "
 	         "the original appearance. Alpha and UV settings are preserved. "
-	         "Color edits, Reset Color and removal support Undo/Redo, scene "
+	         "Color edits and removal support Undo/Redo, scene "
 	         "saving, duplication and Play. Objects sharing one model keep "
 	         "independent colors. Hierarchy > Options > Component > Color Tint finds "
 	         "objects with the component. During Play it is read-only."},

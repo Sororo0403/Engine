@@ -19,13 +19,8 @@ bool ColorTintInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	bool changed = false;
 
 	const bool open = ui.CollapsingHeader("Color Tint");
-	ImGui::SetItemTooltip("Right-click for color tint actions.");
+	ImGui::SetItemTooltip("Right-click to remove Color Tint.");
 	if (ImGui::BeginPopupContextItem("ColorTintActions")) {
-		if (ui.MenuItem("Reset Color")) {
-			const auto before = object.colorTint;
-			changed = history.SetColorTint(id, ColorTint{}) &&
-			          object.colorTint != before;
-		}
 		if (ui.MenuItem("Remove Color Tint")) {
 			changed = history.SetColorTint(id, std::nullopt);
 		}
