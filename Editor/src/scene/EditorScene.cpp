@@ -4153,6 +4153,18 @@ void EditorScene::DrawAssetRename() {
 }
 
 void EditorScene::UpdateDialogs() {
+	const auto drawScenePicker = [&](FileDialog &dialog) {
+		const auto result = dialog.Draw(ui_);
+		if (result == FileDialogResult::NONE && dialog.TakeProjectSceneRefreshRequest()) {
+			RefreshScenePicker(dialog);
+		}
+		if (const auto search = dialog.TakeProjectSearchChange()) {
+			preferences_.searchProjectScenes = *search;
+			SaveEditorSession(true);
+		}
+		return result;
+	};
+
 	switch (stage_) {
 	case DialogStage::IDLE:
 		return;
@@ -4233,14 +4245,7 @@ void EditorScene::UpdateDialogs() {
 	}
 
 	case DialogStage::OPEN_FILE: {
-		const auto result = openSceneDialog_.Draw(ui_);
-		if (result == FileDialogResult::NONE && openSceneDialog_.TakeProjectSceneRefreshRequest()) {
-			RefreshScenePicker(openSceneDialog_);
-		}
-		if (const auto search = openSceneDialog_.TakeProjectSearchChange()) {
-			preferences_.searchProjectScenes = *search;
-			SaveEditorSession(true);
-		}
+		const auto result = drawScenePicker(openSceneDialog_);
 
 		if (result == FileDialogResult::CANCELLED) {
 			locatedScenePreviousPath_.clear();
@@ -4721,14 +4726,7 @@ void EditorScene::UpdateDialogs() {
 	case DialogStage::SELECT_EXPORT_STARTUP_SCENE: {
 		const bool fromExport = stage_ == DialogStage::SELECT_EXPORT_STARTUP_SCENE;
 		const bool fromFailure = stage_ == DialogStage::SELECT_FAILED_STARTUP_SCENE;
-		const auto result = fileDialog_.Draw(ui_);
-		if (result == FileDialogResult::NONE && fileDialog_.TakeProjectSceneRefreshRequest()) {
-			RefreshScenePicker(fileDialog_);
-		}
-		if (const auto search = fileDialog_.TakeProjectSearchChange()) {
-			preferences_.searchProjectScenes = *search;
-			SaveEditorSession(true);
-		}
+		const auto result = drawScenePicker(fileDialog_);
 		if (result == FileDialogResult::NONE) {
 			return;
 		}
