@@ -678,9 +678,7 @@ void ControlsPanel::Draw() {
 	         "Natural one-shot completion does not restart every frame. Source "
 	         "deactivation stops it; reactivation applies Play on Start again. "
 	         "Play Inspector settings are read-only. Scene Check reports "
-	         "invalid "
-	         "clips and duplicate listeners; game export includes referenced "
-	         "WAV files."},
+	         "invalid clips. Game export includes referenced WAV files."},
 	        {"Inspector > Add Component > Spot Light",
 	         "Aim the object's local +Z axis, then set Color, Intensity, Range "
 	         "and Inner / Outer Angle. Angles are the full cone in degrees. "
