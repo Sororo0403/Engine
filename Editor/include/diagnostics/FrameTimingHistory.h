@@ -8,14 +8,11 @@
 /// </summary>
 class FrameTimingHistory {
   public:
-	static constexpr std::size_t kCapacity = 240;
-
 	/// <summary>
 	/// 記録中のフレーム間隔の集計。時間は名前に示した単位を使用する
 	/// </summary>
 	struct Summary {
 		std::size_t sampleCount = 0;
-		double durationSeconds = 0.0;
 		double framesPerSecond = 0.0;
 		double meanMilliseconds = 0.0;
 		double maximumMilliseconds = 0.0;
@@ -47,6 +44,8 @@ class FrameTimingHistory {
 	float GetSampleSeconds(std::size_t index) const;
 
   private:
+	static constexpr std::size_t kCapacity = 240;
+
 	std::array<float, kCapacity> samples_{};
 	std::size_t nextIndex_ = 0;
 	std::size_t count_ = 0;

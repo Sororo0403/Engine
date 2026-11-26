@@ -46,9 +46,6 @@ void PerformancePanel::Draw(const ImGuiSystem &ui) {
 	}
 
 	const auto summary = timing_.GetSummary();
-	ui.Text(std::format("Samples: {} / {} ({:.2f} s)", summary.sampleCount,
-	                    FrameTimingHistory::kCapacity,
-	                    summary.durationSeconds));
 
 	if (summary.sampleCount > 0) {
 		ui.Text(std::format("FPS: {:.1f}    Mean: {:.2f} ms",
