@@ -3,7 +3,7 @@
 #include <DirectXMath.h>
 
 /// <summary>
-/// 主人公の移動と重力の設定。距離はワールド座標、時間は秒を使用する
+/// キャラクターごとの移動と重力の設定。距離はワールド座標、時間は秒を使用する
 /// </summary>
 struct CharacterSettings {
 	float moveSpeed = 5.0f;

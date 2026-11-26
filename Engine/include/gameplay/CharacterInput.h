@@ -1,7 +1,7 @@
 #pragma once
 
 /// <summary>
-/// 主人公のワールドX・Z方向への入力と、ジャンプ・操作ボタンを押した瞬間の状態
+/// 操作対象へのワールドX・Z方向の入力と、ジャンプ・操作ボタンを押した瞬間の状態
 /// </summary>
 struct CharacterInput {
 	float moveX = 0.0f;
