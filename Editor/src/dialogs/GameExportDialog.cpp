@@ -74,38 +74,6 @@ bool MatchesIssue(const GameExportIssue &issue, std::string_view filter,
 	       matchesPath(issue.locationPath);
 }
 
-/// <summary>
-/// 指摘を共有できるよう、本文にない参照元と修正先を付ける
-/// </summary>
-void AppendIssueDetails(std::string &report, const GameExportIssue &issue) {
-	if (!report.empty()) {
-		report += "\n\n";
-	}
-	report += issue.message;
-	const auto appendPath = [&](const char *label, const std::filesystem::path &path) {
-		if (!path.empty()) {
-			const auto text = PathUtils::ToUtf8(path);
-			if (issue.message.find(text) == std::string::npos) {
-				report += std::format("\n{}: {}", label, text);
-			}
-		}
-	};
-	appendPath("Scene", issue.scenePath);
-	if (issue.objectId != 0) {
-		report += std::format("\nObject ID: {}", issue.objectId);
-	}
-	appendPath("Transition source", issue.transitionScenePath);
-	if (issue.transitionObjectId != 0) {
-		report += std::format("\nTransition source object ID: {}", issue.transitionObjectId);
-	}
-	if (!issue.inputAction.empty()) {
-		report += std::format("\nInput action: {}", issue.inputAction);
-	}
-	appendPath("Script", issue.scriptPath);
-	appendPath("Asset", issue.assetPath);
-	appendPath("Location", issue.locationPath);
-}
-
 } // namespace
 
 bool GameExportDialog::Show(GameExportOptions options, bool includesUnsavedEdits,
@@ -670,25 +638,6 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			ImGui::TextWrapped("%s", checkResult_.c_str());
 		}
 		ImGui::EndChild();
-	}
-
-	const bool hasReport = !checkIssues_.empty() ||
-	                       (!checkResult_.empty() && !checkResultStale_);
-	if ((!error_.empty() || hasReport) && ui.Button("Copy Diagnostics")) {
-		std::string report = error_;
-		if (hasReport) {
-			if (!report.empty()) {
-				report += "\n\n";
-			}
-			if (checkResultStale_) {
-				report += "Previous results. Run a new check to update them.\n\n";
-			}
-			report += checkResult_;
-			for (const auto &issue : checkIssues_) {
-				AppendIssueDetails(report, issue);
-			}
-		}
-		ImGui::SetClipboardText(report.c_str());
 	}
 
 	const bool exportRequested = ui.Button("Export");
