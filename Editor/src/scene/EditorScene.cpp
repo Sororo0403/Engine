@@ -2382,11 +2382,7 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::RETURN_TO_EXPORT_CHECK:
 		if (CanReturnToExportCheck()) {
-			const bool returnToResult = returnToExportResult_;
-			ShowGameExport({}, true);
-			if (stage_ == DialogStage::EXPORT_GAME) {
-				returnToExportResult_ = returnToResult;
-			}
+			ShowGameExport(true);
 		}
 		return;
 	case EditorAction::WRITE_GAME_EXPORT:
@@ -2723,10 +2719,8 @@ const Scene *EditorScene::PrepareGameExport(SceneDocument &startup,
 	}
 }
 
-void EditorScene::ShowGameExport(const std::filesystem::path &windowSource,
-                                 bool returningToCheck) {
+void EditorScene::ShowGameExport(bool returningToCheck) {
 	exportCheckInterrupted_ = false;
-	returnToExportResult_ = false;
 	try {
 		GameExportOptions options;
 		const auto root = PathUtils::GetExecutableDirectory();
@@ -2755,7 +2749,7 @@ void EditorScene::ShowGameExport(const std::filesystem::path &windowSource,
 		    isCurrentScene ? document_.GetFilePath() : startup;
 		if (exportDialog_.Show(std::move(options),
 		                       isCurrentScene && document_.IsModified(),
-		                       project_.GetRoot(), windowSource)) {
+		                       project_.GetRoot())) {
 			if (returningToCheck && !isCurrentScene && document_.IsModified() &&
 			    !document_.GetFilePath().empty()) {
 				// 参照先シーンは保存済みの内容を検査するので、保存の選択を先に表示する。
@@ -2764,7 +2758,6 @@ void EditorScene::ShowGameExport(const std::filesystem::path &windowSource,
 				CheckGameExport(true);
 			}
 		}
-		returnToExportResult_ = !windowSource.empty();
 		stage_ = DialogStage::EXPORT_GAME;
 	} catch (const std::exception &error) {
 		Logger::Error(
@@ -2808,7 +2801,6 @@ void EditorScene::WriteGameExport() {
 	}
 	exportResultDialog_.Show(directory);
 	exportResultDialog_.SetSceneSources(project_.GetRoot(), std::move(sceneSources), packageId);
-	returnToExportResult_ = false;
 	stage_ = DialogStage::EXPORT_RESULT;
 }
 
@@ -5138,13 +5130,7 @@ void EditorScene::UpdateDialogs() {
 			}
 		}
 		if (result == GameExportResult::CANCELLED) {
-			if (std::exchange(returnToExportResult_, false)) {
-				exportResultInterrupted_ = false;
-				exportResultDialog_.Reopen();
-				stage_ = DialogStage::EXPORT_RESULT;
-			} else {
-				stage_ = DialogStage::IDLE;
-			}
+			stage_ = DialogStage::IDLE;
 			return;
 		}
 		if (result == GameExportResult::CHOOSE_STARTUP_SCENE) {
@@ -5974,7 +5960,6 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 		document_.SetProjectRoot(candidate.GetRoot());
 		project_ = std::move(candidate);
 		exportResultInterrupted_ = false;
-		returnToExportResult_ = false;
 		exportCheckInterrupted_ = false;
 		const bool copiedExportDraft = preferences_.CopyProjectExportDraft(
 		    previousProjectRoot, project_.GetRoot());

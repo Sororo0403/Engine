@@ -77,10 +77,8 @@ bool MatchesIssue(const GameExportIssue &issue, std::string_view filter,
 } // namespace
 
 bool GameExportDialog::Show(GameExportOptions options, bool includesUnsavedEdits,
-                            const std::filesystem::path &projectRoot,
-                            const std::filesystem::path &windowSource) {
+                            const std::filesystem::path &projectRoot) {
 	const bool resume = std::exchange(resumeDraft_, false) &&
-	                    windowSource.empty() &&
 	                    projectRoot_ == projectRoot &&
 	                    options_.startupScenePath == options.startupScenePath;
 	const bool recheck = resume && (!checkResult_.empty() || recheckRestoredDraft_);
@@ -91,21 +89,6 @@ bool GameExportDialog::Show(GameExportOptions options, bool includesUnsavedEdits
 		options.config.height = height_;
 	}
 	projectRoot_ = projectRoot;
-	if (!windowSource.empty()) {
-		GameConfig previous;
-		std::string error;
-		if (previous.Load(windowSource / L"game.json", error)) {
-			options.config.title = std::move(previous.title);
-			options.config.width = previous.width;
-			options.config.height = previous.height;
-		}
-		std::error_code status;
-		if (windowSource.is_absolute() &&
-		    PathUtils::IsValidFileName(windowSource.filename()) &&
-		    std::filesystem::is_directory(windowSource, status)) {
-			options.destination = windowSource;
-		}
-	}
 	options_ = std::move(options);
 	defaultOutputName_ = options_.destination.filename();
 	if (!PathUtils::IsValidFileName(defaultOutputName_)) {
