@@ -4176,7 +4176,6 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 
 	std::optional<AssetUsage::Reference> destination;
 	std::filesystem::path sourceToReveal;
-	std::vector<SceneObjectId> selectedReferences;
 	if (!assetReferences_.empty()) {
 		ui_.Text(recycle ? "The selection could not be moved. References or errors:"
 		                 : "External references or items that could not be checked:");
@@ -4263,24 +4262,6 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 		ui_.EndDisabled();
 		ImGui::SetItemTooltip("Copy the references shown. Empty the search field to copy all references.");
 		ui_.SameLine();
-		const auto &scene = document_.GetScene();
-		const auto inCurrentScene = [&](const AssetUsage::Reference &source) {
-			return matches(source) && source.editingScene && scene.Contains(source.objectId);
-		};
-		ui_.BeginDisabled(!std::ranges::any_of(assetReferences_, inCurrentScene));
-		if (ui_.Button("Select Objects in Current Scene")) {
-			for (const auto &source : assetReferences_) {
-				if (inCurrentScene(source)) {
-					selectedReferences.push_back(source.objectId);
-				}
-			}
-			std::ranges::sort(selectedReferences);
-			const auto duplicates = std::ranges::unique(selectedReferences);
-			selectedReferences.erase(duplicates.begin(), duplicates.end());
-		}
-		ui_.EndDisabled();
-		ImGui::SetItemTooltip("Select objects in the current scene that match the search.");
-		ui_.SameLine();
 	} else if (!recycle) {
 		ui_.Text("No external references found.");
 	}
@@ -4349,8 +4330,7 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 	}
 
 	const bool canRecycle = recycle && assetReferences_.empty();
-	const bool navigating = destination || !sourceToReveal.empty() ||
-	                        !selectedReferences.empty();
+	const bool navigating = destination || !sourceToReveal.empty();
 	if (ui_.Button(canRecycle ? "Cancel" : "Close") ||
 	    ImGui::IsKeyPressed(ImGuiKey_Escape) || close || navigating) {
 		ui_.CloseCurrentPopup();
@@ -4367,12 +4347,6 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 
 	if (!sourceToReveal.empty()) {
 		assetsPanel_.RequestReveal(sourceToReveal, true);
-	} else if (!selectedReferences.empty()) {
-		if (selection_.Set(std::move(selectedReferences))) {
-			inspectorPanel_.Clear();
-			inspectorPanel_.RequestInspect(selection_.GetActiveId());
-			hierarchyPanel_.RequestReveal(selection_.GetActiveId());
-		}
 	} else if (destination) {
 		if (destination->editingScene) {
 			RevealReferenceObject(destination->objectId);
