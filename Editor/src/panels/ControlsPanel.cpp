@@ -308,9 +308,9 @@ void ControlsPanel::Draw() {
 	         "Switch to Move / Rotate / Scale when not navigating the camera."},
 	        {"X", "Toggle Local / World for single-object Move and Rotate."},
 	        {"Scene toolbar",
-	         "Enable Snap and set movement, rotation and scale increments. "
-	         "Model drops use the Move step along the placement surface. "
-	         "The contact axis keeps its surface position."},
+	         "Enable Snap with a left-click. Right-click Snap to set the "
+	         "movement, rotation and scale increments. Model drops use the "
+	         "Move step along the placement surface. The contact axis keeps its surface position."},
 	        {"Scale center handle",
 	         "Scale multiple selected objects uniformly."},
 	        {"Z / Center / Active",
@@ -1142,8 +1142,8 @@ void ControlsPanel::Draw() {
 	         "its starting view using the current target position."},
 
 	        {"Edit > Snap Positions to Grid",
-	         "Round each selected object's world position using Scene > Snap "
-	         "Settings > Move step (X/Y/Z), even when gizmo snapping is off. "
+	         "Round each selected object's world position using the Move step (X/Y/Z) under Scene > Right-click Snap, "
+	         "even when gizmo snapping is off. "
 	         "Halfway values round away from zero. This snaps individual "
 	         "origins, so distances between objects may change; model bounds "
 	         "and collider faces are not aligned. Rotation, scale and other "
