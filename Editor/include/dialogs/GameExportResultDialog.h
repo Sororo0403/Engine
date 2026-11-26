@@ -38,7 +38,7 @@ class GameExportResultDialog {
 	/// </summary>
 	void SetSceneSources(const std::filesystem::path &projectRoot,
 	                     std::vector<GameExporter::SceneSource> sources,
-	                     std::string packageId = {});
+	                     std::string packageId);
 
 	/// <summary>
 	/// 素材の移動後に、元のシーンを開くためのパスを更新する
@@ -70,9 +70,9 @@ class GameExportResultDialog {
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <param name="projectRoot">現在のプロジェクト。プロジェクト未選択時は空</param>
-	/// <returns>閉じる、再出力する、元シーンを開く、または入力設定を編集する要求</returns>
+	/// <returns>閉じる、元シーンを開く、または要求なし</returns>
 	GameExportResultAction Draw(const ImGuiSystem &ui,
-	                            const std::filesystem::path &projectRoot = {});
+	                            const std::filesystem::path &projectRoot);
 
   private:
 	struct GameRun {
