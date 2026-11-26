@@ -306,14 +306,11 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			    object.meshRenderer->textures.slots.begin(),
 			    object.meshRenderer->textures.slots.end(),
 			    [slot](const auto &binding) { return binding.first == slot; });
-			ui.BeginDisabled(assigned ==
-			                 object.meshRenderer->textures.slots.end());
-
-			if (ui.Button("Show Texture in Assets")) {
+			if (assigned != object.meshRenderer->textures.slots.end() &&
+			    ui.Button("Show Texture in Assets")) {
 				request.revealTexture = assigned->second;
 			}
 
-			ui.EndDisabled();
 			ImGui::PopID();
 		}
 
@@ -349,16 +346,6 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 				                     return binding.first == slot;
 			                     })
 			            ->second)));
-
-			if (ui.Button("Show Texture in Assets")) {
-				request.revealTexture =
-				    std::find_if(object.meshRenderer->textures.slots.begin(),
-				                 object.meshRenderer->textures.slots.end(),
-				                 [slot](const auto &binding) {
-					                 return binding.first == slot;
-				                 })
-				        ->second;
-			}
 
 			if (ui.Button("Clear Assignment")) {
 				changed |= history.SetTexturePath(id, slot, {});
