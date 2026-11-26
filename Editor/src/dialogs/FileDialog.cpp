@@ -548,14 +548,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::SetItemTooltip(enterSubmits
 			                          ? "Enter a file name or paste the full file path, then press Enter."
 			                          : "Enter a file name or paste the full save path.");
-			if (mode_ != FileDialogMode::OPEN && !fileName_.empty()) {
-				try {
-					const auto path = PathUtils::ToUtf8(ReadFilePath());
-					ImGui::TextWrapped("Save to: %s", path.c_str());
-				} catch (const std::invalid_argument &) {
-					// 入力途中のエラーは保存を確定したときに表示する。
-				}
-			}
 		}
 
 		if (!error_.empty()) {
