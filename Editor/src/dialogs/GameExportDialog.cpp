@@ -503,30 +503,26 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 					selectedIssue_ = i;
 					result = GameExportResult::OPEN_ISSUE;
 				}
-				if (issue.transitionObjectId != 0) {
-					bool showTransitionSource = false;
-					if (hasObject) {
-						ImGui::SetItemTooltip("Right-click to show the transition source.");
-						ImGui::OpenPopupOnItemClick("ExportIssueSource");
-						if (ImGui::BeginPopup("ExportIssueSource")) {
-							showTransitionSource = ui.MenuItem("Show Transition Source");
-							ImGui::EndPopup();
-						}
-					} else {
-						showTransitionSource = ui.Button("Show Transition Source");
+				const bool hasTransition = issue.transitionObjectId != 0;
+				const bool hasScript = !issue.scriptPath.empty();
+				bool showTransitionSource = false;
+				bool editScript = false;
+				if (hasObject && (hasTransition || hasScript)) {
+					ImGui::SetItemTooltip("Right-click for related source actions.");
+					ImGui::OpenPopupOnItemClick("ExportIssueSource");
+					if (ImGui::BeginPopup("ExportIssueSource")) {
+						showTransitionSource = hasTransition && ui.MenuItem("Show Transition Source");
+						editScript = hasScript && ui.MenuItem("Edit Script");
+						ImGui::EndPopup();
 					}
-					if (showTransitionSource) {
-						selectedIssue_ = i;
-						result = GameExportResult::OPEN_TRANSITION_SOURCE;
-					}
+				} else if (!hasObject) {
+					showTransitionSource = hasTransition && ui.Button("Show Transition Source");
+					editScript = hasScript && ui.Button("Edit Script");
 				}
-				if (!issue.scriptPath.empty()) {
-					if (hasObject)
-						ui.SameLine();
-					if (ui.Button("Edit Script")) {
-						selectedIssue_ = i;
-						result = GameExportResult::EDIT_ISSUE_SCRIPT;
-					}
+				if (showTransitionSource || editScript) {
+					selectedIssue_ = i;
+					result = showTransitionSource ? GameExportResult::OPEN_TRANSITION_SOURCE
+					                              : GameExportResult::EDIT_ISSUE_SCRIPT;
 				}
 				if (!issue.assetPath.empty()) {
 					const auto assetPath = PathUtils::ToUtf8(issue.assetPath);
