@@ -143,12 +143,6 @@ class EditorPlaySession {
 	double GetElapsedSeconds() const;
 
 	/// <summary>
-	/// 正のゲーム時間で更新に成功した回数を取得する。描画回数や物理の内部刻み数は含まない
-	/// </summary>
-	/// <returns>再生フレーム数。Pause中・0秒の更新・開始直後の表示では増えず、Start・Restart・Stopで0に戻る</returns>
-	std::uint64_t GetSimulationFrameCount() const;
-
-	/// <summary>
 	/// 時間制御に従って再生シーンを更新する。開始・再実行後の最初の表示は初期状態を保持する
 	/// </summary>
 	/// <param name="seconds">有限な0以上の経過秒数</param>

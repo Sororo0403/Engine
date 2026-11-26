@@ -51,15 +51,12 @@ SceneObjectId PlayStatePanel::Draw(
 	                                              : "Running";
 	const auto time =
 	    std::format("Simulated Time: {:.3f} s", session.GetElapsedSeconds());
-	const auto frames =
-	    std::format("Simulation Frames: {}", session.GetSimulationFrameCount());
 	ui.Text("Scene: " + sceneName);
 	if (!scenePath.empty()) {
 		ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(scenePath).c_str());
 	}
 	ui.Text(status);
 	ui.Text(time);
-	ui.Text(frames);
 
 	auto data = session.GetSharedScriptData();
 	if (data.empty())

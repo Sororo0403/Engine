@@ -156,10 +156,6 @@ double EditorPlaySession::GetElapsedSeconds() const {
 	return elapsedSeconds_;
 }
 
-std::uint64_t EditorPlaySession::GetSimulationFrameCount() const {
-	return simulationFrameCount_;
-}
-
 bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
                                const OrbitCameraInput &cameraInput,
                                const UIInput &uiInput,
