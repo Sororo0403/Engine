@@ -1531,8 +1531,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		}
 
 		const auto &recentProjects = preferences_.recentProjects;
-		if (ImGui::BeginMenu("Recent Projects",
-		                     enabled && !recentProjects.empty())) {
+		if (!recentProjects.empty() && ImGui::BeginMenu("Recent Projects", enabled)) {
 			const auto &activeRoot = project_.GetRoot();
 			std::size_t index = 0;
 			for (const auto &root : recentProjects) {
@@ -1598,9 +1597,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		}
 
 		const auto recent = recentScenes_.GetPaths();
-		ui_.BeginDisabled(!enabled || recent.empty());
-
-		if (ui_.BeginMenu("Open Recent")) {
+		if (!recent.empty() && ImGui::BeginMenu("Open Recent", enabled)) {
 			std::size_t index = 0;
 
 			for (const auto &path : recent) {
@@ -1625,8 +1622,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 			ui_.EndMenu();
 		}
-
-		ui_.EndDisabled();
 
 		ui_.Separator();
 
