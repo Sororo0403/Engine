@@ -666,22 +666,17 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		revealMessage_.clear();
 	}
 
-	if (previousView_ && unavailableRevealPath_.empty()) {
-		if (ui.Button("Back to Search")) {
-			if (assets.Refresh()) {
-				refreshed_ = true;
-				auto previous = std::exchange(previousView_, std::nullopt);
-				SetAssetType(previous->type);
-				RestoreDirectory(std::move(previous->directory), assets);
-				filter_ = std::move(previous->search);
-				searchAllTypes_ = previous->allTypes;
-				selectedItems_ = std::move(previous->selection);
-				selectionAnchor_ = std::move(previous->anchor);
-				RemoveMissingPaths();
-				scrollToSelected_ = !selectedItems_.empty();
-				scrollToTop_ = !scrollToSelected_;
-			}
-		}
+	if (previousView_ && unavailableRevealPath_.empty() && ui.Button("Back to Search")) {
+		auto previous = std::exchange(previousView_, std::nullopt);
+		SetAssetType(previous->type);
+		RestoreDirectory(std::move(previous->directory), assets);
+		filter_ = std::move(previous->search);
+		searchAllTypes_ = previous->allTypes;
+		selectedItems_ = std::move(previous->selection);
+		selectionAnchor_ = std::move(previous->anchor);
+		RemoveMissingPaths();
+		scrollToSelected_ = !selectedItems_.empty();
+		scrollToTop_ = !scrollToSelected_;
 	}
 
 	if (!displayedResults_.empty()) {
