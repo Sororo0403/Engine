@@ -99,11 +99,6 @@ class HierarchyPanel {
 
   private:
 	/// <summary>
-	/// 一覧の表示順。同名の物体はIDの昇順を維持する
-	/// </summary>
-	enum class SortMode { CREATION, NAME_ASCENDING, NAME_DESCENDING };
-
-	/// <summary>
 	/// 絞り込み条件と並び順に沿った表示対象を作る
 	/// </summary>
 	/// <param name="scene">表示するシーン</param>
@@ -161,7 +156,7 @@ class HierarchyPanel {
 	HierarchyFilter filter_;
 	std::set<SceneObjectId> collapsed_;
 	std::vector<SceneObjectId> scenePickingDisabled_;
-	SortMode sortMode_ = SortMode::CREATION;
+	bool sortByName_ = false;
 	SceneObjectId rangeAnchorId_ = 0;
 	SceneObjectId lastActiveId_ = 0;
 	SceneObjectId scrollToId_ = 0;

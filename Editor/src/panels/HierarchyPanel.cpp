@@ -194,11 +194,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			ImGui::EndCombo();
 		}
 
-		int sort = static_cast<int>(sortMode_);
-
-		ImGui::SetNextItemWidth(185.f);
-		if (ImGui::Combo("Sort", &sort, "Creation order\0Name A-Z\0Name Z-A\0")) {
-			sortMode_ = static_cast<SortMode>(sort);
+		if (ImGui::Checkbox("Sort by Name", &sortByName_)) {
 			// 並び順を変えた後の範囲選択は、現在のアクティブ物体を基準にする
 			rangeAnchorId_ = selection.GetActiveId();
 			scrollToId_ = selection.GetActiveId();
@@ -539,7 +535,7 @@ void HierarchyPanel::Clear() {
 	collapsed_.clear();
 	pickingDisabledOnly_ = false;
 	scenePickingDisabled_.clear();
-	sortMode_ = SortMode::CREATION;
+	sortByName_ = false;
 	rangeAnchorId_ = 0;
 	lastActiveId_ = 0;
 	scrollToId_ = 0;
@@ -596,7 +592,7 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 		}
 	}
 
-	if (sortMode_ != SortMode::CREATION) {
+	if (sortByName_) {
 		struct Item {
 			SceneObjectId id;
 			std::string_view name;
@@ -612,15 +608,14 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 		}
 
 		std::sort(items.begin(), items.end(),
-		          [&](const Item &a, const Item &b) {
+		          [](const Item &a, const Item &b) {
 			          const int order = CompareNames(a.name, b.name);
 
 			          if (order == 0) {
 				          return a.id < b.id;
 			          }
 
-			          return sortMode_ == SortMode::NAME_ASCENDING ? order < 0
-			                                                       : order > 0;
+			          return order < 0;
 		          });
 
 		for (std::size_t i = 0; i < items.size(); ++i) {

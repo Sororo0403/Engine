@@ -145,8 +145,8 @@ void ControlsPanel::Draw() {
 	         "when it requires local shear; Keep Local can retain the existing "
 	         "local SRT. Copying a branch without its external parent also "
 	         "requires a representable root SRT."},
-	        {"Hierarchy > Options > Sort",
-	         "Choose creation order or name A-Z / Z-A. Range selection, Select "
+	        {"Hierarchy > Options > Sort by Name",
+	         "Toggle between creation order and name A-Z. Range selection, Select "
 	         "All and arrow keys follow the displayed order; changing sort "
 	         "keeps the selection."},
 
