@@ -398,8 +398,9 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	    viewport_.windowFocused && viewport_.applicationFocused &&
 	    !viewport_.widgetActive && !ImGui::GetIO().AppFocusLost &&
 	    !ImGui::GetIO().WantTextInput;
-	const auto tunedGamepad = !inputBlocked && gamepadEnabled_
-	    ? std::optional{input.GetGamepad().WithDeadZones(
+	const auto &rawGamepad = input.GetGamepad();
+	const auto tunedGamepad = !inputBlocked && gamepadEnabled_ && rawGamepad.IsConnected()
+	    ? std::optional{rawGamepad.WithDeadZones(
 	          inputBindings_.leftStickDeadZone, inputBindings_.rightStickDeadZone)}
 	    : std::nullopt;
 	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
