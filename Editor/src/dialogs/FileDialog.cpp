@@ -338,7 +338,12 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 
 		if (ui.Button("Back")) {
 			destinationExists_ = false;
-			Refresh(false);
+			if (PathUtils::FromPathInput(fileName_).is_absolute()) {
+				ChangeDirectory(selectedPath_.parent_path());
+				fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
+			} else {
+				Refresh(false);
+			}
 		}
 		if (!error_.empty()) {
 			ImGui::TextWrapped("%s", error_.c_str());
@@ -842,14 +847,13 @@ bool FileDialog::AcceptSelection() {
 		}
 
 		if (mode_ != FileDialogMode::OPEN && exists) {
-			if (PathUtils::FromPathInput(fileName_).is_absolute()) {
-				// 別名を提案するときも、貼り付けたパスの親フォルダを使う。
-				ChangeDirectory(selectedPath_.parent_path());
-				fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
-			}
 			if (mode_ == FileDialogMode::SAVE) {
 				destinationExists_ = true;
 			} else {
+				if (PathUtils::FromPathInput(fileName_).is_absolute()) {
+					ChangeDirectory(selectedPath_.parent_path());
+					fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
+				}
 				error_ = "Choose a new filename. This file already exists:\n" +
 				         PathUtils::ToUtf8(selectedPath_);
 			}
