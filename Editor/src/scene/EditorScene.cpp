@@ -3895,25 +3895,31 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 				}
 				hasMatches = true;
 				ImGui::TextWrapped("%s", source.message.c_str());
-				if (source.editingScene || !source.scenePath.empty()) {
-					ImGui::PushID(static_cast<int>(i));
+				ImGui::PushID(static_cast<int>(i));
+				const bool canShowObject = source.editingScene || !source.scenePath.empty();
+				if (canShowObject) {
 					if (ui_.Button(source.editingScene ? "Show Object"
 					                                  : "Open Scene and Show Object")) {
 						destination = source;
 					}
-					ImGui::PopID();
 				}
 				if (!source.sourcePath.empty()) {
-					ImGui::PushID(static_cast<int>(i));
-					if (ui_.Button("Show Source in Assets")) {
+					if (canShowObject) {
+						ImGui::SetItemTooltip("Right-click to show the source file in Assets.");
+						if (ImGui::BeginPopupContextItem("ReferenceActions")) {
+							if (ui_.MenuItem("Show Source in Assets"))
+								sourceToReveal = source.sourcePath;
+							ImGui::EndPopup();
+						}
+					} else if (ui_.Button("Show Source in Assets")) {
 						sourceToReveal = source.sourcePath;
 					}
 					const auto sourcePath = PathUtils::ToUtf8(source.sourcePath);
 					if (source.message.find(sourcePath) == std::string::npos) {
 						ImGui::TextWrapped("Source: %s", sourcePath.c_str());
 					}
-					ImGui::PopID();
 				}
+				ImGui::PopID();
 			}
 			if (!hasMatches) {
 				ui_.Text("No references match the search.");
