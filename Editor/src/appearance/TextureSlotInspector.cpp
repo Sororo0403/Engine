@@ -37,16 +37,19 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 	};
 
 	bool changed = false;
-	const auto label = assigned.empty() ? "Model Default" : PathUtils::ToUtf8(assigned);
-	if (ImGui::BeginCombo("Material Asset", label.c_str())) {
-		if (ImGui::Selectable("Model Default", assigned.empty()))
-			changed |= assign({});
-		for (const auto &path : assets.GetMaterials()) {
-			const auto name = PathUtils::ToUtf8(path);
-			if (ImGui::Selectable(name.c_str(), path == assigned))
-				changed |= assign(path);
+	const auto &materials = assets.GetMaterials();
+	if (!assigned.empty() || !materials.empty()) {
+		const auto label = assigned.empty() ? "Model Default" : PathUtils::ToUtf8(assigned);
+		if (ImGui::BeginCombo("Material Asset", label.c_str())) {
+			if (ImGui::Selectable("Model Default", assigned.empty()))
+				changed |= assign({});
+			for (const auto &path : materials) {
+				const auto name = PathUtils::ToUtf8(path);
+				if (ImGui::Selectable(name.c_str(), path == assigned))
+					changed |= assign(path);
+			}
+			ImGui::EndCombo();
 		}
-		ImGui::EndCombo();
 	}
 
 	bool create = false;
