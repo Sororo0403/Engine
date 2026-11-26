@@ -127,16 +127,6 @@ bool SetWorldPositions(
     Scene &scene, const std::map<SceneObjectId, DirectX::XMFLOAT3> &positions);
 
 /// <summary>
-/// 選択内の最上位の物体へ同じワールド移動量を加え、子孫を一度だけ移動する
-/// </summary>
-/// <param name="scene">変更するシーン。成功後は物体参照を取得し直す</param>
-/// <param name="ids">重複のない既存IDの一覧</param>
-/// <param name="translation">有限なワールド移動量</param>
-/// <returns>true:成功 false:選択・関係・変形が無効。失敗時は全物体を保持する</returns>
-bool TranslateSelection(Scene &scene, std::span<const SceneObjectId> ids,
-                        const DirectX::XMFLOAT3 &translation);
-
-/// <summary>
 /// ワールドの位置と向きをローカルへ変換する。ローカルの拡縮は保持する
 /// </summary>
 /// <param name="scene">変更するシーン</param>

@@ -555,15 +555,6 @@ class EditorHistory {
 	                   const Transform &transform);
 
 	/// <summary>
-	/// 選択内の最上位の対象へ同じワールド移動量を加え、子孫を一度だけ移動して記録する
-	/// </summary>
-	/// <param name="objectIds">重複のない対象ID一覧</param>
-	/// <param name="translation">ワールド座標での移動量</param>
-	/// <returns>true:成功、または変更なし false:対象や値が無効。全件を変更しない</returns>
-	bool TranslateObjects(std::span<const SceneObjectId> objectIds,
-	                      const DirectX::XMFLOAT3 &translation);
-
-	/// <summary>
 	/// 各物体の原点をワールド座標のグリッドへ揃え、全変更を1操作として記録する
 	/// </summary>
 	/// <param name="objectIds">重複のない対象ID。編集中の内容は先に確定する</param>

@@ -1060,27 +1060,6 @@ bool EditorHistory::SnapObjectsToGrid(std::span<const SceneObjectId> objectIds,
 	return ApplyWorldPositions(positions, "Snap Positions to Grid");
 }
 
-bool EditorHistory::TranslateObjects(std::span<const SceneObjectId> objectIds,
-                                     const DirectX::XMFLOAT3 &translation) {
-	CommitEdit();
-	std::vector<SceneObjectId> roots;
-	std::map<SceneObjectId, DirectX::XMFLOAT3> positions;
-	if (!MathUtils::IsFinite(translation) ||
-	    !SceneHierarchy::GetSelectionRoots(scene_, objectIds, roots) ||
-	    !ReadWorldPositions(scene_, roots, positions)) {
-		return false;
-	}
-
-	for (auto &[id, position] : positions) {
-		(void)id;
-		position = {position.x + translation.x, position.y + translation.y,
-		            position.z + translation.z};
-	}
-
-	return ApplyWorldPositions(positions, roots.size() == 1 ? "Move Object"
-	                                                        : "Move Objects");
-}
-
 bool EditorHistory::RenameObjects(std::span<const ObjectRename> renames) {
 	CommitEdit();
 

@@ -495,26 +495,3 @@ bool SceneHierarchy::SetWorldPositions(
 		return BuildWorldTransforms(working, transforms);
 	});
 }
-
-bool SceneHierarchy::TranslateSelection(Scene &scene,
-                                        std::span<const SceneObjectId> ids,
-                                        const DirectX::XMFLOAT3 &translation) {
-	std::vector<SceneObjectId> roots;
-	WorldTransforms transforms;
-	if (!MathUtils::IsFinite(translation) ||
-	    !GetSelectionRoots(scene, ids, roots) ||
-	    !BuildWorldTransforms(scene, transforms)) {
-		return false;
-	}
-
-	std::map<SceneObjectId, DirectX::XMFLOAT3> positions;
-
-	for (const auto id : roots) {
-		const auto position = transforms.at(id).GetPosition();
-		positions.emplace(id, DirectX::XMFLOAT3{position.x + translation.x,
-		                                        position.y + translation.y,
-		                                        position.z + translation.z});
-	}
-
-	return SetWorldPositions(scene, positions);
-}

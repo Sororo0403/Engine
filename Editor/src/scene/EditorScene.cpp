@@ -27,7 +27,6 @@
 #include "math/MathUtils.h"
 #include "math/Ray.h"
 #include "math/TransformUtils.h"
-#include "physics/ColliderPlacement.h"
 #include "physics/ColliderUtils.h"
 #include "platform/windows/PathUtils.h"
 #include "scene/PrimitiveObjects.h"
@@ -1776,11 +1775,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		const auto *activeObject = document_.GetScene().FindObject(selection_.GetActiveId());
 		if ((multiple || (activeObject && activeObject->collider)) &&
 		    ImGui::BeginMenu("Colliders", objectEnabled)) {
-			if (ColliderPlacement::CanDrop(document_.GetScene(), selection_.GetIds()) &&
-			    ui_.MenuItem("Drop to Surface")) {
-				action = EditorAction::DROP_TO_SURFACE;
-			}
-
 			bool hasCollider = false;
 			bool hasMissing = false;
 			bool hasModel = false;
@@ -2345,9 +2339,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::RESET_TRANSFORMS:
 		ResetSelectedTransforms();
-		return;
-	case EditorAction::DROP_TO_SURFACE:
-		DropSelectionToSurface();
 		return;
 	case EditorAction::ADD_COLLIDERS:
 		ConfigureSelectedColliders(ColliderOperation::ADD_MISSING);
@@ -6774,35 +6765,6 @@ void EditorScene::DistributeSelection(AlignmentAxis axis) {
 		    std::format("EditorScene::DistributeSelection: {}", error.what()));
 		ShowError("Could not distribute the selected objects. See the log for "
 		          "details.");
-	}
-}
-
-void EditorScene::DropSelectionToSurface() {
-	if (!HasSelection()) {
-		return;
-	}
-
-	try {
-		FinishEdit();
-		DirectX::XMFLOAT3 translation;
-		std::string error;
-
-		if (!ColliderPlacement::GetDropTranslation(document_.GetScene(),
-		                                           selection_.GetIds(),
-		                                           translation, error)) {
-			ShowError(std::move(error));
-			return;
-		}
-
-		if (!document_.GetHistory().TranslateObjects(selection_.GetIds(),
-		                                             translation)) {
-			ShowError("Could not drop the selection to a collider surface.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorScene::DropSelectionToSurface: {}",
-		                          error.what()));
-		ShowError("Could not drop the selection to a collider surface. See the "
-		          "log for details.");
 	}
 }
 

@@ -544,15 +544,6 @@ void ControlsPanel::Draw() {
 	         "Ctrl+A and range selection use the filtered list. Existing "
 	         "selections remain selected when filtered out; Reveal Active "
 	         "clears filters to show the active object."},
-	        {"Edit > Colliders > Drop to Surface",
-	         "Move selected Colliders straight down until the first one "
-	         "reaches another collider's top surface. Selection spacing is "
-	         "preserved; hidden colliders also count. Collision uses actual "
-	         "Box, Sphere and Capsule surfaces, with a tiny clearance. All "
-	         "selected "
-	         "objects need colliders. No surface or an existing overlap leaves "
-	         "them unchanged. The action supports Undo/Redo."},
-
 	        {"Edit > Colliders",
 	         "Use Add Component > Collider in Inspector for one object. Add "
 	         "Missing adds colliders to a multi-selection and keeps existing "
