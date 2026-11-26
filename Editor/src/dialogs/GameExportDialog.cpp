@@ -570,14 +570,6 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		result = GameExportResult::CANCELLED;
 	}
 	ImGui::SetItemDefaultFocus();
-	ImGui::SetItemTooltip("Right-click to keep the export draft before closing.");
-	ImGui::OpenPopupOnItemClick("ExportCancelOptions");
-	bool keepDraft = false;
-	if (ImGui::BeginPopup("ExportCancelOptions")) {
-		keepDraft = ui.MenuItem("Keep Draft and Close");
-		ImGui::SetItemTooltip("Saved project scenes keep the draft after restarting the Editor.");
-		ImGui::EndPopup();
-	}
 	ui.EndDisabled();
 
 	if (browsing_ && result == GameExportResult::NONE) {
@@ -609,18 +601,18 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 
 	if (result != GameExportResult::CANCELLED &&
 	    (chooseStartup || exportRequested || checkRequested ||
-	     navigatingIssue || keepDraft)) {
+	     navigatingIssue)) {
 		error_.clear();
 		try {
 			auto selected = options_;
 			try {
 				selected.destination = ReadDestination(output_);
 			} catch (const std::invalid_argument &) {
-				if (!chooseStartup && !navigatingIssue && !keepDraft) {
+				if (!chooseStartup && !navigatingIssue) {
 					focusField_ = GameExportField::OUTPUT_FOLDER;
 					throw;
 				}
-				// 出力先の入力が無効でも、下書きの保持や修正箇所への移動を許可する。
+				// 出力先の入力が無効でも、修正箇所への移動を許可する。
 				selected.destination.clear();
 			}
 			selected.config.title = title_;
@@ -673,8 +665,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 
 			if (!outputOccupied) {
 				options_ = std::move(selected);
-				result = keepDraft              ? GameExportResult::CANCELLED
-				         : chooseStartup         ? GameExportResult::CHOOSE_STARTUP_SCENE
+				result = chooseStartup          ? GameExportResult::CHOOSE_STARTUP_SCENE
 				         : exportRequested      ? GameExportResult::ACCEPTED
 				         : checkRequested        ? GameExportResult::CHECK
 				                                 : result;
@@ -688,7 +679,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	    result == GameExportResult::ACCEPTED ||
 	    result == GameExportResult::CHOOSE_STARTUP_SCENE ||
 	    navigatingIssue) {
-		resumeDraft_ = result != GameExportResult::CANCELLED || keepDraft;
+		resumeDraft_ = result != GameExportResult::CANCELLED;
 		ui.CloseCurrentPopup();
 	} else if (result == GameExportResult::CHECK) {
 		// 検査が中断された場合に備えて、再開時にも検査する。
