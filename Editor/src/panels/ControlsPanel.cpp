@@ -1300,8 +1300,7 @@ void ControlsPanel::Draw() {
 	         "takes priority. Call scene.set_input_character(object) to switch "
 	         "during Play. The marker must "
 	         "leave space for its Collider. The character keeps its authored "
-	         "orientation. An empty tag uses the authored position. Check "
-	         "Destination verifies the saved scene with either placement. "
+	         "orientation. An empty tag uses the authored position. "
 	         "Scene Check reports invalid tagged arrivals on the source Trigger. Game "
 	         "Export validates tagged arrivals throughout its scene graph."},
 	        {"Load Scene",

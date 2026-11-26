@@ -994,8 +994,7 @@ bool EditorScene::Update(float deltaTime) {
 			}
 
 			if (action != EditorAction::NONE) {
-				StartAction(action, action == EditorAction::OPEN_PATH ||
-				                            action == EditorAction::OPEN_SCENE_CHECK_REFERENCE
+				StartAction(action, action == EditorAction::OPEN_SCENE_CHECK_REFERENCE
 				                        ? sceneOpenObject : 0);
 			}
 		}
