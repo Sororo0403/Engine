@@ -27,12 +27,8 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 		return key.seconds > timeline.duration;
 	};
 	std::size_t outsideCount = 0;
-	std::size_t tracksWithDuplicateTimes = 0;
 	float lastKeyTime = timeline.duration;
 	for (const auto &track : timeline.tracks) {
-		if (std::ranges::adjacent_find(track.keys, {}, &AnimationClipKey::seconds) != track.keys.end()) {
-			++tracksWithDuplicateTimes;
-		}
 		for (const auto &key : track.keys) {
 			if (pastEnd(key)) {
 				++outsideCount;
@@ -43,10 +39,6 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 	if (outsideCount != 0) {
 		ImGui::TextWrapped("%zu key(s) are past the clip end. Last key: %.9g s.",
 		                   outsideCount, lastKeyTime);
-	}
-	if (tracksWithDuplicateTimes != 0) {
-		ImGui::TextWrapped("%zu track(s) have keys with the same time. Set a distinct time for each key in a track.",
-		                   tracksWithDuplicateTimes);
 	}
 	playhead = std::clamp(playhead, 0.f, timeline.duration);
 	ImGui::SliderFloat("Playhead", &playhead, 0.f, timeline.duration, "%.3f s");
