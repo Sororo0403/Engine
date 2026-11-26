@@ -5149,12 +5149,11 @@ void EditorScene::UpdateDialogs() {
 			}
 
 			if (errorRestartCurrentScene_ && playMode_.IsPlaying()) {
-				if (ui_.Button("Retry Restart")) {
-					const bool currentScene = *errorRestartCurrentScene_;
+				if (ui_.Button("Retry Restart Current Scene")) {
 					ui_.CloseCurrentPopup();
 					ui_.EndPopup();
 					CancelPendingAction();
-					RestartPlay(currentScene);
+					RestartPlay(true);
 					return;
 				}
 				ui_.SameLine();
@@ -5779,7 +5778,7 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	errorTestSave_.reset();
 	errorPlayModelFile_.clear();
 	errorReplayPath_.reset();
-	errorRestartCurrentScene_.reset();
+	errorRestartCurrentScene_ = false;
 	errorPlayLogId_ = 0;
 	errorReplayCameraOverride_ = 0;
 	errorActionMessage_.clear();

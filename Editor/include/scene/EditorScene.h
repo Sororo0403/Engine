@@ -971,7 +971,7 @@ class EditorScene final : public IScene {
 	std::optional<std::filesystem::path> errorTestSave_;
 	std::filesystem::path errorPlayModelFile_;
 	std::optional<std::filesystem::path> errorReplayPath_;
-	std::optional<bool> errorRestartCurrentScene_;
+	bool errorRestartCurrentScene_ = false;
 	std::uint64_t errorPlayLogId_ = 0;
 	SceneObjectId errorReplayCameraOverride_ = 0;
 	std::string errorActionMessage_;
