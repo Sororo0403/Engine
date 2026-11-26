@@ -303,31 +303,22 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			ImGui::PopID();
 		}
 
-		std::vector<std::uint32_t> unused;
-
+		std::optional<std::uint32_t> clearSlot;
 		for (const auto &[slot, path] : object.meshRenderer->textures.slots) {
-			if (slot >= count) {
-				unused.push_back(slot);
+			if (slot < count) {
+				continue;
 			}
-		}
-
-		for (const auto slot : unused) {
 			ImGui::PushID(std::format("unused{}", slot).c_str());
-			ui.Text(std::format(
-			    "Unused slot {}: {}", slot,
-			    PathUtils::ToUtf8(
-			        std::find_if(object.meshRenderer->textures.slots.begin(),
-			                     object.meshRenderer->textures.slots.end(),
-			                     [slot](const auto &binding) {
-				                     return binding.first == slot;
-			                     })
-			            ->second)));
+			ui.Text(std::format("Unused slot {}: {}", slot, PathUtils::ToUtf8(path)));
 
 			if (ui.Button("Clear Assignment")) {
-				changed |= history.SetTexturePath(id, slot, {});
+				clearSlot = slot;
 			}
 
 			ImGui::PopID();
+		}
+		if (clearSlot) {
+			changed |= history.SetTexturePath(id, *clearSlot, {});
 		}
 	}
 
