@@ -269,14 +269,15 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			value.scenes[i].second = std::move(droppedScene);
 			changed |= history.SetScript(id, value);
 		}
-		ui.BeginDisabled(path.empty());
-		if (ui.Button("Open Scene")) {
-			sceneOpenRequest = path;
+		ImGui::SetItemTooltip(path.empty() ? "Right-click to remove this scene slot."
+		                                   : "Right-click to open the scene or remove this slot.");
+		if (ImGui::BeginPopupContextItem("SceneSlotActions")) {
+			if (!path.empty() && ui.MenuItem("Open Scene"))
+				sceneOpenRequest = path;
+			if (ui.MenuItem("Remove Scene"))
+				removeScene = i;
+			ImGui::EndPopup();
 		}
-		ui.EndDisabled();
-		ui.SameLine();
-		if (ui.Button("Remove Scene"))
-			removeScene = i;
 		ImGui::PopID();
 	}
 
