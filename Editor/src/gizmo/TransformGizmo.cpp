@@ -118,21 +118,17 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 		operation_ = Operation::SCALE;
 	}
 
-	ImGui::SetItemTooltip("Scale (R)");
-	ImGui::SameLine();
-	const bool fixedSpace = multiple || operation_ == Operation::SCALE;
-	const bool world = multiple || (!fixedSpace && space_ == Space::WORLD);
-	ImGui::BeginDisabled(fixedSpace);
-
-	if (ImGui::Button(world ? "World###GizmoSpace" : "Local###GizmoSpace")) {
-		SetSpace(space_ == Space::LOCAL ? Space::WORLD : Space::LOCAL);
+	ImGui::SetItemTooltip(multiple ? "Scale (R). Drag the center to scale uniformly."
+	                              : "Scale (R). Uses local axes.");
+	if (!multiple && operation_ != Operation::SCALE) {
+		ImGui::SameLine();
+		const bool world = space_ == Space::WORLD;
+		if (ImGui::Button(world ? "World###GizmoSpace" : "Local###GizmoSpace")) {
+			SetSpace(world ? Space::LOCAL : Space::WORLD);
+		}
+		ImGui::SetItemTooltip("Toggle Local / World (X)");
 	}
 
-	ImGui::EndDisabled();
-	ImGui::SetItemTooltip(multiple ? "Multiple selection uses world axes."
-	                      : operation_ == Operation::SCALE
-	                          ? "Single-object scale uses local axes."
-	                          : "Toggle Local / World (X)");
 	ImGui::SameLine();
 	ImGui::Checkbox("Snap", &snapping_);
 	ImGui::SetItemTooltip("Snap gizmo edits and model drops. Drops use the "
@@ -146,7 +142,8 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 			SetPivotMode(activePivot ? SelectionPivot::Mode::CENTER
 			                        : SelectionPivot::Mode::ACTIVE);
 		}
-		ImGui::SetItemTooltip("Center: mean of object origins. Active: active object's origin.");
+		ImGui::SetItemTooltip("Multiple selection uses world axes. Center uses the "
+		                      "mean origin. Active uses the active object's origin.");
 	}
 
 	ImGui::EndDisabled();
@@ -167,11 +164,6 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 
 		ImGui::EndDisabled();
 		ImGui::EndPopup();
-	}
-
-	if (multiple && operation_ == Operation::SCALE) {
-		ImGui::SameLine();
-		ImGui::TextUnformatted("Drag the center to scale uniformly.");
 	}
 }
 
