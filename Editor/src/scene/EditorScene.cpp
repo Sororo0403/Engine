@@ -1737,8 +1737,8 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::DESELECT_ALL;
 		}
 
-		if (ui_.MenuItem("Reveal Active in Hierarchy", nullptr,
-		                 objectEnabled)) {
+		if (HasSelection() &&
+		    ui_.MenuItem("Reveal Active in Hierarchy", nullptr, objectEnabled)) {
 			action = EditorAction::REVEAL_ACTIVE;
 		}
 
@@ -1781,7 +1781,8 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::RESET_TRANSFORMS;
 		}
 
-		if (ui_.MenuItem("Snap Positions to Grid", nullptr, objectEnabled)) {
+		if (HasSelection() &&
+		    ui_.MenuItem("Snap Positions to Grid", nullptr, objectEnabled)) {
 			action = EditorAction::SNAP_POSITIONS;
 		}
 
