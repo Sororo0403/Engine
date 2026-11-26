@@ -516,12 +516,16 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			ImGui::OpenPopup("AssetImport");
 	}
 	if (ImGui::BeginPopup("AssetImport")) {
-		if (ui.MenuItem("Texture", nullptr, canWriteAssets))
-			textureImportRequested_ = true;
-		if (ui.MenuItem("Model", nullptr, canWriteAssets))
-			modelImportRequested_ = true;
-		if (ui.MenuItem("Audio", nullptr, canWriteAssets))
-			audioImportRequested_ = true;
+		if (canWriteAssets) {
+			if (ui.MenuItem("Texture"))
+				textureImportRequested_ = true;
+			if (ui.MenuItem("Model"))
+				modelImportRequested_ = true;
+			if (ui.MenuItem("Audio"))
+				audioImportRequested_ = true;
+		} else {
+			ImGui::CloseCurrentPopup();
+		}
 		ImGui::EndPopup();
 	}
 
@@ -910,24 +914,23 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			if (ImGui::BeginPopupContextItem()) {
 				selectContext(assetPath);
 				drawLocationMenu(assetPath);
-				ImGui::Separator();
-				drawClipboardMenu();
-				ImGui::Separator();
+				if (canManageFiles) {
+					ImGui::Separator();
+					drawClipboardMenu();
+					ImGui::Separator();
 
-				if (ui.MenuItem("Rename...", "F2",
-				                selectedItems_.size() == 1 && canManageFiles)) {
-					renamePath_ = assetPath;
+					if (ui.MenuItem("Rename...", "F2", selectedItems_.size() == 1)) {
+						renamePath_ = assetPath;
+					}
+					if (ui.MenuItem("Move to Recycle Bin...", "Delete")) {
+						recyclePaths_ = SelectedAssetRoots(selectedItems_);
+					}
 				}
 
 				if (ui.MenuItem("Find References...", nullptr,
 				                canEditAssets &&
 				                    assets.GetRootDirectory().is_absolute())) {
 					referencePaths_ = selectedItems_;
-				}
-
-				if (ui.MenuItem("Move to Recycle Bin...", "Delete",
-				                canManageFiles)) {
-					recyclePaths_ = SelectedAssetRoots(selectedItems_);
 				}
 
 				if (assetType == AssetType::SCENE &&
