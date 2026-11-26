@@ -5200,7 +5200,7 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 		                  copiedExportDraft);
 		if (!assetsReady) {
 			Logger::Warning("Project opened, but the Assets list could not be loaded. "
-			                "Use Refresh in Assets to try again.\n" + assets_.GetError(),
+			                "Use Retry Refresh in Assets to try again.\n" + assets_.GetError(),
 			                assetSources_.GetDirectory());
 			consolePanel_.Show();
 		}

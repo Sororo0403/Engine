@@ -457,7 +457,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			Logger::Error(
 			    std::format("AssetsPanel::OpenDirectory: {}", error.what()));
 			revealMessage_ =
-			    "Could not open the Assets folder. Refresh and try again.";
+			    "Could not open the Assets folder. Right-click Explorer and choose "
+			    "Refresh Assets, then try again.";
 		}
 
 		directoryOpenRequested_ = false;
