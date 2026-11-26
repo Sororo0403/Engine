@@ -418,9 +418,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			if (!retry.empty()) {
 				revealPath_ = std::move(retry);
 			}
-			return true;
 		}
-		return false;
 	};
 	const auto trackExplorer = [&] {
 		refreshAfterExplorer_ = true;
