@@ -13,7 +13,7 @@
 /// <summary>
 /// タイムラインの時刻、対象、キーフレームを一時データ上で編集する
 /// </summary>
-void AnimationClipEditor::DrawKeys(const ImGuiSystem &ui, const Scene *scene,
+void AnimationClipEditor::DrawKeys(const Scene *scene,
                                    AnimationClipComponent &timeline, float &playhead) {
 	if (scene) {
 		ImGui::Checkbox("Play on Start", &timeline.playOnStart);
@@ -41,11 +41,8 @@ void AnimationClipEditor::DrawKeys(const ImGuiSystem &ui, const Scene *scene,
 		}
 	}
 	if (outsideCount != 0) {
-		ImGui::TextWrapped("%zu key(s) are past the clip end.", outsideCount);
-		if (lastKeyTime <= AnimationClipComponent::kMaximumSeconds &&
-		    ui.Button("Extend Duration to Last Key")) {
-			timeline.duration = lastKeyTime;
-		}
+		ImGui::TextWrapped("%zu key(s) are past the clip end. Last key: %.9g s.",
+		                   outsideCount, lastKeyTime);
 	}
 	if (tracksWithDuplicateTimes != 0) {
 		ImGui::TextWrapped("%zu track(s) have keys with the same time. Set a distinct time for each key in a track.",
@@ -316,7 +313,7 @@ AnimationClipEditor::Result AnimationClipEditor::Draw(const ImGuiSystem &ui) {
 
 	const float footerRows = markerTimes_.empty() ? 3.f : 5.f;
 	ImGui::BeginChild("Clip Tracks", {0, -ImGui::GetFrameHeightWithSpacing() * footerRows});
-	DrawKeys(ui, nullptr, clip_, playhead_);
+	DrawKeys(nullptr, clip_, playhead_);
 	ImGui::EndChild();
 	const auto affectedMarkers = std::ranges::count_if(markerTimes_, [&](float time) {
 		return time > clip_.duration && time <= original_.duration;
