@@ -34,8 +34,9 @@ void SceneLighting::MigrateLegacyDirectionalLight(
 	    });
 
 	if (!hasLight) {
+		const auto &settings = scene.GetLighting();
 		scene.CreateObject(
-		    CreateDirectionalLight(scene.GetLighting().value_or(fallback)));
+		    CreateDirectionalLight(settings ? *settings : fallback));
 	}
 
 	scene.SetUseLegacyDirectionalLight(false);
@@ -50,10 +51,9 @@ bool SceneLighting::CollectDirectionalLights(
 	if (invalidObject)
 		*invalidObject = 0;
 
-	const auto settings = scene.GetLighting().value_or(fallback);
+	const auto &settings = scene.GetLighting();
 	DirectionalLightsData result;
-	result.ambient = settings.ambient;
-	result.count = 0;
+	result.ambient = settings ? settings->ambient : fallback.ambient;
 	ShadowSettings shadow;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
