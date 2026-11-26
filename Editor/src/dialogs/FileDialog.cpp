@@ -261,7 +261,6 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 		}
 		if (shown == openEditorPicker) {
 			searchProjectScenes_ = true;
-			projectSceneRefreshRequested_ = true;
 			fileName_.clear();
 			return FileDialogResult::NONE;
 		}
@@ -300,6 +299,15 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 	    : mode_ == FileDialogMode::SAVE_COPY ? "Save Copy###FileDialog"
 	                                         : "Save Scene###FileDialog";
 
+	const auto refreshVisibleList = [&] {
+		if (destinationExists_)
+			return;
+		if (searchProjectScenes_)
+			projectSceneRefreshRequested_ = true;
+		else
+			Refresh(false);
+	};
+
 	if (openRequested_) {
 		if (std::exchange(windowsBrowseRequested_, false)) {
 			const auto result = BrowseWindows(title);
@@ -307,10 +315,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 				openRequested_ = false;
 				return result;
 			}
-			if (!destinationExists_)
-				Refresh(false);
-			if (searchProjectScenes_)
-				projectSceneRefreshRequested_ = true;
+			refreshVisibleList();
 		}
 		ui.OpenPopup(title);
 		openRequested_ = false;
@@ -381,9 +386,9 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		if (ui.Button("Browse in Windows...")) {
 			result = BrowseWindows(title);
 			if (result != FileDialogResult::ACCEPTED) {
+				if (result == FileDialogResult::NONE)
+					refreshVisibleList();
 				result = FileDialogResult::NONE;
-				if (!destinationExists_)
-					Refresh(false);
 			}
 		}
 		ui.SameLine();
