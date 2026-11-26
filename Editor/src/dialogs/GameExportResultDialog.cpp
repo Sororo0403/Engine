@@ -567,7 +567,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		ImGui::TextWrapped("%s", packageSettingsError_.c_str());
 	}
 
-	if (!run.launchFailurePath.empty()) {
+	if (!run.launchFailed && !run.launchFailurePath.empty()) {
 		const auto path = PathUtils::ToUtf8(run.launchFailurePath);
 		ImGui::TextWrapped("Startup error path: %s", path.c_str());
 	}
