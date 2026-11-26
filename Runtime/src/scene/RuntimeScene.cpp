@@ -74,9 +74,7 @@ bool RuntimeScene::Initialize() {
 		return false;
 	}
 
-	if (saveMode_ == SaveMode::SESSION_ONLY) {
-		Logger::Info("Save data is disabled for this run.");
-	} else if (!config_.settingsId.empty()) {
+	if (saveMode_ != SaveMode::SESSION_ONLY && !config_.settingsId.empty()) {
 		scriptSettingsPath_ = config_.GetScriptSettingsPath(saveMode_ == SaveMode::EDITOR_TEST);
 		if (scriptSettingsPath_.empty()) {
 			Logger::Warning("Game script settings directory is unavailable.");
