@@ -1885,45 +1885,43 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			ShowSceneView();
 		}
 
-		ui_.BeginDisabled(playMode_.IsPlaying());
+		if (!playMode_.IsPlaying()) {
+			if (ui_.BeginMenu("Camera View")) {
+				if (ui_.MenuItem("Front (-Z)", nullptr, enabled)) {
+					action = EditorAction::VIEW_FRONT;
+				}
 
-		if (ui_.BeginMenu("Camera View")) {
-			if (ui_.MenuItem("Front (-Z)", nullptr, enabled)) {
-				action = EditorAction::VIEW_FRONT;
+				if (ui_.MenuItem("Back (+Z)", nullptr, enabled)) {
+					action = EditorAction::VIEW_BACK;
+				}
+
+				if (ui_.MenuItem("Left (-X)", nullptr, enabled)) {
+					action = EditorAction::VIEW_LEFT;
+				}
+
+				if (ui_.MenuItem("Right (+X)", nullptr, enabled)) {
+					action = EditorAction::VIEW_RIGHT;
+				}
+
+				if (ui_.MenuItem("Top (+Y)", nullptr, enabled)) {
+					action = EditorAction::VIEW_TOP;
+				}
+
+				if (ui_.MenuItem("Bottom (-Y)", nullptr, enabled)) {
+					action = EditorAction::VIEW_BOTTOM;
+				}
+
+				ui_.EndMenu();
 			}
 
-			if (ui_.MenuItem("Back (+Z)", nullptr, enabled)) {
-				action = EditorAction::VIEW_BACK;
+			if (ui_.MenuItem("Reset Camera", nullptr, enabled)) {
+				action = EditorAction::RESET_CAMERA;
 			}
 
-			if (ui_.MenuItem("Left (-X)", nullptr, enabled)) {
-				action = EditorAction::VIEW_LEFT;
+			if (ui_.MenuItem("Camera Settings...", nullptr, enabled)) {
+				cameraSettingsRequested_ = true;
 			}
-
-			if (ui_.MenuItem("Right (+X)", nullptr, enabled)) {
-				action = EditorAction::VIEW_RIGHT;
-			}
-
-			if (ui_.MenuItem("Top (+Y)", nullptr, enabled)) {
-				action = EditorAction::VIEW_TOP;
-			}
-
-			if (ui_.MenuItem("Bottom (-Y)", nullptr, enabled)) {
-				action = EditorAction::VIEW_BOTTOM;
-			}
-
-			ui_.EndMenu();
 		}
-
-		if (ui_.MenuItem("Reset Camera", nullptr, enabled)) {
-			action = EditorAction::RESET_CAMERA;
-		}
-
-		if (ui_.MenuItem("Camera Settings...", nullptr, enabled)) {
-			cameraSettingsRequested_ = true;
-		}
-
-		ui_.EndDisabled();
 
 		ui_.Separator();
 		ImGui::MenuItem("Grid", nullptr, &showGrid_, !IsBusy());
