@@ -178,25 +178,19 @@ std::string FilterLogLevel(std::string_view log, LogLevel minimumLevel) {
 /// <summary>
 /// 本文はそのまま照合し、貼り付けた絶対パスは区切りや大文字小文字を揃えて照合する
 /// </summary>
-std::size_t FindLogText(std::string_view text, std::string_view query,
-                        const std::filesystem::path &searchPath) {
-	const auto literal = text.find(query);
-	if (literal != std::string_view::npos || !searchPath.is_absolute()) {
-		return literal;
+bool MatchesLogText(std::string_view text, std::string_view query,
+                    const std::filesystem::path &searchPath) {
+	if (text.find(query) != std::string_view::npos) {
+		return true;
+	}
+	if (!searchPath.is_absolute()) {
+		return false;
 	}
 
 	auto wide = StringConversion::Utf8ToWide(text);
 	std::ranges::replace(wide, L'/', L'\\');
-	const auto offset = FindStringOrdinal(FIND_FROMSTART, wide.c_str(), -1,
-	                                      searchPath.c_str(), -1, TRUE);
-	if (offset < 0) {
-		return std::string_view::npos;
-	}
-
-	// ページ移動には、UTF-16の文字位置ではなく元のUTF-8のバイト位置を使う。
-	return StringConversion::WideToUtf8(
-	           std::wstring_view(wide).substr(0, static_cast<std::size_t>(offset)))
-	    .size();
+	return FindStringOrdinal(FIND_FROMSTART, wide.c_str(), -1,
+	                         searchPath.c_str(), -1, TRUE) >= 0;
 }
 
 /// <summary>
@@ -208,7 +202,7 @@ std::string FilterLogEntries(std::string_view log, std::string_view filter) {
 	std::size_t start = 0;
 	const auto appendMatch = [&](std::size_t end) {
 		const auto entry = log.substr(start, end - start);
-		if (FindLogText(entry, filter, searchPath) != std::string_view::npos) {
+		if (MatchesLogText(entry, filter, searchPath)) {
 			result.append(entry);
 		}
 	};
@@ -871,9 +865,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		ImGui::SetItemTooltip("Filter the displayed log by severity.");
 		const bool changedSearch = ui.InputText("Search Log Page", run.logFilter);
 		ImGui::SetItemTooltip("Filter the current page by text or paste an absolute file path.");
-		if (changedSearch && run.logFilter.empty()) {
-			error_.clear();
-		}
 		const bool changedFilter = changedLevel || changedSearch;
 		ui.BeginDisabled(log_.empty() || jumpToLatest);
 		if (ui.Button("Latest Log Error")) {
