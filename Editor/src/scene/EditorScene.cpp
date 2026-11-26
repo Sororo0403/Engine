@@ -5569,18 +5569,13 @@ void EditorScene::UpdateDialogs() {
 
 			if (!failedAssetMoves_.empty()) {
 				if (!assetMoveFailurePath_.empty()) {
-					if (ui_.Button("Show Failed Move Location")) {
-						ShellUtils::RevealLocationInExplorer(assetMoveFailurePath_,
-						                                     errorActionMessage_);
+					const auto path = PathUtils::ToUtf8(assetMoveFailurePath_);
+					if (errorMessage_.find(path) == std::string::npos) {
+						ImGui::TextWrapped("Failed path: %s", path.c_str());
 					}
-					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(assetMoveFailurePath_).c_str());
-					ui_.SameLine();
 				}
-				if (ui_.Button("Show Destination Folder")) {
-					ShellUtils::RevealLocationInExplorer(
-					    failedAssetMoves_.front().second.parent_path(), errorActionMessage_);
-				}
-				ui_.SameLine();
+				ImGui::TextWrapped("Destination folder: %s",
+				    PathUtils::ToUtf8(failedAssetMoves_.front().second.parent_path()).c_str());
 				if (ui_.Button("Choose Another Destination...")) {
 					auto directory = FindExistingDirectory(
 					    failedAssetMoves_.front().second.parent_path());
