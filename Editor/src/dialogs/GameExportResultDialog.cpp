@@ -393,15 +393,13 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	auto testSavePath = !freshStart && supportsFreshStart_
 	                        ? config.GetScriptSettingsPath(true) : std::filesystem::path{};
 	if (!testSavePath.empty()) {
-		auto saveKey = testSavePath;
-		saveKey.make_preferred();
+		testSavePath.make_preferred();
 		for (const auto &[directory, other] : runs_) {
 			if (directory == directory_ || !other.process.IsTracking() || other.testSavePath.empty()) {
 				continue;
 			}
-			auto otherKey = other.testSavePath;
-			otherKey.make_preferred();
-			if (CompareStringOrdinal(saveKey.c_str(), -1, otherKey.c_str(), -1, TRUE) != CSTR_EQUAL) {
+			if (CompareStringOrdinal(testSavePath.c_str(), -1,
+			                         other.testSavePath.c_str(), -1, TRUE) != CSTR_EQUAL) {
 				continue;
 			}
 			std::optional<std::uint32_t> exitCode;
