@@ -5095,31 +5095,16 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 
-			if (sceneSaveConflict_) {
-				if (ui_.Button(pendingAction_ == EditorAction::NONE
-				                   ? "Save Copy and Reload..."
-				                   : "Save Copy, Reload and Continue...")) {
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					StartSaveCopy(true, true);
-					return;
-				}
-				ImGui::SetItemTooltip(
-				    "Save your edits to a separate scene, then reload the original.");
-				ui_.SameLine();
-				if (pendingAction_ != EditorAction::NONE &&
-				    ui_.Button("Reload Scene and Continue...")) {
+			if (sceneSaveConflict_ && pendingAction_ != EditorAction::NONE) {
+				if (ui_.Button("Reload Scene and Continue...")) {
 					sceneReloadDialog_.Show(
-					    PathUtils::ToUtf8(document_.GetFilePath()), document_.IsModified(),
-					    true);
+					    PathUtils::ToUtf8(document_.GetFilePath()), document_.IsModified(), true);
 					ui_.CloseCurrentPopup();
 					ui_.EndPopup();
 					stage_ = DialogStage::CONFIRM_CONFLICT_RELOAD;
 					return;
 				}
-				if (pendingAction_ != EditorAction::NONE) {
-					ui_.SameLine();
-				}
+				ui_.SameLine();
 			}
 
 			if (!errorActionMessage_.empty()) {
