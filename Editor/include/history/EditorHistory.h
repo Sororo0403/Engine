@@ -215,7 +215,7 @@ class EditorHistory {
 	/// <param name="keepWorld">true:ワールド行列を維持 false:ローカル変形を維持</param>
 	/// <returns>true:成功または変更なし false:対象・関係・変形が無効。失敗時は状態を保持する</returns>
 	bool SetParent(std::span<const SceneObjectId> ids, SceneObjectId parent,
-	               bool keepWorld = true);
+	               bool keepWorld);
 
 	/// <summary>
 	/// 現在の名前を保持し、連続した名前編集を開始する
