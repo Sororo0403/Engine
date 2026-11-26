@@ -216,10 +216,9 @@ void ControlsPanel::Draw() {
 	         "Primary Camera finds the marked game camera, including invalid "
 	         "settings that need repair. Incomplete Mesh / Renderer finds "
 	         "missing Mesh, unassigned model paths or missing Mesh Renderers. "
-	         "A deliberately hidden renderer is complete. Characters without "
-	         "Collider finds unfinished Character Controllers. These filters "
-	         "check setup only, not missing asset files; use Scene Check for "
-	         "resource validation. All combine with name/ID and Hidden only, "
+	         "A deliberately hidden renderer is complete. Use Scene Check for "
+	         "missing asset files or invalid Character Controller setup. "
+	         "Filters combine with name/ID and Hidden only, "
 	         "sorting, range selection and Select All Visible, including "
 	         "Play."},
 	        {"Assets > Actions > Assign Texture to Selection",

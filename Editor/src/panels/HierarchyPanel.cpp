@@ -165,7 +165,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		    {Component::UI_IMAGE, "UI Image"},
 		    {Component::UI_TEXT, "UI Text"},
 		    {Component::PRIMARY_CAMERA, "Primary Camera"},
-		    {Component::CHARACTERS_WITHOUT_COLLIDER, "Characters without Collider"},
 		    {Component::INCOMPLETE_RENDERING, "Incomplete Mesh / Renderer"},
 		    {Component::MODELS_WITHOUT_COLLIDER, "Models without Collider"},
 		};

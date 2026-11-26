@@ -69,8 +69,6 @@ bool HierarchyFilter::Matches(SceneObjectId id,
 	case Component::INCOMPLETE_RENDERING:
 		return (object.mesh || object.meshRenderer) &&
 		       (!object.HasMesh() || !object.meshRenderer);
-	case Component::CHARACTERS_WITHOUT_COLLIDER:
-		return object.character && !object.collider;
 	case Component::COLOR_TINT:
 		return object.colorTint.has_value();
 	case Component::ANIMATION_PLAYER:
