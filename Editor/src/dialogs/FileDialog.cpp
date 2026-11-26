@@ -94,7 +94,6 @@ void FileDialog::Show(FileDialogMode mode,
 	searchProjectScenes_ = false;
 	projectSceneRefreshRequested_ = false;
 	projectSceneRefreshError_.clear();
-	projectSearchChange_.reset();
 	error_.clear();
 	fileName_.clear();
 	directoryText_.clear();
@@ -404,15 +403,12 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 				ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
 		}
 
-		if (!projectRoot_.empty() &&
-		    ImGui::Checkbox("Search Project Scenes", &searchProjectScenes_)) {
-			projectSearchChange_ = searchProjectScenes_;
+		if (!projectRoot_.empty() && !searchProjectScenes_ &&
+		    ui.Button("Search Project Scenes")) {
+			searchProjectScenes_ = true;
 			fileName_.clear();
 			error_.clear();
-			if (searchProjectScenes_)
-				projectSceneRefreshRequested_ = true;
-			else
-				Refresh();
+			projectSceneRefreshRequested_ = true;
 			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
 		}
 		const bool choosingProject = filter_ == FileDialogFilter::PROJECT;
@@ -735,10 +731,6 @@ void FileDialog::SetProjectSceneRefreshError(std::string error) {
 
 bool FileDialog::TakeProjectSceneRefreshRequest() {
 	return std::exchange(projectSceneRefreshRequested_, false);
-}
-
-std::optional<bool> FileDialog::TakeProjectSearchChange() {
-	return std::exchange(projectSearchChange_, std::nullopt);
 }
 
 void FileDialog::ChangeDirectory(const std::filesystem::path &path) {

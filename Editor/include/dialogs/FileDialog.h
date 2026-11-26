@@ -85,10 +85,6 @@ class FileDialog {
 	/// </summary>
 	bool TakeProjectSceneRefreshRequest();
 
-	/// <summary>
-	/// 検索範囲のチェックボックスで選んだ値を取得し、変更通知を消費する
-	/// </summary>
-	std::optional<bool> TakeProjectSearchChange();
 
 	/// <summary>
 	/// 保存確認から選択画面へ戻り、プロジェクトの再試行情報を引き継ぐ
@@ -208,5 +204,4 @@ class FileDialog {
 	bool overwriteConfirmed_ = false;
 	bool searchProjectScenes_ = false;
 	bool projectSceneRefreshRequested_ = false;
-	std::optional<bool> projectSearchChange_;
 };

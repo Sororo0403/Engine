@@ -24,7 +24,6 @@ class EditorPreferences {
 	// Editorのローカル設定に保存するプロジェクト別の配布下書き。
 	std::map<std::filesystem::path, GameExportDraft> gameExportDrafts;
 	bool showGrid = true;
-	bool searchProjectScenes = false;
 	bool showObjectMarkers = true;
 	bool showSelectedColliders = true;
 	bool snapping = false;

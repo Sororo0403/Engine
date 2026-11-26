@@ -2197,7 +2197,7 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		                      FileDialogFilter::SCENE,
 		                      locating ? "Locate Last Edited Scene###FileDialog" : "");
 		if (!project_.GetRoot().empty()) {
-			InitializeScenePicker(openSceneDialog_, locating || preferences_.searchProjectScenes);
+			InitializeScenePicker(openSceneDialog_, locating);
 		}
 		stage_ = DialogStage::OPEN_FILE;
 		return;
@@ -2547,7 +2547,7 @@ void EditorScene::BrowseStartupScene(bool repairing) {
 
 	fileDialog_.Show(FileDialogMode::OPEN, initialPath, FileDialogFilter::SCENE,
 	                 "Choose Startup Scene###FileDialog");
-	InitializeScenePicker(fileDialog_, repairing || preferences_.searchProjectScenes);
+	InitializeScenePicker(fileDialog_, repairing);
 }
 
 bool EditorScene::SetStartupScene(const std::filesystem::path &path,
@@ -3794,10 +3794,6 @@ void EditorScene::UpdateDialogs() {
 		const auto result = dialog.Draw(ui_);
 		if (result == FileDialogResult::NONE && dialog.TakeProjectSceneRefreshRequest()) {
 			RefreshScenePicker(dialog);
-		}
-		if (const auto search = dialog.TakeProjectSearchChange()) {
-			preferences_.searchProjectScenes = *search;
-			SaveEditorSession(true);
 		}
 		return result;
 	};

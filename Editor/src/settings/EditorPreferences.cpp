@@ -514,7 +514,6 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 
 		EditorPreferences loaded;
 		loaded.showGrid = json.at("showGrid").get<bool>();
-		loaded.searchProjectScenes = json.value("searchProjectScenes", false);
 		loaded.showObjectMarkers = json.value("showObjectMarkers", true);
 
 		// 旧設定には従来と同じ選択物体のみの表示を適用する。
@@ -1088,7 +1087,6 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		      {"rigidBodyGravity", gameExport.rigidBodyGravity},
 		      {"cameraRelativeMovement", gameExport.cameraRelativeMovement}}},
 		    {"showGrid", showGrid},
-		    {"searchProjectScenes", searchProjectScenes},
 		    {"showObjectMarkers", showObjectMarkers},
 		    {"colliderDisplay",
 		     showSelectedColliders ? "selected" : "none"},
@@ -1171,7 +1169,6 @@ bool EditorPreferences::operator==(const EditorPreferences &other) const {
 	       gameExport.cameraRelativeMovement ==
 	           other.gameExport.cameraRelativeMovement &&
 	       showGrid == other.showGrid &&
-	       searchProjectScenes == other.searchProjectScenes &&
 	       showObjectMarkers == other.showObjectMarkers &&
 	       snapping == other.snapping && operation == other.operation &&
 	       space == other.space &&
