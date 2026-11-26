@@ -879,10 +879,8 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		const auto byLevel = filterByLevel ? FilterLogLevel(matching, run.minimumLogLevel)
 		                                   : std::string{};
 		const auto &displayedLog = filterByLevel ? byLevel : matching;
-		const bool filteredView = !run.logFilter.empty() || filterByLevel;
 		ui.BeginDisabled(displayedLog.empty());
-		if (ui.Button(filteredView ? "Copy Filtered Log" : "Copy Log") &&
-		    !displayedLog.empty()) {
+		if (ui.Button("Copy Displayed Log") && !displayedLog.empty()) {
 			ImGui::SetClipboardText(displayedLog.c_str());
 		}
 		ui.EndDisabled();
@@ -894,9 +892,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			ui.Text(run.sinceLaunchOnly ? "No log messages since Run Game yet."
 			                         : "Game log is empty.");
 		} else {
-			if (run.showLogBeginning) {
-				ui.Text(std::format("Log offset: {} bytes", run.logPageOffset));
-			} else if (logTruncated_) {
+			if (!run.showLogBeginning && logTruncated_) {
 				ui.Text("Showing the end of the game log.");
 			}
 			if (ui.BeginChild("GameLog", 570.0f, 210.0f)) {
