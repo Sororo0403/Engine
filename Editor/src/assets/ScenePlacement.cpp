@@ -140,24 +140,8 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 		return false;
 	}
 
-	if (grid) {
-		DirectX::XMFLOAT3 snapped;
-
-		if (!MathUtils::SnapToGrid(placedCenter, *grid, snapped)) {
-			return false;
-		}
-
-		if (surface.onSurface) {
-			if (surface.normal.x != 0) {
-				snapped.x = placedCenter.x;
-			} else if (surface.normal.y != 0) {
-				snapped.y = placedCenter.y;
-			} else {
-				snapped.z = placedCenter.z;
-			}
-		}
-
-		placedCenter = snapped;
+	if (grid && !ModelPlacement::SnapAlongSurface(surface, *grid, placedCenter)) {
+		return false;
 	}
 
 	const DirectX::XMFLOAT3 delta{placedCenter.x - center.x,

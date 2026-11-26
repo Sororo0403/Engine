@@ -43,6 +43,12 @@ class ModelPlacement {
 	                      const std::array<DirectX::XMFLOAT3, 8> &bounds,
 	                      DirectX::XMFLOAT3 &translation);
 
+	/// <summary>
+	/// 面に接する座標を保ち、面に沿う軸をグリッドへ合わせる。
+	/// </summary>
+	static bool SnapAlongSurface(const Surface &surface, const DirectX::XMFLOAT3 &step,
+	                             DirectX::XMFLOAT3 &position);
+
   private:
 	/// <summary>
 	/// レイと地面の交点を求める。交差しない場合はレイ上の手前に配置する

@@ -270,3 +270,25 @@ bool ModelPlacement::GetSurfaceTranslation(
 	translation = position;
 	return true;
 }
+
+bool ModelPlacement::SnapAlongSurface(const Surface &surface,
+                                     const DirectX::XMFLOAT3 &step,
+                                     DirectX::XMFLOAT3 &position) {
+	DirectX::XMFLOAT3 snapped;
+	if (!MathUtils::SnapToGrid(position, step, snapped)) {
+		return false;
+	}
+
+	if (surface.onSurface) {
+		if (surface.normal.x != 0.0f) {
+			snapped.x = position.x;
+		} else if (surface.normal.y != 0.0f) {
+			snapped.y = position.y;
+		} else {
+			snapped.z = position.z;
+		}
+	}
+
+	position = snapped;
+	return true;
+}

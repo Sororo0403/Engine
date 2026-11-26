@@ -6192,27 +6192,10 @@ bool EditorScene::PlaceDroppedModel(const std::filesystem::path &modelPath,
 			return false;
 		}
 
-		if (gizmo_.IsSnapping()) {
-			DirectX::XMFLOAT3 snapped;
-
-			if (!MathUtils::SnapToGrid(
-			        position, gizmo_.GetSnapSettings().translation, snapped)) {
-				ShowError("Could not snap the model placement position.");
-				return false;
-			}
-
-			// 接地する軸の位置は保ち、面に沿う軸だけをスナップする。
-			if (surface.onSurface) {
-				if (surface.normal.x != 0.0f) {
-					snapped.x = position.x;
-				} else if (surface.normal.y != 0.0f) {
-					snapped.y = position.y;
-				} else {
-					snapped.z = position.z;
-				}
-			}
-
-			position = snapped;
+		if (gizmo_.IsSnapping() && !ModelPlacement::SnapAlongSurface(
+		        surface, gizmo_.GetSnapSettings().translation, position)) {
+			ShowError("Could not snap the model placement position.");
+			return false;
 		}
 
 		return PlaceModel(modelPath, position);
