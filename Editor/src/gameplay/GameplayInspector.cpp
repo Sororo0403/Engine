@@ -56,7 +56,25 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	ImGui::PushID("GameplayInspector");
 	bool changed = false;
 
-	if (object.character && ui.CollapsingHeader("Character Controller")) {
+	bool characterOpen = false;
+	if (object.character) {
+		characterOpen = ui.CollapsingHeader("Character Controller");
+		ImGui::SetItemTooltip("Right-click for component actions.");
+		if (ImGui::BeginPopupContextItem("characterActions")) {
+			if (ui.MenuItem("Reset Character Settings")) {
+				const auto before = object.character;
+				changed |= history.ResetComponentSettings(
+				               id, EditorHistory::ComponentSettings::CHARACTER) &&
+				           object.character != before;
+			}
+
+			if (ui.MenuItem("Remove Character Controller")) {
+				changed |= history.SetCharacter(id, std::nullopt);
+			}
+			ImGui::EndPopup();
+		}
+	}
+	if (characterOpen && object.character) {
 		if (!object.collider) {
 			ImGui::TextWrapped("Collider is missing.");
 		}
@@ -101,20 +119,28 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		      "%.3f");
 		field("Step Height", &CharacterSettings::stepHeight,
 		      CharacterSettings::kMaximumStepHeight, 0.0f, 0.005f, "%.3f");
-
-		if (ui.Button("Reset Character Settings")) {
-			const auto before = object.character;
-			changed |= history.ResetComponentSettings(
-			               id, EditorHistory::ComponentSettings::CHARACTER) &&
-			           object.character != before;
-		}
-
-		if (ui.Button("Remove Character Controller")) {
-			changed |= history.SetCharacter(id, std::nullopt);
-		}
 	}
 
-	if (object.followCamera && ui.CollapsingHeader("Follow Camera")) {
+	bool followCameraOpen = false;
+	if (object.followCamera) {
+		followCameraOpen = ui.CollapsingHeader("Follow Camera");
+		ImGui::SetItemTooltip("Right-click for component actions.");
+		if (ImGui::BeginPopupContextItem("followCameraActions")) {
+			if (ui.MenuItem("Reset Follow Settings")) {
+				const auto before = object.followCamera;
+				changed |=
+				    history.ResetComponentSettings(
+				        id, EditorHistory::ComponentSettings::FOLLOW_CAMERA) &&
+				    object.followCamera != before;
+			}
+
+			if (ui.MenuItem("Remove Follow Camera")) {
+				changed |= history.SetFollowCamera(id, std::nullopt);
+			}
+			ImGui::EndPopup();
+		}
+	}
+	if (followCameraOpen && object.followCamera) {
 		if (!object.camera) {
 			ImGui::TextWrapped("Camera is missing.");
 		}
@@ -214,21 +240,27 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			    "Maximum Distance", &OrbitCameraSettings::maximumDistance,
 			    0.05f, object.followCamera->orbit.minimumDistance, 10000);
 		}
-
-		if (ui.Button("Reset Follow Settings")) {
-			const auto before = object.followCamera;
-			changed |=
-			    history.ResetComponentSettings(
-			        id, EditorHistory::ComponentSettings::FOLLOW_CAMERA) &&
-			    object.followCamera != before;
-		}
-
-		if (ui.Button("Remove Follow Camera")) {
-			changed |= history.SetFollowCamera(id, std::nullopt);
-		}
 	}
 
-	if (object.respawn && ui.CollapsingHeader("Respawn")) {
+	bool respawnOpen = false;
+	if (object.respawn) {
+		respawnOpen = ui.CollapsingHeader("Respawn");
+		ImGui::SetItemTooltip("Right-click for component actions.");
+		if (ImGui::BeginPopupContextItem("respawnActions")) {
+			if (ui.MenuItem("Reset Respawn Settings")) {
+				const auto before = object.respawn;
+				changed |= history.ResetComponentSettings(
+				               id, EditorHistory::ComponentSettings::RESPAWN) &&
+				           object.respawn != before;
+			}
+
+			if (ui.MenuItem("Remove Respawn")) {
+				changed |= history.SetRespawn(id, std::nullopt);
+			}
+			ImGui::EndPopup();
+		}
+	}
+	if (respawnOpen && object.respawn) {
 		if (!object.character) {
 			ImGui::TextWrapped("Add a Character Controller before Play.");
 		}
@@ -268,17 +300,6 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 					changed |= history.SetRespawn(id, edited);
 				}
 			}
-		}
-
-		if (ui.Button("Reset Respawn Settings")) {
-			const auto before = object.respawn;
-			changed |= history.ResetComponentSettings(
-			               id, EditorHistory::ComponentSettings::RESPAWN) &&
-			           object.respawn != before;
-		}
-
-		if (ui.Button("Remove Respawn")) {
-			changed |= history.SetRespawn(id, std::nullopt);
 		}
 	}
 
