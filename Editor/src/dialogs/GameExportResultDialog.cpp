@@ -807,10 +807,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	ui.SameLine();
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 
-	if (!run.testSavePath.empty()) {
-		ImGui::TextWrapped("Test save: %s", PathUtils::ToUtf8(run.testSavePath).c_str());
-	}
-
 	if (run.showLog) {
 		if (run.launchFailed) {
 			ui.Text("Previous game log. The latest attempt did not start.");
