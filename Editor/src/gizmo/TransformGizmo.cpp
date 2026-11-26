@@ -133,8 +133,8 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 	ImGui::Checkbox("Snap", &snapping_);
 	ImGui::SetItemTooltip("Snap gizmo edits and model drops. Drops use the "
 	                      "Move step in world coordinates. Right-click to edit snap settings.");
-	if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
-		ImGui::OpenPopup("GizmoSnapSettings");
+	if (!using_)
+		ImGui::OpenPopupOnItemClick("GizmoSnapSettings");
 	if (multiple) {
 		ImGui::SameLine();
 		const bool activePivot = pivotMode_ == SelectionPivot::Mode::ACTIVE;
