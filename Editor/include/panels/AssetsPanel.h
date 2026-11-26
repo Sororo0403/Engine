@@ -295,9 +295,9 @@ class AssetsPanel {
 	};
 
 	/// <summary>
-	/// 表示中の検索を記録する。必要な場合は通常のフォルダ表示も記録する
+	/// 表示中の検索を記録する
 	/// </summary>
-	std::optional<NavigationView> CaptureView(bool includeFolder = false) const;
+	std::optional<NavigationView> CaptureView() const;
 
 	/// <summary>
 	/// 新しい表示先を受け付ける前に、古い表示と再試行の予約を取り消す

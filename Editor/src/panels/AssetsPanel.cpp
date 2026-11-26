@@ -162,8 +162,8 @@ void AssetsPanel::RelocatePaths(
 	}
 }
 
-std::optional<AssetsPanel::NavigationView> AssetsPanel::CaptureView(bool includeFolder) const {
-	if (!displayedResults_.empty() || (!includeFolder && filter_.empty())) {
+std::optional<AssetsPanel::NavigationView> AssetsPanel::CaptureView() const {
+	if (!displayedResults_.empty() || filter_.empty()) {
 		return std::nullopt;
 	}
 	return NavigationView{filter_, selectedItems_, currentDirectory_,
@@ -483,7 +483,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		const auto directory = parent == assets.GetRootDirectory()
 		                           ? std::filesystem::path{}
 		                           : parent.lexically_relative(assets.GetRootDirectory());
-		auto previous = CaptureView(directory != currentDirectory_);
+		auto previous = CaptureView();
 		OpenDirectory(directory);
 		// フォルダはどの種類でも表示される。ファイルがあればその種類を開く。
 		for (const auto &path : resultPaths_) {
@@ -667,9 +667,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (previousView_ && unavailableRevealPath_.empty()) {
-		const auto *label = previousView_->search.empty() ? "Back to Folder"
-		                                                 : "Back to Search";
-		if (ui.Button(label)) {
+		if (ui.Button("Back to Search")) {
 			if (assets.Refresh()) {
 				refreshed_ = true;
 				auto previous = std::exchange(previousView_, std::nullopt);
