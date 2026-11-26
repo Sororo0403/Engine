@@ -798,6 +798,7 @@ void ControlsPanel::Draw() {
 	         "Saved scenes and exported games contain the placed objects "
 	         "and their ordinary resource dependencies."},
 	        {"Inspector > Prefab Instance",
+	         "Right-click the header to select the root, reveal the asset, revert, or unpack. "
 	         "Refresh from Prefab keeps individual edits and local additions "
 	         "or deletions, and inherits source fields you have not changed. "
 	         "Arrays are overridden as one value. Revert Prefab "
