@@ -223,9 +223,9 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	}
 
 	{
-		const auto model = !object.HasMesh()
-		                       ? ModelHandle{}
-		                       : models.FindLoaded(object.mesh->modelPath);
+		const bool hasMesh = object.HasMesh();
+		const auto model = hasMesh ? models.FindLoaded(object.mesh->modelPath)
+		                           : ModelHandle{};
 		const auto count = models.GetMaterialCount(model);
 		for (std::size_t slot = 0; slot < count; ++slot) {
 			const auto meshes = models.GetMaterialMeshCount(model, slot);
@@ -288,8 +288,9 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			       models.GetMaterialMeshCount(model, binding.first) == 0;
 		};
 		const bool hasUnused =
-		    std::ranges::any_of(object.meshRenderer->materials.slots, unusedSlot) ||
-		    std::ranges::any_of(object.meshRenderer->textures.slots, unusedSlot);
+		    (!hasMesh || model) &&
+		    (std::ranges::any_of(object.meshRenderer->materials.slots, unusedSlot) ||
+		     std::ranges::any_of(object.meshRenderer->textures.slots, unusedSlot));
 		if (hasUnused && ImGui::TreeNode("Unused Assignments")) {
 			// モデルの差し替えで使用されなくなった割り当ても、勝手に破棄しない。
 			const auto drawUnused = [&](const char *kind, const auto &slots) {
