@@ -131,18 +131,18 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 				edited = *object.audioSource;
 		}
 
-		ui.BeginDisabled(!edited.spatial);
-		continuous(ImGui::DragFloat("Min Distance", &edited.minDistance, .05f,
-		                            0, std::nextafter(edited.maxDistance, 0.f),
-		                            "%.3f", ImGuiSliderFlags_AlwaysClamp));
-		continuous(ImGui::DragFloat(
-		    "Max Distance", &edited.maxDistance, .1f,
-		    (std::max)(.001f, std::nextafter(
-		                          edited.minDistance,
-		                          (std::numeric_limits<float>::infinity)())),
-		    AudioEmitterSettings::kMaximumDistance, "%.3f",
-		    ImGuiSliderFlags_AlwaysClamp));
-		ui.EndDisabled();
+		if (edited.spatial) {
+			continuous(ImGui::DragFloat("Min Distance", &edited.minDistance, .05f,
+			                            0, std::nextafter(edited.maxDistance, 0.f),
+			                            "%.3f", ImGuiSliderFlags_AlwaysClamp));
+			continuous(ImGui::DragFloat(
+			    "Max Distance", &edited.maxDistance, .1f,
+			    (std::max)(.001f, std::nextafter(
+			                          edited.minDistance,
+			                          (std::numeric_limits<float>::infinity)())),
+			    AudioEmitterSettings::kMaximumDistance, "%.3f",
+			    ImGuiSliderFlags_AlwaysClamp));
+		}
 		if (!error_.empty())
 			ImGui::TextWrapped("%s", error_.c_str());
 	}
