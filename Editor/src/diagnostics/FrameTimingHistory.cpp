@@ -40,7 +40,6 @@ FrameTimingHistory::Summary FrameTimingHistory::GetSummary() const {
 	    static_cast<double>(count_) / result.durationSeconds;
 	result.meanMilliseconds =
 	    result.durationSeconds * 1000.0 / static_cast<double>(count_);
-	result.minimumMilliseconds = static_cast<double>(sorted[0]) * 1000.0;
 	result.maximumMilliseconds =
 	    static_cast<double>(sorted[count_ - 1]) * 1000.0;
 	const std::size_t percentileIndex = (count_ * 95 + 99) / 100 - 1;
