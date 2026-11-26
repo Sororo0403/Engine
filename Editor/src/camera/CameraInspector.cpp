@@ -67,9 +67,11 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		};
 		field("Vertical FOV", &CameraSettings::verticalFovDegrees, 0.1f, 1,
 		      179);
-		field("Near Clip", &CameraSettings::nearClip, 0.001f, 0.001f, 100000);
-		field("Far Clip", &CameraSettings::farClip, 0.1f, 0.002f, 100000);
-
+		if (ImGui::TreeNode("Clipping Planes")) {
+			field("Near Clip", &CameraSettings::nearClip, 0.001f, 0.001f, 100000);
+			field("Far Clip", &CameraSettings::farClip, 0.1f, 0.002f, 100000);
+			ImGui::TreePop();
+		}
 	}
 
 	ImGui::PopID();

@@ -1034,9 +1034,9 @@ void ControlsPanel::Draw() {
 	        {"Game without Primary Camera",
 	         "Use the Scene view camera position at Play start."},
 	        {"Inspector > Camera",
-	         "Use Transform for a fixed view. Set vertical FOV and clipping "
-	         "distances; mark one Camera as Primary. Add Follow Camera to make "
-	         "it track a target."},
+	         "Use Transform for a fixed view. Set Vertical FOV and expand "
+	         "Clipping Planes for near and far distances. Mark one Camera as "
+	         "Primary. Add Follow Camera to make it track a target."},
 	        {"Inspector > Camera > Primary",
 	         "Turning Primary on clears it on other Cameras in one Undo "
 	         "operation. Leave all Cameras non-Primary to use the Scene view "
