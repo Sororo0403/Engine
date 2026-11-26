@@ -222,16 +222,16 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 	if (ui.InputText("Find", search_)) {
 		searchMissed_ = false;
 	}
-	ui.SameLine();
-	ui.BeginDisabled(search_.empty());
-	if (ui.Button("Find Next") && !confirming && !search_.empty()) {
-		findRequested_ = true;
-		pendingLine_ = 0;
-	}
-	ui.EndDisabled();
-	if (searchMissed_) {
+	if (!search_.empty()) {
 		ui.SameLine();
-		ui.Text("No matches");
+		if (ui.Button("Find Next") && !confirming) {
+			findRequested_ = true;
+			pendingLine_ = 0;
+		}
+		if (searchMissed_) {
+			ui.SameLine();
+			ui.Text("No matches");
+		}
 	}
 	const float height =
 	    (std::max)(160.0f, ImGui::GetContentRegionAvail().y - 105.0f);
