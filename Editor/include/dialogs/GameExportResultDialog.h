@@ -18,7 +18,7 @@ class ImGuiSystem;
 struct GameConfig;
 
 enum class GameExportResultAction {
-	NONE, CLOSE, NEW_EXPORT, OPEN_SOURCE_SCENE, EDIT_INPUT_BINDING
+	NONE, CLOSE, OPEN_SOURCE_SCENE, EDIT_INPUT_BINDING
 };
 
 /// <summary>

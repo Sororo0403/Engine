@@ -4971,9 +4971,7 @@ void EditorScene::UpdateDialogs() {
 		const auto result = exportResultDialog_.Draw(ui_, project_.GetRoot());
 		if (result != GameExportResultAction::NONE) {
 			stage_ = DialogStage::IDLE;
-			if (result == GameExportResultAction::NEW_EXPORT) {
-				ShowGameExport(exportResultDialog_.GetDirectory());
-			} else if (result == GameExportResultAction::EDIT_INPUT_BINDING) {
+			if (result == GameExportResultAction::EDIT_INPUT_BINDING) {
 				gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(),
 				                         exportResultDialog_.GetRequestedInputAction());
 				stage_ = DialogStage::EDIT_EXPORT_RESULT_INPUT;

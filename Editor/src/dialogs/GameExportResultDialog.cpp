@@ -803,8 +803,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	}
 
 	ui.SameLine();
-	const bool newExport = ui.Button("New Export...");
-	ui.SameLine();
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 
 	if (run.showLog) {
@@ -912,8 +910,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	auto action = GameExportResultAction::NONE;
 	if (close) {
 		action = GameExportResultAction::CLOSE;
-	} else if (newExport) {
-		action = GameExportResultAction::NEW_EXPORT;
 	} else if (!requestedSourceScene_.empty()) {
 		action = GameExportResultAction::OPEN_SOURCE_SCENE;
 	} else if (!requestedInputAction_.empty()) {
