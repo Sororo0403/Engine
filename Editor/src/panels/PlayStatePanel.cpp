@@ -126,7 +126,6 @@ SceneObjectId PlayStatePanel::Draw(
 	const auto &pose = session.GetCameraPose();
 	vector("Position", pose.position);
 	vector("Target", pose.target);
-	vector("Up", pose.up);
 	ui.Separator();
 
 	if (ui.CollapsingHeader("Triggers")) {
