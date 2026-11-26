@@ -522,15 +522,6 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 						result = GameExportResult::EDIT_ISSUE_SCRIPT;
 					}
 				}
-				if (!issue.inputAction.empty()) {
-					if (hasObject) {
-						ui.SameLine();
-					}
-					if (ui.Button("Edit Input Binding")) {
-						selectedIssue_ = i;
-						result = GameExportResult::EDIT_ISSUE_INPUT;
-					}
-				}
 				if (!issue.assetPath.empty()) {
 					const auto assetPath = PathUtils::ToUtf8(issue.assetPath);
 					if (ui.Button("Show in Explorer")) {
@@ -564,8 +555,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	const bool checkRequested = ui.Button("Check Export");
 	const bool navigatingIssue = result == GameExportResult::OPEN_ISSUE ||
 	                             result == GameExportResult::OPEN_TRANSITION_SOURCE ||
-	                             result == GameExportResult::EDIT_ISSUE_SCRIPT ||
-	                             result == GameExportResult::EDIT_ISSUE_INPUT;
+	                             result == GameExportResult::EDIT_ISSUE_SCRIPT;
 	ui.SameLine();
 	const bool keepDraft = ui.Button("Keep Draft and Close");
 	ImGui::SetItemTooltip(

@@ -4993,9 +4993,7 @@ void EditorScene::UpdateDialogs() {
 	}
 	case DialogStage::GAME_SETTINGS:
 	case DialogStage::EDIT_PLAY_INPUT:
-	case DialogStage::EDIT_CONSOLE_PLAY_INPUT:
-	case DialogStage::EDIT_EXPORT_INPUT: {
-		const bool fromExport = stage_ == DialogStage::EDIT_EXPORT_INPUT;
+	case DialogStage::EDIT_CONSOLE_PLAY_INPUT: {
 		const bool fromPlayError = stage_ == DialogStage::EDIT_PLAY_INPUT;
 		const bool fromConsole = stage_ == DialogStage::EDIT_CONSOLE_PLAY_INPUT;
 		const bool fromPlay = fromPlayError || fromConsole;
@@ -5022,13 +5020,7 @@ void EditorScene::UpdateDialogs() {
 				assets_.Refresh();
 			}
 
-			if (fromExport) {
-				if (result == GameSettingsResult::ACCEPTED) {
-					CheckGameExport(true);
-				}
-				exportDialog_.Reopen();
-				stage_ = DialogStage::EXPORT_GAME;
-			} else if (fromConsole) {
+			if (fromConsole) {
 				stage_ = DialogStage::IDLE;
 				if (result == GameSettingsResult::ACCEPTED && playFailureReplay_) {
 					const auto retry = *playFailureReplay_;
@@ -5107,12 +5099,6 @@ void EditorScene::UpdateDialogs() {
 			} else {
 				exportDialog_.Reopen("Could not open the script: " + error);
 			}
-			return;
-		}
-		if (result == GameExportResult::EDIT_ISSUE_INPUT) {
-			gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(),
-			                         exportDialog_.GetSelectedIssue().inputAction);
-			stage_ = DialogStage::EDIT_EXPORT_INPUT;
 			return;
 		}
 		if (result == GameExportResult::ACCEPTED) {
