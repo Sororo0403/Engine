@@ -8,15 +8,12 @@
 #include "graphics/ui/ImGuiSystem.h"
 #include "history/EditorHistory.h"
 #include "scene/Scene.h"
-#include "scene/SceneActivity.h"
 #include "scene/SceneSerializer.h"
 #include <Windows.h>
 #include <array>
-#include <cfloat>
 #include <format>
 #include <imgui.h>
 #include <imgui_stdlib.h>
-#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -610,85 +607,6 @@ bool TriggerActionsInspector::Draw(
 				    ObjectTag::IsValid(tag) && tag != action.arrivalTag) {
 					action.arrivalTag = std::move(tag);
 					changed = true;
-				}
-				if (!action.scenePath.empty() && ui.Button("Choose Arrival Tag")) {
-					arrivalTags_.clear();
-					arrivalTagSearch_.clear();
-					Scene destination;
-					arrivalTagsLoaded_ = SceneSerializer::Load(destination, action.scenePath);
-					if (arrivalTagsLoaded_) {
-						std::map<std::string, SceneObjectId> uniqueTargets;
-						for (const auto &[targetId, target] : destination.GetObjects()) {
-							if (!target.tag.empty() && SceneActivity::IsActive(destination, targetId)) {
-								auto [entry, inserted] = uniqueTargets.try_emplace(target.tag, targetId);
-								if (!inserted) {
-									entry->second = 0;
-								}
-							}
-						}
-						for (const auto &[tagName, targetId] : uniqueTargets) {
-							if (targetId != 0) {
-								arrivalTags_.push_back({tagName, TargetLabel(destination, targetId)});
-							}
-						}
-					}
-					ImGui::OpenPopup("Arrival Tags");
-				}
-				ImGui::SetItemTooltip("List tags used by exactly one active object in the saved scene.");
-				ImGui::SetNextWindowSizeConstraints(
-				    {0.0f, 0.0f}, {FLT_MAX, 14.0f * ImGui::GetTextLineHeightWithSpacing()});
-				if (ImGui::BeginPopup("Arrival Tags")) {
-					if (!arrivalTagsLoaded_) {
-						ImGui::TextUnformatted("Could not read the destination scene.");
-					} else if (arrivalTags_.empty()) {
-						ImGui::TextUnformatted("No unique tags on active objects.");
-					} else {
-						if (ImGui::IsWindowAppearing()) {
-							ImGui::SetKeyboardFocusHere();
-						}
-						const bool submitted = ImGui::InputTextWithHint(
-						    "##ArrivalTagSearch", "Search tags or objects", &arrivalTagSearch_,
-						    ImGuiInputTextFlags_EnterReturnsTrue);
-						ImGui::SetItemTooltip("Press Enter to choose the only matching tag.");
-						const auto search = StringConversion::Utf8ToWide(arrivalTagSearch_);
-						std::size_t matchCount = 0;
-						const ArrivalTagChoice *firstMatch = nullptr;
-						for (const auto &candidate : arrivalTags_) {
-							const auto choiceLabel =
-							    std::format("{} / {}", candidate.tag, candidate.objectLabel);
-							if (!arrivalTagSearch_.empty()) {
-								const auto text = StringConversion::Utf8ToWide(choiceLabel);
-								if (search.empty() ||
-								    FindStringOrdinal(FIND_FROMSTART, text.data(),
-								                      static_cast<int>(text.size()), search.data(),
-								                      static_cast<int>(search.size()), TRUE) < 0) {
-									continue;
-								}
-							}
-							if (matchCount++ == 0) {
-								firstMatch = &candidate;
-							}
-							ImGui::PushID(candidate.tag.c_str());
-							const auto position = ImGui::GetCursorScreenPos();
-							const auto size = ImGui::CalcTextSize(choiceLabel.c_str());
-							if (ImGui::Selectable("##ArrivalTag", candidate.tag == action.arrivalTag,
-							                      ImGuiSelectableFlags_None, size)) {
-								changed |= action.arrivalTag != candidate.tag;
-								action.arrivalTag = candidate.tag;
-							}
-							ImGui::GetWindowDrawList()->AddText(
-							    position, ImGui::GetColorU32(ImGuiCol_Text), choiceLabel.c_str());
-							ImGui::PopID();
-						}
-						if (submitted && !arrivalTagSearch_.empty() && matchCount == 1) {
-							changed |= action.arrivalTag != firstMatch->tag;
-							action.arrivalTag = firstMatch->tag;
-							ImGui::CloseCurrentPopup();
-						} else if (matchCount == 0) {
-							ImGui::TextDisabled("No matching arrival tags.");
-						}
-					}
-					ImGui::EndPopup();
 				}
 				if (!action.scenePath.empty()) {
 					if (ui.Button("Check Destination")) {

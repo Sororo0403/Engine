@@ -5,7 +5,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <vector>
 
 class ImGuiSystem;
 class EditorHistory;
@@ -61,11 +60,4 @@ class TriggerActionsInspector {
 
 	std::string sceneSearch_;
 	std::optional<ArrivalCheck> arrivalCheck_;
-	struct ArrivalTagChoice {
-		std::string tag;
-		std::string objectLabel;
-	};
-	std::vector<ArrivalTagChoice> arrivalTags_;
-	std::string arrivalTagSearch_;
-	bool arrivalTagsLoaded_ = false;
 };

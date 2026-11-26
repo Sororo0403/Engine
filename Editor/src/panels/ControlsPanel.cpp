@@ -1295,9 +1295,7 @@ void ControlsPanel::Draw() {
 	        {"Load Scene > Arrival Tag",
 	         "Right-click Open Scene to show the saved destination in Explorer. "
 	         "Set a unique tag on an active marker in the destination scene. "
-	         "Choose Arrival Tag lists each unique active tag with its object "
-	         "name and ID from the saved destination. You can also type a tag "
-	         "and press Enter. The destination "
+	         "Type that tag in Arrival Tag and press Enter. The destination "
 	         "must have an active Character Controller. Preferred Player Character "
 	         "takes priority. Call scene.set_input_character(object) to switch "
 	         "during Play. The marker must "
