@@ -28,7 +28,7 @@ void SceneCheckPanel::Reset() {
 void SceneCheckPanel::OnSceneOpened(const std::filesystem::path &previous,
                                    const std::filesystem::path &current) {
 	if (!previous.empty() && !current.empty() && PathUtils::IsSameFile(previous, current)) {
-		// 同じシーンでは、修正済みの指摘から次の未解決箇所を探せるよう一覧を残す。
+		// 同じシーンでは前回の指摘と照合するため一覧を残す。
 		RequestRecheckIfOpen();
 		return;
 	}
@@ -95,57 +95,16 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 
 	if (hadSelection) {
 		const auto &previous = issues_[*lastIssue_];
-		auto remaining = std::count_if(issues_.begin(), issues_.begin() + *lastIssue_, matches);
-		std::optional<std::size_t> sameSource;
-		bool ambiguousSource = false;
-		bool matchedPrevious = false;
-		const auto sharesSource = [](const SceneValidationIssue &a, const SceneValidationIssue &b) {
-			return a.objectId == b.objectId &&
-			       a.destinationObjectId == b.destinationObjectId &&
-			       a.modelPath == b.modelPath && a.assetPath == b.assetPath &&
-			       a.inputAction == b.inputAction;
-		};
-		const bool hasSource = previous.objectId != 0 ||
-		                       !previous.assetPath.empty() || !previous.modelPath.empty() ||
-		                       !previous.inputAction.empty();
-		for (std::size_t i = 0; i < issues.size(); ++i) {
-			const auto &issue = issues[i];
-			if (!matches(issue))
-				continue;
-			if (sharesSource(issue, previous)) {
-				if (issue.message == previous.message) {
-					scrollToIssue_ = i;
-					matchedPrevious = true;
-					break;
-				}
-				if (hasSource) {
-					ambiguousSource |= sameSource.has_value();
-					sameSource = i;
-				}
-			}
-			if (remaining >= 0) {
-				scrollToIssue_ = i;
-				--remaining;
-			}
-		}
-		// 診断文が変わったときも、同じ参照元が一件ならその行に戻る。
-		if (!matchedPrevious && sameSource && !ambiguousSource) {
-			scrollToIssue_ = sameSource;
-		} else if (!matchedPrevious) {
-			// 上の行が減っても、以前の一覧で次に確認する予定だった指摘を探す。
-			for (auto next = issues_.begin() + *lastIssue_ + 1; next != issues_.end(); ++next) {
-				if (!matches(*next)) {
-					continue;
-				}
-				const auto found = std::ranges::find_if(issues, [&](const auto &issue) {
-					return matches(issue) && sharesSource(issue, *next) &&
-					       issue.message == next->message;
-				});
-				if (found != issues.end()) {
-					scrollToIssue_ = static_cast<std::size_t>(found - issues.begin());
-					break;
-				}
-			}
+		const auto found = std::ranges::find_if(issues, [&](const auto &issue) {
+			return issue.objectId == previous.objectId &&
+			       issue.destinationObjectId == previous.destinationObjectId &&
+			       issue.modelPath == previous.modelPath &&
+			       issue.assetPath == previous.assetPath &&
+			       issue.inputAction == previous.inputAction &&
+			       issue.message == previous.message && matches(issue);
+		});
+		if (found != issues.end()) {
+			scrollToIssue_ = static_cast<std::size_t>(found - issues.begin());
 		}
 	}
 	lastIssue_ = scrollToIssue_;
