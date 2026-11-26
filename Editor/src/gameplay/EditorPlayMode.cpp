@@ -449,15 +449,17 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	    !inputBlocked && visible_ && viewport_.applicationFocused &&
 	        !viewport_.widgetActive && !ImGui::GetIO().WantTextInput,
 	    viewport_.windowFocused, inputBindings_.ui);
-	uiInput.pointerValid =
-	    viewport_.imageHovered && viewport_.imagePositionValid;
-	uiInput.pointerX = viewport_.imageX;
-	uiInput.pointerY = viewport_.imageY;
-	if (const auto button = inputBindings_.ui.pointer) {
-		uiInput.pointerPressed = *button == MouseButton::LEFT ? viewport_.leftPressed
-		    : viewport_.imageHovered && input.GetMouse().IsPressed(*button);
-		uiInput.pointerDown = *button == MouseButton::LEFT ? viewport_.leftDown
-		    : input.GetMouse().IsDown(*button);
+	if (uiInput.enabled) {
+		uiInput.pointerValid =
+		    viewport_.imageHovered && viewport_.imagePositionValid;
+		uiInput.pointerX = viewport_.imageX;
+		uiInput.pointerY = viewport_.imageY;
+		if (const auto button = inputBindings_.ui.pointer) {
+			uiInput.pointerPressed = *button == MouseButton::LEFT ? viewport_.leftPressed
+			    : viewport_.imageHovered && input.GetMouse().IsPressed(*button);
+			uiInput.pointerDown = *button == MouseButton::LEFT ? viewport_.leftDown
+			    : input.GetMouse().IsDown(*button);
+		}
 	}
 
 	if (suspended) {
