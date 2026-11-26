@@ -89,7 +89,6 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 			       issue.destinationObjectId == previous.destinationObjectId &&
 			       issue.modelPath == previous.modelPath &&
 			       issue.assetPath == previous.assetPath &&
-			       issue.inputAction == previous.inputAction &&
 			       issue.message == previous.message &&
 			       MatchesFilter(issue, scene, searchPath);
 		});
@@ -107,8 +106,7 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 bool SceneCheckPanel::MatchesFilter(const SceneValidationIssue &issue,
                                     const Scene &scene,
                                     const std::filesystem::path &searchPath) const {
-	if (filter_.empty() || issue.message.find(filter_) != std::string::npos ||
-	    issue.inputAction.find(filter_) != std::string::npos) {
+	if (filter_.empty() || issue.message.find(filter_) != std::string::npos) {
 		return true;
 	}
 	if (PathUtils::MatchesPathSearch(issue.assetPath, searchPath) ||
