@@ -715,7 +715,6 @@ bool EditorScene::Update(float deltaTime) {
 			std::string error;
 			if (!CopyAssets(paste.sources, paste.directory, error)) {
 				ShowError(std::move(error));
-				failedAssetCopy_ = {paste.sources, paste.directory};
 			}
 		}
 
@@ -4492,23 +4491,6 @@ void EditorScene::UpdateDialogs() {
 		return;
 	}
 
-	case DialogStage::SELECT_ASSET_COPY_DESTINATION: {
-		const auto result = fileDialog_.Draw(ui_);
-		if (result == FileDialogResult::CANCELLED) {
-			errorOpenRequested_ = true;
-			stage_ = DialogStage::ERROR;
-		} else if (result == FileDialogResult::ACCEPTED) {
-			std::string error;
-			if (!CopyAssets(failedAssetCopy_.sources, fileDialog_.GetSelectedPath(), error)) {
-				fileDialog_.RetrySelection(std::move(error));
-				return;
-			}
-			failedAssetCopy_ = {};
-			stage_ = DialogStage::IDLE;
-		}
-		return;
-	}
-
 	case DialogStage::EDIT_ANIMATION_CLIP: {
 		const auto result = animationClipEditor_.Draw(ui_);
 		if (result == AnimationClipEditor::Result::SAVED) {
@@ -5133,36 +5115,6 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 
-			if (!failedAssetCopy_.sources.empty()) {
-				if (ui_.Button("Choose Copy Destination...")) {
-					const auto &preferred = failedAssetCopy_.directory;
-					const auto initial = FindExistingDirectory(
-					    preferred.empty() ? failedAssetCopy_.sources.front().parent_path()
-					                      : preferred);
-					fileDialog_.Show(FileDialogMode::SELECT_DIRECTORY,
-					                 initial.empty() ? assets_.GetRootDirectory() : initial,
-					                 FileDialogFilter::SCENE,
-					                 "Choose Copy Destination###FileDialog");
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					stage_ = DialogStage::SELECT_ASSET_COPY_DESTINATION;
-					return;
-				}
-				ui_.SameLine();
-				if (ui_.Button("Retry Copy")) {
-					std::string error;
-					if (CopyAssets(failedAssetCopy_.sources, failedAssetCopy_.directory, error)) {
-						failedAssetCopy_ = {};
-						ui_.CloseCurrentPopup();
-						ui_.EndPopup();
-						stage_ = DialogStage::IDLE;
-						return;
-					}
-					errorMessage_ = std::move(error);
-				}
-				ui_.SameLine();
-			}
-
 			if (sceneSaveFailed_) {
 				if (ui_.Button("Retry Save")) {
 					ui_.CloseCurrentPopup();
@@ -5353,7 +5305,6 @@ void EditorScene::UpdateDialogs() {
 				ui_.CloseCurrentPopup();
 				errorObjectId_ = 0;
 				failedAssetMoves_.clear();
-				failedAssetCopy_ = {};
 				CancelPendingAction();
 				if (std::exchange(failedSceneCheckReference_, false)) {
 					sceneCheckPanel_.Show();
@@ -5942,7 +5893,6 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	failedAssetMoves_.clear();
 	assetMoveFailurePath_.clear();
 	failedAssetMoveWasCutPaste_ = false;
-	failedAssetCopy_ = {};
 	sceneSaveFailed_ = false;
 	sceneSaveConflict_ = false;
 	errorObjectId_ = document_.GetScene().Contains(objectId) ? objectId : 0;
