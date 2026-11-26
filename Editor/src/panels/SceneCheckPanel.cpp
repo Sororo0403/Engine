@@ -232,8 +232,10 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			scrollToIssue_.reset();
 		}
 
+		const bool canSelectObject = issue.objectId != 0 && scene.Contains(issue.objectId);
+		bool revealAsset = false;
 		if (issue.objectId != 0) {
-			ui.BeginDisabled(!scene.Contains(issue.objectId));
+			ui.BeginDisabled(!canSelectObject);
 
 			if (ui.Button("Select Object")) {
 				lastIssue_ = i;
@@ -242,6 +244,15 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			}
 
 			ui.EndDisabled();
+			if (canSelectObject && !issue.assetPath.empty()) {
+				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
+				ImGui::OpenPopupOnItemClick("SceneIssueObjectOptions");
+				if (ImGui::BeginPopup("SceneIssueObjectOptions")) {
+					revealAsset = ui.MenuItem("Show in Explorer");
+					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
+					ImGui::EndPopup();
+				}
+			}
 		}
 
 		if (!issue.assetPath.empty()) {
@@ -293,11 +304,14 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					requested.reloadPath = modelDependency ? issue.modelPath : issue.assetPath;
 				}
 			}
-			if (ui.Button("Show in Explorer")) {
+			if (!canSelectObject) {
+				revealAsset = ui.Button("Show in Explorer");
+				ImGui::SetItemTooltip("%s", path.c_str());
+			}
+			if (revealAsset) {
 				lastIssue_ = i;
 				ShellUtils::RevealLocationInExplorer(issue.assetPath, assetActionError_);
 			}
-			ImGui::SetItemTooltip("%s", path.c_str());
 			if ((script || sceneFile) && assetExists) {
 				const char *label = script ? "Edit Script"
 				                    : issue.destinationObjectId != 0 ? "Show Destination Object"
