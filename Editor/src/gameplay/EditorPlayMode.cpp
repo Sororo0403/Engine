@@ -105,28 +105,29 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		ImGui::SameLine();
 		if (ui.Button("Restart"))
 			action = Action::RESTART;
-		ImGui::SameLine();
 		if (session_.IsPaused()) {
+			ImGui::SameLine();
 			if (ui.Button("Step"))
 				action = Action::STEP;
-			ImGui::SameLine();
 		}
-		if (ui.Button("Options"))
-			ImGui::OpenPopup("GameOptions");
+		if (!playSourcePath.empty()) {
+			ImGui::SameLine();
+			if (ui.Button("Options"))
+				ImGui::OpenPopup("RunningGameOptions");
+		}
 
-		if (ImGui::BeginPopup("GameOptions")) {
-			ui.BeginDisabled(!canStart);
-
-			if (!playSourcePath.empty()) {
+		if (ImGui::BeginPopup("RunningGameOptions")) {
+			if (playSourcePath.empty()) {
+				ImGui::CloseCurrentPopup();
+			} else {
 				if (ui.MenuItem(canRevealPlayObject ? "Stop and Show Source Object"
-				                                  : "Stop and Open Scene", nullptr, true)) {
+				                                  : "Stop and Open Scene", nullptr, canStart)) {
 					action = Action::STOP_AND_OPEN_SCENE;
 				}
 				ImGui::SetItemTooltip("%s",
 				                      PathUtils::ToUtf8(playSourcePath).c_str());
 			}
 
-			ui.EndDisabled();
 			ImGui::EndPopup();
 		}
 	} else {
