@@ -430,9 +430,7 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	run.runningSceneFailurePath.clear();
 	run.testSavePath.clear();
 	error_.clear();
-	if (!launchError.empty()) {
-		run.launchFailurePath = directory_ / L"game.json";
-	} else {
+	if (launchError.empty()) {
 		const auto scenePath = directory_ / config.scenePath;
 		run.startupScenePath = config.scenePath;
 		std::error_code status;
@@ -454,7 +452,6 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	run.launchFailed = !run.process.Start(directory_ / L"Game.exe", launchError,
 	                                      freshStart ? L"--editor-launch-fresh" : L"--editor-launch");
 	if (run.launchFailed) {
-		run.launchFailurePath = directory_ / L"Game.exe";
 		run.status = "Could not launch Game.exe: " + launchError;
 		return false;
 	}
