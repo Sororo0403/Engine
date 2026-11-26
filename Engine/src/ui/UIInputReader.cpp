@@ -2,7 +2,6 @@
 #include "input/Gamepad.h"
 #include "input/Keyboard.h"
 #include "input/Mouse.h"
-#include <algorithm>
 
 UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
                             const Gamepad *gamepad, int width, int height,
@@ -59,7 +58,5 @@ UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
 	                    (alternate && keyboard.IsDown(*alternate)) ||
 	                    (gamepad && button && gamepad->IsDown(*button));
 
-	result.horizontal = std::clamp(result.horizontal, -1, 1);
-	result.vertical = std::clamp(result.vertical, -1, 1);
 	return result;
 }
