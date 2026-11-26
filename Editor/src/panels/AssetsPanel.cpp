@@ -745,14 +745,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		clipboardCut_ = cut;
 		clipboardHasMissingItems_ = false;
 	};
-	const auto requestPaste = [&](const std::filesystem::path &folder) {
+	const auto requestPaste = [&] {
 		if (ValidateClipboard()) {
-			pasteRequest_ = {clipboardItems_, folder};
-		}
-	};
-	const auto drawPaste = [&](const char *label, const std::filesystem::path &folder) {
-		if (ui.MenuItem(label, "Ctrl+V", canManageFiles && !clipboardItems_.empty())) {
-			requestPaste(folder);
+			pasteRequest_ = {clipboardItems_, currentFolder()};
 		}
 	};
 	const auto drawClipboardMenu = [&] {
@@ -861,7 +856,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				if (canManageFiles) {
 					ImGui::Separator();
 					drawClipboardMenu();
-					drawPaste("Paste into Folder", directory);
 					ImGui::Separator();
 
 					if (ui.MenuItem("Rename...", "F2", selectedItems_.size() == 1)) {
@@ -990,7 +984,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		    ImGui::BeginPopupContextWindow("AssetsBackground",
 		                                   ImGuiPopupFlags_MouseButtonRight |
 		                                       ImGuiPopupFlags_NoOpenOverItems)) {
-			drawPaste("Paste", currentFolder());
+			if (ui.MenuItem("Paste", "Ctrl+V", !clipboardItems_.empty())) {
+				requestPaste();
+			}
 			ImGui::EndPopup();
 		}
 	}
@@ -1029,7 +1025,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			}
 
 			if (!clipboardItems_.empty() && ImGui::IsKeyPressed(ImGuiKey_V, false)) {
-				requestPaste(currentFolder());
+				requestPaste();
 			}
 		} else if (canManageFiles && !io.KeyCtrl && selectedItems_.size() == 1 &&
 		           ImGui::IsKeyPressed(ImGuiKey_F2, false)) {
