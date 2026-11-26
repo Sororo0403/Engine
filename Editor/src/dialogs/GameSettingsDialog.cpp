@@ -121,17 +121,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 		}
 	}
 
-	ImGui::BeginDisabled(!gamepadEnabled_);
-	int stick = static_cast<int>(input_.moveStick);
-	if (ImGui::Combo("Gamepad Move Stick", &stick, "None\0Left Stick\0Right Stick\0"))
-		input_.moveStick = static_cast<GameInputBindings::MoveStick>(stick);
-	ImGui::Checkbox("Also Move with D-Pad", &input_.dpadMovement);
-	if (ui.CollapsingHeader("Gamepad Sensitivity")) {
-		ImGui::SliderFloat("Left Stick Dead Zone", &input_.leftStickDeadZone, 0, .99f);
-		ImGui::SliderFloat("Right Stick Dead Zone", &input_.rightStickDeadZone, 0, .99f);
-		ImGui::SliderFloat("Axis Press Threshold", &input_.axisPressThreshold, .01f, 1);
-		ImGui::SliderFloat("Axis Release Threshold", &input_.axisReleaseThreshold, 0, .99f);
-	}
 	const auto gamepadButton = [&](const char *label, std::optional<GamepadButton> &button) {
 		const auto &options = GameActionBinding::kGamepadOptions;
 		if (ImGui::BeginCombo(label, button ? options[static_cast<std::size_t>(*button)].name : "None")) {
@@ -143,9 +132,20 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 			ImGui::EndCombo();
 		}
 	};
-	gamepadButton("Gamepad Jump", input_.gamepadJump);
-	gamepadButton("Gamepad Interact", input_.gamepadInteract);
-	ImGui::EndDisabled();
+	if (gamepadEnabled_) {
+		int stick = static_cast<int>(input_.moveStick);
+		if (ImGui::Combo("Gamepad Move Stick", &stick, "None\0Left Stick\0Right Stick\0"))
+			input_.moveStick = static_cast<GameInputBindings::MoveStick>(stick);
+		ImGui::Checkbox("Also Move with D-Pad", &input_.dpadMovement);
+		if (ui.CollapsingHeader("Gamepad Sensitivity")) {
+			ImGui::SliderFloat("Left Stick Dead Zone", &input_.leftStickDeadZone, 0, .99f);
+			ImGui::SliderFloat("Right Stick Dead Zone", &input_.rightStickDeadZone, 0, .99f);
+			ImGui::SliderFloat("Axis Press Threshold", &input_.axisPressThreshold, .01f, 1);
+			ImGui::SliderFloat("Axis Release Threshold", &input_.axisReleaseThreshold, 0, .99f);
+		}
+		gamepadButton("Gamepad Jump", input_.gamepadJump);
+		gamepadButton("Gamepad Interact", input_.gamepadInteract);
+	}
 
 	const auto mouseButton = [&](const char *label, std::optional<MouseButton> &button) {
 		const auto &options = GameActionBinding::kMouseOptions;
@@ -159,11 +159,13 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 		}
 	};
 	if (ImGui::CollapsingHeader("Camera Input")) {
-		int cameraStick = static_cast<int>(input_.camera.stick);
-		if (ImGui::Combo("Orbit Stick", &cameraStick, "None\0Left Stick\0Right Stick\0"))
-			input_.camera.stick = static_cast<GameInputBindings::MoveStick>(cameraStick);
+		if (gamepadEnabled_) {
+			int cameraStick = static_cast<int>(input_.camera.stick);
+			if (ImGui::Combo("Orbit Stick", &cameraStick, "None\0Left Stick\0Right Stick\0"))
+				input_.camera.stick = static_cast<GameInputBindings::MoveStick>(cameraStick);
+			gamepadButton("Gamepad Camera Reset", input_.camera.padReset);
+		}
 		ImGui::Checkbox("Mouse Wheel Zoom", &input_.camera.wheelZoom);
-		gamepadButton("Gamepad Camera Reset", input_.camera.padReset);
 		mouseButton("Orbit Drag", input_.camera.rotate);
 		mouseButton("Mouse Camera Reset", input_.camera.mouseReset);
 	}
@@ -184,9 +186,11 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 		constexpr std::array uiLabels{"Left", "Right", "Up", "Down", "Submit"};
 		for (std::size_t i = 0; i < uiLabels.size(); ++i) {
 			const auto keyLabel = std::string("UI Key ") + uiLabels[i];
-			const auto buttonLabel = std::string("UI Gamepad ") + uiLabels[i];
 			key(keyLabel.c_str(), input_.ui.keys[i]);
-			gamepadButton(buttonLabel.c_str(), input_.ui.buttons[i]);
+			if (gamepadEnabled_) {
+				const auto buttonLabel = std::string("UI Gamepad ") + uiLabels[i];
+				gamepadButton(buttonLabel.c_str(), input_.ui.buttons[i]);
+			}
 		}
 		key("UI Cycle Focus", input_.ui.next);
 		int reverse = static_cast<int>(input_.ui.reverseModifier);
@@ -267,10 +271,12 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 				}
 			};
 			buttons("Mouse", action.mouse, GameActionBinding::kMouseOptions);
-			buttons("Gamepad", action.gamepad,
-			        GameActionBinding::kGamepadOptions);
-			buttons("Gamepad Axis", action.gamepadAxis,
-			        GameActionBinding::kGamepadAxisOptions);
+			if (gamepadEnabled_) {
+				buttons("Gamepad", action.gamepad,
+				        GameActionBinding::kGamepadOptions);
+				buttons("Gamepad Axis", action.gamepadAxis,
+				        GameActionBinding::kGamepadAxisOptions);
+			}
 			const bool remove = ui.Button("Remove Action");
 			ImGui::Separator();
 			ImGui::PopID();
