@@ -1554,8 +1554,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		const auto &current = document_.GetFilePath();
 
 		const auto &projectScenes = assets_.GetSceneTargets();
-		const bool canBrowseProjectScenes =
-		    enabled && !project_.GetRoot().empty() && !projectScenes.empty();
 		const bool hasProject = !project_.GetRoot().empty();
 		if (hasProject && ui_.MenuItem("Choose Startup Scene...", nullptr, enabled)) {
 			action = EditorAction::BROWSE_STARTUP_SCENE;
@@ -1578,7 +1576,8 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::OPEN;
 		}
 
-		if (ImGui::BeginMenu("Project Scenes", canBrowseProjectScenes)) {
+		if (hasProject && !projectScenes.empty() &&
+		    ImGui::BeginMenu("Project Scenes", enabled)) {
 			const auto directory = project_.GetScenesDirectory();
 			for (const auto &path : projectScenes) {
 				const auto relative = path.lexically_relative(directory);
