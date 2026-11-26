@@ -84,7 +84,7 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		                                   bounds)) {
 			ImGui::TextWrapped(
 			    "The collider cannot be represented at this transform. Adjust "
-			    "position or scale, or fit the collider again.");
+			    "its shape or the object's transform.");
 		}
 
 		auto edited = *object.collider;
