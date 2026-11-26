@@ -532,7 +532,14 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 				} else if (!hasObject) {
 					showTransitionSource = hasTransition && ui.Button("Show Transition Source");
 					editScript = hasScript && ui.Button("Edit Script");
-					if (hasAsset) {
+					if (hasAsset && hasScript) {
+						ImGui::SetItemTooltip("Right-click to show the related file in Explorer.");
+						if (ImGui::BeginPopupContextItem("ExportIssueScriptActions")) {
+							revealAsset = ui.MenuItem("Show in Explorer");
+							ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
+							ImGui::EndPopup();
+						}
+					} else if (hasAsset) {
 						revealAsset = ui.Button("Show in Explorer");
 						ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
 					}
