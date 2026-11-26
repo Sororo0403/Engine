@@ -62,12 +62,9 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		selecting_ = true;
 	}
 
-	ui.EndDisabled();
-	ui.BeginDisabled(selecting_);
+	ui.SameLine();
 	const bool saveConfiguration = ui.Button("Save Game Configuration");
-	ui.EndDisabled();
 
-	ui.BeginDisabled(selecting_);
 	ImGui::BeginChild(
 	    "GameSettingsFields",
 	    {0, (std::max)(120.0f,
