@@ -1289,7 +1289,7 @@ void ControlsPanel::Draw() {
 	         "Position snapping uses world-origin intervals. Restore Defaults resets the "
 	         "height to zero."},
 	        {"Load Scene > Arrival Tag",
-	         "Right-click Open Scene to show the saved destination in Explorer. "
+	         "Right-click Destination Scene to open it or show it in Explorer. "
 	         "Set a unique tag on an active marker in the destination scene. "
 	         "Type that tag in Arrival Tag and press Enter. The destination "
 	         "must have an active Character Controller. Preferred Player Character "

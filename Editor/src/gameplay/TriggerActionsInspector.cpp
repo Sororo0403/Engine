@@ -566,30 +566,26 @@ bool TriggerActionsInspector::Draw(
 					}
 
 					ImGui::EndCombo();
-				} else if (!action.scenePath.empty()) {
-					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(action.scenePath).c_str());
-				}
-
-				ImGui::Button("Drop Scene Asset");
-				if (const auto path =
-				        AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCENE);
-				    !path.empty() && path != action.scenePath) {
-					action.scenePath = path;
-					changed = true;
-				}
-				if (!action.scenePath.empty() && ImGui::IsItemHovered())
-					ImGui::SetTooltip(
-					    "%s", PathUtils::ToUtf8(action.scenePath).c_str());
-				if (!action.scenePath.empty()) {
-					ui.SameLine();
-					if (ui.Button("Open Scene")) {
-						sceneOpenRequest = action.scenePath;
+				} else {
+					if (const auto path = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCENE);
+					    !path.empty() && path != action.scenePath) {
+						action.scenePath = path;
+						changed = true;
 					}
-					ImGui::SetItemTooltip("Right-click to show the scene in Explorer.");
-					if (ImGui::BeginPopupContextItem("DestinationSceneActions")) {
-						if (ui.MenuItem("Show Scene in Explorer"))
-							sceneLocationRequest = action.scenePath;
-						ImGui::EndPopup();
+					if (action.scenePath.empty()) {
+						ImGui::SetItemTooltip("Drop a scene asset here.");
+					} else {
+						ImGui::SetItemTooltip("%s\nDrop a scene asset or right-click for actions.",
+						                      PathUtils::ToUtf8(action.scenePath).c_str());
+						if (ImGui::BeginPopupContextItem("DestinationSceneActions")) {
+							if (ui.MenuItem("Open Scene")) {
+								sceneOpenRequest = action.scenePath;
+							}
+							if (ui.MenuItem("Show Scene in Explorer")) {
+								sceneLocationRequest = action.scenePath;
+							}
+							ImGui::EndPopup();
+						}
 					}
 				}
 				auto tag = action.arrivalTag;
