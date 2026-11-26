@@ -42,7 +42,7 @@ SceneObjectId SelectInputCharacter(const Scene &scene, SceneObjectId previous = 
 }
 
 /// <summary>
-/// 遷移先の編集データを読み込んだ候補で、主人公をタグ付き物体の位置へ移す
+/// 遷移先の候補シーンで、操作対象のキャラクターをタグ付き物体の位置へ移す
 /// </summary>
 /// <param name="scene">読み込んだ直後の遷移先</param>
 /// <param name="tag">到着地点のタグ。空は元の配置を使う</param>

@@ -77,7 +77,8 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			changed |= history.SetCharacter(id, character);
 		if (ui.Checkbox("Preferred Input Target", character.preferredInputTarget))
 			changed |= history.SetCharacter(id, character);
-		ImGui::SetItemTooltip("Use this character for player input and tagged scene arrivals.");
+		ImGui::SetItemTooltip("Prefer this character for gameplay input and tagged scene arrivals. "
+		                      "Input Enabled controls whether it responds to movement input.");
 
 		auto field = [&](const char *label, float CharacterSettings::*member,
 		                 float maximum, float minimum = 0.01f,
