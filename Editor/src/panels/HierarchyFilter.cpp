@@ -62,8 +62,6 @@ bool HierarchyFilter::Matches(SceneObjectId id,
 		return object.mesh.has_value();
 	case Component::MESH_RENDERER:
 		return object.meshRenderer.has_value();
-	case Component::PRIMARY_CAMERA:
-		return object.camera && object.camera->primary;
 	case Component::COLOR_TINT:
 		return object.colorTint.has_value();
 	case Component::ANIMATION_PLAYER:
