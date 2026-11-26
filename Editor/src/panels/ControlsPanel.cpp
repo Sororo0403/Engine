@@ -481,9 +481,7 @@ void ControlsPanel::Draw() {
 	         "clears filters to show the active object."},
 	        {"Collider editing",
 	         "Use Add Component > Collider in Inspector to add a collider. "
-	         "Use the Collider header to fit it to a model or remove it. "
-	         "For an object without a model, Edit > Reset Collider Bounds "
-	         "restores the default center and size."},
+	         "Use the Collider header to fit it to a model or remove it."},
 	        {"Mesh and Mesh Renderer components",
 	         "Mesh stores the model's geometry reference. Mesh Renderer stores "
 	         "visibility and texture slot assignments. Add or remove them "

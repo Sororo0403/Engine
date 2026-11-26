@@ -1684,13 +1684,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::DELETE_OBJECTS;
 		}
 
-		const auto *activeObject = document_.GetScene().FindObject(selection_.GetActiveId());
-		if (selection_.GetCount() == 1 && activeObject && activeObject->collider &&
-		    !activeObject->HasMesh() &&
-		    ui_.MenuItem("Reset Collider Bounds", nullptr, objectEnabled)) {
-			action = EditorAction::RESET_COLLIDER_BOUNDS;
-		}
-
 		ui_.EndMenu();
 	}
 
@@ -2178,9 +2171,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		cameraController_.Reset();
 		frameRequest_ = FrameRequest::NONE;
 		ShowSceneView();
-		return;
-	case EditorAction::RESET_COLLIDER_BOUNDS:
-		ResetSelectedColliderBounds();
 		return;
 	case EditorAction::REVEAL_ACTIVE:
 		hierarchyPanel_.RequestReveal(selection_.GetActiveId());
@@ -3052,28 +3042,6 @@ bool EditorScene::GetFittedCollider(const SceneObject &object,
 
 	collider = fitted;
 	return true;
-}
-
-void EditorScene::ResetSelectedColliderBounds() {
-	try {
-		FinishEdit();
-		const auto id = selection_.GetActiveId();
-		const auto *object = document_.GetScene().FindObject(id);
-		if (selection_.GetCount() != 1 || !object || !object->collider ||
-		    object->HasMesh()) {
-			return;
-		}
-
-		Collider collider;
-		if (!GetFittedCollider(*object, collider) ||
-		    !document_.GetHistory().SetCollider(id, collider)) {
-			ShowError("Could not reset collider bounds.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorScene::ResetSelectedColliderBounds: {}",
-		                          error.what()));
-		ShowError("Could not reset collider bounds. See the log for details.");
-	}
 }
 
 void EditorScene::SetCameraView(CameraView view) {

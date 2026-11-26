@@ -171,7 +171,6 @@ class EditorScene final : public IScene {
 		COPY_OBJECTS,
 		CUT_OBJECTS,
 		PASTE_OBJECTS,
-		RESET_COLLIDER_BOUNDS,
 		RESET_CAMERA,
 		VIEW_FRONT,
 		VIEW_BACK,
@@ -532,8 +531,6 @@ class EditorScene final : public IScene {
 	/// <param name="collider">成功時に設定する形状</param>
 	/// <returns>true:取得成功 false:モデルまたは外接ボックスを取得できない</returns>
 	bool GetFittedCollider(const SceneObject &object, Collider &collider);
-
-	void ResetSelectedColliderBounds();
 
 	/// <summary>
 	/// 現在のダイアログを描画し、選択結果を処理する
