@@ -498,23 +498,23 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	};
 
 	const bool refreshRequested = ui.Button("Refresh");
-	ui.SameLine();
 	const auto explorerDirectory = assets.GetRootDirectory() / currentDirectory_;
 	const auto directoryLabel = PathUtils::ToUtf8(explorerDirectory);
-	ui.BeginDisabled(assets.GetRootDirectory().empty());
-	if (ui.Button("Explorer")) {
-		unavailableRevealPath_.clear();
-		if (ShellUtils::OpenDirectory(explorerDirectory, revealMessage_))
-			trackExplorer();
+	if (!assets.GetRootDirectory().empty()) {
+		ui.SameLine();
+		if (ui.Button("Explorer")) {
+			unavailableRevealPath_.clear();
+			if (ShellUtils::OpenDirectory(explorerDirectory, revealMessage_))
+				trackExplorer();
+		}
+		ImGui::SetItemTooltip("Open in Explorer\n%s", directoryLabel.c_str());
 	}
-	ui.EndDisabled();
-	ImGui::SetItemTooltip("Open in Explorer\n%s", directoryLabel.c_str());
 
-	ui.SameLine();
-	ui.BeginDisabled(!canWriteAssets);
-	if (ui.Button("Import"))
-		ImGui::OpenPopup("AssetImport");
-	ui.EndDisabled();
+	if (canWriteAssets) {
+		ui.SameLine();
+		if (ui.Button("Import"))
+			ImGui::OpenPopup("AssetImport");
+	}
 	if (ImGui::BeginPopup("AssetImport")) {
 		if (ui.MenuItem("Texture", nullptr, canWriteAssets))
 			textureImportRequested_ = true;
