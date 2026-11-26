@@ -106,9 +106,7 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 	} else {
 		if (entries_.empty()) {
 			ui.Text("No available recoveries.");
-		}
-
-		if (ui.BeginChild("Recoveries", 0, 200)) {
+		} else if (ui.BeginChild("Recoveries", 0, 200)) {
 			for (std::size_t i = 0; i < entries_.size(); ++i) {
 				const auto &entry = entries_[i];
 				const auto name =
@@ -133,7 +131,8 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 			}
 		}
 
-		ui.EndChild();
+		if (!entries_.empty())
+			ui.EndChild();
 
 		const bool selected = selected_ < entries_.size();
 		const bool canRestore =
@@ -177,28 +176,23 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 			}
 		}
 
-		ui.BeginDisabled(!canRestore);
-		const bool restore = ui.Button("Restore");
-		ui.EndDisabled();
-
-		if (restore && canRestore) {
-			selectedPath_ = entries_[selected_].path;
-			ui.CloseCurrentPopup();
-			ui.EndPopup();
-			return Result::RESTORE;
+		if (canRestore) {
+			if (ui.Button("Restore")) {
+				selectedPath_ = entries_[selected_].path;
+				ui.CloseCurrentPopup();
+				ui.EndPopup();
+				return Result::RESTORE;
+			}
+			ui.SameLine();
 		}
 
-		ui.SameLine();
-		ui.BeginDisabled(!selected || isProtected(entries_[selected_]));
-
-		if (ui.Button("Delete...")) {
-			confirmingDelete_ = true;
+		if (selected && !isProtected(entries_[selected_])) {
+			if (ui.Button("Delete..."))
+				confirmingDelete_ = true;
+			ui.SameLine();
 		}
 
-		ui.EndDisabled();
-		ui.SameLine();
-
-		if (ui.Button("Keep for Later") ||
+		if (ui.Button(entries_.empty() ? "Close" : "Keep for Later") ||
 		    ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
 			ui.CloseCurrentPopup();
 			ui.EndPopup();
