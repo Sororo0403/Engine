@@ -103,7 +103,6 @@ class GameExportResultDialog {
 		std::vector<std::uintmax_t> earlierLogPages;
 		std::uintmax_t logPageOffset = 0;
 		std::string logFilter;
-		bool sinceLaunchOnly = false;
 		bool showLog = false;
 		LogLevel minimumLogLevel = LogLevel::LOG_INFO;
 		bool showLogBeginning = false;

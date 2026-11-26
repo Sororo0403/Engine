@@ -328,9 +328,7 @@ void GameExportResultDialog::RefreshLog() {
 		run.earlierLogPages.clear();
 		run.logPageOffset = 0;
 	}
-	const auto firstIncluded = run.sinceLaunchOnly && run.logStart
-	                               ? static_cast<std::streamoff>(*run.logStart)
-	                               : 0;
+	const auto firstIncluded = static_cast<std::streamoff>(run.logStart.value_or(0));
 	const auto available = end - firstIncluded;
 	if (run.logPageOffset >= static_cast<std::uintmax_t>(available)) {
 		run.earlierLogPages.clear();
@@ -414,7 +412,7 @@ bool GameExportResultDialog::OpenLogAtError(ErrorSearch search, bool reportMissi
 			error_ = "Could not read the game log.";
 		return false;
 	}
-	const auto start = run.sinceLaunchOnly && run.logStart &&
+	const auto start = run.logStart &&
 	                           *run.logStart <= static_cast<std::uintmax_t>(end)
 	                       ? static_cast<std::streamoff>(*run.logStart) : 0;
 	input.seekg(start);
@@ -551,14 +549,13 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	}
 
 	run.status = "Game process running.";
-	// 起動時の設定を保持し、同じ出力先のgame.jsonを後から変更しても試遊時の保存先を案内する。
+	// game.jsonが後から変わっても、実際に使用した保存先で競合を判定する。
 	run.testSavePath = std::move(testSavePath);
 	run.logStart.reset();
 	if (!status)
 		run.logStart = size;
 	else if (status == std::errc::no_such_file_or_directory)
 		run.logStart = 0;
-	run.sinceLaunchOnly = run.logStart.has_value();
 	run.showLogBeginning = false;
 	run.earlierLogPages.clear();
 	run.logPageOffset = 0;
@@ -594,10 +591,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 	run.showLog = true;
 	// 実行中にログが切り詰められた場合は、検索前に開始位置を更新する。
 	RefreshLog();
-	// 表示範囲に関わらず、異常終了の原因は今回の実行から探す。
-	const bool previousRange = run.sinceLaunchOnly;
-	run.sinceLaunchOnly = run.logStart.has_value();
-	if (run.sinceLaunchOnly && OpenLogAtError(ErrorSearch::CRASH_CAUSE, false)) {
+	if (run.logStart && OpenLogAtError(ErrorSearch::CRASH_CAUSE, false)) {
 		run.crashError = LeadingLogError(log_);
 		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
 		const auto lineEnd = run.crashError.find_first_of("\r\n");
@@ -629,7 +623,6 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 		jumpToBeginning = true;
 		return true;
 	}
-	run.sinceLaunchOnly = previousRange;
 	run.showLogBeginning = false;
 	RefreshLog();
 	jumpToLatest = true;
@@ -807,14 +800,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		if (run.launchFailed) {
 			ui.Text("Previous game log. The latest attempt did not start.");
 		}
-		if (run.logStart &&
-		    ImGui::Checkbox("Since Run Game", &run.sinceLaunchOnly)) {
-			run.earlierLogPages.clear();
-			run.logPageOffset = 0;
-			RefreshLog();
-			jumpToBeginning = run.showLogBeginning;
-			jumpToLatest = !run.showLogBeginning;
-		}
 		if (ui.Checkbox("Show Log Beginning", run.showLogBeginning)) {
 			run.earlierLogPages.clear();
 			run.logPageOffset = 0;
@@ -881,7 +866,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		if (!logError_.empty()) {
 			ui.Text(logError_);
 		} else if (log_.empty()) {
-			ui.Text(run.sinceLaunchOnly ? "No log messages since Run Game yet."
+			ui.Text(run.logStart ? "No log messages since Run Game yet."
 			                         : "Game log is empty.");
 		} else {
 			if (!run.showLogBeginning && logTruncated_) {
