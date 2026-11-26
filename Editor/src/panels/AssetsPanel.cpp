@@ -1056,15 +1056,13 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (ImGui::BeginPopup("AssetActions")) {
-		if (ImGui::BeginMenu("Create", canWriteAssets)) {
-			if (ui.MenuItem("Prefab from Selection", nullptr, canCreatePrefab))
-				prefabCreateRequested_ = true;
-			if (ui.MenuItem("Script", nullptr, true))
-				scriptCreateRequested_ = true;
-			if (ui.MenuItem("Animation Clip", nullptr, true))
-				clipCreateRequested_ = true;
-			ImGui::EndMenu();
-		}
+		if (ui.MenuItem("Create Prefab from Selection", nullptr,
+		                canWriteAssets && canCreatePrefab))
+			prefabCreateRequested_ = true;
+		if (ui.MenuItem("Create Script", nullptr, canWriteAssets))
+			scriptCreateRequested_ = true;
+		if (ui.MenuItem("Create Animation Clip", nullptr, canWriteAssets))
+			clipCreateRequested_ = true;
 		if (selectedType == AssetType::TEXTURE) {
 			ImGui::Separator();
 			ImGui::InputInt("Texture Slot", &textureSlot_);
