@@ -28,14 +28,17 @@ bool AnimatorInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	ImGui::PushID("AnimatorInspector");
 	bool changed = false;
 	auto edited = *object.animator;
-	auto data = models && object.HasMesh()
+	const bool hasModel = models && object.HasMesh();
+	auto data = hasModel
 	                ? models->GetAnimationData(
 	                      models->FindLoaded(object.mesh->modelPath))
 	                : nullptr;
 	const auto label =
 	    edited.clip.empty() ? std::string("First Clip") : edited.clip;
-	if (ImGui::BeginCombo("Default Clip", label.c_str())) {
-		if (!data && models && object.HasMesh() && ImGui::IsWindowAppearing())
+	const bool canChooseClip = !edited.clip.empty() ||
+	    (data ? !data->clips.empty() : hasModel);
+	if (canChooseClip && ImGui::BeginCombo("Default Clip", label.c_str())) {
+		if (!data && hasModel && ImGui::IsWindowAppearing())
 			data =
 			    models->GetAnimationData(models->Load(object.mesh->modelPath));
 		if (ui.Selectable("First Clip", edited.clip.empty())) {
@@ -58,6 +61,8 @@ bool AnimatorInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		else
 			ui.Text("No animation clips");
 		ImGui::EndCombo();
+	} else if (!canChooseClip) {
+		ui.Text("No animation clips");
 	}
 
 	const bool speedChanged = ImGui::DragFloat(
