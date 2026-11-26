@@ -144,8 +144,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		}
 		const auto sourceLabel = editingScenePath.empty() ? std::string{"Untitled Scene"}
 		                                                  : PathUtils::ToUtf8(editingScenePath);
-		const bool canLoadTestSave = !config.settingsId.empty() &&
-		    !config.persistentScriptKeys.empty();
+		const bool canLoadTestSave = config.HasPersistentScriptSettings();
 		const bool hasSeparateStartupScene = !startupScenePath.empty() &&
 		    (editingScenePath.empty() ||
 		     !PathUtils::IsSameFile(startupScenePath, editingScenePath));
@@ -278,8 +277,7 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	}
 
 	std::string initialScriptData = "{}";
-	if (!skipTestSave && loadTestSave_ && !config.settingsId.empty() &&
-	    !config.persistentScriptKeys.empty()) {
+	if (!skipTestSave && loadTestSave_ && config.HasPersistentScriptSettings()) {
 		const auto path = config.GetScriptSettingsPath(true);
 		if (path.empty()) {
 			error = "The Editor test save location is unavailable.";

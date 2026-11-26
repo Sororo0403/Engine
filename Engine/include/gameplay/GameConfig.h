@@ -44,6 +44,10 @@ struct GameConfig {
 	std::string settingsId;
 	std::vector<std::string> persistentScriptKeys;
 
+	bool HasPersistentScriptSettings() const {
+		return !settingsId.empty() && !persistentScriptKeys.empty();
+	}
+
 	/// <summary>
 	/// ゲームのセーブ先を取得する。保存が未設定、または保存先が取得できないときは空
 	/// </summary>

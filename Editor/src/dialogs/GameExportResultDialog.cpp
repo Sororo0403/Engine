@@ -240,8 +240,8 @@ void GameExportResultDialog::ReloadGameSettings(GameConfig &config) {
 		return;
 	}
 
-	supportsFreshStart_ = !config.settingsId.empty() &&
-	    !config.persistentScriptKeys.empty() && GameExporter::SupportsFreshStart(directory_);
+	supportsFreshStart_ = config.HasPersistentScriptSettings() &&
+	    GameExporter::SupportsFreshStart(directory_);
 }
 
 void GameExportResultDialog::RefreshLog() {
