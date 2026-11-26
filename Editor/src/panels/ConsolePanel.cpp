@@ -185,10 +185,37 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	const bool jumpToSelection = jumpError ||
 	                             (clearedSearch && selectedId_ != 0);
 
+	struct MessageRow {
+		const LogEntry *first;
+		const LogEntry *last;
+	};
+	std::vector<MessageRow> rows;
+	rows.reserve(entries_.size());
+
+	std::size_t matchingCount = 0;
+	for (auto first = entries_.cbegin(); first != entries_.cend();) {
+		const auto &head = *first;
+		if (!MatchesFilter(head, searchPath)) {
+			++first;
+			continue;
+		}
+
+		auto last = first;
+		while (last + 1 != entries_.cend()) {
+			const auto &next = *(last + 1);
+			if (next.level != head.level || next.message != head.message ||
+			    next.sourcePath != head.sourcePath ||
+			    (head.id <= playStartBoundary_ && next.id > playStartBoundary_)) {
+				break;
+			}
+			++last;
+		}
+		matchingCount += static_cast<std::size_t>(last - first + 1);
+		rows.push_back({&head, &*last});
+		first = last + 1;
+	}
+
 	ImGui::SameLine();
-	const auto matchingCount = std::count_if(
-	    entries_.begin(), entries_.end(),
-	    [&](const auto &entry) { return MatchesFilter(entry, searchPath); });
 	ImGui::BeginDisabled(matchingCount == 0);
 
 	if (ui.Button("Copy Filtered Logs")) {
@@ -207,34 +234,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 	if (drawMessages) {
 		const bool wasAtBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
-		struct MessageRow {
-			const LogEntry *first;
-			const LogEntry *last;
-		};
-		std::vector<MessageRow> rows;
-		rows.reserve(static_cast<std::size_t>(matchingCount));
-
-		for (auto first = entries_.cbegin(); first != entries_.cend();) {
-			const auto &head = *first;
-			if (!MatchesFilter(head, searchPath)) {
-				++first;
-				continue;
-			}
-
-			auto last = first;
-			while (last + 1 != entries_.cend()) {
-				const auto &next = *(last + 1);
-				if (next.level != head.level || next.message != head.message ||
-				    next.sourcePath != head.sourcePath ||
-				    (head.id <= playStartBoundary_ && next.id > playStartBoundary_)) {
-					break;
-				}
-				++last;
-			}
-			rows.push_back({&head, &*last});
-			first = last + 1;
-		}
-
 		const auto lastVisible = rows.empty() ? 0 : rows.back().last->id;
 		const bool followLatest =
 		    scrollRequested_ || (wasAtBottom && lastVisible != lastVisibleId_);
