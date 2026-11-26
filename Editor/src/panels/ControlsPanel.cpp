@@ -1330,7 +1330,10 @@ void ControlsPanel::Draw() {
 	         "Open Output Folder opens the package and Run Game starts its "
 	         "Game.exe independently. Close returns to editing. Failed open "
 	         "or launch requests keep the result screen available for retry. "
-	         "The exported game can also run directly from its folder."},
+	         "The exported game can also run directly from its folder. "
+	         "Right-click Cancel before export to keep the draft. When supported, "
+	         "right-click Run Game for Run Without Save Data. After a crash, "
+	         "right-click Hide Game Log to return from the error to the latest logs."},
 	        {"Export Game > Check Export",
 	         "Right-click a diagnostic's Open Scene or Show Object button to "
 	         "find related actions, including Show Transition Source, Edit "
