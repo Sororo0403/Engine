@@ -345,10 +345,13 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::SetItemTooltip("Paste the project folder or the full path to project.json.");
 		} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
 			ImGui::SetItemTooltip("Paste the export folder or the full path to Game.exe or game.json.");
+		} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
+			ImGui::SetItemTooltip("Press Enter to show this folder.");
 		}
 
-		const bool goClicked = ui.Button("Go");
-		if (goClicked || (folderSubmitted && mode_ != FileDialogMode::SELECT_DIRECTORY)) {
+		const bool choosingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
+		const bool goClicked = choosingFolder && ui.Button("Go");
+		if (goClicked || (folderSubmitted && !choosingFolder)) {
 			try {
 				ChangeDirectory(ReadFolderInput());
 			} catch (const std::exception &error) {
@@ -356,7 +359,9 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			}
 		}
 
-		ui.SameLine();
+		if (choosingFolder) {
+			ui.SameLine();
+		}
 
 		if (ui.Button("Up")) {
 			const auto parent = directory_.parent_path();
