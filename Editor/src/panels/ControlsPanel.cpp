@@ -1620,8 +1620,7 @@ void ControlsPanel::Draw() {
 	         "pose. Declared Prefab models are prepared before callbacks; a "
 	         "newly instantiated object can play a clip immediately. Meshes "
 	         "support eight bone influences per vertex and 256 bones per mesh. "
-	         "Color, shadow, bounds and picking use the same evaluated pose. "
-	         "Restart Play after reloading a model while playing."},
+	         "Color, shadow, bounds and picking use the same evaluated pose."},
 	        {"Particle Emitter",
 	         "Add Component > Particle Emitter creates visual smoke, sparks "
 	         "and bursts "
