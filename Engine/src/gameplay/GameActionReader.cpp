@@ -55,6 +55,11 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 	states_.clear();
 	states_.reserve(bindings.size());
 
+	const bool mouseAllowed = enabled && pointerEnabled && mouse && mouse->IsConnected();
+	const bool padConnected = enabled && gamepad && gamepad->IsConnected();
+	constexpr std::size_t axisIndex = 3;
+	const std::array<bool, 4> allowed{true, mouseAllowed, padConnected, padConnected};
+
 	for (const auto &binding : bindings) {
 		const auto previous =
 		    std::find_if(history_.begin(), history_.end(),
@@ -67,11 +72,6 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 			h.down = false;
 			states_.push_back({binding.name});
 		} else {
-			const bool padConnected = gamepad && gamepad->IsConnected();
-			constexpr std::size_t axisIndex = 3;
-			const std::array<bool, 4> allowed{
-			    true, pointerEnabled && mouse && mouse->IsConnected(),
-			    padConnected, padConnected};
 			// 押下と解放で閾値を分け、復帰時も解放側の閾値まで戻るのを待つ。
 			const auto strength =
 			    binding.gamepadAxis && padConnected
@@ -82,8 +82,8 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 			                          : strength >= pressThreshold;
 			const std::array<bool, 4> raw{
 			    binding.keyboard && keyboard.IsDown(*binding.keyboard),
-			    binding.mouse && mouse && mouse->IsDown(*binding.mouse),
-			    binding.gamepad && gamepad && gamepad->IsDown(*binding.gamepad),
+			    mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse),
+			    padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad),
 			    axisDown};
 			bool down = false;
 			bool cancelled = false;
