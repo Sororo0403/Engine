@@ -180,13 +180,16 @@ void AudioInspector::DrawReadOnly(const ImGuiSystem &ui,
 		ui.Text(std::format("Volume: {:.3f} | Loop: {} | Play on Start: {}",
 		                    v.volume, v.loop ? "Yes" : "No",
 		                    v.playOnStart ? "Yes" : "No"));
-		ui.Text(std::format("Spatial: {} | Distance: {:.3f} - {:.3f}",
-		                    v.spatial ? "Yes" : "No", v.minDistance,
-		                    v.maxDistance));
+		if (v.spatial) {
+			ui.Text(std::format("Spatial | Distance: {:.3f} - {:.3f}",
+			                    v.minDistance, v.maxDistance));
+		} else {
+			ui.Text("Spatial: No");
+		}
 	}
 
 	if (object.audioListener)
-		ui.CollapsingHeader("Audio Listener");
+		ui.Text("Audio Listener");
 }
 
 const std::filesystem::path &AudioInspector::GetRevealRequest() const {
