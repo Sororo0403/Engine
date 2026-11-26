@@ -1735,12 +1735,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::RELOAD_SCENE;
 		}
 
-		ui_.Separator();
-
-		if (ui_.MenuItem("Exit", nullptr, enabled)) {
-			action = EditorAction::EXIT;
-		}
-
 		ui_.EndMenu();
 	}
 
