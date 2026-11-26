@@ -4046,7 +4046,7 @@ bool EditorScene::RelocateAssets(const AssetUsage::Moves &moves,
                                  std::filesystem::path *failurePath,
                                  bool *nameConflict) {
 	if (!AssetUsage::Relocate(moves, assets_.GetRootDirectory(), document_,
-	                          project_, error, failurePath, &clipboard_, nameConflict)) {
+	                          project_, error, failurePath, clipboard_, nameConflict)) {
 		return false;
 	}
 	assetsPanel_.RelocatePaths(moves, assets_.GetRootDirectory());

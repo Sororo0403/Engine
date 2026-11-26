@@ -811,7 +811,7 @@ AssetUsage::Moves AssetUsage::FindAvailableMoveDestinations(const Moves &moves,
 bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
                           SceneDocument &document, ProjectDocument &project,
                           std::string &error, fs::path *failurePath,
-                          EditorClipboard *clipboard, bool *nameConflict) {
+                          EditorClipboard &clipboard, bool *nameConflict) {
 	if (failurePath) {
 		failurePath->clear();
 	}
@@ -935,8 +935,8 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 		auto history = document.GetHistory().PrepareAssetRewrite(
 		    [&](SceneObject &object) { RewriteObject(object, map); });
 		std::optional<EditorClipboard> updatedClipboard;
-		if (clipboard && clipboard->HasObjects()) {
-			updatedClipboard.emplace(*clipboard);
+		if (clipboard.HasObjects()) {
+			updatedClipboard.emplace(clipboard);
 			updatedClipboard->RewriteAssets(
 			    [&](SceneObject &object) { RewriteObject(object, map); });
 		}
@@ -1050,7 +1050,7 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 		                          *history);
 		if (updatedClipboard) {
 			static_assert(std::is_nothrow_move_assignable_v<EditorClipboard>);
-			*clipboard = std::move(*updatedClipboard);
+			clipboard = std::move(*updatedClipboard);
 		}
 		error.clear();
 		return true;
