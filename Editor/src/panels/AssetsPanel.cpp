@@ -375,7 +375,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	std::filesystem::path requestedPath;
 
 	const auto refresh = [&] {
-		if (assets.Refresh()) {
+		if (!refreshed_ && assets.Refresh()) {
 			refreshed_ = true;
 			auto retry = std::exchange(unavailableRevealPath_, {});
 			revealMessage_.clear();
@@ -390,7 +390,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		refreshAfterExplorer_ = true;
 		explorerTookFocus_ = false;
 	};
-	bool refreshRequested = false;
 	if (refreshAfterExplorer_) {
 		DWORD foregroundProcess = 0;
 		GetWindowThreadProcessId(GetForegroundWindow(), &foregroundProcess);
@@ -511,7 +510,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 	};
 
-	refreshRequested = ui.Button("Refresh");
+	const bool refreshRequested = ui.Button("Refresh");
 	ui.SameLine();
 	const auto explorerDirectory = assets.GetRootDirectory() / currentDirectory_;
 	const auto directoryLabel = PathUtils::ToUtf8(explorerDirectory);
