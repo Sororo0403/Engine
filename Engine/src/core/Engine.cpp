@@ -280,7 +280,7 @@ struct Engine::Impl {
 				lastAudioError_ = std::move(audioError);
 			}
 
-			const std::string title = sceneManager_.GetWindowTitle();
+			auto title = sceneManager_.GetWindowTitle();
 
 			if (!title.empty() && title != lastWindowTitle) {
 				const auto wideTitle = StringConversion::Utf8ToWide(title);
@@ -290,7 +290,7 @@ struct Engine::Impl {
 					return -1;
 				}
 
-				lastWindowTitle = title;
+				lastWindowTitle = std::move(title);
 			}
 
 			if (!graphics_.BeginFrame(clearColor)) {
