@@ -191,7 +191,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
 	modelImportRequested_ = false;
-	folderCreateRequested_ = false;
 	prefabCreateRequested_ = false;
 	scriptCreateRequested_ = false;
 	scriptEditPath_.clear();
@@ -345,7 +344,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
 	modelImportRequested_ = false;
-	folderCreateRequested_ = false;
 	prefabCreateRequested_ = false;
 	scriptCreateRequested_ = false;
 	scriptEditPath_.clear();
@@ -1063,8 +1061,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	if (ImGui::BeginPopup("AssetActions")) {
 		if (ImGui::BeginMenu("Create", canWriteAssets)) {
-			if (ui.MenuItem("Folder", nullptr, true))
-				folderCreateRequested_ = true;
 			if (ui.MenuItem("Prefab from Selection", nullptr, canCreatePrefab))
 				prefabCreateRequested_ = true;
 			if (ui.MenuItem("Script", nullptr, true))
@@ -1158,7 +1154,6 @@ void AssetsPanel::Clear() {
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
 	modelImportRequested_ = false;
-	folderCreateRequested_ = false;
 	prefabCreateRequested_ = false;
 	scriptCreateRequested_ = false;
 	scriptEditPath_.clear();
@@ -1223,10 +1218,6 @@ bool AssetsPanel::IsTextureImportRequested() const {
 
 const std::filesystem::path &AssetsPanel::GetOpenDirectory() const {
 	return currentDirectory_;
-}
-
-bool AssetsPanel::IsFolderCreateRequested() const {
-	return folderCreateRequested_;
 }
 
 void AssetsPanel::RequestOpenDirectory(const std::filesystem::path &folder) {

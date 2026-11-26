@@ -905,22 +905,6 @@ bool EditorScene::Update(float deltaTime) {
 			}
 		}
 
-		if (assetsPanel_.IsFolderCreateRequested() && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			try {
-				FinishEdit();
-				assetFolderDialog_.Show(assets_.GetRootDirectory(),
-				                        assetsPanel_.GetOpenDirectory());
-				stage_ = DialogStage::CREATE_ASSET_FOLDER;
-			} catch (const std::exception &error) {
-				Logger::Error(std::format("EditorScene::CreateAssetFolder: {}",
-				                          error.what()));
-				ShowError(
-				    "Could not open folder creation. See the log for details.");
-			}
-		}
-
 		if (assetsPanel_.IsModelImportRequested() && !IsBusy() &&
 		    action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
@@ -4938,25 +4922,6 @@ void EditorScene::UpdateDialogs() {
 			assets_.Refresh();
 			assetsPanel_.RequestReveal(prefabCreateDialog_.GetCreatedPath());
 		} else if (result == PrefabCreateResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		}
-
-		return;
-	}
-
-	case DialogStage::CREATE_ASSET_FOLDER: {
-		const auto result = assetFolderDialog_.Draw(ui_);
-
-		if (result == AssetFolderResult::ACCEPTED) {
-			stage_ = DialogStage::IDLE;
-
-			assetsPanel_.RequestOpenDirectory(assetFolderDialog_.GetCreatedDirectory());
-			if (!assets_.Refresh()) {
-				ShowError(
-				    "The folder was created, but Assets could not refresh: " +
-				    assets_.GetError());
-			}
-		} else if (result == AssetFolderResult::CANCELLED) {
 			stage_ = DialogStage::IDLE;
 		}
 

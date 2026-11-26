@@ -129,12 +129,6 @@ class AssetsPanel {
 	bool IsModelImportRequested() const;
 
 	/// <summary>
-	/// このフレームに新しいAssetsフォルダの作成を要求したか確認する
-	/// </summary>
-	/// <returns>true:要求あり false:要求なし。次のDraw・種類切り替え・Clearで解除する</returns>
-	bool IsFolderCreateRequested() const;
-
-	/// <summary>
 	/// 今回の描画中に素材一覧の再読み込みが成功したか確認する
 	/// </summary>
 	bool DidRefresh() const { return refreshed_; }
@@ -299,7 +293,6 @@ class AssetsPanel {
 	bool textureImportRequested_ = false;
 	bool audioImportRequested_ = false;
 	bool modelImportRequested_ = false;
-	bool folderCreateRequested_ = false;
 	bool refreshed_ = false;
 	bool scriptCreateRequested_ = false;
 	std::filesystem::path scriptEditPath_, clipEditPath_;

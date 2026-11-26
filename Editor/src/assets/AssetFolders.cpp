@@ -103,35 +103,3 @@ AssetFolders::Resolve(const std::filesystem::path &assetRoot,
 
 	return resolved;
 }
-
-bool AssetFolders::Create(const std::filesystem::path &assetRoot,
-                          const std::filesystem::path &parent,
-                          const std::filesystem::path &name,
-                          std::filesystem::path &created, std::string &error) {
-	try {
-		if (!PathUtils::IsValidFileName(name)) {
-			throw std::invalid_argument("Enter a single valid folder name.");
-		}
-
-		const auto root = Resolve(assetRoot, {});
-		const auto destination = Resolve(assetRoot, parent) / name;
-		auto selected = PathUtils::RelativeInside(root, destination);
-
-		if (selected.empty()) {
-			throw std::runtime_error(
-			    "Could not create the Assets folder reference.");
-		}
-
-		if (!std::filesystem::create_directory(destination)) {
-			throw std::runtime_error(
-			    "That folder already exists. Choose another name.");
-		}
-
-		created.swap(selected);
-		error.clear();
-		return true;
-	} catch (const std::exception &exception) {
-		error = exception.what();
-		return false;
-	}
-}

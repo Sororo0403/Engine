@@ -678,9 +678,7 @@
   <ItemGroup>
     <ClInclude Include="include\assets\AssetFolders.h"><Filter>include\assets</Filter></ClInclude>
     <ClCompile Include="src\assets\AssetFolders.cpp"><Filter>src\assets</Filter></ClCompile>
-    <ClInclude Include="include\dialogs\AssetFolderDialog.h"><Filter>include\dialogs</Filter></ClInclude>
     <ClInclude Include="include\dialogs\PrefabCreateDialog.h"><Filter>include\dialogs</Filter></ClInclude>
-    <ClCompile Include="src\dialogs\AssetFolderDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
     <ClCompile Include="src\dialogs\PrefabCreateDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>

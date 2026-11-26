@@ -5,7 +5,6 @@
 #include "assets/AssetUsage.h"
 #include "camera/CameraFrustum.h"
 #include "camera/EditorCameraController.h"
-#include "dialogs/AssetFolderDialog.h"
 #include "dialogs/AudioImportDialog.h"
 #include "dialogs/BatchRenameDialog.h"
 #include "dialogs/FileDialog.h"
@@ -244,7 +243,6 @@ class EditorScene final : public IScene {
 		IMPORT_AUDIO,
 		IMPORT_MODEL,
 		IMPORT_SCENE,
-		CREATE_ASSET_FOLDER,
 		CREATE_PREFAB,
 		EDIT_SCRIPT,
 		EDIT_SCENE_CHECK_SCRIPT,
@@ -973,7 +971,6 @@ class EditorScene final : public IScene {
 	AudioImportDialog audioImportDialog_;
 	ModelImportDialog modelImportDialog_;
 	SceneImportDialog sceneImportDialog_;
-	AssetFolderDialog assetFolderDialog_;
 	PrefabCreateDialog prefabCreateDialog_;
 	ScriptEditorDialog scriptEditorDialog_;
 	AnimationClipEditor animationClipEditor_;

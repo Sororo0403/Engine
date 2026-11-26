@@ -396,8 +396,6 @@ exit /b 0</Command>
   <ItemGroup>
     <ClInclude Include="include\assets\AssetFolders.h" />
     <ClCompile Include="src\assets\AssetFolders.cpp" />
-    <ClInclude Include="include\dialogs\AssetFolderDialog.h" />
-    <ClCompile Include="src\dialogs\AssetFolderDialog.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\assets\ModelImporter.h" />
