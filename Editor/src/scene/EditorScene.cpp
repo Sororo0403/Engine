@@ -4775,7 +4775,8 @@ void EditorScene::UpdateDialogs() {
 
 			const bool validFog = sceneFogDraft_.IsValid();
 			if (!validFog) {
-				ImGui::TextUnformatted("Fog End must be greater than Fog Start (0 or above).");
+				ImGui::TextWrapped("Use finite fog distances with 0 <= Start < End. "
+				                   "Fog color channels and strength must be between 0 and 1.");
 			}
 			bool applied = false;
 			const auto &scene = document_.GetScene();
