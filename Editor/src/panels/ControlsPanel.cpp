@@ -1125,17 +1125,6 @@ void ControlsPanel::Draw() {
 	         "result. In-Editor Play keeps changes in memory. Restart Play "
 	         "returns to the data loaded when Play began. If the save cannot "
 	         "be read, fix the file and retry, or choose Play Without Test Save."},
-	        {"Game > Maximize Game / Restore Layout",
-	         "Expand Game across the Editor work area during Play. The "
-	         "original dock arrangement and render resolution are kept. "
-	         "Restore Layout returns to the panels without restarting or "
-	         "changing Pause or selection. Stop and Escape "
-	         "restore the normal layout. Restart keeps the expanded view. "
-	         "Play shortcuts remain available; other panels are hidden until "
-	         "the layout is restored. Opening a panel, Grid Settings or Help, "
-	         "or framing Scene from the menu restores the layout immediately "
-	         "and shows that view."},
-
 	        {"View > Play State",
 	         "Inspect the live character position, vertical velocity and "
 	         "grounded state. The panel is read-only and can be opened "

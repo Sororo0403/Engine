@@ -63,13 +63,6 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 	ready_ = false;
 	viewport_ = {};
 
-	// ウィンドウの切り替えは、ボタンを描いた次のフレームから反映する。
-	if (maximizeRequested_) {
-		maximized_ = !maximized_;
-		maximizeRequested_ = false;
-		focusRequested_ = true;
-	}
-
 	if (!IsPlaying()) {
 		lighting_ = config.lighting;
 		gameWidth_ = config.width;
@@ -86,22 +79,9 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		focusRequested_ = false;
 	}
 
-	bool open = false;
+	const bool open = ui.BeginWindow("Game");
 
-	if (maximized_) {
-		const auto *viewport = ImGui::GetMainViewport();
-		ImGui::SetNextWindowPos(viewport->WorkPos);
-		ImGui::SetNextWindowSize(viewport->WorkSize);
-		ImGui::SetNextWindowViewport(viewport->ID);
-		open = ImGui::Begin(
-		    "Game###MaximizedGame", nullptr,
-		    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
-		        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-	} else {
-		open = ui.BeginWindow("Game");
-	}
-
-	if (focusWindow && !maximized_) {
+	if (focusWindow) {
 		ui.FocusWindow("Game");
 	}
 
@@ -144,9 +124,6 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 				}
 				ImGui::SetItemTooltip("%s",
 				                      PathUtils::ToUtf8(playSourcePath).c_str());
-			}
-			if (ui.MenuItem(maximized_ ? "Restore Layout" : "Maximize Game", nullptr, true)) {
-				maximizeRequested_ = true;
 			}
 
 			ui.EndDisabled();
@@ -327,8 +304,6 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	frameTimeLimit_ = config.frameTimeLimit;
 	gameWidth_ = config.width;
 	gameHeight_ = config.height;
-	maximized_ = false;
-	maximizeRequested_ = false;
 	ready_ = false;
 	visible_ = false;
 	viewport_ = {};
@@ -388,22 +363,10 @@ void EditorPlayMode::Stop() {
 	renderer_.ClearPrefabResources();
 	audioPlayer_.Stop();
 	session_.Stop();
-	maximized_ = false;
-	maximizeRequested_ = false;
 	ready_ = false;
 	visible_ = false;
 	focusRequested_ = false;
 	viewport_ = {};
-}
-
-void EditorPlayMode::RestoreLayout() {
-	if (!maximized_ && !maximizeRequested_) {
-		return;
-	}
-
-	maximized_ = false;
-	maximizeRequested_ = false;
-	focusRequested_ = false;
 }
 
 bool EditorPlayMode::Update(float seconds, const InputSystem &input,

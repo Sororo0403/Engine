@@ -343,27 +343,6 @@ bool EditorScene::Update(float deltaTime) {
 	}
 
 	SceneObjectId playErrorObject = 0;
-	if (playMode_.IsPlaying() && playMode_.IsMaximized()) {
-		playFrame_ = true;
-		sceneViewPanel_.CancelSelection();
-
-		const auto previousRevision = playSession.GetSceneRevision();
-		if (!playMode_.Update(deltaTime, input_, false, false,
-		                      &playErrorObject, IsBusy())) {
-			ReportPlayUpdateFailure(playErrorObject, previousRevision);
-		}
-
-		SynchronizePlayScene();
-
-		UpdateDialogs();
-
-		if (!playMode_.IsPlaying()) {
-			ClearPlaySelection();
-		}
-
-		return true;
-	}
-
 	if (playMode_.IsPlaying()) {
 		playFrame_ = true;
 
@@ -2069,7 +2048,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		ImGui::MenuItem("Grid", nullptr, &showGrid_, !IsBusy());
 
 		if (ui_.MenuItem("Grid Settings...", nullptr, !IsBusy())) {
-			playMode_.RestoreLayout();
 			gridSettingsRequested_ = true;
 		}
 
@@ -2092,18 +2070,15 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		ui_.Separator();
 
 		if (ui_.MenuItem("Reset Layout", nullptr, !IsBusy())) {
-			playMode_.RestoreLayout();
 			resetDockLayout_ = true;
 		}
 
 		if (ui_.MenuItem("History...", nullptr, !IsBusy())) {
-			playMode_.RestoreLayout();
 			historyPanel_.Show();
 			windowFocusRequest_ = "History";
 		}
 
 		if (ui_.MenuItem("Console...", nullptr, !IsBusy())) {
-			playMode_.RestoreLayout();
 			consolePanel_.Show();
 			windowFocusRequest_ = "Console";
 		}
@@ -2114,14 +2089,12 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		}
 
 		if (ui_.MenuItem("Performance...", nullptr, !IsBusy())) {
-			playMode_.RestoreLayout();
 			performancePanel_.Show();
 			windowFocusRequest_ = "Performance";
 		}
 
 		if (ui_.MenuItem("Play State...", nullptr,
 		                 stage_ == DialogStage::IDLE && !exitQueued_)) {
-			playMode_.RestoreLayout();
 			playStatePanel_.Show();
 			windowFocusRequest_ = "Play State";
 		}
@@ -2131,7 +2104,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 	if (ui_.BeginMenu("Help")) {
 		if (ui_.MenuItem("Controls...", nullptr, !IsBusy())) {
-			playMode_.RestoreLayout();
 			controlsPanel_.Show();
 			windowFocusRequest_ = "Editor Controls";
 		}
@@ -7009,7 +6981,6 @@ EditorScene::ReadFrameShortcut(const ViewportInput &viewport,
 }
 
 void EditorScene::ShowSceneView() {
-	playMode_.RestoreLayout();
 	windowFocusRequest_ = "Scene";
 	sceneViewPanel_.Show();
 }
