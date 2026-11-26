@@ -187,7 +187,6 @@ class EditorScene final : public IScene {
 		OPEN_PLAY_SOURCE,
 		BROWSE_LAST_EDITED_SCENE,
 		OPEN_EXPORT_ISSUE,
-		SAVE_SELECTION,
 		RECOVER_SCENE,
 		RESTORE_RECOVERY,
 		SHOW_ALL_MODELS,
@@ -244,7 +243,6 @@ class EditorScene final : public IScene {
 		CONFIRM_CONFLICT_RELOAD,
 		BATCH_RENAME,
 		ERROR,
-		SAVE_SELECTION_FILE,
 		RECOVERY,
 	};
 
@@ -488,11 +486,6 @@ class EditorScene final : public IScene {
 	/// 保存済みのシーンを読み直し、失敗時は編集内容を保持して再試行できるようにする
 	/// </summary>
 	void ReloadScene(const std::filesystem::path &copy = {});
-
-	/// <summary>
-	/// 選択物体を独立したシーンへ準備し、コピー先の選択を開始する
-	/// </summary>
-	void StartSaveSelection();
 
 	/// <summary>
 	/// Prefabを読み込み、新しいIDの物体として1回の履歴操作で追加する
@@ -781,7 +774,6 @@ class EditorScene final : public IScene {
 	float recoveryElapsed_ = 0;
 	bool recoveryWasDirty_ = false;
 
-	Scene selectionSnapshot_;
 	SceneRenderer renderer_;
 	EditorPlayMode playMode_;
 	SceneRenderer playSceneRenderer_;

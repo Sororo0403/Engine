@@ -1586,14 +1586,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::SAVE_COPY;
 		}
 
-		if (HasSelection() &&
-		    ui_.MenuItem("Save Selection As...", nullptr,
-		                 enabled && !gizmo_.IsUsing() &&
-		                     !gizmoEditActive_ &&
-		                     !sceneViewPanel_.IsSelecting())) {
-			action = EditorAction::SAVE_SELECTION;
-		}
-
 		if (ui_.MenuItem("Recover Scene...", nullptr, enabled)) {
 			action = EditorAction::RECOVER_SCENE;
 		}
@@ -2099,13 +2091,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	}
 
-	if (action == EditorAction::SAVE_SELECTION &&
-	    (playMode_.IsPlaying() || IsBusy() || !HasSelection() ||
-	     gizmo_.IsUsing() || gizmoEditActive_ ||
-	     sceneViewPanel_.IsSelecting())) {
-		return;
-	}
-
 	// 保存やUndoを実行する前に、編集中の値を確定する
 	FinishEdit();
 
@@ -2129,10 +2114,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 
 	case EditorAction::RECOVER_SCENE:
 		ShowRecovery();
-		return;
-
-	case EditorAction::SAVE_SELECTION:
-		StartSaveSelection();
 		return;
 
 	case EditorAction::ASSETS_FOLDER:
@@ -3308,31 +3289,6 @@ void EditorScene::ReloadScene(const std::filesystem::path &copy) {
 	}
 }
 
-void EditorScene::StartSaveSelection() {
-	try {
-		if (!SceneObjects::Capture(document_.GetScene(), selection_.GetIds(),
-		                           selectionSnapshot_)) {
-			ShowError(
-			    "Could not prepare the selected objects. No file was written.");
-			return;
-		}
-
-		const auto folder = AssetFolders::Resolve(
-		    assets_.GetRootDirectory(), assetsPanel_.GetOpenDirectory());
-		fileDialog_.Show(FileDialogMode::SAVE_COPY,
-		                 folder / L"Selection.scene.json");
-		if (recoverySourceFile_) {
-			fileDialog_.RequireNewFile();
-		}
-		stage_ = DialogStage::SAVE_SELECTION_FILE;
-	} catch (const std::exception &error) {
-		Logger::Error(
-		    std::format("EditorScene::SaveSelection: {}", error.what()));
-		ShowError(
-		    "Could not prepare a selection copy. See the log for details.");
-	}
-}
-
 void EditorScene::AppendPrefab(const std::filesystem::path &path) {
 	if (playMode_.IsPlaying() || IsBusy() || gizmo_.IsUsing() ||
 	    gizmoEditActive_ || sceneViewPanel_.IsSelecting()) {
@@ -4200,28 +4156,6 @@ void EditorScene::UpdateDialogs() {
 			ReloadScene();
 		} else if (result == SceneReloadResult::SAVE_COPY_AND_RELOAD) {
 			StartSaveCopy(true, fromConflict);
-		}
-
-		return;
-	}
-
-	case DialogStage::SAVE_SELECTION_FILE: {
-		const auto result = fileDialog_.Draw(ui_);
-
-		if (result == FileDialogResult::CANCELLED) {
-			selectionSnapshot_.Clear();
-			stage_ = DialogStage::IDLE;
-		} else if (result == FileDialogResult::ACCEPTED) {
-			if (document_.SaveCopy(fileDialog_.GetSelectedPath(),
-			                       selectionSnapshot_, !recoverySourceFile_ &&
-			                                               fileDialog_.IsOverwriteConfirmed())) {
-				assets_.Refresh();
-				assetsPanel_.RequestReveal(fileDialog_.GetSelectedPath());
-				selectionSnapshot_.Clear();
-				stage_ = DialogStage::IDLE;
-			} else {
-				fileDialog_.RetrySelection(document_.GetError(), fileDialog_.GetSelectedPath());
-			}
 		}
 
 		return;

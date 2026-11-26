@@ -355,15 +355,6 @@ void ControlsPanel::Draw() {
 	         "Delete asks for confirmation. "
 	         "Active Editor sessions are excluded. A confirmed save or discard "
 	         "clears that scene's record; an unexpected shutdown retains it."},
-	        {"File > Save Selection As",
-	         "Save selected objects as a reusable *.scene.json in the current "
-	         "Assets folder. Save Copy confirms the destination. Placement, "
-	         "components and asset references are retained; files are not "
-	         "bundled. "
-	         "Follow targets outside the selection are cleared. The active "
-	         "file "
-	         "and its save state are kept; it cannot be overwritten by the "
-	         "copy."},
 	        {"Assets > Scenes: drag into Scene",
 	         "Place a saved object's group on the nearest Collider face or the "
 	         "ground. Without a surface, place it along the view ray. The "
