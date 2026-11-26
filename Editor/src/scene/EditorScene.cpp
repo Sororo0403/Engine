@@ -5442,10 +5442,10 @@ void EditorScene::UpdateDialogs() {
 			}
 
 			if (!unavailablePasteAsset_.empty()) {
-				if (ui_.Button("Show Referenced File Location")) {
-					ShellUtils::RevealLocationInExplorer(unavailablePasteAsset_, errorActionMessage_);
+				const auto path = PathUtils::ToUtf8(unavailablePasteAsset_);
+				if (errorMessage_.find(path) == std::string::npos) {
+					ImGui::TextWrapped("Referenced file: %s", path.c_str());
 				}
-				ui_.SameLine();
 				if (ui_.Button("Retry Paste")) {
 					unavailablePasteAsset_.clear();
 					ui_.CloseCurrentPopup();
@@ -5462,16 +5462,11 @@ void EditorScene::UpdateDialogs() {
 					ImGui::PushTextWrapPos();
 					for (const auto &failure : failedAssetReloads_) {
 						const auto path = PathUtils::ToUtf8(failure.path);
-						ImGui::PushID(path.c_str());
 						ui_.Text(path);
 						if (!failure.reason.empty()) {
 							ui_.Text(failure.reason);
 						}
-						if (ui_.Button("Show in Explorer")) {
-							ShellUtils::RevealLocationInExplorer(failure.path, errorActionMessage_);
-						}
 						ui_.Separator();
-						ImGui::PopID();
 					}
 					ImGui::PopTextWrapPos();
 				}
