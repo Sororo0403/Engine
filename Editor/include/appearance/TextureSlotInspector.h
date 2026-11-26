@@ -15,7 +15,7 @@ struct SceneObject;
 class TextureSlotInspector {
   public:
 	/// <summary>
-	/// 描画後にAssetsで表示する画像と、UV適用・未使用画像割り当ての整理要求
+	/// 描画後に処理する素材表示とUVのコピー・貼り付け要求
 	/// </summary>
 	struct Request {
 		std::filesystem::path revealTexture;
@@ -33,14 +33,12 @@ class TextureSlotInspector {
 	/// <param name="models">材質スロット数を取得するモデル管理</param>
 	/// <param name="assets">割り当て可能な画像の一覧</param>
 	/// <param name="request">画像を表示する要求。操作なしの場合はクリアする</param>
-	/// <param name="canPasteUvToSelection">選択中の物体がUVの貼り付けに対応するか</param>
-	/// <param name="canPasteUv">コピー済みの有効なUVがあるか</param>
+	/// <param name="canPasteUvToSelection">コピー済みのUVを選択中の物体に貼り付けられるか</param>
 	/// <returns>true:UVまたは割り当て変更あり false:変更なし、または編集要求のみ</returns>
 	bool Draw(const ImGuiSystem &ui, SceneObjectId id, SceneObject &object,
 	          EditorHistory &history, ModelManager &models,
 	          AssetDatabase &assets, Request &request,
-	          bool canPasteUvToSelection = false,
-	          bool canPasteUv = false);
+	          bool canPasteUvToSelection);
 
   private:
 	bool DrawMaterialSlot(SceneObjectId id, std::uint32_t slot, SceneObject &object,

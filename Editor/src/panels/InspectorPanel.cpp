@@ -558,7 +558,7 @@ bool InspectorPanel::Draw(
 			}
 
 			const bool canPasteUvToSelection =
-			    !uvTargets.empty() &&
+			    canPasteUv && !uvTargets.empty() &&
 			    std::all_of(uvTargets.begin(), uvTargets.end(),
 			                [&scene](SceneObjectId id) {
 				                const auto *target = scene.FindObject(id);
@@ -569,7 +569,7 @@ bool InspectorPanel::Draw(
 			TextureSlotInspector::Request request;
 			changed |= textureSlots_.Draw(
 			    ui, inspectedObjectId, *object, history, *models, *assets,
-			    request, canPasteUvToSelection, canPasteUv);
+			    request, canPasteUvToSelection);
 			assetRevealPath_ = std::move(request.revealTexture);
 
 			if (request.copyUv) {
