@@ -1773,11 +1773,13 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 			bool hasCollider = false;
 			bool hasMissing = false;
+			bool hasModel = false;
 
 			for (const auto id : selection_.GetIds()) {
 				if (const auto *object = document_.GetScene().FindObject(id)) {
 					hasCollider |= object->collider.has_value();
 					hasMissing |= !object->collider.has_value();
+					hasModel |= object->HasMesh();
 				}
 			}
 
@@ -1785,11 +1787,13 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 				action = EditorAction::ADD_COLLIDERS;
 			}
 
-			if (hasCollider && ui_.MenuItem("Fit All to Models")) {
+			const bool multiple = selection_.GetCount() > 1;
+			if (hasCollider && (multiple || !hasModel) &&
+			    ui_.MenuItem(multiple ? "Fit All to Models" : "Reset Collider Bounds")) {
 				action = EditorAction::FIT_COLLIDERS;
 			}
 
-			if (hasCollider && selection_.GetCount() > 1 && ui_.MenuItem("Remove All")) {
+			if (hasCollider && multiple && ui_.MenuItem("Remove All")) {
 				action = EditorAction::REMOVE_COLLIDERS;
 			}
 
