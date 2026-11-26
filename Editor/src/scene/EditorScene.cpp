@@ -1564,16 +1564,16 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		const auto &projectScenes = assets_.GetSceneTargets();
 		const bool canBrowseProjectScenes =
 		    enabled && !project_.GetRoot().empty() && !projectScenes.empty();
-		if (ImGui::BeginMenu("Choose Startup Scene",
-		                     enabled && !project_.GetRoot().empty())) {
-			if (ui_.MenuItem("Browse...")) {
-				action = EditorAction::BROWSE_STARTUP_SCENE;
-			}
-			if (ui_.MenuItem("Clear Startup Scene", nullptr, !startup.empty())) {
+		const bool hasProject = !project_.GetRoot().empty();
+		if (ui_.MenuItem("Choose Startup Scene...", nullptr, enabled && hasProject)) {
+			action = EditorAction::BROWSE_STARTUP_SCENE;
+		}
+		if (!startup.empty()) {
+			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(startup).c_str());
+			if (ui_.MenuItem("Clear Startup Scene", nullptr, enabled && hasProject)) {
 				action = EditorAction::CLEAR_STARTUP_SCENE;
 			}
 			ImGui::SetItemTooltip("Play and export will use the scene you are editing.");
-			ui_.EndMenu();
 		}
 
 		ui_.Separator();
