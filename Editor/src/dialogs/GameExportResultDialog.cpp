@@ -896,9 +896,8 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	ui.EndDisabled();
 
 	ui.SameLine();
-	const auto *logButton = run.showLog ? "Hide Game Log"
-	                       : run.launchFailed ? "View Previous Game Log"
-	                                          : "View Game Log";
+	const auto *logButton = run.showLog ? "Hide Game Log###ToggleGameLog"
+	                                  : "View Game Log###ToggleGameLog";
 	if (ui.Button(logButton)) {
 		run.showLog = !run.showLog;
 		if (run.showLog) {
