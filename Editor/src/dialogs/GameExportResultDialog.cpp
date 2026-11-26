@@ -307,7 +307,7 @@ void GameExportResultDialog::RefreshLog() {
 	if (!std::filesystem::exists(path, status) && !status) {
 		if (run.logStart)
 			*run.logStart = 0;
-		run.logPageOffset = 0;
+		run.logErrorOffset.reset();
 		logError_ = "Game log hasn't been created yet.";
 		return;
 	}
@@ -321,19 +321,20 @@ void GameExportResultDialog::RefreshLog() {
 	if (run.logStart && *run.logStart > static_cast<std::uintmax_t>(end)) {
 		// ログが切り詰められた場合は、新しいファイルの先頭から表示する。
 		*run.logStart = 0;
-		run.logPageOffset = 0;
+		run.logErrorOffset.reset();
 	}
 	const auto firstIncluded = static_cast<std::streamoff>(run.logStart.value_or(0));
 	const auto available = end - firstIncluded;
-	if (run.logPageOffset >= static_cast<std::uintmax_t>(available)) {
-		run.logPageOffset = 0;
+	if (run.logErrorOffset &&
+	    *run.logErrorOffset >= static_cast<std::uintmax_t>(available)) {
+		run.logErrorOffset.reset();
 	}
-	const auto start = run.showLogBeginning
-	                       ? firstIncluded + static_cast<std::streamoff>(run.logPageOffset)
+	const auto start = run.logErrorOffset
+	                       ? firstIncluded + static_cast<std::streamoff>(*run.logErrorOffset)
 	                       : end - (std::min)(available, kLogPageBytes);
 	const auto size = (std::min)(end - start, kLogPageBytes);
 	bool partialLine = false;
-	if (!run.showLogBeginning && start > firstIncluded) {
+	if (!run.logErrorOffset && start > firstIncluded) {
 		input.seekg(start - 1);
 		partialLine = input.get() != '\n';
 	} else {
@@ -346,7 +347,7 @@ void GameExportResultDialog::RefreshLog() {
 	}
 
 	logTruncated_ = size < end - firstIncluded;
-	if (run.showLogBeginning && size < end - start && text.back() != '\n') {
+	if (run.logErrorOffset && size < end - start && text.back() != '\n') {
 		// 表示上限が行の途中なら、不完全な行を取り除く。
 		if (const auto newline = text.rfind('\n'); newline != std::string::npos) {
 			text.resize(newline + 1);
@@ -443,8 +444,7 @@ bool GameExportResultDialog::OpenLogAtError(ErrorSearch search, bool reportMissi
 void GameExportResultDialog::OpenLogAtOffset(std::uintmax_t offset) {
 	auto &run = runs_.at(directory_);
 	error_.clear();
-	run.logPageOffset = offset;
-	run.showLogBeginning = true;
+	run.logErrorOffset = offset;
 	run.logFilter.clear();
 	RefreshLog();
 }
@@ -527,8 +527,7 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 		run.logStart = size;
 	else if (status == std::errc::no_such_file_or_directory)
 		run.logStart = 0;
-	run.showLogBeginning = false;
-	run.logPageOffset = 0;
+	run.logErrorOffset.reset();
 	if (run.showLog)
 		RefreshLog();
 	return run.showLog;
@@ -593,7 +592,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 		jumpToBeginning = true;
 		return true;
 	}
-	run.showLogBeginning = false;
+	run.logErrorOffset.reset();
 	RefreshLog();
 	jumpToLatest = true;
 	return true;
@@ -770,13 +769,11 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		if (run.launchFailed) {
 			ui.Text("Previous game log. The latest attempt did not start.");
 		}
-		if ((run.showLogBeginning || logTruncated_) &&
-		    ui.Button(run.showLogBeginning ? "Show Latest Logs" : "Show Log Beginning")) {
-			run.showLogBeginning = !run.showLogBeginning;
-			run.logPageOffset = 0;
+		if (run.logErrorOffset && ui.Button("Show Latest Logs")) {
+			run.logErrorOffset.reset();
 			RefreshLog();
-			jumpToBeginning = run.showLogBeginning;
-			jumpToLatest = !run.showLogBeginning;
+			jumpToBeginning = false;
+			jumpToLatest = true;
 		}
 		if (run.process.IsTracking() &&
 		    std::chrono::steady_clock::now() >= nextLogRefresh_) {
@@ -821,7 +818,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			ui.Text(run.logStart ? "No log messages since Run Game yet."
 			                         : "Game log is empty.");
 		} else {
-			if (!run.showLogBeginning && logTruncated_) {
+			if (!run.logErrorOffset && logTruncated_) {
 				ui.Text("Showing the end of the game log.");
 			}
 			if (ui.BeginChild("GameLog", 570.0f, 210.0f)) {
@@ -833,7 +830,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				ImGui::PopTextWrapPos();
 				if (jumpToBeginning || (changedFilter && !jumpToLatest)) {
 					ImGui::SetScrollY(0.0f);
-				} else if (!run.showLogBeginning &&
+				} else if (!run.logErrorOffset &&
 				    (jumpToLatest || (refreshedLog && wasAtBottom))) {
 					ImGui::SetScrollHereY(1.0f);
 				}

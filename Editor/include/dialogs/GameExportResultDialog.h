@@ -100,11 +100,10 @@ class GameExportResultDialog {
 		std::string sourcePackageId;
 		std::string launchedPackageId;
 		std::optional<std::uintmax_t> logStart;
-		std::uintmax_t logPageOffset = 0;
+		std::optional<std::uintmax_t> logErrorOffset;
 		std::string logFilter;
 		bool showLog = false;
 		LogLevel minimumLogLevel = LogLevel::LOG_INFO;
-		bool showLogBeginning = false;
 		bool launchFailed = false;
 	};
 
