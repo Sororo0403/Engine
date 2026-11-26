@@ -193,7 +193,7 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		ImGui::TextWrapped("%s", assetActionError_.c_str());
 	}
 
-	if (ui.InputText("Search Issues", filter_)) {
+	if (!issues_.empty() && ui.InputText("Search Issues", filter_)) {
 		if (filter_.empty()) {
 			scrollToIssue_ = lastIssue_;
 		} else {
@@ -203,14 +203,14 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	}
 
 	const auto searchPath = PathUtils::FromPathSearch(filter_);
-	if (!filter_.empty()) {
+	if (!issues_.empty() && !filter_.empty()) {
 		const auto matchingCount =
 		    std::count_if(issues_.begin(), issues_.end(), [&](const auto &issue) {
 			    return MatchesFilter(issue, scene, searchPath);
 		    });
 		ui.Text(std::format("Showing {} of {} issue(s)", matchingCount,
 		                    issues_.size()));
-		if (checked_ && matchingCount == 0 && !issues_.empty()) {
+		if (checked_ && matchingCount == 0) {
 			ui.Text("No issues match the search.");
 		}
 	}
