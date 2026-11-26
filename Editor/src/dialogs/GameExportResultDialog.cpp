@@ -448,7 +448,7 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 		return false;
 	}
 
-	run.status = "Game process running.";
+	run.status.clear();
 	// game.jsonが後から変わっても、実際に使用した保存先で競合を判定する。
 	run.testSavePath = std::move(testSavePath);
 	run.logStart.reset();
@@ -539,7 +539,9 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	bool jumpToBeginning = false;
 	bool jumpToLatest = false;
 	bool refreshedLog = UpdateGameProcess(jumpToBeginning, jumpToLatest);
-	if (!run.status.empty())
+	if (run.process.IsTracking())
+		ui.Text("Game process running.");
+	else if (!run.status.empty())
 		ImGui::TextWrapped("%s", run.status.c_str());
 
 	if (!packageSettingsError_.empty() && packageSettingsError_ != run.status) {
