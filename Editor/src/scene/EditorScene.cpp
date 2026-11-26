@@ -4955,13 +4955,13 @@ void EditorScene::UpdateDialogs() {
 
 			ImGui::Separator();
 			ImGui::Checkbox("Distance Fog", &sceneFogDraft_.enabled);
-			ImGui::BeginDisabled(!sceneFogDraft_.enabled);
-			ImGui::ColorEdit3("Fog Color", &sceneFogDraft_.color.x);
-			ImGui::InputFloat("Fog Start", &sceneFogDraft_.start);
-			ImGui::InputFloat("Fog End", &sceneFogDraft_.end);
-			ImGui::SliderFloat("Fog Strength", &sceneFogDraft_.strength, 0.0f,
-			                   1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-			ImGui::EndDisabled();
+			if (sceneFogDraft_.enabled || !sceneFogDraft_.IsValid()) {
+				ImGui::ColorEdit3("Fog Color", &sceneFogDraft_.color.x);
+				ImGui::InputFloat("Fog Start", &sceneFogDraft_.start);
+				ImGui::InputFloat("Fog End", &sceneFogDraft_.end);
+				ImGui::SliderFloat("Fog Strength", &sceneFogDraft_.strength, 0.0f,
+				                   1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+			}
 
 			const bool validFog = sceneFogDraft_.IsValid();
 			if (!validFog) {
