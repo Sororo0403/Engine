@@ -386,8 +386,14 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					scrollToId_ = 0;
 				}
 
-				if (ui.MenuItem("Unparent (Keep World)", nullptr,
-				                editable && object.GetParentId() != 0)) {
+				std::vector<SceneObjectId> selectionRoots;
+				const bool canUnparent = editable &&
+				    SceneHierarchy::GetSelectionRoots(scene, selection.GetIds(), selectionRoots) &&
+				    std::ranges::any_of(selectionRoots, [&](SceneObjectId selectedId) {
+					    const auto *selected = scene.FindObject(selectedId);
+					    return selected && selected->GetParentId() != 0;
+				    });
+				if (canUnparent && ui.MenuItem("Unparent (Keep World)")) {
 					result.action = Action::REPARENT_OBJECTS;
 					result.parentObjects.assign(selection.GetIds().begin(),
 					                            selection.GetIds().end());
@@ -395,8 +401,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					result.keepWorld = true;
 				}
 
-				if (ui.MenuItem("Unparent (Keep Local)", nullptr,
-				                editable && object.GetParentId() != 0)) {
+				if (canUnparent && ui.MenuItem("Unparent (Keep Local)")) {
 					result.action = Action::REPARENT_OBJECTS;
 					result.parentObjects.assign(selection.GetIds().begin(),
 					                            selection.GetIds().end());
