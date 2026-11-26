@@ -2087,64 +2087,6 @@ bool EditorHistory::SetTexturePath(SceneObjectId id, std::uint32_t slot,
 	return true;
 }
 
-bool EditorHistory::SetTexturePaths(std::span<const SceneObjectId> ids,
-                                    std::uint32_t slot,
-                                    const std::filesystem::path &path) {
-	CommitEdit();
-
-	if (ids.empty()) {
-		return false;
-	}
-
-	std::set<SceneObjectId> seen;
-	std::vector<CommandGroup::Command> commands;
-	commands.reserve(ids.size());
-
-	for (const auto id : ids) {
-		const auto *object = scene_.FindObject(id);
-
-		if (!seen.insert(id).second || !object || !object->meshRenderer ||
-		    !object->meshRenderer->IsValid()) {
-			return false;
-		}
-
-		auto next = object->meshRenderer->textures;
-		std::erase_if(next.slots, [slot](const auto &binding) {
-			return binding.first == slot;
-		});
-
-		if (!path.empty()) {
-			next.slots.emplace_back(slot, path);
-			std::sort(
-			    next.slots.begin(), next.slots.end(),
-			    [](const auto &a, const auto &b) { return a.first < b.first; });
-		}
-
-		if (!next.IsValid()) {
-			return false;
-		}
-
-		if (next != object->meshRenderer->textures) {
-			commands.emplace_back(TextureSlotsCommand{
-			    id, object->meshRenderer->textures, std::move(next)});
-		}
-	}
-
-	if (commands.empty()) {
-		return true;
-	}
-
-	CommandGroup group{std::move(commands)};
-	const auto next = PrepareAppend();
-
-	if (!group.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(group)}, next, "Assign Textures");
-	return true;
-}
-
 bool EditorHistory::SetTriggerActions(
     SceneObjectId id, std::optional<TriggerActionsComponent> value) {
 	CommitEdit();

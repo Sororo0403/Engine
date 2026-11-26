@@ -554,16 +554,8 @@ bool EditorScene::Update(float deltaTime) {
 		}
 	}
 
-	const bool canSetTexture =
-	    HasSelection() && !gizmo_.IsUsing() && !gizmoEditActive_ &&
-	    !sceneViewPanel_.IsSelecting() &&
-	    std::ranges::all_of(selection_.GetIds(), [&](const auto id) {
-		    const auto *object = scene.FindObject(id);
-		    return object && object->meshRenderer &&
-		           object->meshRenderer->IsValid();
-	    });
 	const auto requestedModelPath = assetsPanel_.Draw(
-	    ui_, assets_, canSetTexture,
+	    ui_, assets_,
 	    !gizmo_.IsUsing() && !gizmoEditActive_ &&
 	        !sceneViewPanel_.IsSelecting(),
 	    HasSelection() &&
@@ -577,14 +569,12 @@ bool EditorScene::Update(float deltaTime) {
 	if (!wasBusy && assetsPanel_.DidRefresh()) {
 		sceneCheckPanel_.RequestRecheckIfOpen();
 	}
-	const auto requestedTexture = assetsPanel_.GetTextureSelectionRequest();
 	const auto requestedObjects = !assetsPanel_.GetPrefabAppendRequest().empty()
 	                                  ? assetsPanel_.GetPrefabAppendRequest()
 	                                  : assetsPanel_.GetSceneAppendRequest();
 	const auto &requestedAssetReload = checkedRequest.reloadPath;
 	const auto requestedMeshReplacement =
 	    assetsPanel_.GetMeshReplacementRequest();
-	const bool textureAssignment = !requestedTexture.empty();
 
 	const auto historyRequest =
 	    historyPanel_.Draw(ui_, history,
@@ -976,17 +966,6 @@ bool EditorScene::Update(float deltaTime) {
 			ReloadAsset(requestedAssetReload);
 		}
 
-		if (!IsBusy() && action == EditorAction::NONE && textureAssignment &&
-		    !hasCheckRequest &&
-		    requestedObjects.empty() &&
-		    requestedModelPath.empty() && !hasAssetDrop &&
-		    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
-		    colliderFitRequest == 0 && !hasObjectRequest && !historyRequest &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			AssignTextureToSelection(requestedTexture,
-			                         assetsPanel_.GetTextureSlot());
-		}
-
 		if (!IsBusy() && !requestedModelPath.empty()) {
 			PlaceModel(requestedModelPath);
 		}
@@ -1014,7 +993,7 @@ bool EditorScene::Update(float deltaTime) {
 			    colliderFitRequest == 0 && requestedModelPath.empty() &&
 			    !hasAssetDrop &&
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
-			    !hasObjectRequest && !textureAssignment &&
+			    !hasObjectRequest &&
 			    requestedMeshReplacement.empty() &&
 			    !hasCheckRequest &&
 			    requestedObjects.empty() &&
@@ -1025,7 +1004,7 @@ bool EditorScene::Update(float deltaTime) {
 			if (action == EditorAction::NONE && colliderFitRequest == 0 &&
 			    !hasAssetDrop &&
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
-			    !hasObjectRequest && !textureAssignment &&
+			    !hasObjectRequest &&
 			    requestedMeshReplacement.empty() &&
 			    !hasCheckRequest &&
 			    requestedObjects.empty() &&
@@ -1054,7 +1033,7 @@ bool EditorScene::Update(float deltaTime) {
 
 	const bool inputBlocked =
 	    wasBusy || IsBusy() || action != EditorAction::NONE ||
-	    hasCheckRequest || hasPrefabRequest || textureAssignment ||
+	    hasCheckRequest || hasPrefabRequest ||
 	    !requestedMeshReplacement.empty() ||
 	    !requestedModelPath.empty() ||
 	    !requestedObjects.empty() || hasAssetDrop ||
@@ -6581,26 +6560,4 @@ bool EditorScene::HasSelection() const {
 bool EditorScene::HasSingleSelection() const {
 	return selection_.GetCount() == 1 &&
 	       document_.GetScene().Contains(selection_.GetActiveId());
-}
-
-void EditorScene::AssignTextureToSelection(const std::filesystem::path &path,
-                                           std::uint32_t slot) {
-	if (!HasSelection()) {
-		return;
-	}
-
-	try {
-		FinishEdit();
-
-		if (!document_.GetHistory().SetTexturePaths(selection_.GetIds(), slot,
-		                                            path)) {
-			ShowError("Could not assign the texture to all selected objects. "
-			          "Every target needs valid Mesh Renderer settings. No "
-			          "assignments were changed.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorScene::AssignTextureToSelection: {}",
-		                          error.what()));
-		ShowError("Could not assign the texture. See the log for details.");
-	}
 }

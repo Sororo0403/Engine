@@ -548,14 +548,6 @@ class EditorScene final : public IScene {
 	void ResetSelectedColliderBounds();
 
 	/// <summary>
-	/// 画像テクスチャの同じスロットへの割り当てを、全選択へ1回のUndo操作で適用する
-	/// </summary>
-	/// <param name="path">画像パス。空は白へ戻す</param>
-	/// <param name="slot">変更するスロット番号</param>
-	void AssignTextureToSelection(const std::filesystem::path &path,
-	                              std::uint32_t slot);
-
-	/// <summary>
 	/// 現在のダイアログを描画し、選択結果を処理する
 	/// </summary>
 	void UpdateDialogs();

@@ -45,14 +45,13 @@ class AssetsPanel {
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <param name="assets">一覧を表示するアセットデータベース</param>
-	/// <param name="canSetTexture">選択物体のスロットへ画像を割り当てる操作を許可するか</param>
 	/// <param name="canEditAssets">素材の取り込み、画像・モデルの再読み込み、フォルダ作成・シーンを開く操作・保存済み物体の追加を開始できるか</param>
 	/// <param name="canReplaceMesh">全選択物体の既存Meshを差し替えられるか</param>
 	/// <param name="canCreatePrefab">単独選択の階層をPrefabとして作成できるか</param>
 	/// <returns>配置を要求したモデルの相対パス。要求がない場合は空のパス</returns>
 	std::filesystem::path
 	Draw(const ImGuiSystem &ui, AssetDatabase &assets,
-	     bool canSetTexture = false, bool canEditAssets = false,
+	     bool canEditAssets = false,
 	     bool canReplaceMesh = false,
 	     bool canCreatePrefab = false);
 
@@ -85,12 +84,6 @@ class AssetsPanel {
 	/// </summary>
 	/// <returns>モデルの相対パス。要求なしは空。次のDraw・種類切り替え・Clearまで有効</returns>
 	const std::filesystem::path &GetMeshReplacementRequest() const;
-
-	/// <summary>
-	/// このフレームに選択物体へ割り当てることを要求した画像を取得する
-	/// </summary>
-	/// <returns>画像の相対パス。要求なしは空。次のDrawまたはClearまで有効</returns>
-	const std::filesystem::path &GetTextureSelectionRequest() const;
 
 	/// <summary>
 	/// このフレームに外部画像の取り込みを要求したか確認する
@@ -170,12 +163,6 @@ class AssetsPanel {
 	void FinishPaste();
 
 	/// <summary>
-	/// Assetsから画像を割り当てるスロット番号を取得する
-	/// </summary>
-	/// <returns>0以上のスロット番号。不正入力中は割り当て要求を生成しない</returns>
-	std::uint32_t GetTextureSlot() const;
-
-	/// <summary>
 	/// このフレームにLuaアセットの作成を要求したか確認する
 	/// </summary>
 	/// <returns>true:作成要求。次のDraw・種類切り替え・Clearで解除する</returns>
@@ -234,7 +221,6 @@ class AssetsPanel {
 	                 const AssetDatabase &assets);
 
 	AssetType type_ = AssetType::MODEL;
-	std::filesystem::path textureSelectionPath_;
 	std::filesystem::path selectedPath_;
 	std::vector<std::filesystem::path> selectedItems_;
 	std::filesystem::path selectionAnchor_;
@@ -262,7 +248,6 @@ class AssetsPanel {
 	std::filesystem::path unavailableRevealPath_;
 	bool focusRequested_ = false;
 	std::string revealMessage_;
-	int textureSlot_ = 0;
 	std::vector<std::filesystem::path> recyclePaths_;
 	std::vector<std::filesystem::path> referencePaths_;
 	std::filesystem::path renamePath_;

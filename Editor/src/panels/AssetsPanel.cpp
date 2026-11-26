@@ -171,7 +171,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	renamePath_.clear();
 	moveRequest_ = {};
 	meshReplacementPath_.clear();
-	textureSelectionPath_.clear();
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
 	modelImportRequested_ = false;
@@ -312,7 +311,7 @@ bool AssetsPanel::SelectAsset(const std::filesystem::path &path,
 
 std::filesystem::path
 AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
-                  bool canSetTexture, bool canEditAssets, bool canReplaceMesh,
+                  bool canEditAssets, bool canReplaceMesh,
                   bool canCreatePrefab) {
 	refreshed_ = false;
 	sceneOpenPath_.clear();
@@ -323,7 +322,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	moveRequest_ = {};
 	pasteRequest_ = {};
 	meshReplacementPath_.clear();
-	textureSelectionPath_.clear();
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
 	modelImportRequested_ = false;
@@ -523,7 +521,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ImGui::EndPopup();
 	}
 
-	if (canWriteAssets || (canSetTexture && PathUtils::IsImageFile(selectedPath_))) {
+	if (canWriteAssets) {
 		ui.SameLine();
 		if (ui.Button("Actions"))
 			ImGui::OpenPopup("AssetActions");
@@ -1007,8 +1005,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (ImGui::BeginPopup("AssetActions")) {
-		const bool canAssignTexture =
-		    canSetTexture && selectedType == AssetType::TEXTURE && !selectedPath_.empty();
 		if (canWriteAssets) {
 			if (canCreatePrefab && ui.MenuItem("Create Prefab from Selection"))
 				prefabCreateRequested_ = true;
@@ -1017,17 +1013,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			if (ui.MenuItem("Create Animation Clip"))
 				clipCreateRequested_ = true;
 		}
-		if (canAssignTexture) {
-			if (canWriteAssets)
-				ImGui::Separator();
-			ImGui::InputInt("Texture Slot", &textureSlot_);
-
-			if (ui.MenuItem("Assign Texture to Selection", nullptr,
-			                textureSlot_ >= 0)) {
-				textureSelectionPath_ = selectedPath_;
-			}
-		}
-		if (!canWriteAssets && !canAssignTexture)
+		if (!canWriteAssets)
 			ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
 	}
@@ -1045,10 +1031,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	return requestedPath;
 }
 
-const std::filesystem::path &AssetsPanel::GetTextureSelectionRequest() const {
-	return textureSelectionPath_;
-}
-
 void AssetsPanel::Clear() {
 	recyclePaths_.clear();
 	referencePaths_.clear();
@@ -1062,7 +1044,6 @@ void AssetsPanel::Clear() {
 	directoryOpenRequested_ = false;
 	requestedDirectory_.clear();
 	type_ = AssetType::MODEL;
-	textureSelectionPath_.clear();
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
 	modelImportRequested_ = false;
@@ -1118,10 +1099,6 @@ void AssetsPanel::FinishPaste() {
 		clipboardItems_.clear();
 		clipboardCut_ = false;
 	}
-}
-
-std::uint32_t AssetsPanel::GetTextureSlot() const {
-	return textureSlot_ < 0 ? 0 : static_cast<std::uint32_t>(textureSlot_);
 }
 
 bool AssetsPanel::IsTextureImportRequested() const {

@@ -221,10 +221,6 @@ void ControlsPanel::Draw() {
 	         "Filters combine with name/ID and Hidden only, "
 	         "sorting, range selection and Select All Visible, including "
 	         "Play."},
-	        {"Assets > Actions > Assign Texture to Selection",
-	         "Enter a Texture Slot number to apply the selected image to "
-	         "the selected objects. Use Inspector to check their model "
-	         "slots. The assignment supports Undo/Redo."},
 	        {"Inspector > Mesh Renderer > Material Asset",
 	         "Assign a shared material to a model slot. New Material saves "
 	         "an asset in the Assets folder and assigns it to the slot. "
