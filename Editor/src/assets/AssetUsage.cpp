@@ -811,9 +811,12 @@ AssetUsage::Moves AssetUsage::FindAvailableMoveDestinations(const Moves &moves,
 bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
                           SceneDocument &document, ProjectDocument &project,
                           std::string &error, fs::path *failurePath,
-                          EditorClipboard *clipboard) {
+                          EditorClipboard *clipboard, bool *nameConflict) {
 	if (failurePath) {
 		failurePath->clear();
+	}
+	if (nameConflict) {
+		*nameConflict = false;
 	}
 
 	std::vector<Edit> edits;
@@ -871,6 +874,9 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 			    })) {
 				if (failurePath) {
 					*failurePath = to;
+				}
+				if (nameConflict) {
+					*nameConflict = true;
 				}
 				throw std::runtime_error("A file or folder already uses that name: " +
 				                         PathUtils::ToUtf8(to));
@@ -1009,10 +1015,12 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 		for (const auto &item : items) {
 			if (!MoveFileW(item.from.c_str(), item.to.c_str())) {
 				const auto code = GetLastError();
+				const bool conflict = code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS;
 				if (failurePath) {
-					*failurePath = code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS
-					                   ? item.to
-					                   : item.from;
+					*failurePath = conflict ? item.to : item.from;
+				}
+				if (nameConflict) {
+					*nameConflict = conflict;
 				}
 				throw std::runtime_error(std::format(
 				    "Could not move {} to {} (Windows error {}).",

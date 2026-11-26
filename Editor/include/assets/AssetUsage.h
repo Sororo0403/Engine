@@ -65,8 +65,9 @@ Paths CopyTo(std::span<const std::filesystem::path> sources,
 /// </summary>
 /// <param name="failurePath">移動を妨げた項目の場所。場所を特定できない場合は空</param>
 /// <param name="clipboard">移動成功時に素材参照を更新するクリップボード。指定なしはnullptr</param>
+/// <param name="nameConflict">指定時は移動先の名前の衝突で失敗したかを返す</param>
 bool Relocate(const Moves &moves, const std::filesystem::path &assetRoot,
               SceneDocument &document, ProjectDocument &project,
               std::string &error, std::filesystem::path *failurePath = nullptr,
-              EditorClipboard *clipboard = nullptr);
+              EditorClipboard *clipboard = nullptr, bool *nameConflict = nullptr);
 } // namespace AssetUsage

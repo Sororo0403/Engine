@@ -446,7 +446,8 @@ class EditorScene final : public IScene {
 	/// </summary>
 	bool RelocateAssets(
 	    const std::vector<std::pair<std::filesystem::path, std::filesystem::path>> &moves,
-	    std::string &error, std::filesystem::path *failurePath = nullptr);
+	    std::string &error, std::filesystem::path *failurePath = nullptr,
+	    bool *nameConflict = nullptr);
 
 	/// <summary>
 	/// 素材を貼り付けし、成功時に一覧を更新する
@@ -982,6 +983,7 @@ class EditorScene final : public IScene {
 	std::string errorActionMessage_;
 	AssetUsage::Moves failedAssetMoves_;
 	std::filesystem::path assetMoveFailurePath_;
+	bool assetMoveNameConflict_ = false;
 	bool failedAssetMoveWasCutPaste_ = false;
 	bool sceneSaveFailed_ = false;
 	bool sceneSaveConflict_ = false;

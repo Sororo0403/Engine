@@ -687,10 +687,12 @@ bool EditorScene::Update(float deltaTime) {
 			}
 
 			std::filesystem::path failurePath;
-			if (!moves.empty() && !RelocateAssets(moves, error, &failurePath)) {
+			bool nameConflict = false;
+			if (!moves.empty() && !RelocateAssets(moves, error, &failurePath, &nameConflict)) {
 				ShowError(std::move(error));
 				failedAssetMoves_ = std::move(moves);
 				assetMoveFailurePath_ = std::move(failurePath);
+				assetMoveNameConflict_ = nameConflict;
 				failedAssetMoveWasCutPaste_ = cutPaste;
 			} else if (cutPaste) {
 				assetsPanel_.FinishPaste();
@@ -4020,9 +4022,10 @@ bool EditorScene::CopyAssets(std::span<const std::filesystem::path> sources,
 
 bool EditorScene::RelocateAssets(const AssetUsage::Moves &moves,
                                  std::string &error,
-                                 std::filesystem::path *failurePath) {
+                                 std::filesystem::path *failurePath,
+                                 bool *nameConflict) {
 	if (!AssetUsage::Relocate(moves, assets_.GetRootDirectory(), document_,
-	                          project_, error, failurePath, &clipboard_)) {
+	                          project_, error, failurePath, &clipboard_, nameConflict)) {
 		return false;
 	}
 	assetsPanel_.RelocatePaths(moves, assets_.GetRootDirectory());
@@ -5041,13 +5044,18 @@ void EditorScene::UpdateDialogs() {
 				}
 				ImGui::TextWrapped("Destination folder: %s",
 				    PathUtils::ToUtf8(failedAssetMoves_.front().second.parent_path()).c_str());
-				const bool useAvailableNames = ui_.Button("Retry with Available Names");
-				ImGui::SetItemTooltip("Add a suffix to conflicting names and retry the move.");
+				const bool useAvailableNames =
+				    assetMoveNameConflict_ && ui_.Button("Retry with Available Names");
+				if (assetMoveNameConflict_) {
+					ImGui::SetItemTooltip("Add a suffix to conflicting names and retry the move.");
+					ui_.SameLine();
+				}
 				if (useAvailableNames) {
 					std::string error;
 					assetMoveFailurePath_.clear();
 					const auto moves = AssetUsage::FindAvailableMoveDestinations(failedAssetMoves_, error);
-					if (!moves.empty() && RelocateAssets(moves, error, &assetMoveFailurePath_)) {
+					if (!moves.empty() && RelocateAssets(
+					        moves, error, &assetMoveFailurePath_, &assetMoveNameConflict_)) {
 						if (failedAssetMoveWasCutPaste_) {
 							assetsPanel_.FinishPaste();
 						}
@@ -5060,7 +5068,6 @@ void EditorScene::UpdateDialogs() {
 					errorMessage_ = std::move(error);
 					errorActionMessage_.clear();
 				}
-				ui_.SameLine();
 			}
 
 			if (sceneSaveFailed_) {
@@ -5840,6 +5847,7 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	errorActionMessage_.clear();
 	failedAssetMoves_.clear();
 	assetMoveFailurePath_.clear();
+	assetMoveNameConflict_ = false;
 	failedAssetMoveWasCutPaste_ = false;
 	sceneSaveFailed_ = false;
 	sceneSaveConflict_ = false;
