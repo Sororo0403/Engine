@@ -1,8 +1,14 @@
 ﻿#include "ui/UIInput.h"
 #include <cmath>
 
+bool UIInput::IsValidSize(int width, int height) {
+	constexpr int maximumDimension = 16384;
+	return width >= 1 && width <= maximumDimension &&
+	       height >= 1 && height <= maximumDimension;
+}
+
 bool UIInput::IsValid() const {
-	return width >= 1 && width <= 16384 && height >= 1 && height <= 16384 &&
+	return IsValidSize(width, height) &&
 	       horizontal >= -1 && horizontal <= 1 && vertical >= -1 &&
 	       vertical <= 1 && focusStep >= -1 && focusStep <= 1 &&
 	       (!pointerValid ||

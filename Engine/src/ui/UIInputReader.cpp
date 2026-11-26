@@ -9,7 +9,7 @@ UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
                             const GameInputBindings::UI &bindings) {
 	UIInput result;
 	result.capturesGameplay = bindings.capturesGameplay;
-	if (width < 1 || height < 1 || width > 16384 || height > 16384)
+	if (!UIInput::IsValidSize(width, height))
 		return result;
 	result.width = width;
 	result.height = height;

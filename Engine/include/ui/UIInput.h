@@ -15,6 +15,8 @@ struct UIInput {
 	bool submitPressed = false, submitDown = false;
 	bool capturesGameplay = true;
 
+	static bool IsValidSize(int width, int height);
+
 	/// <summary>
 	/// 描画寸法・ポインター位置・選択方向が表現可能か確認する
 	/// </summary>
