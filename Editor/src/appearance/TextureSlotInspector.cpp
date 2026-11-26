@@ -10,7 +10,6 @@
 #include <imgui_stdlib.h>
 #include <stdexcept>
 #include <utility>
-#include <vector>
 
 bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot,
                                             SceneObject &object, EditorHistory &history,
@@ -299,16 +298,27 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		    std::ranges::any_of(object.meshRenderer->textures.slots, unusedSlot);
 		if (hasUnused && ImGui::TreeNode("Unused Assignments")) {
 			// モデルの差し替えで使用されなくなった割り当ても、勝手に破棄しない。
-			std::vector<std::uint32_t> unusedMaterials;
+			std::optional<std::uint32_t> clearMaterialSlot;
 			for (const auto &[slot, path] : object.meshRenderer->materials.slots) {
-				if (slot >= count)
-					unusedMaterials.push_back(slot);
-			}
-			for (const auto slot : unusedMaterials) {
-				ImGui::PushID(std::to_string(slot).c_str());
-				ui.Text(std::format("Unused Material Slot {}", slot));
-				changed |= DrawMaterialSlot(id, slot, object, history, assets);
+				if (slot < count)
+					continue;
+				ImGui::PushID(std::format("unusedMaterial{}", slot).c_str());
+				ui.Text(std::format("Unused material slot {}: {}", slot, PathUtils::ToUtf8(path)));
+				ImGui::OpenPopupOnItemClick("UnusedMaterialActions");
+				ImGui::SetItemTooltip("Right-click to clear this unused assignment.");
+				if (ImGui::BeginPopup("UnusedMaterialActions")) {
+					if (ui.MenuItem("Clear Assignment"))
+						clearMaterialSlot = slot;
+					ImGui::EndPopup();
+				}
 				ImGui::PopID();
+			}
+			if (clearMaterialSlot) {
+				auto edited = *object.meshRenderer;
+				std::erase_if(edited.materials.slots, [&](const auto &binding) {
+					return binding.first == *clearMaterialSlot;
+				});
+				changed |= history.SetMeshRenderer(id, edited);
 			}
 
 			std::optional<std::uint32_t> clearSlot;

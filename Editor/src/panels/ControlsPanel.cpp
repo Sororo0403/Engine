@@ -225,7 +225,8 @@ void ControlsPanel::Draw() {
 	         "assignments, but changing their image does not affect the "
 	         "current "
 	         "model. Names are hints; assignments continue to use slot numbers "
-	         "after reload or mesh replacement. No image is assigned "
+	         "after reload or mesh replacement. Right-click an out-of-range "
+	         "assignment under Unused Assignments to clear it. No image is assigned "
 	         "automatically. White remains the default until an image is "
 	         "explicitly selected."},
 	        {"Inspector > Mesh Renderer > UV",
