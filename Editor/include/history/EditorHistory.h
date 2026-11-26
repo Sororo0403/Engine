@@ -752,6 +752,9 @@ class EditorHistory {
 	};
 
   private:
+	bool ApplyTransform(SceneObjectId objectId, const Transform &transform,
+	                    std::string_view description);
+
 	/// <summary>
 	/// 新しい状態の識別番号を発行する
 	/// </summary>

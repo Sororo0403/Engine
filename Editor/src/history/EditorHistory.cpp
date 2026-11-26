@@ -529,26 +529,7 @@ bool EditorHistory::UpdateTransforms(const Transform &beforePivot,
 }
 
 bool EditorHistory::ResetTransform(SceneObjectId objectId) {
-	CommitEdit();
-
-	const auto *object = scene_.FindObject(objectId);
-	if (objectId == 0 || !object || !TransformUtils::IsValid(object->transform)) {
-		return false;
-	}
-
-	const Transform reset;
-	if (TransformUtils::AreEqual(object->transform, reset)) {
-		return true;
-	}
-
-	TransformCommand command{objectId, object->transform, reset};
-	const auto next = PrepareAppend();
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next, "Reset Transform");
-	return true;
+	return ApplyTransform(objectId, Transform{}, "Reset Transform");
 }
 
 bool EditorHistory::SetCollider(SceneObjectId objectId,
@@ -822,6 +803,12 @@ bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
 
 bool EditorHistory::SetTransform(SceneObjectId objectId,
                                  const Transform &transform) {
+	return ApplyTransform(objectId, transform, "Transform Object");
+}
+
+bool EditorHistory::ApplyTransform(SceneObjectId objectId,
+                                   const Transform &transform,
+                                   std::string_view description) {
 	CommitEdit();
 	const auto *object = scene_.FindObject(objectId);
 	Transform after = transform;
@@ -843,7 +830,7 @@ bool EditorHistory::SetTransform(SceneObjectId objectId,
 		return false;
 	}
 
-	AppendPrepared(Command{std::move(command)}, next, "Transform Object");
+	AppendPrepared(Command{std::move(command)}, next, description);
 	return true;
 }
 
