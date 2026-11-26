@@ -468,15 +468,15 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="resources\shaders\mesh\Mesh.PS.hlsl">
+    <None Include="resources\shaders\mesh\Mesh.PS.hlsl">
       <Filter>resources\shaders\mesh</Filter>
-    </FxCompile>
-    <FxCompile Include="resources\shaders\mesh\Mesh.VS.hlsl">
+    </None>
+    <None Include="resources\shaders\mesh\Mesh.VS.hlsl">
       <Filter>resources\shaders\mesh</Filter>
-    </FxCompile>
-    <FxCompile Include="resources\shaders\debug\DebugLine.VS.hlsl">
+    </None>
+    <None Include="resources\shaders\debug\DebugLine.VS.hlsl">
       <Filter>resources\shaders\debug</Filter>
-    </FxCompile>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <None Include="resources\shaders\mesh\Mesh.hlsli">
