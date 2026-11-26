@@ -119,14 +119,6 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		followCameraOpen = ui.CollapsingHeader("Follow Camera");
 		ImGui::SetItemTooltip("Right-click for component actions.");
 		if (ImGui::BeginPopupContextItem("followCameraActions")) {
-			if (ui.MenuItem("Reset Follow Settings")) {
-				const auto before = object.followCamera;
-				changed |=
-				    history.ResetComponentSettings(
-				        id, EditorHistory::ComponentSettings::FOLLOW_CAMERA) &&
-				    object.followCamera != before;
-			}
-
 			if (ui.MenuItem("Remove Follow Camera")) {
 				changed |= history.SetFollowCamera(id, std::nullopt);
 			}

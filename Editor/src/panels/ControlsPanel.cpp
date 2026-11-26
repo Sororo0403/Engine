@@ -1154,16 +1154,6 @@ void ControlsPanel::Draw() {
 	         "changes. "
 	         "Pending edits finish first. Unavailable during Play."},
 
-	        {"Inspector > Camera right-click > Reset Lens Settings",
-	         "Restore the default FOV and Near/Far Clip in one Undo operation. "
-	         "Primary, Transform and Follow Camera settings stay unchanged. "
-	         "Pending edits finish first. Default values add no history."},
-
-
-
-
-
-
 	        {"Inspector > Character Controller > Step Height",
 	         "Set Step Height above zero to walk onto small steps while "
 	         "grounded. The controller checks clearance above and ahead, "
@@ -1185,14 +1175,6 @@ void ControlsPanel::Draw() {
 	         "does not enable double jumping. Edits support Undo, copying, "
 	         "scene saving and game export. Play still requires a Collider "
 	         "for a Character Controller."},
-
-	        {"Inspector > Reset Character / Follow / Respawn Settings",
-	         "Reset this component to defaults in one Undo operation. "
-	         "Follow Camera keeps its target; offsets and smoothing reset. "
-	         "Respawn uses the start position and default fall height. "
-	         "Transform and other components stay unchanged. "
-	         "Pending edits finish first. Default values add no history."},
-
 
 	        {"Inspector > Follow Camera > Avoid Obstacles",
 	         "Keep the camera before the first static Collider between "

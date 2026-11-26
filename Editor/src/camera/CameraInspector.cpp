@@ -18,15 +18,9 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	bool changed = false;
 
 	const bool open = ui.CollapsingHeader("Camera");
-	ImGui::SetItemTooltip("Right-click to reset the lens or remove Camera.");
+	ImGui::SetItemTooltip("Right-click to remove Camera.");
 	bool remove = false;
 	if (ImGui::BeginPopupContextItem("CameraActions")) {
-		if (ui.MenuItem("Reset Lens Settings")) {
-			const auto before = object.camera;
-			changed |= history.ResetComponentSettings(
-			               id, EditorHistory::ComponentSettings::CAMERA_LENS) &&
-			           object.camera != before;
-		}
 		remove = ui.MenuItem("Remove Camera");
 		ImGui::EndPopup();
 	}
