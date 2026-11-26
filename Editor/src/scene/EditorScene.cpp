@@ -1756,7 +1756,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			    return entry.second.IsHidden();
 		    });
 
-		if (ui_.MenuItem("Show All Models", nullptr, enabled && hasHidden)) {
+		if (hasHidden && ui_.MenuItem("Show All Models", nullptr, enabled)) {
 			action = EditorAction::SHOW_ALL_MODELS;
 		}
 
