@@ -118,8 +118,11 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 			materialDraft_.baseColorTexture.clear();
 		for (const auto &path : assets.GetTextures()) {
 			const auto relative = PathUtils::ResolveFromExecutable(path).lexically_relative(materialDirectory);
+			if (relative.empty()) {
+				continue;
+			}
 			const auto name = PathUtils::ToUtf8(path);
-			if (ImGui::Selectable(name.c_str(), relative == texture, relative.empty() ? ImGuiSelectableFlags_Disabled : 0))
+			if (ImGui::Selectable(name.c_str(), relative == texture))
 				materialDraft_.baseColorTexture = relative;
 		}
 		ImGui::EndCombo();
