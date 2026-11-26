@@ -1433,7 +1433,8 @@ void ControlsPanel::Draw() {
 	        {"Motion Path",
 	         "Add Motion Path in Inspector to move an object along offsets "
 	         "from its Play-start local position. The first point stays at "
-	         "zero. Each segment uses Segment Seconds; choose Once, Loop "
+	         "zero. Right-click an editable point to remove it when the path "
+	         "has more than two points. Each segment uses Segment Seconds; choose Once, Loop "
 	         "(including the return segment) or Ping Pong, with optional "
 	         "Smooth easing. Colliders create moving floors: standing "
 	         "characters ride along. Solid paths stop at obstacles or when a "

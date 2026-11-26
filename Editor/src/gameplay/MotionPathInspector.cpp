@@ -72,12 +72,14 @@ bool MotionPathInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		                        -MotionPathComponent::kMaximumOffset,
 		                        MotionPathComponent::kMaximumOffset, "%.3f",
 		                        ImGuiSliderFlags_AlwaysClamp));
-		ImGui::PushID(static_cast<int>(i));
-		ImGui::BeginDisabled(edited.points.size() <= 2);
-		if (ImGui::SmallButton("Remove Point"))
-			remove = i;
-		ImGui::EndDisabled();
-		ImGui::PopID();
+		if (edited.points.size() > 2) {
+			ImGui::SetItemTooltip("Right-click to remove this path point.");
+			if (ImGui::BeginPopupContextItem()) {
+				if (ui.MenuItem("Remove Point"))
+					remove = i;
+				ImGui::EndPopup();
+			}
+		}
 	}
 
 	if (remove < edited.points.size()) {
