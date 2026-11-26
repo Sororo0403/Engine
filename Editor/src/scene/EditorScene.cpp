@@ -2036,8 +2036,9 @@ void EditorScene::DrawGridSettings() {
 	                            SceneGrid::kMaximumHalfLineCount);
 	ImGui::SetItemTooltip("Number of cells from the origin to either edge.");
 
-	if (ImGui::Button("Restore Defaults")) {
-		settings = SceneGrid::Settings{};
+	const SceneGrid::Settings defaults{};
+	if (settings != defaults && ImGui::Button("Restore Defaults")) {
+		settings = defaults;
 		changed = true;
 	}
 
