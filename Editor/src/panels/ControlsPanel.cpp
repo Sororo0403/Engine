@@ -154,6 +154,7 @@ void ControlsPanel::Draw() {
 	        {"Inspector > Collider > Shape",
 	         "Choose Box, Sphere or Capsule. Radius and cylinder height are "
 	         "local dimensions. "
+	         "The list shows shapes supported by the current transform. "
 	         "Round shapes require uniform world scale without shear. Shape "
 	         "and dimensions support Undo / Redo."},
 	        {"Character Controller collider",

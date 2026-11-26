@@ -67,7 +67,7 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	const bool open = ui.CollapsingHeader("Collider");
 	ImGui::SetItemTooltip("Right-click for collider actions.");
 	if (ImGui::BeginPopupContextItem("ColliderActions")) {
-		if (ui.MenuItem("Copy Collider", nullptr, ColliderUtils::IsValid(*object.collider)))
+		if (ColliderUtils::IsValid(*object.collider) && ui.MenuItem("Copy Collider"))
 			request = {Action::COPY, id};
 		if (canPasteCollider && ui.MenuItem("Paste Collider"))
 			request = {Action::PASTE, id};
@@ -93,6 +93,7 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		                            ? "Sphere"
 		                            : "Capsule";
 		if (ImGui::BeginCombo("Collider Shape", shapeLabel)) {
+			bool hasUnavailableShapes = false;
 			for (const auto shape :
 			     {Collider::Shape::BOX, Collider::Shape::SPHERE,
 			      Collider::Shape::CAPSULE}) {
@@ -103,21 +104,19 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 				Collider proposed = edited;
 				proposed.shape = shape;
 				AxisAlignedBox supportedBounds;
-				const bool supported = ColliderUtils::GetWorldBounds(
-				    proposed, scene, id, supportedBounds);
-				ImGui::BeginDisabled(!supported);
+				if (!ColliderUtils::GetWorldBounds(proposed, scene, id, supportedBounds)) {
+					hasUnavailableShapes = true;
+					continue;
+				}
 
 				if (ImGui::Selectable(name, edited.shape == shape)) {
 					edited.shape = shape;
 					changed |= history.SetCollider(id, edited);
 				}
 
-				ImGui::EndDisabled();
-				if (!supported &&
-				    ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-					ImGui::SetTooltip(
-					    "Use uniform world scale for Sphere and Capsule.");
 			}
+			if (hasUnavailableShapes)
+				ImGui::TextDisabled("Some shapes require a different transform.");
 
 			ImGui::EndCombo();
 		}
