@@ -810,11 +810,9 @@ AssetUsage::Moves AssetUsage::FindAvailableMoveDestinations(const Moves &moves,
 
 bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
                           SceneDocument &document, ProjectDocument &project,
-                          std::string &error, fs::path *failurePath,
+                          std::string &error, fs::path &failurePath,
                           EditorClipboard &clipboard, bool *nameConflict) {
-	if (failurePath) {
-		failurePath->clear();
-	}
+	failurePath.clear();
 	if (nameConflict) {
 		*nameConflict = false;
 	}
@@ -872,9 +870,7 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 			    std::ranges::any_of(items, [&](const auto &item) {
 				    return PathUtils::IsSameFile(item.to, to);
 			    })) {
-				if (failurePath) {
-					*failurePath = to;
-				}
+				failurePath = to;
 				if (nameConflict) {
 					*nameConflict = true;
 				}
@@ -988,7 +984,7 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 			    }
 
 			    edits.push_back({path, std::move(original), std::move(updated)});
-		    }, checkModel, {}, nullptr, failurePath);
+		    }, checkModel, {}, nullptr, &failurePath);
 
 		if (!issues.empty()) {
 			error = "Could not move or rename the asset.";
@@ -1016,9 +1012,7 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 			if (!MoveFileW(item.from.c_str(), item.to.c_str())) {
 				const auto code = GetLastError();
 				const bool conflict = code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS;
-				if (failurePath) {
-					*failurePath = conflict ? item.to : item.from;
-				}
+				failurePath = conflict ? item.to : item.from;
 				if (nameConflict) {
 					*nameConflict = conflict;
 				}

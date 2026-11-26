@@ -444,7 +444,7 @@ class EditorScene final : public IScene {
 	/// </summary>
 	bool RelocateAssets(
 	    const std::vector<std::pair<std::filesystem::path, std::filesystem::path>> &moves,
-	    std::string &error, std::filesystem::path *failurePath,
+	    std::string &error, std::filesystem::path &failurePath,
 	    bool *nameConflict = nullptr);
 
 	/// <summary>

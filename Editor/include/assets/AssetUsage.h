@@ -68,6 +68,6 @@ Paths CopyTo(std::span<const std::filesystem::path> sources,
 /// <param name="nameConflict">指定時は移動先の名前の衝突で失敗したかを返す</param>
 bool Relocate(const Moves &moves, const std::filesystem::path &assetRoot,
               SceneDocument &document, ProjectDocument &project,
-              std::string &error, std::filesystem::path *failurePath,
+              std::string &error, std::filesystem::path &failurePath,
               EditorClipboard &clipboard, bool *nameConflict);
 } // namespace AssetUsage

@@ -689,7 +689,7 @@ bool EditorScene::Update(float deltaTime) {
 
 			std::filesystem::path failurePath;
 			bool nameConflict = false;
-			if (!moves.empty() && !RelocateAssets(moves, error, &failurePath, &nameConflict)) {
+			if (!moves.empty() && !RelocateAssets(moves, error, failurePath, &nameConflict)) {
 				ShowError(std::move(error));
 				failedAssetMoves_ = std::move(moves);
 				assetMoveFailurePath_ = std::move(failurePath);
@@ -4043,7 +4043,7 @@ bool EditorScene::CopyAssets(std::span<const std::filesystem::path> sources,
 
 bool EditorScene::RelocateAssets(const AssetUsage::Moves &moves,
                                  std::string &error,
-                                 std::filesystem::path *failurePath,
+                                 std::filesystem::path &failurePath,
                                  bool *nameConflict) {
 	if (!AssetUsage::Relocate(moves, assets_.GetRootDirectory(), document_,
 	                          project_, error, failurePath, clipboard_, nameConflict)) {
@@ -4134,7 +4134,7 @@ void EditorScene::DrawAssetRename() {
 
 			const auto target = pendingRenamePath_.parent_path() / name;
 			close = RelocateAssets({{pendingRenamePath_, target}}, assetRenameError_,
-			                       &assetRenameFailurePath_);
+			                       assetRenameFailurePath_);
 		} catch (const std::exception &error) {
 			assetRenameError_ = error.what();
 		}
@@ -5059,7 +5059,7 @@ void EditorScene::UpdateDialogs() {
 					assetMoveFailurePath_.clear();
 					const auto moves = AssetUsage::FindAvailableMoveDestinations(failedAssetMoves_, error);
 					if (!moves.empty() && RelocateAssets(
-					        moves, error, &assetMoveFailurePath_, &assetMoveNameConflict_)) {
+					        moves, error, assetMoveFailurePath_, &assetMoveNameConflict_)) {
 						if (failedAssetMoveWasCutPaste_) {
 							assetsPanel_.FinishPaste();
 						}
