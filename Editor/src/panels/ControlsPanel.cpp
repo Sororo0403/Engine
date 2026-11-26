@@ -638,7 +638,8 @@ void ControlsPanel::Draw() {
 	        {"Inspector > Add Component > Audio Source / Audio Listener",
 	         "Choose a WAV in Audio Clip, or drag it from Assets > Audio. "
 	         "Click the "
-	         "clip field to reveal it in Assets. Clear removes the reference. "
+	         "clip field to reveal it in Assets. Choose None in Audio Clip "
+	         "to remove the reference. "
 	         "Volume and distance drags form one "
 	         "Undo "
 	         "entry; clip changes, switches and Remove also support "

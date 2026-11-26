@@ -145,8 +145,6 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		ui.EndDisabled();
 		if (!error_.empty())
 			ImGui::TextWrapped("%s", error_.c_str());
-		if (ImGui::Button("Clear Audio Clip"))
-			assign({});
 	}
 
 	bool listenerOpen = false;
