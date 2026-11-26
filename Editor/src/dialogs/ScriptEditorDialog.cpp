@@ -252,7 +252,6 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 	const bool save = ui.Button("Save Script");
 	bool saveCopy = false;
 	if (saveConflict_ || saveWriteFailed_) {
-		ImGui::SetItemTooltip("Right-click for save recovery options.");
 		if (ImGui::BeginPopupContextItem("ScriptSaveRecovery")) {
 			saveCopy = ui.MenuItem("Save Copy");
 			if (saveConflict_ && ui.MenuItem("Reload from Disk")) {
@@ -268,9 +267,6 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 	if (playScene) {
 		ui.SameLine();
 		saveAndPlay = ui.Button("Save and Play");
-		if (saveConflict_) {
-			ImGui::SetItemTooltip("Retry after restoring the file to the version opened in the editor.");
-		}
 	}
 
 	if (save || saveCopy || saveAndPlay) {
@@ -305,8 +301,7 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 				}
 				if (current != original_) {
 					saveConflict_ = true;
-					throw std::runtime_error("The script changed on disk. "
-				                         "Right-click Save Script to save a copy or reload.");
+					throw std::runtime_error("The script changed on disk.");
 				}
 			}
 
@@ -338,6 +333,10 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 		ReloadFromDisk();
 	if (!error_.empty())
 		ImGui::TextWrapped("%s", error_.c_str());
+	if (result == Result::NONE && (saveConflict_ || saveWriteFailed_)) {
+		ui.Text(saveConflict_ ? "Right-click Save Script to save a copy or reload from disk."
+		                      : "Right-click Save Script to save a copy.");
+	}
 	if (result != Result::NONE)
 		ui.CloseCurrentPopup();
 	ui.EndPopup();
