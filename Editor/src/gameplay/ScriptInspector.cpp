@@ -14,6 +14,7 @@ void ScriptInspector::Clear() {
 	draftObject_ = 0;
 	initial_.clear();
 	draft_.clear();
+	initialStateError_.clear();
 	referenceName_ = "target";
 	prefabName_ = "prefab";
 	sceneName_ = "scene";
@@ -35,6 +36,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		draftObject_ = id;
 		initial_ = object.script->initialState;
 		draft_ = initial_;
+		initialStateError_.clear();
 		error_.clear();
 	}
 
@@ -86,28 +88,33 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	}
 	if (!value.asset.empty() && ui.Button("Edit Script"))
 		edit_ = value.asset;
-	ImGui::InputTextMultiline("Initial State", &draft_, {0, 100});
+	if (ImGui::InputTextMultiline("Initial State", &draft_, {0, 100}))
+		initialStateError_.clear();
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("JSON object used at Play / Restart. Apply to record "
 		                  "one undo step.");
-	if (ui.Button("Apply Initial State")) {
-		std::string normalized;
+	if (draft_ != initial_) {
+		if (ui.Button("Apply Initial State")) {
+			std::string normalized;
 
-		if (LuaScript::NormalizeState(draft_, normalized, error_)) {
-			value.initialState = std::move(normalized);
-			changed |= history.SetScript(id, value);
-			initial_ = value.initialState;
+			if (LuaScript::NormalizeState(draft_, normalized, initialStateError_)) {
+				value.initialState = std::move(normalized);
+				changed |= history.SetScript(id, value);
+				initial_ = value.initialState;
+				draft_ = initial_;
+			}
+		}
+
+		ui.SameLine();
+
+		if (ui.Button("Reload Initial State")) {
+			initial_ = object.script->initialState;
 			draft_ = initial_;
+			initialStateError_.clear();
 		}
 	}
-
-	ui.SameLine();
-
-	if (ui.Button("Reload Initial State")) {
-		initial_ = object.script->initialState;
-		draft_ = initial_;
-		error_.clear();
-	}
+	if (!initialStateError_.empty())
+		ImGui::TextWrapped("%s", initialStateError_.c_str());
 
 	std::size_t remove = value.references.size();
 

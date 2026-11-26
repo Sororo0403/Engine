@@ -68,5 +68,6 @@ class ScriptInspector {
 	std::string initial_, draft_, referenceName_ = "target",
 	                              prefabName_ = "prefab", sceneName_ = "scene",
 	                              error_;
+	std::string initialStateError_;
 	std::filesystem::path edit_;
 };
