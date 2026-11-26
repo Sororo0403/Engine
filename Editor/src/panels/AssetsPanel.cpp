@@ -164,7 +164,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	selectedItems_.clear();
 	selectionAnchor_.clear();
 	sceneOpenPath_.clear();
-	sceneAppendPath_.clear();
 	prefabAppendPath_.clear();
 	recyclePaths_.clear();
 	referencePaths_.clear();
@@ -313,7 +312,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
                   bool canEditAssets, bool canCreatePrefab) {
 	refreshed_ = false;
 	sceneOpenPath_.clear();
-	sceneAppendPath_.clear();
 	prefabAppendPath_.clear();
 	recyclePaths_.clear();
 	renamePath_.clear();
@@ -886,11 +884,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				selectContext(assetPath);
 				drawAssetMenu(assetPath);
 
-				if (assetType == AssetType::SCENE && canEditAssets &&
-				    ui.MenuItem("Add Objects")) {
-					sceneAppendPath_ = assetPath;
-				}
-
 				ImGui::EndPopup();
 			}
 
@@ -1048,7 +1041,6 @@ void AssetsPanel::Clear() {
 	selectedItems_.clear();
 	selectionAnchor_.clear();
 	sceneOpenPath_.clear();
-	sceneAppendPath_.clear();
 	prefabAppendPath_.clear();
 	currentDirectory_.clear();
 	filter_.clear();
@@ -1120,10 +1112,6 @@ const std::filesystem::path &AssetsPanel::GetPrefabAppendRequest() const {
 
 bool AssetsPanel::IsPrefabCreateRequested() const {
 	return prefabCreateRequested_;
-}
-
-const std::filesystem::path &AssetsPanel::GetSceneAppendRequest() const {
-	return sceneAppendPath_;
 }
 
 bool AssetsPanel::IsAudioImportRequested() const {

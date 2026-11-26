@@ -562,9 +562,7 @@ bool EditorScene::Update(float deltaTime) {
 	if (!wasBusy && assetsPanel_.DidRefresh()) {
 		sceneCheckPanel_.RequestRecheckIfOpen();
 	}
-	const auto requestedObjects = !assetsPanel_.GetPrefabAppendRequest().empty()
-	                                  ? assetsPanel_.GetPrefabAppendRequest()
-	                                  : assetsPanel_.GetSceneAppendRequest();
+	const auto requestedPrefab = assetsPanel_.GetPrefabAppendRequest();
 	const auto &requestedAssetReload = checkedRequest.reloadPath;
 
 	const auto historyRequest =
@@ -716,10 +714,10 @@ bool EditorScene::Update(float deltaTime) {
 			                          : DialogStage::ASSET_REFERENCES;
 		}
 
-		if (!requestedObjects.empty() && !IsBusy() &&
+		if (!requestedPrefab.empty() && !IsBusy() &&
 		    action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			AppendAssetObjects(requestedObjects);
+			AppendPrefab(requestedPrefab);
 		}
 
 		const auto &inspectorScene = inspectorPanel_.GetSceneOpenRequest();
@@ -980,7 +978,7 @@ bool EditorScene::Update(float deltaTime) {
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
 			    !hasObjectRequest &&
 			    !hasCheckRequest &&
-			    requestedObjects.empty() &&
+			    requestedPrefab.empty() &&
 			    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
 				RestoreHistory(*historyRequest);
 			}
@@ -990,7 +988,7 @@ bool EditorScene::Update(float deltaTime) {
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
 			    !hasObjectRequest &&
 			    !hasCheckRequest &&
-			    requestedObjects.empty() &&
+			    requestedPrefab.empty() &&
 			    !historyRequest) {
 				const bool objectPanelFocused =
 				    hierarchyRequest.windowFocused ||
@@ -1018,7 +1016,7 @@ bool EditorScene::Update(float deltaTime) {
 	    wasBusy || IsBusy() || action != EditorAction::NONE ||
 	    hasCheckRequest || hasPrefabRequest ||
 	    !requestedModelPath.empty() ||
-	    !requestedObjects.empty() || hasAssetDrop ||
+	    !requestedPrefab.empty() || hasAssetDrop ||
 	    modelRequest.objectId != 0 || visibilityRequest.objectId != 0 ||
 	    colliderFitRequest != 0 || hasObjectRequest ||
 	    historyRequest.has_value() ||
@@ -3335,19 +3333,17 @@ void EditorScene::StartSaveSelection() {
 	}
 }
 
-void EditorScene::AppendAssetObjects(const std::filesystem::path &path) {
+void EditorScene::AppendPrefab(const std::filesystem::path &path) {
 	if (playMode_.IsPlaying() || IsBusy() || gizmo_.IsUsing() ||
 	    gizmoEditActive_ || sceneViewPanel_.IsSelecting()) {
 		return;
 	}
 
 	try {
-		SceneDocument source;
-		const bool prefab = PrefabAsset::IsPrefabPath(path);
+		Scene source;
 		std::string error;
 
-		if (prefab ? !PrefabAsset::Load(path, source.GetScene(), error)
-		           : !source.Open(path, nullptr)) {
+		if (!PrefabAsset::Load(path, source, error)) {
 			ShowError(error.empty() ? "Could not read the asset objects. The "
 			                          "current scene was kept."
 			                        : error);
@@ -3356,16 +3352,11 @@ void EditorScene::AppendAssetObjects(const std::filesystem::path &path) {
 
 		auto sources = assetSources_;
 
-		if (prefab) {
-			sources.Register(
-			    PathUtils::ResolveFromExecutable(assets_.GetRootDirectory()));
-		}
+		sources.Register(
+		    PathUtils::ResolveFromExecutable(assets_.GetRootDirectory()));
 
-		auto ids =
-		    prefab ? PrefabInstances::Instantiate(path, source.GetScene(),
-		                                          document_.GetHistory(), error)
-		           : SceneObjects::Append(source.GetScene(),
-		                                  document_.GetHistory());
+		auto ids = PrefabInstances::Instantiate(path, source,
+		                                        document_.GetHistory(), error);
 		if (ids.empty()) {
 			ShowError(error.empty() ? "The asset has no objects to add, or its "
 			                          "settings are invalid."
@@ -3378,9 +3369,9 @@ void EditorScene::AppendAssetObjects(const std::filesystem::path &path) {
 		hierarchyPanel_.RequestReveal(selection_.GetActiveId());
 	} catch (const std::exception &error) {
 		Logger::Error(
-		    std::format("EditorScene::AppendAssetObjects: {}", error.what()));
+		    std::format("EditorScene::AppendPrefab: {}", error.what()));
 		ShowError(
-		    "Could not add objects from the scene. See the log for details.");
+		    "Could not add the prefab. See the log for details.");
 	}
 }
 

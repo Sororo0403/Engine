@@ -495,10 +495,10 @@ class EditorScene final : public IScene {
 	void StartSaveSelection();
 
 	/// <summary>
-	/// シーンまたはPrefabを読み込み、新しいIDの物体として1回の履歴操作で追加する
+	/// Prefabを読み込み、新しいIDの物体として1回の履歴操作で追加する
 	/// </summary>
-	/// <param name="path">追加するシーンまたはPrefabファイル</param>
-	void AppendAssetObjects(const std::filesystem::path &path);
+	/// <param name="path">追加するPrefabファイル</param>
+	void AppendPrefab(const std::filesystem::path &path);
 
 	/// <summary>
 	/// Scene画像の配置先へ保存済み物体の組を移動し、全件を1回のUndo操作で追加する

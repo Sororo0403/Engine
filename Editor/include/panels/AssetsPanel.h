@@ -60,12 +60,6 @@ class AssetsPanel {
 	const std::filesystem::path &GetSceneOpenRequest() const;
 
 	/// <summary>
-	/// このフレームに現在のシーンへの物体追加を要求したシーンを取得する
-	/// </summary>
-	/// <returns>シーンの参照先。要求なしは空。次のDraw・種類切り替え・Clearまで有効</returns>
-	const std::filesystem::path &GetSceneAppendRequest() const;
-
-	/// <summary>
 	/// このフレームで配置を要求したPrefabを取得する
 	/// </summary>
 	/// <returns>Prefabの参照先。要求なしは空。次のDraw・種類切り替え・Clearまで有効</returns>
@@ -217,7 +211,6 @@ class AssetsPanel {
 	std::vector<std::filesystem::path> selectedItems_;
 	std::filesystem::path selectionAnchor_;
 	std::filesystem::path sceneOpenPath_;
-	std::filesystem::path sceneAppendPath_;
 	std::filesystem::path prefabAppendPath_;
 	/// <summary>
 	/// コピー・切り取り元を検査し、欠損時は貼り付けを保留する
