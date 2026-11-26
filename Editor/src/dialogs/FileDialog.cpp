@@ -63,6 +63,10 @@ void CheckDialogResult(HRESULT result) {
 	}
 }
 
+bool IsSaveMode(FileDialogMode mode) {
+	return mode == FileDialogMode::SAVE || mode == FileDialogMode::SAVE_NEW ||
+	       mode == FileDialogMode::SAVE_COPY;
+}
 } // namespace
 
 void FileDialog::Show(FileDialogMode mode,
@@ -119,8 +123,7 @@ void FileDialog::Show(FileDialogMode mode,
 			}
 		}
 
-		if (mode_ != FileDialogMode::OPEN &&
-		    mode_ != FileDialogMode::SELECT_DIRECTORY && fileName_.empty()) {
+		if (IsSaveMode(mode_) && fileName_.empty()) {
 			fileName_ = filter_ == FileDialogFilter::GAME_CONFIG
 			                ? "Game.settings.json"
 			                : "Untitled.scene.json";
@@ -176,8 +179,7 @@ void FileDialog::RetrySelection(std::string error,
 FileDialogResult FileDialog::BrowseWindows(const char *title) {
 	using Microsoft::WRL::ComPtr;
 	const bool pickFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
-	const bool save = mode_ == FileDialogMode::SAVE || mode_ == FileDialogMode::SAVE_NEW ||
-	                  mode_ == FileDialogMode::SAVE_COPY;
+	const bool save = IsSaveMode(mode_);
 	constexpr DWORD restoreSessionControl = 100;
 
 	try {
@@ -768,7 +770,7 @@ std::filesystem::path FileDialog::ReadFilePath() const {
 		throw std::invalid_argument("Enter a valid file name.");
 	}
 
-	if (mode_ != FileDialogMode::OPEN && !name.has_extension()) {
+	if (IsSaveMode(mode_) && !name.has_extension()) {
 		name += filter_ == FileDialogFilter::GAME_CONFIG ? ".json" : ".scene.json";
 	}
 
@@ -848,7 +850,7 @@ bool FileDialog::AcceptSelection() {
 			failedProject_.clear();
 		}
 
-		if (mode_ != FileDialogMode::OPEN && exists) {
+		if (IsSaveMode(mode_) && exists) {
 			if (mode_ == FileDialogMode::SAVE) {
 				destinationExists_ = true;
 			} else {
