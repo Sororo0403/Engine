@@ -19,6 +19,11 @@
 #include <string_view>
 
 namespace {
+void ClearPrefabLinks(Scene &scene) {
+	for (const auto &entry : scene.GetObjects())
+		scene.FindObject(entry.first)->prefabLink.reset();
+}
+
 SceneObjectId SelectInputCharacter(const Scene &scene, SceneObjectId previous = 0) {
 	SceneObjectId first = 0, enabled = 0;
 	bool previousActive = false;
@@ -151,10 +156,7 @@ bool SceneSimulation::ValidateArrival(const Scene &source, std::string_view tag,
 		if (!PlaceSceneArrival(runtime, tag, error, invalidObject))
 			return false;
 
-		for (const auto &[id, value] : runtime.GetObjects()) {
-			(void)value;
-			runtime.FindObject(id)->prefabLink.reset();
-		}
+		ClearPrefabLinks(runtime);
 
 		SceneSimulation check;
 		return check.Configure(runtime, error, fallbackPose, &invalidObject,
@@ -187,15 +189,8 @@ bool SceneSimulation::StartScene(const Scene &source, std::string &error,
 
 		if (&source != initialScene.get()) {
 			auto snapshot = std::make_shared<Scene>();
-			auto objects = source.GetObjects();
-
-			for (auto &[id, object] : objects) {
-				(void)id;
-				object.prefabLink.reset();
-			}
-
 			snapshot->CopyFrom(source);
-			snapshot->ReplaceObjects(std::move(objects));
+			ClearPrefabLinks(*snapshot);
 			SceneLighting::MigrateLegacyDirectionalLight(*snapshot, legacyLighting_);
 			initialScene = std::move(snapshot);
 		}
