@@ -19,7 +19,6 @@ class TextureSlotInspector {
 	/// </summary>
 	struct Request {
 		std::filesystem::path revealTexture;
-		bool applyUvToSelection = false;
 		bool copyUv = false;
 		bool pasteUvToSelection = false;
 		bool clearUnusedTextures = false;
@@ -35,13 +34,13 @@ class TextureSlotInspector {
 	/// <param name="models">材質スロット数を取得するモデル管理</param>
 	/// <param name="assets">割り当て可能な画像の一覧</param>
 	/// <param name="request">画像を表示する要求。操作なしの場合はクリアする</param>
-	/// <param name="canApplyUvToSelection">全選択物体へUVを適用する要求を許可するか</param>
+	/// <param name="canPasteUvToSelection">選択中の物体がUVの貼り付けに対応するか</param>
 	/// <param name="canPasteUv">コピー済みの有効なUVがあるか</param>
 	/// <returns>true:UVまたは割り当て変更あり false:変更なし、または編集要求のみ</returns>
 	bool Draw(const ImGuiSystem &ui, SceneObjectId id, SceneObject &object,
 	          EditorHistory &history, ModelManager &models,
 	          AssetDatabase &assets, Request &request,
-	          bool canApplyUvToSelection = false,
+	          bool canPasteUvToSelection = false,
 	          bool canPasteUv = false);
 
   private:

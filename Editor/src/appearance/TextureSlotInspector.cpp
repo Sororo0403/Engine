@@ -161,7 +161,7 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
                                 SceneObject &object, EditorHistory &history,
                                 ModelManager &models,
                                 AssetDatabase &assets, Request &request,
-                                bool canApplyUvToSelection,
+                                bool canPasteUvToSelection,
                                 bool canPasteUv) {
 	request = {};
 
@@ -217,21 +217,11 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			}
 
 			ui.EndDisabled();
-			ui.BeginDisabled(!canPasteUv || !canApplyUvToSelection);
-
-			if (ui.MenuItem("Paste UV to Selected Objects", nullptr, true) && canPasteUv &&
-			    canApplyUvToSelection) {
+			if (ui.MenuItem("Paste UV to Selected Objects", nullptr,
+			                canPasteUv && canPasteUvToSelection)) {
 				request.pasteUvToSelection = true;
 			}
 
-			ui.EndDisabled();
-			ui.BeginDisabled(!canApplyUvToSelection);
-
-			if (ui.MenuItem("Apply UV to Selected Objects", nullptr, true) && canApplyUvToSelection) {
-				request.applyUvToSelection = true;
-			}
-
-			ui.EndDisabled();
 			ImGui::EndPopup();
 		}
 		ImGui::TreePop();

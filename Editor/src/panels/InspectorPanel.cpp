@@ -532,7 +532,7 @@ bool InspectorPanel::Draw(
 				slotModelRevision_ = models->GetCacheRevision();
 			}
 
-			const bool canApplyUv =
+			const bool canPasteUvToSelection =
 			    !uvTargets.empty() &&
 			    std::all_of(uvTargets.begin(), uvTargets.end(),
 			                [&scene](SceneObjectId id) {
@@ -544,7 +544,7 @@ bool InspectorPanel::Draw(
 			TextureSlotInspector::Request request;
 			changed |= textureSlots_.Draw(
 			    ui, inspectedObjectId, *object, history, *models, *assets,
-			    request, canApplyUv, canPasteUv);
+			    request, canPasteUvToSelection, canPasteUv);
 			assetRevealPath_ = std::move(request.revealTexture);
 
 			if (request.clearUnusedTextures) {
@@ -554,9 +554,6 @@ bool InspectorPanel::Draw(
 				objectRequest_ = {ObjectAction::COPY_UV, inspectedObjectId};
 			} else if (request.pasteUvToSelection) {
 				objectRequest_ = {ObjectAction::PASTE_UV_TO_SELECTION,
-				                  inspectedObjectId};
-			} else if (request.applyUvToSelection) {
-				objectRequest_ = {ObjectAction::APPLY_UV_TO_SELECTION,
 				                  inspectedObjectId};
 			}
 		}
