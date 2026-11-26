@@ -250,7 +250,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				                               : issue.assetPath,
 				    status);
 			};
-			const bool canOpenAsset = (script || sceneFile) && assetExists();
 			const char *openLabel = script ? "Edit Script"
 			                        : issue.destinationObjectId != 0 ? "Show Destination Object"
 			                                                        : "Open Referenced Scene";
@@ -261,7 +260,8 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				if (ImGui::BeginPopup("SceneIssueObjectOptions")) {
 					revealAsset = ui.MenuItem("Show in Explorer");
 					ImGui::SetItemTooltip("%s", path.c_str());
-					if (canOpenAsset)
+					const bool fileExists = assetExists();
+					if (fileExists && (script || sceneFile))
 						openAsset = ui.MenuItem(openLabel);
 					const auto matchesAsset = [&](const std::filesystem::path &reference) {
 						return validPath(reference) && PathUtils::IsSameFile(issue.assetPath, reference);
@@ -278,7 +278,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					      std::ranges::any_of(object->meshRenderer->textures.slots,
 					                          [&](const auto &slot) { return matchesAsset(slot.second); })));
 					std::error_code status;
-					const bool fileExists = assetExists();
 					const bool modelDependency =
 					    fileExists && !isReferencedModel && object && object->HasMesh() &&
 					    validPath(issue.modelPath) && validPath(object->mesh->modelPath) &&
@@ -294,7 +293,7 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					}
 					ImGui::EndPopup();
 				}
-			} else if (canOpenAsset) {
+			} else if ((script || sceneFile) && assetExists()) {
 				openAsset = ui.Button(openLabel);
 				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
 				if (ImGui::BeginPopupContextItem("SceneIssueAssetOptions")) {
