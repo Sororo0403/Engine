@@ -128,11 +128,15 @@ struct GameInputBindings {
 	/// 全操作が対応するキーに割り当てられ、重複していないか確認する
 	/// </summary>
 	/// <returns>true:有効 false:未対応のキー、または重複あり</returns>
+	constexpr bool HasValidAxisThresholds() const {
+		return axisReleaseThreshold >= 0 && axisReleaseThreshold < axisPressThreshold &&
+		       axisPressThreshold <= 1;
+	}
+
 	constexpr bool IsValid() const {
 		if (!(leftStickDeadZone >= 0 && leftStickDeadZone < 1 &&
 		      rightStickDeadZone >= 0 && rightStickDeadZone < 1 &&
-		      axisReleaseThreshold >= 0 && axisReleaseThreshold < axisPressThreshold &&
-		      axisPressThreshold <= 1))
+		      HasValidAxisThresholds()))
 			return false;
 		const auto validStick = [](MoveStick stick) {
 			return stick == MoveStick::NONE || stick == MoveStick::LEFT || stick == MoveStick::RIGHT;

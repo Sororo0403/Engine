@@ -147,16 +147,21 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 	if (gamepadEnabled_) {
 		drawStickCombo("Gamepad Move Stick", input_.moveStick);
 		ImGui::Checkbox("Also Move with D-Pad", &input_.dpadMovement);
-		if (ui.CollapsingHeader("Gamepad Sensitivity")) {
+	}
+	const bool invalidAxisThresholds = !input_.HasValidAxisThresholds();
+	if ((gamepadEnabled_ || invalidAxisThresholds) && ui.CollapsingHeader("Gamepad Sensitivity")) {
+		if (gamepadEnabled_) {
 			ImGui::SliderFloat("Left Stick Dead Zone", &input_.leftStickDeadZone, 0, .99f);
 			ImGui::SliderFloat("Right Stick Dead Zone", &input_.rightStickDeadZone, 0, .99f);
-			if (std::ranges::any_of(actions_, [](const auto &action) {
-				    return action.gamepadAxis.has_value();
-			    })) {
-				ImGui::SliderFloat("Axis Press Threshold", &input_.axisPressThreshold, .01f, 1);
-				ImGui::SliderFloat("Axis Release Threshold", &input_.axisReleaseThreshold, 0, .99f);
-			}
 		}
+		if (invalidAxisThresholds || std::ranges::any_of(actions_, [](const auto &action) {
+			    return action.gamepadAxis.has_value();
+		    })) {
+			ImGui::SliderFloat("Axis Press Threshold", &input_.axisPressThreshold, .01f, 1);
+			ImGui::SliderFloat("Axis Release Threshold", &input_.axisReleaseThreshold, 0, .99f);
+		}
+	}
+	if (gamepadEnabled_) {
 		drawButtonCombo("Gamepad Jump", input_.gamepadJump, GameActionBinding::kGamepadOptions);
 		drawButtonCombo("Gamepad Interact", input_.gamepadInteract, GameActionBinding::kGamepadOptions);
 	}
