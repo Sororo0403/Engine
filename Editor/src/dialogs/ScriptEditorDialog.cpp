@@ -213,19 +213,19 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui) {
 		ui.SameLine();
 		ImGui::SetNextItemWidth(220.0f);
 	}
-	if (ui.InputText("Find", search_)) {
+	const bool findSubmitted = ImGui::InputText(
+	    "Find", &search_, ImGuiInputTextFlags_EnterReturnsTrue);
+	if (ImGui::IsItemEdited() || search_.empty()) {
 		searchMissed_ = false;
 	}
-	if (!search_.empty()) {
+	ImGui::SetItemTooltip("Press Enter to find the next match.");
+	if (findSubmitted && !search_.empty() && !confirming) {
+		findRequested_ = true;
+		pendingLine_ = 0;
+	}
+	if (searchMissed_) {
 		ui.SameLine();
-		if (ui.Button("Find Next") && !confirming) {
-			findRequested_ = true;
-			pendingLine_ = 0;
-		}
-		if (searchMissed_) {
-			ui.SameLine();
-			ui.Text("No matches");
-		}
+		ui.Text("No matches");
 	}
 	const float height =
 	    (std::max)(160.0f, ImGui::GetContentRegionAvail().y - 105.0f);
