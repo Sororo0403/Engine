@@ -291,8 +291,13 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					ImGui::EndPopup();
 				}
 			} else {
-				revealAsset = ui.Button("Show in Explorer");
-				ImGui::SetItemTooltip("%s", path.c_str());
+				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.\n%s",
+				                      path.c_str());
+				ImGui::OpenPopupOnItemClick("SceneIssueAssetOptions");
+				if (ImGui::BeginPopup("SceneIssueAssetOptions")) {
+					revealAsset = ui.MenuItem("Show in Explorer");
+					ImGui::EndPopup();
+				}
 			}
 			if (revealAsset) {
 				lastIssue_ = i;

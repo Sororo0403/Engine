@@ -937,6 +937,8 @@ void ControlsPanel::Draw() {
 	         "Right-click Select Object for available actions, such as opening "
 	         "a script or referenced scene, showing the asset in Explorer or "
 	         "reloading a model or texture. "
+	         "For an asset-only result, right-click its message or open button "
+	         "to show the asset in Explorer. "
 	         "Use F in Scene to frame the selection. Search Issues filters by "
 	         "message, current object name or ID "
 	         "(case-sensitive). Empty the search field to show all results. "
