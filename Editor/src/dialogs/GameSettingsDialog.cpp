@@ -192,10 +192,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		for (std::size_t i = 0; i < uiLabels.size(); ++i) {
 			const auto keyLabel = std::string("UI Key ") + uiLabels[i];
 			drawKeyCombo(keyLabel.c_str(), input_.ui.keys[i]);
-			if (gamepadEnabled_) {
-				const auto buttonLabel = std::string("UI Gamepad ") + uiLabels[i];
-				drawButtonCombo(buttonLabel.c_str(), input_.ui.buttons[i], GameActionBinding::kGamepadOptions);
-			}
 		}
 		drawKeyCombo("UI Cycle Focus", input_.ui.next);
 		if (input_.ui.next) {
@@ -216,6 +212,13 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		drawKeyCombo("UI Alternate Submit", input_.ui.alternateSubmit);
 		drawButtonCombo("UI Pointer Button", input_.ui.pointer, GameActionBinding::kMouseOptions);
 		ImGui::Checkbox("UI Captures Gameplay Input", &input_.ui.capturesGameplay);
+		if (gamepadEnabled_ && ImGui::TreeNode("UI Gamepad Bindings")) {
+			for (std::size_t i = 0; i < uiLabels.size(); ++i) {
+				drawButtonCombo(uiLabels[i], input_.ui.buttons[i],
+				                GameActionBinding::kGamepadOptions);
+			}
+			ImGui::TreePop();
+		}
 	}
 	ImGui::SeparatorText("Named Input Actions");
 

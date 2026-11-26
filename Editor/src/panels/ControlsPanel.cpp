@@ -1461,6 +1461,7 @@ void ControlsPanel::Draw() {
 	         "gamepad D-pad select by direction, and Enter/Space or the south "
 	         "gamepad button activates the selection once per press by default. Use "
 	         "Game Settings > Game UI Input to change bindings and input capture. "
+	         "Expand UI Gamepad Bindings to change gamepad navigation and submit. "
 	         "Right-click UI Cycle Focus to change the reverse modifier. Select "
 	         "None to cycle forward only. Click "
 	         "empty Game space or move the pointer to return to pointer "
