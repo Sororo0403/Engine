@@ -65,8 +65,7 @@ bool MatchesIssue(const GameExportIssue &issue, std::string_view filter,
 	const auto matchesId = [&](SceneObjectId id) {
 		return id != 0 && std::to_string(id).find(filter) != std::string::npos;
 	};
-	return filter.empty() ||
-	       issue.message.find(filter) != std::string::npos ||
+	return issue.message.find(filter) != std::string::npos ||
 	       matchesId(issue.objectId) || matchesId(issue.transitionObjectId) ||
 	       matchesPath(issue.scenePath) || matchesPath(issue.scriptPath) ||
 	       matchesPath(issue.assetPath) || matchesPath(issue.transitionScenePath) ||
@@ -446,20 +445,27 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		}
 		const std::string_view filter = searchable ? std::string_view(issueFilter_)
 		                                           : std::string_view{};
-		const auto searchPath = PathUtils::FromPathSearch(filter);
 		std::vector<std::size_t> matching;
-		for (std::size_t i = 0; i < checkIssues_.size(); ++i) {
-			if (MatchesIssue(checkIssues_[i], filter, searchPath)) {
-				matching.push_back(i);
-			}
-		}
 		if (!filter.empty()) {
+			const auto searchPath = PathUtils::FromPathSearch(filter);
+			for (std::size_t i = 0; i < checkIssues_.size(); ++i) {
+				if (MatchesIssue(checkIssues_[i], filter, searchPath))
+					matching.push_back(i);
+			}
 			ui.Text(std::format("Matching issues: {} / {}", matching.size(), checkIssues_.size()));
 		}
-		const auto lastPage = matching.empty() ? 0 : (matching.size() - 1) / kIssuesPerPage;
+		const auto issueCount = filter.empty() ? checkIssues_.size() : matching.size();
+		const auto issueIndex = [&](std::size_t row) {
+			return filter.empty() ? row : matching[row];
+		};
+		const auto lastPage = issueCount == 0 ? 0 : (issueCount - 1) / kIssuesPerPage;
 		if (issueToScrollTo_) {
-			const auto found = std::ranges::lower_bound(matching, *issueToScrollTo_);
-			issuePage_ = static_cast<std::size_t>(found - matching.begin()) / kIssuesPerPage;
+			auto row = *issueToScrollTo_;
+			if (!filter.empty()) {
+				const auto found = std::ranges::lower_bound(matching, row);
+				row = static_cast<std::size_t>(found - matching.begin());
+			}
+			issuePage_ = row / kIssuesPerPage;
 		}
 		issuePage_ = (std::min)(issuePage_, lastPage);
 		bool resetScroll = issueToScrollTo_ == 0;
@@ -471,22 +477,22 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			if (ImGui::SliderScalar("Page", ImGuiDataType_U64, &page, &firstPage,
 			                        &pageCount, pageFormat.c_str(), ImGuiSliderFlags_AlwaysClamp)) {
 				issuePage_ = static_cast<std::size_t>(page - 1);
-				selectedIssue_ = matching[issuePage_ * kIssuesPerPage];
+				selectedIssue_ = issueIndex(issuePage_ * kIssuesPerPage);
 				issueToScrollTo_.reset();
 				resetScroll = true;
 			}
 		}
-		if (matching.empty()) {
+		if (issueCount == 0) {
 			ui.Text("No issues match the search. Empty the search field to see all issues.");
 		} else if (resetScroll) {
 			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
 		}
 		const float height = 8.0f * ImGui::GetTextLineHeightWithSpacing();
-		if (!matching.empty() && ImGui::BeginChild("ExportCheckResult", {0.0f, height})) {
+		if (issueCount != 0 && ImGui::BeginChild("ExportCheckResult", {0.0f, height})) {
 			const auto first = issuePage_ * kIssuesPerPage;
-			const auto end = (std::min)(first + kIssuesPerPage, matching.size());
+			const auto end = (std::min)(first + kIssuesPerPage, issueCount);
 			for (auto row = first; row < end; ++row) {
-				const auto i = matching[row];
+				const auto i = issueIndex(row);
 				const auto &issue = checkIssues_[i];
 				ImGui::PushID(static_cast<int>(i));
 				ImGui::TextWrapped("%s", issue.message.c_str());
@@ -551,7 +557,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			}
 			issueToScrollTo_.reset();
 		}
-		if (!matching.empty())
+		if (issueCount != 0)
 			ImGui::EndChild();
 	} else if (!checkResult_.empty() && !checkResultStale_) {
 		if (ImGui::BeginChild("ExportCheckSummary",
