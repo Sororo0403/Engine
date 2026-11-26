@@ -522,23 +522,18 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 						showTransitionSource = ui.Button("Show Transition Source");
 					else if (hasScript)
 						editScript = ui.Button("Edit Script");
-					else if (hasAsset) {
-						revealAsset = ui.Button("Show in Explorer");
-						ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
-					}
 				}
 				const bool offerTransition = hasObject && hasTransition;
 				const bool offerScript = (hasObject || hasTransition) && hasScript;
-				const bool offerAsset = (hasObject || hasTransition || hasScript) && hasAsset;
-				if (offerTransition || offerScript || offerAsset) {
-					ImGui::SetItemTooltip("Right-click for related source actions.");
+				if (offerTransition || offerScript || hasAsset) {
 					ImGui::OpenPopupOnItemClick("ExportIssueSource");
+					ImGui::SetItemTooltip("Right-click for related source actions.");
 					if (ImGui::BeginPopup("ExportIssueSource")) {
 						if (offerTransition)
 							showTransitionSource = ui.MenuItem("Show Transition Source");
 						if (offerScript)
 							editScript = ui.MenuItem("Edit Script");
-						if (offerAsset) {
+						if (hasAsset) {
 							revealAsset = ui.MenuItem("Show in Explorer");
 							ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
 						}
