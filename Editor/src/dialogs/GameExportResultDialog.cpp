@@ -699,24 +699,24 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			refreshedLog |= log_ != previous;
 		}
 
-		constexpr std::array levelLabels{"All Messages", "Warnings and Errors", "Errors Only"};
-		auto levelIndex = static_cast<int>(run.minimumLogLevel);
-		ImGui::SetNextItemWidth(190.0f);
-		const bool changedLevel = ImGui::Combo("Log Level", &levelIndex, levelLabels.data(),
-		                                  static_cast<int>(levelLabels.size()));
-		run.minimumLogLevel = static_cast<LogLevel>(levelIndex);
-		ImGui::SetItemTooltip("Filter the displayed log by severity.");
-		const bool filterByLevel = run.minimumLogLevel != LogLevel::LOG_INFO;
-		const auto byLevel = filterByLevel ? FilterLogLevel(log_, run.minimumLogLevel)
-		                                   : std::string{};
-		const auto &displayedLog = filterByLevel ? byLevel : log_;
-
 		if (!logError_.empty()) {
 			ui.Text(logError_);
 		} else if (log_.empty()) {
 			ui.Text(run.logStart ? "No log messages since Run Game yet."
 			                         : "Game log is empty.");
 		} else {
+			constexpr std::array levelLabels{"All Messages", "Warnings and Errors", "Errors Only"};
+			auto levelIndex = static_cast<int>(run.minimumLogLevel);
+			ImGui::SetNextItemWidth(190.0f);
+			const bool changedLevel = ImGui::Combo("Log Level", &levelIndex, levelLabels.data(),
+			                                     static_cast<int>(levelLabels.size()));
+			run.minimumLogLevel = static_cast<LogLevel>(levelIndex);
+			ImGui::SetItemTooltip("Filter the displayed log by severity.");
+			const bool filterByLevel = run.minimumLogLevel != LogLevel::LOG_INFO;
+			const auto byLevel = filterByLevel ? FilterLogLevel(log_, run.minimumLogLevel)
+			                                   : std::string{};
+			const auto &displayedLog = filterByLevel ? byLevel : log_;
+
 			if (logTruncated_) {
 				ui.Text("Showing the end of the game log.");
 			}
