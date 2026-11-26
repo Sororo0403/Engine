@@ -45,7 +45,7 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
                        const Gamepad *gamepad, bool enabled,
                        bool pointerEnabled, float pressThreshold,
                        float releaseThreshold) {
-	if (!GameActionBinding::IsValid(bindings)) {
+	if (bindings.empty() || !GameActionBinding::IsValid(bindings)) {
 		Reset();
 		return {};
 	}
