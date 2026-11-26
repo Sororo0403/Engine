@@ -43,7 +43,10 @@ bool ParticleEmitterInspector::Draw(
 	const auto label = p.texture.empty()
 	                       ? std::string("Soft Circle")
 	                       : PathUtils::ToUtf8(p.texture.filename());
-	if (ImGui::BeginCombo("Particle Image", label.c_str())) {
+	if (p.texture.empty() && textures.empty()) {
+		ImGui::Button("Soft Circle##ParticleImage", {ImGui::CalcItemWidth(), 0.0f});
+		ImGui::SetItemTooltip("Drop a texture here to replace the soft circle.");
+	} else if (ImGui::BeginCombo("Particle Image", label.c_str())) {
 		if (ui.Selectable("Soft Circle", p.texture.empty())) {
 			p.texture.clear();
 			changed |= history.SetParticleEmitter(id, p);
