@@ -771,13 +771,16 @@ bool InspectorPanel::Draw(
 			                   LightingSettings::kMaxIntensity);
 			LightingControls::DrawShadows(draft.shadows);
 
-			if (ui.Button("Apply") && draft.IsValid()) {
-				directionalLightChange.emplace(draft);
-				ui.CloseCurrentPopup();
+			const bool changedLight = draft != *object->directionalLight;
+			if (changedLight && draft.IsValid()) {
+				if (ui.Button("Apply")) {
+					directionalLightChange.emplace(draft);
+					ui.CloseCurrentPopup();
+				}
+				ui.SameLine();
 			}
 
-			ui.SameLine();
-			if (ui.Button("Cancel")) {
+			if (ui.Button(changedLight ? "Cancel" : "Close")) {
 				ui.CloseCurrentPopup();
 			}
 			ui.EndPopup();
