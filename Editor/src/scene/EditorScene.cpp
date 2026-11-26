@@ -1541,15 +1541,18 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		const auto &projectScenes = assets_.GetSceneTargets();
 		const bool hasProject = !project_.GetRoot().empty();
-		if (hasProject && ui_.MenuItem("Choose Startup Scene...", nullptr, enabled)) {
-			action = EditorAction::BROWSE_STARTUP_SCENE;
-		}
-		if (!startup.empty()) {
-			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(startup).c_str());
-			if (ui_.MenuItem("Clear Startup Scene", nullptr, enabled && hasProject)) {
-				action = EditorAction::CLEAR_STARTUP_SCENE;
+		if (hasProject && ImGui::BeginMenu("Startup Scene", enabled)) {
+			if (ui_.MenuItem("Choose Startup Scene...")) {
+				action = EditorAction::BROWSE_STARTUP_SCENE;
 			}
-			ImGui::SetItemTooltip("Play and export will use the scene you are editing.");
+			if (!startup.empty()) {
+				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(startup).c_str());
+				if (ui_.MenuItem("Clear Startup Scene")) {
+					action = EditorAction::CLEAR_STARTUP_SCENE;
+				}
+				ImGui::SetItemTooltip("Play and export will use the scene you are editing.");
+			}
+			ImGui::EndMenu();
 		}
 
 		ui_.Separator();
@@ -4330,7 +4333,7 @@ void EditorScene::UpdateDialogs() {
 					Logger::Info(std::format(
 					    "Project startup scene: {}. {}", PathUtils::ToUtf8(startup),
 					    canUseSavedScene
-					        ? "To use the newly saved scene, select it under File > Choose Startup Scene."
+					        ? "To use the newly saved scene, select it under File > Startup Scene > Choose Startup Scene."
 					        : "Save the new scene in the project's scenes folder to use it as startup."));
 				}
 				recentScenes_.Add(document_.GetFilePath());
@@ -5559,7 +5562,7 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 				startupError = std::format(
 				    "Could not open the project startup scene: {}\n{}\n"
 				    "Open or save a scene in the project, then choose "
-				    "File > Choose Startup Scene.",
+				    "File > Startup Scene > Choose Startup Scene.",
 				    PathUtils::ToUtf8(startup), document_.GetError());
 			}
 
