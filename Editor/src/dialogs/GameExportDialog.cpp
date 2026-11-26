@@ -352,19 +352,22 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	}
 
 	ImGui::TextWrapped("Startup Scene: %s", startupScene_.c_str());
+	const bool wasBrowsing = browsing_;
+	bool chooseStartup = false;
+	if (!wasBrowsing && !projectRoot_.empty()) {
+		ImGui::SetItemTooltip("Right-click to change the project's startup scene.");
+		if (ImGui::BeginPopupContextItem("ExportStartupSceneOptions")) {
+			chooseStartup = ui.MenuItem("Choose Startup Scene...");
+			ImGui::EndPopup();
+		}
+	}
 	if (includesUnsavedEdits_) {
 		ui.Text("Includes unsaved changes to the startup scene.");
 	} else if (hasUnsavedLinkedScene) {
 		ImGui::TextWrapped("The editing scene has unsaved changes. Save the scene before checking "
 		                   "to include them.");
 	}
-	const bool wasBrowsing = browsing_;
 	ui.BeginDisabled(wasBrowsing);
-	bool chooseStartup = false;
-	if (!projectRoot_.empty()) {
-		chooseStartup = ui.Button("Choose Startup Scene...");
-		ImGui::SetItemTooltip("Change the startup scene saved in this project.");
-	}
 	ui.Text("Output Folder");
 	const auto focusField = std::exchange(focusField_, GameExportField::NONE);
 	const auto drawField = [&](GameExportField field, const auto &drawInput) {
