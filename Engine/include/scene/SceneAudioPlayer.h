@@ -77,7 +77,7 @@ class SceneAudioPlayer {
 	/// <param name="invalidObject">問題のIDの出力先</param>
 	/// <param name="actions">再生前に反映する、確定済みの要求</param>
 	/// <returns>true:成功 false:音声の読み込み・同期失敗</returns>
-	bool Synchronize(const SceneAudioFrame &frame, bool paused, bool restart,
+	bool Synchronize(const CameraPose &camera, bool paused, bool restart,
 	                 std::string &error, SceneObjectId *invalidObject,
 	                 const SceneAudioActions &actions);
 
