@@ -43,8 +43,7 @@ constexpr std::array kRuntimeShaders{
     L"shaders/mesh/Mesh.VS.hlsl", L"shaders/mesh/Mesh.PS.hlsl",
     L"shaders/mesh/Shadow.VS.hlsl", L"shaders/mesh/SkinnedMesh.VS.hlsl",
     L"shaders/mesh/SkinnedShadow.VS.hlsl", L"shaders/mesh/Skinning.hlsli",
-    L"shaders/particles/Particle.VS.hlsl", L"shaders/particles/Particle.PS.hlsl",
-    L"shaders/debug/DebugLine.VS.hlsl", L"shaders/debug/DebugLine.PS.hlsl"};
+    L"shaders/particles/Particle.VS.hlsl", L"shaders/particles/Particle.PS.hlsl"};
 
 /// <summary>
 /// Windowsのパス文字列を大文字・小文字を区別せず順序付けする
@@ -133,7 +132,7 @@ void CheckAnimationBindings(AnimationClipComponent player, const fs::path &path,
 /// Runtimeの確認情報を厳密に読み、構成と対応形式を照合する。不正な場合は再ビルドの案内を含む例外
 /// </summary>
 /// <param name="directory">正規化済みのRuntime取得元</param>
-bool ValidateRuntimeBuild(const fs::path &directory) {
+bool ValidateRuntimeBuild(const fs::path &directory, bool &requiresDebugLineShaders) {
 	std::ifstream file(directory / L"Runtime.build.json", std::ios::binary);
 
 	if (!file) {
@@ -173,6 +172,9 @@ bool ValidateRuntimeBuild(const fs::path &directory) {
 			    "\nRebuild Release x64 Runtime before exporting.");
 		}
 		const auto support = build.find("supportsFreshStart");
+		const auto debugLines = build.find("requiresDebugLineShaders");
+		requiresDebugLineShaders = debugLines == build.end() ||
+		                           !debugLines->is_boolean() || debugLines->get<bool>();
 		return support != build.end() && support->is_boolean() && support->get<bool>();
 	} catch (const nlohmann::json::exception &) {
 		throw std::runtime_error(
@@ -547,7 +549,8 @@ class CopyPlan {
 		Reserve(relative, source);
 	}
 
-	void Tree(const fs::path &source, const fs::path &relative) {
+	void Tree(const fs::path &source, const fs::path &relative,
+	          const fs::path &excludedDirectory = {}) {
 		if (!fs::is_directory(source) || (GetFileAttributesW(source.c_str()) &
 		                                  FILE_ATTRIBUTE_REPARSE_POINT)) {
 			throw std::runtime_error(
@@ -575,7 +578,8 @@ class CopyPlan {
 				    "Runtime resources cannot contain links.");
 			}
 
-			if (entry.is_regular_file()) {
+			if (entry.is_regular_file() &&
+			    (excludedDirectory.empty() || entry.path().parent_path() != excludedDirectory)) {
 				File(entry.path(),
 				     relative / entry.path().lexically_relative(source));
 			}
@@ -725,6 +729,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		};
 		fs::path runtimeRoot;
 		bool supportsFreshStart = false;
+		bool requiresDebugLineShaders = true;
 		fs::path runtimeLocation;
 		try {
 			if (!validDirectoryPath(options.runtimeDirectory)) {
@@ -739,7 +744,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				    "Runtime before exporting.");
 			}
 			runtimeLocation = runtimeRoot / L"Runtime.build.json";
-			supportsFreshStart = ValidateRuntimeBuild(runtimeRoot);
+			supportsFreshStart = ValidateRuntimeBuild(runtimeRoot, requiresDebugLineShaders);
 			runtimeLocation = runtimeRoot;
 			const auto checkRuntimeFile = [&](const fs::path &path) {
 				std::error_code status;
@@ -757,6 +762,10 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				checkRuntimeFile(runtimeRoot / name);
 			for (const auto *shader : kRuntimeShaders)
 				checkRuntimeFile(runtimeRoot / L"resources/engine" / shader);
+			if (requiresDebugLineShaders) {
+				for (const auto *shader : {L"DebugLine.VS.hlsl", L"DebugLine.PS.hlsl", L"DebugLine.hlsli"})
+					checkRuntimeFile(runtimeRoot / L"resources/engine/shaders/debug" / shader);
+			}
 			for (const auto *font : {L"MPLUS1p-Regular.ttf", L"MPLUS1p-Bold.ttf"})
 				checkRuntimeFile(runtimeRoot / L"resources/engine/fonts" / font);
 		} catch (const std::bad_alloc &) {
@@ -1164,7 +1173,9 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			}
 		}
 
-		plan.Tree(runtimeRoot / L"resources" / L"engine", L"resources/engine");
+		const auto engineResources = runtimeRoot / L"resources" / L"engine";
+		plan.Tree(engineResources, L"resources/engine",
+		          requiresDebugLineShaders ? fs::path{} : engineResources / L"shaders" / L"debug");
 		plan.Tree(runtimeRoot / L"licenses", L"licenses");
 
 		for (const auto &[relative, file] : assets.Files()) {

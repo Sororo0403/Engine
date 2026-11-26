@@ -36,7 +36,7 @@ int WriteBuildInfo() {
 		     << "\",\"gameConfigVersion\":" << GameConfig::kCurrentVersion
 		     << ",\"sceneVersion\":" << SceneSerializer::kCurrentVersion
 		     << ",\"scriptApiVersion\":" << LuaScript::kApiVersion
-		     << ",\"supportsFreshStart\":true}\n";
+		     << ",\"supportsFreshStart\":true,\"requiresDebugLineShaders\":false}\n";
 		file.close();
 		return file ? 0 : 1;
 	} catch (const std::exception &) {
