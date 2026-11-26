@@ -215,7 +215,6 @@ bool RuntimeScene::Update(float seconds) {
 	}
 
 	if (simulation_.IsQuitRequested()) {
-		close_ = true;
 		return true;
 	}
 
@@ -275,7 +274,7 @@ bool RuntimeScene::Update(float seconds) {
 }
 
 void RuntimeScene::Draw() const {
-	if (!close_)
+	if (!simulation_.IsQuitRequested())
 		renderer_.Draw();
 }
 
@@ -287,5 +286,5 @@ void RuntimeScene::Finalize() {
 }
 
 bool RuntimeScene::IsCloseApproved() const {
-	return close_;
+	return simulation_.IsQuitRequested();
 }

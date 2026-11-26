@@ -50,7 +50,7 @@ class RuntimeScene final : public IScene {
 	void Finalize() override;
 
 	/// <summary>
-	/// Escによる終了要求を確認する
+	/// ゲームからの終了要求を確認する
 	/// </summary>
 	/// <returns>true:終了する false:継続する</returns>
 	bool IsCloseApproved() const override;
@@ -73,5 +73,4 @@ class RuntimeScene final : public IScene {
 	std::string observedScriptData_;
 	std::string savedScriptSettings_;
 	std::chrono::steady_clock::time_point nextScriptSettingsWrite_{};
-	bool close_ = false;
 };
