@@ -1372,7 +1372,7 @@ void ControlsPanel::Draw() {
 	         "times the configured speed. "
 	         "Scene Projection controls the Scene view's vertical FOV and "
 	         "Near/Far Clip, including the observation view during Play. "
-	         "Increase Far Clip to see and frame larger stages or drafts. "
+	         "Increase Far Clip to see and frame larger scenes. "
 	         "Near Clip must be positive and below Far Clip. Invalid changes "
 	         "keep the previous projection. These Editor settings are saved "
 	         "across sessions "
