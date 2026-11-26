@@ -268,14 +268,18 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			changed |= ApplyField(history, id, object.respawn, edited, value,
 			                      &EditorHistory::BeginRespawn);
 
-			if (ui.Button("Use Current Position")) {
-				edited = *object.respawn;
-				SceneWorldTransform world;
+			ImGui::SetItemTooltip("Right-click to copy the object's current world position.");
+			if (ImGui::BeginPopupContextItem("RespawnPositionActions")) {
+				if (ui.MenuItem("Use Current Position")) {
+					edited = *object.respawn;
+					SceneWorldTransform world;
 
-				if (SceneHierarchy::GetWorldTransform(scene, id, world)) {
-					edited.position = world.GetPosition();
-					changed |= history.SetRespawn(id, edited);
+					if (SceneHierarchy::GetWorldTransform(scene, id, world)) {
+						edited.position = world.GetPosition();
+						changed |= history.SetRespawn(id, edited);
+					}
 				}
+				ImGui::EndPopup();
 			}
 		}
 	}
