@@ -101,8 +101,7 @@ void FileDialog::Show(FileDialogMode mode,
 	destinationExists_ = false;
 	requireNewFile_ = mode_ == FileDialogMode::SAVE_COPY;
 	overwriteConfirmed_ = false;
-	openRequested_ = true;
-	windowsBrowseRequested_ = true;
+	openRequest_ = OpenRequest::WINDOWS;
 
 	try {
 		directory_ = PathUtils::GetExecutableDirectory();
@@ -172,7 +171,7 @@ void FileDialog::RetrySelection(std::string error,
 	failedProject_ = std::move(failedLocation);
 	destinationExists_ = false;
 	overwriteConfirmed_ = false;
-	openRequested_ = true;
+	openRequest_ = OpenRequest::EDITOR;
 }
 
 FileDialogResult FileDialog::BrowseWindows(const char *title) {
@@ -307,17 +306,16 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			Refresh(false);
 	};
 
-	if (openRequested_) {
-		if (std::exchange(windowsBrowseRequested_, false)) {
+	const auto openRequest = std::exchange(openRequest_, OpenRequest::NONE);
+	if (openRequest != OpenRequest::NONE) {
+		if (openRequest == OpenRequest::WINDOWS) {
 			const auto result = BrowseWindows(title);
 			if (result != FileDialogResult::NONE) {
-				openRequested_ = false;
 				return result;
 			}
 			refreshVisibleList();
 		}
 		ui.OpenPopup(title);
-		openRequested_ = false;
 	}
 
 	if (!ui.BeginPopupModal(title)) {

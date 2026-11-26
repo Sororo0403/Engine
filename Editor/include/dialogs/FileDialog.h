@@ -195,8 +195,8 @@ class FileDialog {
 	std::vector<Entry> projectScenes_;
 	std::filesystem::path projectRoot_;
 
-	bool openRequested_ = false;
-	bool windowsBrowseRequested_ = false;
+	enum class OpenRequest { NONE, WINDOWS, EDITOR };
+	OpenRequest openRequest_ = OpenRequest::NONE;
 	bool destinationExists_ = false;
 	bool requireNewFile_ = false;
 	bool overwriteConfirmed_ = false;
