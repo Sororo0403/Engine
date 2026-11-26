@@ -3,7 +3,6 @@
 #include "core/Logger.h"
 #include "graphics/ui/ImGuiSystem.h"
 #include "platform/windows/PathUtils.h"
-#include "platform/windows/ShellUtils.h"
 #include "scripting/LuaScript.h"
 
 #include <algorithm>
@@ -346,9 +345,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 		selectedId_ = 0;
 		selected = nullptr;
 	}
-	if (sourceActionErrorId_ != selectedId_) {
-		sourceActionError_.clear();
-	}
 
 	const bool drawDetails = ImGui::BeginChild(
 	    "ConsoleDetails", {0.0f, 0.0f}, ImGuiChildFlags_Borders,
@@ -428,16 +424,7 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 						location += std::format(":{}", line);
 					}
 				}
-				if (ui.Button("Show Source in Explorer")) {
-					sourceActionErrorId_ = selectedId_;
-					sourceActionError_.clear();
-					ShellUtils::RevealLocationInExplorer(sourcePath,
-					                                    sourceActionError_);
-				}
 				ui.Text(location);
-				if (!sourceActionError_.empty()) {
-					ui.Text(sourceActionError_);
-				}
 			}
 			ui.Text(selected->message);
 		} else {
