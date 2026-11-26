@@ -963,7 +963,6 @@ class EditorScene final : public IScene {
 
 	std::string errorMessage_;
 	std::filesystem::path errorScriptPath_;
-	std::filesystem::path unavailablePasteAsset_;
 	bool errorLoadingPlayScene_ = false;
 	std::filesystem::path errorScenePath_;
 	std::filesystem::path failedOpenScenePath_;

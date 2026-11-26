@@ -4978,22 +4978,6 @@ void EditorScene::UpdateDialogs() {
 				ImGui::TextWrapped("Test save: %s", PathUtils::ToUtf8(*errorTestSave_).c_str());
 			}
 
-			if (!unavailablePasteAsset_.empty()) {
-				const auto path = PathUtils::ToUtf8(unavailablePasteAsset_);
-				if (errorMessage_.find(path) == std::string::npos) {
-					ImGui::TextWrapped("Referenced file: %s", path.c_str());
-				}
-				if (ui_.Button("Retry Paste")) {
-					unavailablePasteAsset_.clear();
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					stage_ = DialogStage::IDLE;
-					PasteObjects();
-					return;
-				}
-				ui_.SameLine();
-			}
-
 			if (!failedAssetReloads_.empty()) {
 				if (ui_.BeginChild("FailedAssetReloads", 500.0f, 160.0f)) {
 					ImGui::PushTextWrapPos();
@@ -5368,7 +5352,6 @@ void EditorScene::UpdateDialogs() {
 				}
 				ui_.CloseCurrentPopup();
 				errorObjectId_ = 0;
-				unavailablePasteAsset_.clear();
 				failedAssetMoves_.clear();
 				failedAssetCopy_ = {};
 				CancelPendingAction();
@@ -5941,7 +5924,6 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
                             std::filesystem::path scriptPath) {
 	errorMessage_ = std::move(message);
 	errorScriptPath_ = std::move(scriptPath);
-	unavailablePasteAsset_.clear();
 	errorLoadingPlayScene_ = false;
 	errorScenePath_.clear();
 	failedOpenScenePath_.clear();
@@ -6826,7 +6808,6 @@ void EditorScene::PasteObjects() {
 			               PathUtils::ToUtf8(unavailable);
 			Logger::Error(message, unavailable);
 			ShowError(std::move(message));
-			unavailablePasteAsset_ = std::move(unavailable);
 			consolePanel_.Show();
 			return;
 		}
