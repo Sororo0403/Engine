@@ -644,7 +644,12 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 		}
 
 		const auto root = fs::canonical(assetRoot);
-		Paths originals, copies;
+		struct Original {
+			fs::path path;
+			bool folder;
+		};
+		std::vector<Original> originals;
+		Paths copies;
 
 		if (!destination.is_absolute() ||
 		    destination.native().find(L'\0') != std::wstring::npos) {
@@ -659,20 +664,21 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 		}
 
 		for (const auto &source : sources) {
-			originals.push_back(EditableAsset(source, root));
+			auto path = EditableAsset(source, root);
+			const bool folder = fs::is_directory(path);
+			originals.push_back({std::move(path), folder});
 		}
 
-		for (const auto &source : originals) {
-			if (fs::is_directory(source) &&
+		for (const auto &[source, folder] : originals) {
+			if (folder &&
 			    std::ranges::any_of(originals, [&](const auto &other) {
-				    return other != source && RelativeWithin(source, other).has_value();
+				    return other.path != source && RelativeWithin(source, other.path).has_value();
 			    })) {
 				throw std::runtime_error("Select a folder or its contents, not both.");
 			}
 		}
 
-		for (const auto &source : originals) {
-			const bool folder = fs::is_directory(source);
+		for (const auto &[source, folder] : originals) {
 			if (folder && RelativeWithin(source, directory)) {
 				throw std::runtime_error("Choose a destination outside the source folder.");
 			}
@@ -682,12 +688,13 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 
 		const auto map = [&](const fs::path &path) -> fs::path {
 			for (std::size_t i = 0; i < originals.size(); ++i) {
-				if (fs::is_directory(originals[i])) {
-					const auto relative = RelativeReference(originals[i], path);
+				const auto &[source, folder] = originals[i];
+				if (folder) {
+					const auto relative = RelativeReference(source, path);
 					if (relative) {
 						return relative->empty() ? copies[i] : copies[i] / *relative;
 					}
-				} else if (PathUtils::IsSameFile(originals[i], path)) {
+				} else if (PathUtils::IsSameFile(source, path)) {
 					return copies[i];
 				}
 			}
@@ -695,10 +702,9 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 		};
 
 		for (std::size_t i = 0; i < originals.size(); ++i) {
-			const auto &source = originals[i];
+			const auto &source = originals[i].path;
 			const auto &target = copies[i];
-			const bool rebase = !directory.empty() &&
-			                    !PathUtils::IsSameFile(source.parent_path(), target.parent_path());
+			const bool rebase = !PathUtils::IsSameFile(source.parent_path(), target.parent_path());
 			outputs.push_back(std::make_unique<OutputDirectory>());
 			CopyAsset(source, target, *outputs.back(),
 			          [&](const fs::path &file, const fs::path &relative,
