@@ -933,9 +933,6 @@ bool EditorScene::Update(float deltaTime) {
 				case HierarchyPanel::Action::DUPLICATE_OBJECTS:
 					DuplicateSelectedObjects();
 					break;
-				case HierarchyPanel::Action::DROP_TO_GROUND:
-					DropSelectionToGround();
-					break;
 				case HierarchyPanel::Action::RENAME_OBJECT:
 					if (HasSingleSelection()) {
 						inspectorPanel_.RequestRename(selection_.GetActiveId());
@@ -2105,11 +2102,6 @@ EditorScene::ReadShortcut(bool objectPanelFocused) const {
 	                              !ImGui::IsMouseDown(ImGuiMouseButton_Middle);
 	const bool objectEnabled = selectionEnabled && HasSelection();
 
-	if (objectEnabled && !control && shift && !alt &&
-	    keyboard.IsPressed(Key::G) && HasVisibleSelectedModel()) {
-		return EditorAction::DROP_TO_GROUND;
-	}
-
 	if (objectEnabled && !control && !shift && !alt) {
 		if (keyboard.IsPressed(Key::F2)) {
 			return EditorAction::RENAME_OBJECT;
@@ -2343,9 +2335,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::RESET_TRANSFORMS:
 		ResetSelectedTransforms();
-		return;
-	case EditorAction::DROP_TO_GROUND:
-		DropSelectionToGround();
 		return;
 	case EditorAction::DROP_TO_SURFACE:
 		DropSelectionToSurface();
@@ -6769,70 +6758,6 @@ void EditorScene::DistributeSelection(AlignmentAxis axis) {
 		Logger::Error(
 		    std::format("EditorScene::DistributeSelection: {}", error.what()));
 		ShowError("Could not distribute the selected objects. See the log for "
-		          "details.");
-	}
-}
-
-bool EditorScene::HasVisibleSelectedModel() const {
-	if (!HasSelection()) {
-		return false;
-	}
-
-	const auto &scene = document_.GetScene();
-	return std::any_of(selection_.GetIds().begin(), selection_.GetIds().end(),
-	                   [&](auto id) {
-		                   const auto *object = scene.FindObject(id);
-		                   return object && object->IsRenderable();
-	                   });
-}
-
-void EditorScene::DropSelectionToGround() {
-	if (!HasVisibleSelectedModel()) {
-		return;
-	}
-
-	try {
-		FinishEdit();
-
-		// 同じフレームで確定した変形も、外接ボックスの計算へ反映する
-		if (!renderer_.Update()) {
-			ShowError(
-			    "Could not update model bounds. The selection was not moved.");
-			return;
-		}
-
-		std::vector<std::array<DirectX::XMFLOAT3, 8>> bounds;
-		bounds.reserve(selection_.GetCount());
-
-		for (const auto id : selection_.GetIds()) {
-			const auto *object = document_.GetScene().FindObject(id);
-
-			if (!object || !object->IsRenderable()) {
-				continue;
-			}
-
-			std::array<DirectX::XMFLOAT3, 8> corners;
-
-			if (!renderer_.GetObjectBounds(id, corners)) {
-				ShowError("Could not read selected model bounds. The selection "
-				          "was not moved.");
-				return;
-			}
-
-			bounds.push_back(corners);
-		}
-
-		DirectX::XMFLOAT3 translation;
-
-		if (!ModelPlacement::GetGroundTranslation(bounds, translation) ||
-		    !document_.GetHistory().TranslateObjects(selection_.GetIds(),
-		                                             translation)) {
-			ShowError("Could not move the selection to the ground.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorScene::DropSelectionToGround: {}",
-		                          error.what()));
-		ShowError("Could not move the selection to the ground. See the log for "
 		          "details.");
 	}
 }

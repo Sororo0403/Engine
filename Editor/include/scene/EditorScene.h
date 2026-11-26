@@ -176,7 +176,6 @@ class EditorScene final : public IScene {
 		PASTE_OBJECTS,
 		RESET_TRANSFORMS,
 		SNAP_POSITIONS,
-		DROP_TO_GROUND,
 		DROP_TO_SURFACE,
 		ADD_COLLIDERS,
 		FIT_COLLIDERS,
@@ -800,11 +799,6 @@ class EditorScene final : public IScene {
 	void SnapSelectedPositions();
 
 	/// <summary>
-	/// 表示中の選択モデルの最下端をY=0へ合わせ、全選択物体を同じ距離だけ移動する
-	/// </summary>
-	void DropSelectionToGround();
-
-	/// <summary>
 	/// 選択した全Colliderを、配置関係を保って真下の別Collider上面へ下ろす。全変更を1操作として記録する
 	/// </summary>
 	void DropSelectionToSurface();
@@ -825,12 +819,6 @@ class EditorScene final : public IScene {
 	/// </summary>
 	/// <param name="axis">ワールド座標のX・Y・Zのいずれか</param>
 	void DistributeSelection(AlignmentAxis axis);
-
-	/// <summary>
-	/// 選択に、表示中でモデルを持つ物体があるか確認する
-	/// </summary>
-	/// <returns>true:有効な全選択の中に対象あり false:対象なし、または選択が無効</returns>
-	bool HasVisibleSelectedModel() const;
 
 	/// <summary>
 	/// シーンに存在する物体が1つ以上選択されているか確認する

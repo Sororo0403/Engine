@@ -455,14 +455,12 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 					bool canHide = false;
 					bool canShow = false;
-					bool canGround = false;
 
 					for (const auto selectedId : selection.GetIds()) {
 						if (const auto *selected = scene.FindObject(selectedId)) {
 							canHide |=
 							    selected->meshRenderer && !selected->IsHidden();
 							canShow |= selected->IsHidden();
-							canGround |= selected->IsRenderable();
 						}
 					}
 
@@ -478,10 +476,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 					if (ui.MenuItem("Delete", "Delete", true)) {
 						result.action = Action::DELETE_OBJECTS;
-					}
-
-					if (canGround && ui.MenuItem("Drop to Ground", "Shift+G")) {
-						result.action = Action::DROP_TO_GROUND;
 					}
 				}
 				ImGui::EndPopup();

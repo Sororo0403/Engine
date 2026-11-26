@@ -549,8 +549,7 @@ void ControlsPanel::Draw() {
 	         "Box, Sphere and Capsule surfaces, with a tiny clearance. All "
 	         "selected "
 	         "objects need colliders. No surface or an existing overlap leaves "
-	         "them unchanged. The action supports Undo/Redo. Drop to Ground still aligns "
-	         "visible model bounds to Y=0."},
+	         "them unchanged. The action supports Undo/Redo."},
 
 	        {"Edit > Colliders",
 	         "Use Add Component > Collider in Inspector for one object. Add "
@@ -1391,8 +1390,7 @@ void ControlsPanel::Draw() {
 	         "outside the visible ray range keeps the existing near-ray "
 	         "placement. These are Editor settings, saved across sessions; "
 	         "they do not change scene objects, physics or game output. "
-	         "Drop to Ground still uses world Y=0; position snapping uses its "
-	         "existing world-origin intervals. Restore Defaults resets the "
+	         "Position snapping uses world-origin intervals. Restore Defaults resets the "
 	         "height to zero."},
 	        {"Load Scene > Arrival Tag",
 	         "Set a unique tag on an active marker in the destination scene. "
