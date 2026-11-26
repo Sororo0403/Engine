@@ -863,6 +863,10 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 					throw std::runtime_error("Keep the original file extension.");
 				}
 
+				if (MaterialSerializer::IsPath(from) && !MaterialSerializer::IsPath(to)) {
+					throw std::runtime_error("Keep the .material.json suffix.");
+				}
+
 				for (const auto suffix : {".scene", ".prefab", ".settings", ".clip"}) {
 					if (PathUtils::HasExtension(from.stem(), suffix) &&
 					    !PathUtils::HasExtension(to.stem(), suffix)) {
