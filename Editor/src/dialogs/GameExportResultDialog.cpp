@@ -894,6 +894,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	if (ui.Button("Open Output Folder")) {
 		ShellUtils::OpenDirectory(directory_, error_);
 	}
+	ImGui::SetItemTooltip("The game log is in logs/Engine.log.");
 
 	ui.SameLine();
 
@@ -971,13 +972,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			RefreshLog();
 			refreshedLog |= log_ != previous;
 		}
-		ui.SameLine();
-		const auto logPath = directory_ / kGameLogPath;
-		std::error_code status;
-		ui.BeginDisabled(!std::filesystem::is_regular_file(logPath, status));
-		if (ui.Button("Show Log in Explorer"))
-			ShellUtils::RevealInExplorer(logPath, error_);
-		ui.EndDisabled();
 
 		if (run.showLogBeginning) {
 			ui.BeginDisabled(run.earlierLogPages.empty());
