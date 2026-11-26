@@ -326,7 +326,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 				ui.BeginDisabled(!canEditScript);
 				if (ui.Button(stopPlayToEdit ? "Stop and Edit Script" : "Edit Script")) {
 					request.path = sourcePath;
-					request.logId = selected->id;
 					if (hasLuaDiagnostic) {
 						request.diagnostic = selected->message;
 						request.diagnosticPath = selected->sourcePath;
