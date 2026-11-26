@@ -200,14 +200,16 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			changed |= Apply(history, id, object.text, t,
 			                 ui.InputText("Font Family", t.fontFamily),
 			                 &EditorHistory::BeginText);
-		} else {
-			ui.Text(PathUtils::ToUtf8(t.fontAsset.filename()));
 		}
 		static FileDialog fontPicker;
-		if (ui.Button("Choose Font File"))
+		const auto fontLabel = t.fontAsset.empty()
+		                           ? std::string("Choose Font File###UIFontFile")
+		                           : PathUtils::ToUtf8(t.fontAsset.filename()) + "###UIFontFile";
+		if (ui.Button(fontLabel.c_str()))
 			fontPicker.Show(FileDialogMode::OPEN, t.fontAsset, FileDialogFilter::FONT);
 		if (!t.fontAsset.empty()) {
-			ImGui::SetItemTooltip("Right-click to clear the assigned font file.");
+			ImGui::SetItemTooltip("%s\nClick to choose another font. Right-click to clear.",
+			                      PathUtils::ToUtf8(t.fontAsset).c_str());
 			if (ImGui::BeginPopupContextItem("FontFileActions")) {
 				if (ui.MenuItem("Clear Font File")) {
 					t.fontAsset.clear();
