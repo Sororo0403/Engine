@@ -426,23 +426,22 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		if (resultPaths_.empty()) {
 			revealMessage_ = "The files from the last operation are no longer available.";
 			unavailableRevealPath_.clear();
-		}
-	}
-	if (!resultPaths_.empty() && assets.GetError().empty()) {
-		const auto parent = resultPaths_.front().parent_path();
-		const auto directory = parent == assets.GetRootDirectory()
-		                           ? std::filesystem::path{}
-		                           : parent.lexically_relative(assets.GetRootDirectory());
-		OpenDirectory(directory);
-		// フォルダはどの種類でも表示される。ファイルがあればその種類を開く。
-		for (const auto &path : resultPaths_) {
-			if (path.parent_path() == parent && SelectAsset(path, assets)) {
-				break;
+		} else {
+			const auto parent = resultPaths_.front().parent_path();
+			const auto directory = parent == assets.GetRootDirectory()
+			                           ? std::filesystem::path{}
+			                           : parent.lexically_relative(assets.GetRootDirectory());
+			OpenDirectory(directory);
+			// フォルダはどの種類でも表示される。ファイルがあればその種類を開く。
+			for (const auto &path : resultPaths_) {
+				if (path.parent_path() == parent && SelectAsset(path, assets)) {
+					break;
+				}
 			}
+			selectedItems_ = std::exchange(resultPaths_, {});
+			selectionAnchor_ = selectedItems_.front();
+			scrollToSelected_ = true;
 		}
-		selectedItems_ = std::exchange(resultPaths_, {});
-		selectionAnchor_ = selectedItems_.front();
-		scrollToSelected_ = true;
 	}
 
 	if (directoryOpenRequested_ && assets.GetError().empty()) {
