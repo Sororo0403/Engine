@@ -120,10 +120,6 @@ SceneObjectId PlayStatePanel::Draw(
 		ui.Text("Camera: Fixed View");
 	}
 
-	const auto &pose = session.GetCameraPose();
-	vector("Position", pose.position);
-	vector("Target", pose.target);
-
 	ImGui::End();
 	return requested;
 }
