@@ -138,9 +138,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 		scrollRequested_ = true;
 	}
 	ImGui::SetItemTooltip("Follow new messages while the list is at the bottom.");
-	ui.SameLine();
-	ImGui::Checkbox("Collapse Repeats", &collapseRepeated_);
-	ImGui::SetItemTooltip("Group consecutive messages with the same level, text and source.");
 
 	ImGui::Checkbox("Info", &showInfo_);
 	ui.SameLine();
@@ -233,7 +230,7 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 			}
 
 			auto last = first;
-			while (collapseRepeated_ && last + 1 != entries_.cend()) {
+			while (last + 1 != entries_.cend()) {
 				const auto &next = *(last + 1);
 				if (next.level != head.level || next.message != head.message ||
 				    next.sourcePath != head.sourcePath ||
