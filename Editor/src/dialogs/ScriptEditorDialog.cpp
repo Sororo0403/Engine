@@ -213,11 +213,11 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 	}
 	ImGui::SetNextItemWidth(105.0f);
 	const bool jumpSubmitted = ImGui::InputInt(
-	    "Line", &targetLine_, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue);
-	ui.SameLine();
-	const bool jumpClicked = ui.Button("Go to Line");
-	if (!confirming && (jumpSubmitted || jumpClicked)) {
+	    "Go to Line", &targetLine_, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue);
+	ImGui::SetItemTooltip("Enter a line number and press Enter.");
+	if (!confirming && jumpSubmitted) {
 		pendingLine_ = (std::max)(1, targetLine_);
+		findRequested_ = false;
 	}
 	if (ui.InputText("Find", search_)) {
 		searchMissed_ = false;
