@@ -280,8 +280,9 @@ void GameExportResultDialog::RefreshLog() {
 	                       ? firstIncluded + static_cast<std::streamoff>(*run.logErrorOffset)
 	                       : end - (std::min)(available, kLogPageBytes);
 	const auto size = (std::min)(end - start, kLogPageBytes);
+	const bool showingLogTail = !run.logErrorOffset && start > firstIncluded;
 	bool partialLine = false;
-	if (!run.logErrorOffset && start > firstIncluded) {
+	if (showingLogTail) {
 		input.seekg(start - 1);
 		partialLine = input.get() != '\n';
 	} else {
@@ -293,7 +294,7 @@ void GameExportResultDialog::RefreshLog() {
 		return;
 	}
 
-	logTruncated_ = size < end - firstIncluded;
+	logTruncated_ = showingLogTail;
 	if (run.logErrorOffset && size < end - start && text.back() != '\n') {
 		// 表示上限が行の途中なら、不完全な行を取り除く。
 		if (const auto newline = text.rfind('\n'); newline != std::string::npos) {
@@ -716,7 +717,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			ui.Text(run.logStart ? "No log messages since Run Game yet."
 			                         : "Game log is empty.");
 		} else {
-			if (!run.logErrorOffset && logTruncated_) {
+			if (logTruncated_) {
 				ui.Text("Showing the end of the game log.");
 			}
 			if (ui.BeginChild("GameLog", 570.0f, 210.0f)) {
