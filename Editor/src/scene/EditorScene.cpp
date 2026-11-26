@@ -1637,8 +1637,9 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::SAVE_COPY;
 		}
 
-		if (ui_.MenuItem("Save Selection As...", nullptr,
-		                 enabled && HasSelection() && !gizmo_.IsUsing() &&
+		if (HasSelection() &&
+		    ui_.MenuItem("Save Selection As...", nullptr,
+		                 enabled && !gizmo_.IsUsing() &&
 		                     !gizmoEditActive_ &&
 		                     !sceneViewPanel_.IsSelecting())) {
 			action = EditorAction::SAVE_SELECTION;
@@ -1648,8 +1649,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::RECOVER_SCENE;
 		}
 
-		if (ui_.MenuItem("Assets Folder...", nullptr,
-		                 enabled && project_.GetRoot().empty())) {
+		if (!hasProject && ui_.MenuItem("Assets Folder...", nullptr, enabled)) {
 			action = EditorAction::ASSETS_FOLDER;
 		}
 		if (!suspendedRecyclePaths_.empty() &&
