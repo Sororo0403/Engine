@@ -7,6 +7,8 @@
 /// 指定高度より落下した物体を開始位置または指定位置へ戻す設定
 /// </summary>
 struct RespawnSettings {
+	static constexpr float kMaximumCoordinate = 100000.0f;
+
 	float threshold = -10.0f;
 	bool useStartPosition = true;
 	DirectX::XMFLOAT3 position{};
@@ -32,10 +34,11 @@ struct RespawnSettings {
 	/// <returns>true:有効 false:無効</returns>
 	bool IsValid() const {
 		return (axis == Axis::X || axis == Axis::Y || axis == Axis::Z) &&
-		       std::isfinite(threshold) && std::abs(threshold) <= 100000 &&
+		       std::isfinite(threshold) && std::abs(threshold) <= kMaximumCoordinate &&
 		       MathUtils::IsFinite(position) &&
-		       std::abs(position.x) <= 100000 &&
-		       std::abs(position.y) <= 100000 && std::abs(position.z) <= 100000;
+		       std::abs(position.x) <= kMaximumCoordinate &&
+		       std::abs(position.y) <= kMaximumCoordinate &&
+		       std::abs(position.z) <= kMaximumCoordinate;
 	}
 
 	/// <summary>

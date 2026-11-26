@@ -251,8 +251,10 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		if (ImGui::Checkbox("Respawn Above Boundary", &edited.whenAbove))
 			changed |= history.SetRespawn(id, edited);
 		bool value =
-		    ImGui::DragFloat("Fall Boundary", &edited.threshold, 0.1f, -100000,
-		                     100000, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+		    ImGui::DragFloat("Fall Boundary", &edited.threshold, 0.1f,
+		                     -RespawnSettings::kMaximumCoordinate,
+		                     RespawnSettings::kMaximumCoordinate, "%.2f",
+		                     ImGuiSliderFlags_AlwaysClamp);
 		changed |= ApplyField(history, id, object.respawn, edited, value,
 		                      &EditorHistory::BeginRespawn);
 		edited = *object.respawn;
@@ -264,7 +266,8 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		if (!object.respawn->useStartPosition) {
 			edited = *object.respawn;
 			value = ui.DragFloat3("Respawn Position", edited.position, 0.01f,
-			                      -100000, 100000);
+			                      -RespawnSettings::kMaximumCoordinate,
+			                      RespawnSettings::kMaximumCoordinate);
 			changed |= ApplyField(history, id, object.respawn, edited, value,
 			                      &EditorHistory::BeginRespawn);
 
