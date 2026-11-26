@@ -664,9 +664,11 @@ void RenderWorld::Draw(MeshRenderer &renderer,
 	}
 
 	// モデルの深度を使い、登録された線をまとめて描画する
-	debugRenderer.Draw(commandList, impl_->debugLineBatch_,
-	                   impl_->camera_.GetViewMatrix(),
-	                   impl_->camera_.GetProjectionMatrix());
+	if (impl_->debugLineBatch_.GetVertexCount() != 0) {
+		debugRenderer.Draw(commandList, impl_->debugLineBatch_,
+		                   impl_->camera_.GetViewMatrix(),
+		                   impl_->camera_.GetProjectionMatrix());
+	}
 
 	impl_->debugLines_.clear();
 	impl_->debugLineBatch_.Clear();
