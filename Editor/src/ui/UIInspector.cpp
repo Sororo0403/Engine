@@ -205,16 +205,19 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		static FileDialog fontPicker;
 		if (ui.Button("Choose Font File"))
 			fontPicker.Show(FileDialogMode::OPEN, t.fontAsset, FileDialogFilter::FONT);
+		if (!t.fontAsset.empty()) {
+			ImGui::SetItemTooltip("Right-click to clear the assigned font file.");
+			if (ImGui::BeginPopupContextItem("FontFileActions")) {
+				if (ui.MenuItem("Clear Font File")) {
+					t.fontAsset.clear();
+					changed |= history.SetText(id, t);
+				}
+				ImGui::EndPopup();
+			}
+		}
 		if (fontPicker.Draw(ui) == FileDialogResult::ACCEPTED) {
 			t.fontAsset = fontPicker.GetSelectedPath();
 			changed |= history.SetText(id, t);
-		}
-		if (!t.fontAsset.empty()) {
-			ui.SameLine();
-			if (ui.Button("Clear Font File")) {
-				t.fontAsset.clear();
-				changed |= history.SetText(id, t);
-			}
 		}
 		changed |= Apply(history, id, object.text, t,
 		                 ImGui::DragFloat("Font Size", &t.fontSize, .5f, 1, 512,
