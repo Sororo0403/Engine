@@ -2,7 +2,6 @@
 
 #include "graphics/ui/ImGuiSystem.h"
 #include "platform/windows/PathUtils.h"
-#include "platform/windows/ShellUtils.h"
 #include "platform/windows/StringConversion.h"
 
 #include <Windows.h>
@@ -89,7 +88,6 @@ void FileDialog::Show(FileDialogMode mode,
 	failedProject_.clear();
 	offerPreviousProjectSession_ = false;
 	restorePreviousProjectSession_ = false;
-	failedProjectLocationError_.clear();
 	entries_.clear();
 	projectScenes_.clear();
 	projectRoot_.clear();
@@ -173,7 +171,6 @@ void FileDialog::RetrySelection(std::string error,
 		error_ = std::move(error);
 	}
 	failedProject_ = std::move(failedLocation);
-	failedProjectLocationError_.clear();
 	destinationExists_ = false;
 	overwriteConfirmed_ = false;
 	openRequested_ = true;
@@ -550,28 +547,13 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 
 		std::optional<std::string> folderBeforeRetry;
 		if (!failedProject_.empty()) {
-			const char *label = filter_ == FileDialogFilter::GAME_EXPORT
-			                        ? "Show Previous Export Location"
-			                    : filter_ == FileDialogFilter::SCENE || filter_ == FileDialogFilter::GAME_CONFIG
-			                        ? (mode_ != FileDialogMode::OPEN ? "Show Failed Save Location"
-			                           : filter_ == FileDialogFilter::SCENE ? "Show Failed Scene Location"
-			                                                               : "Show Failed Configuration Location")
-			                        : "Show Failed Project Location";
-			if (ui.Button(label)) {
-				ShellUtils::RevealLocationInExplorer(failedProject_,
-				                                     failedProjectLocationError_);
-			}
-			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(failedProject_).c_str());
+			ImGui::TextWrapped("Path: %s", PathUtils::ToUtf8(failedProject_).c_str());
 			if (choosingProject) {
-				ui.SameLine();
 				if (ui.Button("Retry Failed Project")) {
 					folderBeforeRetry = directoryText_;
 					openFolder = failedProject_;
 					directoryText_ = PathUtils::ToUtf8(openFolder);
 				}
-			}
-			if (!failedProjectLocationError_.empty()) {
-				ImGui::TextWrapped("%s", failedProjectLocationError_.c_str());
 			}
 		}
 
@@ -817,7 +799,6 @@ bool FileDialog::AcceptSelection() {
 	                          (filter_ == FileDialogFilter::SCENE || filter_ == FileDialogFilter::GAME_CONFIG);
 	if (choosingJson) {
 		failedProject_.clear();
-		failedProjectLocationError_.clear();
 	}
 	try {
 		error_.clear();

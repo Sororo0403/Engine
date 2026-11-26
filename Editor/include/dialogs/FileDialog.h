@@ -194,7 +194,6 @@ class FileDialog {
 	std::string search_;
 	std::string fileName_;
 	std::string error_;
-	std::string failedProjectLocationError_;
 	std::string projectSceneRefreshError_;
 	std::string title_;
 
