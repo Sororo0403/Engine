@@ -25,8 +25,8 @@ class ScenePlacement {
 	/// <remarks>形状はColliderと表示モデルを優先し、なければ原点を使う。回転・拡大率・ローカル設定は保持する</remarks>
 	static bool Place(Scene &objects, const Scene &target, const Ray &ray,
 	                  ModelManager &models,
-	                  std::optional<DirectX::XMFLOAT3> grid = std::nullopt,
-	                  float planeHeight = 0.0f);
+	                  std::optional<DirectX::XMFLOAT3> grid,
+	                  float planeHeight);
 
   private:
 	static constexpr float kSurfaceClearance = 0.0001f;
