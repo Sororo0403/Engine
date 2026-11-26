@@ -165,7 +165,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		    {Component::UI_IMAGE, "UI Image"},
 		    {Component::UI_TEXT, "UI Text"},
 		    {Component::PRIMARY_CAMERA, "Primary Camera"},
-		    {Component::INCOMPLETE_RENDERING, "Incomplete Mesh / Renderer"},
 		};
 		const char *componentLabel = options[0].label;
 		for (const auto &option : options) {
