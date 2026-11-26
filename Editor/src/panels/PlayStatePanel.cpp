@@ -124,13 +124,9 @@ SceneObjectId PlayStatePanel::Draw(
 	}
 
 	const auto &pose = session.GetCameraPose();
-	const auto &lens = session.GetCameraSettings();
 	vector("Position", pose.position);
 	vector("Target", pose.target);
 	vector("Up", pose.up);
-	ui.Text(std::format("Vertical FOV: {:.3f}", lens.verticalFovDegrees));
-	ui.Text(std::format("Near / Far: {:.3f} / {:.3f}", lens.nearClip,
-	                    lens.farClip));
 	ui.Separator();
 
 	if (ui.CollapsingHeader("Triggers")) {

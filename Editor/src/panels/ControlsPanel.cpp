@@ -1208,7 +1208,7 @@ void ControlsPanel::Draw() {
 
 	        {"View > Play State",
 	         "Inspect the live character position, vertical velocity and "
-	         "grounded state, plus the rendered camera pose and lens. "
+	         "grounded state, plus the rendered camera pose. "
 	         "Respawns counts successful fall recoveries and resets on Start, "
 	         "Restart and Stop. The "
 	         "panel is read-only and can be opened during Play. Pause freezes "
