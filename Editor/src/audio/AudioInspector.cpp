@@ -72,19 +72,6 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			if (ValidateClip(value, error_))
 				changed |= history.SetAudioSource(id, std::move(value));
 		};
-		const auto label =
-		    std::format("{}###AudioClip",
-		                edited.clipPath.empty()
-		                    ? "None"
-		                    : PathUtils::ToUtf8(edited.clipPath.filename()));
-		if (ImGui::Button(label.c_str(),
-		                  {ImGui::GetContentRegionAvail().x, 0}) &&
-		    !edited.clipPath.empty())
-			reveal_ = edited.clipPath;
-		if (const auto dropped =
-		        AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::AUDIO);
-		    !dropped.empty())
-			assign(dropped);
 		if (ImGui::BeginCombo(
 		        "Audio Clip",
 		        edited.clipPath.empty()
@@ -103,6 +90,20 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			}
 
 			ImGui::EndCombo();
+		}
+		if (const auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::AUDIO);
+		    !dropped.empty()) {
+			assign(dropped);
+		}
+		if (!object.audioSource->clipPath.empty()) {
+			ImGui::SetItemTooltip("Drop audio here or right-click to show the clip in Assets.");
+			if (ImGui::BeginPopupContextItem("AudioClipActions")) {
+				if (ui.MenuItem("Show in Assets"))
+					reveal_ = object.audioSource->clipPath;
+				ImGui::EndPopup();
+			}
+		} else {
+			ImGui::SetItemTooltip("Drop audio here or choose a clip from the list.");
 		}
 		edited = *object.audioSource;
 		const auto continuous = [&](bool valueChanged) {
