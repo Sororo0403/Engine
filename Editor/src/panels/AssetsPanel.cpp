@@ -480,7 +480,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	RestoreDirectory(currentDirectory_, assets);
 
-	const bool canWriteAssets = canEditAssets && assets.GetError().empty();
+	const bool hasAssetRoot = !assets.GetRootDirectory().empty();
+	const bool canWriteAssets = hasAssetRoot && canEditAssets && assets.GetError().empty();
 	const bool canManageFiles = canWriteAssets && assets.GetRootDirectory().is_absolute();
 	std::filesystem::path draggedPath;
 	std::filesystem::path dropDirectory;
@@ -497,10 +498,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 	};
 
-	const bool refreshRequested = ui.Button("Refresh");
+	const bool refreshRequested = hasAssetRoot && ui.Button("Refresh");
 	const auto explorerDirectory = assets.GetRootDirectory() / currentDirectory_;
 	const auto directoryLabel = PathUtils::ToUtf8(explorerDirectory);
-	if (!assets.GetRootDirectory().empty()) {
+	if (hasAssetRoot) {
 		ui.SameLine();
 		if (ui.Button("Explorer")) {
 			unavailableRevealPath_.clear();
@@ -766,7 +767,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			referencePaths_ = selectedItems_;
 	};
 
-	if (!assets.GetError().empty()) {
+	if (!hasAssetRoot) {
+		ImGui::TextWrapped("Choose an Assets folder before importing or organizing assets.");
+	} else if (!assets.GetError().empty()) {
 		ImGui::TextWrapped("Showing the last successful listing. Use Refresh to retry.");
 		ImGui::TextWrapped("%s", assets.GetError().c_str());
 	}
