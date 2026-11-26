@@ -244,17 +244,16 @@ bool InspectorPanel::Draw(
 	const auto previousTarget =
 	    lockedObjectId_ != 0 ? lockedObjectId_ : selectedObjectId;
 	bool locked = lockedObjectId_ != 0;
-	ImGui::BeginDisabled(!scene.Contains(previousTarget));
-
-	if (ImGui::Checkbox("Lock Inspector", &locked)) {
-		history.CommitEdit();
-		lockedObjectId_ = locked ? previousTarget : 0;
-		rotationObjectId_ = 0;
+	if (scene.Contains(previousTarget)) {
+		if (ImGui::Checkbox("Lock Inspector", &locked)) {
+			history.CommitEdit();
+			lockedObjectId_ = locked ? previousTarget : 0;
+			rotationObjectId_ = 0;
+		}
+		ImGui::SetItemTooltip("Keep editing this object when selection changes. F2 "
+		                      "for one selected object unlocks Inspector.");
 	}
 
-	ImGui::EndDisabled();
-	ImGui::SetItemTooltip("Keep editing this object when selection changes. F2 "
-	                      "for one selected object unlocks Inspector.");
 	const SceneObjectId inspectedObjectId =
 	    lockedObjectId_ != 0 ? lockedObjectId_ : selectedObjectId;
 	SceneObject *object = scene.FindObject(inspectedObjectId);
