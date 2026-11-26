@@ -334,33 +334,25 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	if (selecting_) {
 		const auto selected = picker_.Draw(ui);
-		bool retrySelection = false;
+		selecting_ = selected == FileDialogResult::NONE;
 
 		if (selected == FileDialogResult::ACCEPTED) {
+			const auto path = picker_.GetSelectedPath();
 			if (saving_) {
-				destination_ = picker_.GetSelectedPath();
-
-				if (pendingSave_.Save(destination_, error_, picker_.IsOverwriteConfirmed())) {
+				destination_ = path;
+				selecting_ = !pendingSave_.Save(destination_, error_, picker_.IsOverwriteConfirmed());
+				if (!selecting_)
 					lastSavedPath_ = destination_;
-				} else {
-					picker_.RetrySelection(std::move(error_), destination_);
-					error_.clear();
-					retrySelection = true;
-				}
 			} else {
-				const auto path = picker_.GetSelectedPath();
-				if (LoadConfiguration(path)) {
+				selecting_ = !LoadConfiguration(path);
+				if (!selecting_)
 					source_ = path;
-				} else {
-					picker_.RetrySelection(std::move(error_), path);
-					error_.clear();
-					retrySelection = true;
-				}
 			}
-		}
 
-		if (selected != FileDialogResult::NONE && !retrySelection) {
-			selecting_ = false;
+			if (selecting_) {
+				picker_.RetrySelection(std::move(error_), path);
+				error_.clear();
+			}
 		}
 	}
 
