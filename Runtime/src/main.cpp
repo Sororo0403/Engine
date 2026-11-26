@@ -12,9 +12,6 @@
 #include <string_view>
 
 namespace {
-GameConfig game;
-RuntimeScene::SaveMode saveMode = RuntimeScene::SaveMode::NORMAL;
-
 /// <summary>
 /// 起動ウィンドウを作らず、実行ファイルと同じ場所へビルド構成と対応形式を記録する
 /// </summary>
@@ -47,14 +44,6 @@ int WriteBuildInfo() {
 	}
 }
 
-/// <summary>
-/// 出力したゲームの最初のシーンを作成する
-/// </summary>
-/// <param name="context">共通機能</param>
-/// <returns>初期化前の実行シーン</returns>
-std::unique_ptr<IScene> CreateScene(const EngineContext &context) {
-	return std::make_unique<RuntimeScene>(context, game, saveMode);
-}
 } // namespace
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
@@ -64,10 +53,11 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
 	}
 	const bool freshStart = arguments == "--editor-launch-fresh";
 	const bool launchedFromEditor = freshStart || arguments == "--editor-launch";
-	saveMode = freshStart ? RuntimeScene::SaveMode::SESSION_ONLY
-	                      : launchedFromEditor ? RuntimeScene::SaveMode::EDITOR_TEST
-	                                           : RuntimeScene::SaveMode::NORMAL;
+	const auto saveMode = freshStart ? RuntimeScene::SaveMode::SESSION_ONLY
+	                                 : launchedFromEditor ? RuntimeScene::SaveMode::EDITOR_TEST
+	                                                      : RuntimeScene::SaveMode::NORMAL;
 
+	GameConfig game;
 	std::string error;
 	const auto executableDirectory = PathUtils::GetExecutableDirectory();
 
@@ -94,7 +84,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
 	config.fullscreen = game.fullscreen;
 	config.verticalSync = game.verticalSync;
 	config.enableUI = false;
-	const auto result = Engine::Run(config, CreateScene);
+	const auto result = Engine::Run(config, [&game, saveMode](const EngineContext &context) {
+		return std::make_unique<RuntimeScene>(context, game, saveMode);
+	});
 
 	if (result != 0 && !launchedFromEditor) {
 		MessageBoxW(nullptr, L"Could not run the game. See logs/Engine.log.",

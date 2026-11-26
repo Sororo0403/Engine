@@ -101,7 +101,7 @@ struct Engine::Impl {
 	/// 共通機能と最初のシーンを初期化する
 	/// </summary>
 	bool Initialize(HINSTANCE hInstance, const EngineConfig &config,
-	                SceneFactory sceneFactory,
+	                const SceneFactory &sceneFactory,
 	                const std::filesystem::path &executableDirectory) {
 		if (!shaderCompiler_.Initialize()) {
 			return false;
@@ -343,7 +343,7 @@ struct Engine::Impl {
 	bool uiEnabled_ = false;
 };
 
-int Engine::Run(const EngineConfig &config, SceneFactory sceneFactory) {
+int Engine::Run(const EngineConfig &config, const SceneFactory &sceneFactory) {
 	if (!sceneFactory || config.windowWidth <= 0 || config.windowHeight <= 0) {
 		return -1;
 	}
