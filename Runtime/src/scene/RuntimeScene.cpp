@@ -41,7 +41,6 @@ RuntimeScene::RuntimeScene(const EngineContext &context, GameConfig config,
 }
 
 bool RuntimeScene::Initialize() {
-	actionReader_.Reset();
 	Scene source;
 	std::string error;
 	SceneObjectId invalidObject = 0;
@@ -75,10 +74,6 @@ bool RuntimeScene::Initialize() {
 		return false;
 	}
 
-	savedScriptSettings_ = "{}";
-	scriptSettingsPath_.clear();
-	observedScriptData_.clear();
-	nextScriptSettingsWrite_ = {};
 	if (saveMode_ == SaveMode::SESSION_ONLY) {
 		Logger::Info("Save data is disabled for this run.");
 	} else if (!config_.settingsId.empty()) {
@@ -114,8 +109,10 @@ bool RuntimeScene::Initialize() {
 }
 
 void RuntimeScene::SaveScriptSettings() {
+	if (scriptSettingsPath_.empty())
+		return;
 	const auto current = simulation_.GetSharedScriptData();
-	if (scriptSettingsPath_.empty() || current == observedScriptData_)
+	if (current == observedScriptData_)
 		return;
 	const auto now = std::chrono::steady_clock::now();
 	if (now < nextScriptSettingsWrite_)
@@ -279,7 +276,6 @@ void RuntimeScene::Draw() const {
 }
 
 void RuntimeScene::Finalize() {
-	actionReader_.Reset();
 	audioPlayer_.Stop();
 	renderer_.Finalize();
 	simulation_.Stop();

@@ -71,6 +71,6 @@ class RuntimeScene final : public IScene {
 	SceneAudioPlayer audioPlayer_;
 	std::filesystem::path scriptSettingsPath_;
 	std::string observedScriptData_;
-	std::string savedScriptSettings_;
+	std::string savedScriptSettings_ = "{}";
 	std::chrono::steady_clock::time_point nextScriptSettingsWrite_{};
 };
