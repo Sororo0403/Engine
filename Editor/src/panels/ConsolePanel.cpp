@@ -195,30 +195,29 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 		first = last + 1;
 	}
 
-	ImGui::SameLine();
-	ImGui::BeginDisabled(matchingCount == 0);
-
-	if (ui.Button("Copy Filtered Logs")) {
-		std::string text;
-		for (const auto &row : rows) {
-			for (auto current = row.first; current != row.last + 1; ++current) {
-				const auto &entry = *current;
-				text += std::format("[{}] {}: ", entry.timestamp,
-				                    LevelName(entry.level));
-				AppendClipboardMessage(text, entry.message);
-				if (!entry.sourcePath.empty()) {
-					text += "\nSource: ";
-					AppendClipboardMessage(text, PathUtils::ToUtf8(entry.sourcePath));
+	if (matchingCount != 0) {
+		ImGui::SameLine();
+		if (ui.Button("Copy Filtered Logs")) {
+			std::string text;
+			for (const auto &row : rows) {
+				for (auto current = row.first; current != row.last + 1; ++current) {
+					const auto &entry = *current;
+					text += std::format("[{}] {}: ", entry.timestamp,
+					                    LevelName(entry.level));
+					AppendClipboardMessage(text, entry.message);
+					if (!entry.sourcePath.empty()) {
+						text += "\nSource: ";
+						AppendClipboardMessage(text, PathUtils::ToUtf8(entry.sourcePath));
+					}
+					text += '\n';
 				}
-				text += '\n';
 			}
+			ImGui::SetClipboardText(text.c_str());
 		}
-		ImGui::SetClipboardText(text.c_str());
-	}
 
-	ImGui::EndDisabled();
-	ImGui::SetItemTooltip("Copy all matching recent messages, including rows "
-	                      "outside the scroll area.");
+		ImGui::SetItemTooltip("Copy all matching recent messages, including rows "
+		                      "outside the scroll area.");
+	}
 	ui.Text(std::format("Matching: {} / {} recent messages", matchingCount,
 	                    entries_.size()));
 	const auto content = ui.GetContentSize();
