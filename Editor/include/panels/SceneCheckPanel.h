@@ -57,29 +57,26 @@ class SceneCheckPanel {
 	    std::span<const std::pair<std::filesystem::path, std::filesystem::path>> moves);
 
 	/// <summary>
-	/// 現在の編集シーンの再生設定・モデル・材質・依存ファイルを検証し、全ての結果をまとめて置き換える
-	/// </summary>
-	/// <param name="scene">変更しない検証対象</param>
-	/// <param name="fallback">Primary Cameraがない場合のSceneカメラ姿勢</param>
-	/// <param name="bindings">現在のゲーム設定にある名前付き操作</param>
-	void Check(const Scene &scene, const CameraPose &fallback,
-	           std::span<const GameActionBinding> bindings = {});
-
-	/// <summary>
-	/// 最後の検証結果を検索して表示する。一括操作は表示中の結果だけを対象とし、シーンは変更しない
+	/// 最後の検証結果を検索して表示する
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <param name="scene">検証対象と選択先を確認する編集シーン</param>
 	/// <param name="fallback">現在のSceneカメラ姿勢</param>
 	/// <param name="bindings">現在のゲーム設定にある名前付き操作</param>
 	/// <param name="editStateId">現在の確定済み編集状態の識別子</param>
-	/// <returns>選択する既存物体の一覧とフレーム・Inspector表示の要求。要求なしは空の一覧。Inspector表示は単独の物体への明示操作のみ</returns>
+	/// <returns>物体の選択、スクリプトや参照シーンを開く操作、素材の再読み込みの要求</returns>
 	Request Draw(const ImGuiSystem &ui, const Scene &scene,
 	             const CameraPose &fallback,
-	             std::span<const GameActionBinding> bindings = {},
-	             std::uint64_t editStateId = 0);
+	             std::span<const GameActionBinding> bindings,
+	             std::uint64_t editStateId);
 
   private:
+	/// <summary>
+	/// 現在の編集シーンの再生設定と素材参照を検証し、結果を置き換える
+	/// </summary>
+	void Check(const Scene &scene, const CameraPose &fallback,
+	           std::span<const GameActionBinding> bindings);
+
 	/// <summary>
 	/// メッセージ・素材パス・現在の物体名・IDのいずれかが検索文字列を含むか調べる
 	/// </summary>
