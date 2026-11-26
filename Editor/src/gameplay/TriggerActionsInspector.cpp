@@ -1,14 +1,12 @@
 #include "gameplay/TriggerActionsInspector.h"
 #include "animation/AnimationClipAsset.h"
 #include "assets/AssetDragDrop.h"
-#include "gameplay/SceneSimulation.h"
 #include "platform/windows/PathUtils.h"
 #include "platform/windows/StringConversion.h"
 
 #include "graphics/ui/ImGuiSystem.h"
 #include "history/EditorHistory.h"
 #include "scene/Scene.h"
-#include "scene/SceneSerializer.h"
 #include <Windows.h>
 #include <array>
 #include <format>
@@ -165,7 +163,6 @@ bool TriggerActionsInspector::Draw(
     const ImGuiSystem &ui, const Scene &scene, SceneObjectId id,
     SceneObject &object, EditorHistory &history,
     std::filesystem::path &sceneOpenRequest,
-    SceneObjectId &sceneOpenObject,
     std::filesystem::path &sceneLocationRequest,
     std::span<const std::filesystem::path> scenes,
     std::span<const GameActionBinding> inputBindings) {
@@ -178,7 +175,6 @@ bool TriggerActionsInspector::Draw(
 		const bool remove = ui.MenuItem("Remove Trigger Actions");
 		ImGui::EndPopup();
 		if (remove) {
-			arrivalCheck_.reset();
 			return history.SetTriggerActions(id, std::nullopt);
 		}
 	}
@@ -592,7 +588,6 @@ bool TriggerActionsInspector::Draw(
 					ui.SameLine();
 					if (ui.Button("Open Scene")) {
 						sceneOpenRequest = action.scenePath;
-						sceneOpenObject = 0;
 					}
 					ImGui::SetItemTooltip("Right-click to show the scene in Explorer.");
 					if (ImGui::BeginPopupContextItem("DestinationSceneActions")) {
@@ -607,35 +602,6 @@ bool TriggerActionsInspector::Draw(
 				    ObjectTag::IsValid(tag) && tag != action.arrivalTag) {
 					action.arrivalTag = std::move(tag);
 					changed = true;
-				}
-				if (!action.scenePath.empty()) {
-					if (ui.Button("Check Destination")) {
-						Scene destination;
-						std::string message;
-						SceneObjectId invalidObject = 0;
-						if (!SceneSerializer::Load(destination, action.scenePath)) {
-							message = "Could not read the destination scene.";
-						} else if (SceneSimulation::ValidateArrival(
-						               destination, action.arrivalTag, message, {}, &invalidObject)) {
-							message = action.arrivalTag.empty()
-							              ? "Destination is valid with its saved placement."
-							              : "Tagged arrival is valid.";
-						}
-						arrivalCheck_ = ArrivalCheck{id, i, action.scenePath,
-						                             action.arrivalTag, std::move(message), invalidObject};
-					}
-					ImGui::SetItemTooltip(
-					    "Check the saved scene and arrival placement without running it.");
-				}
-				if (arrivalCheck_ && arrivalCheck_->objectId == id &&
-				    arrivalCheck_->actionIndex == i &&
-				    arrivalCheck_->path == action.scenePath &&
-				    arrivalCheck_->tag == action.arrivalTag) {
-					ImGui::TextWrapped("Last check: %s", arrivalCheck_->message.c_str());
-					if (arrivalCheck_->invalidObject != 0 && ui.Button("Show Destination Object")) {
-						sceneOpenRequest = arrivalCheck_->path;
-						sceneOpenObject = arrivalCheck_->invalidObject;
-					}
 				}
 			}
 
@@ -703,9 +669,6 @@ bool TriggerActionsInspector::Draw(
 	ImGui::PopID();
 	ImGui::PopID();
 
-	if (changed) {
-		arrivalCheck_.reset();
-	}
 	return changed && history.SetTriggerActions(id, std::move(edited));
 }
 

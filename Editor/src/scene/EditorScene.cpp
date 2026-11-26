@@ -729,9 +729,7 @@ bool EditorScene::Update(float deltaTime) {
 		if (!requestedScene.empty() && !IsBusy() &&
 		    action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			sceneOpenObject = !checkedRequest.scenePath.empty()
-			                      ? checkedRequest.destinationObjectId
-			                      : inspectorPanel_.GetSceneOpenObject();
+			sceneOpenObject = checkedRequest.scenePath.empty() ? 0 : checkedRequest.destinationObjectId;
 			const bool sameScene =
 			    !document_.GetFilePath().empty() &&
 			    PathUtils::IsSameFile(requestedScene, document_.GetFilePath());
