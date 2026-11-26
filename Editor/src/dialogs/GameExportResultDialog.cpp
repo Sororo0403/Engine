@@ -911,16 +911,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	const bool newExport = ui.Button("New Export...");
 	ui.SameLine();
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-	GameExportResultAction action = GameExportResultAction::NONE;
-	if (close || newExport || !requestedSourceScene_.empty() ||
-	    !requestedInputAction_.empty()) {
-		action = close ? GameExportResultAction::CLOSE
-		               : newExport ? GameExportResultAction::NEW_EXPORT
-		               : !requestedSourceScene_.empty() ? GameExportResultAction::OPEN_SOURCE_SCENE
-		               : !requestedInputAction_.empty() ? GameExportResultAction::EDIT_INPUT_BINDING
-		                                               : GameExportResultAction::NONE;
-		ui.CloseCurrentPopup();
-	}
 
 	if (!run.testSavePath.empty()) {
 		ImGui::TextWrapped("Test save: %s", PathUtils::ToUtf8(run.testSavePath).c_str());
@@ -1060,8 +1050,17 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		}
 	}
 
-	if (action == GameExportResultAction::NONE && !requestedSourceScene_.empty()) {
+	auto action = GameExportResultAction::NONE;
+	if (close) {
+		action = GameExportResultAction::CLOSE;
+	} else if (newExport) {
+		action = GameExportResultAction::NEW_EXPORT;
+	} else if (!requestedSourceScene_.empty()) {
 		action = GameExportResultAction::OPEN_SOURCE_SCENE;
+	} else if (!requestedInputAction_.empty()) {
+		action = GameExportResultAction::EDIT_INPUT_BINDING;
+	}
+	if (action != GameExportResultAction::NONE) {
 		ui.CloseCurrentPopup();
 	}
 	ui.EndPopup();
