@@ -1062,7 +1062,7 @@ void ControlsPanel::Draw() {
 	         "Use without Ctrl, Shift or Alt. Shortcuts are ignored while "
 	         "editing text or fields, dragging, showing a popup, or when "
 	         "Editor is not active. Holding a key does not repeat the action."},
-	        {"Play > Inspector > Copy Transform",
+	        {"Play > Inspector > Right-click Local Transform > Copy Transform",
 	         "Copy the active runtime object's current position, rotation and "
 	         "scale while running or paused. Stop, inspect the desired editing "
 	         "object, then right-click Transform > Paste Transform. Paste is "

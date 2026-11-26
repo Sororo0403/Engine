@@ -1033,15 +1033,16 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 
 	std::optional<Transform> copied;
 
-	if (ui.CollapsingHeader("Local Transform###Transform")) {
-		ui.BeginDisabled(!TransformUtils::IsValid(object->transform));
-
-		if (ui.Button("Copy Transform")) {
+	const bool transformOpen = ui.CollapsingHeader("Local Transform###Transform");
+	ImGui::SetItemTooltip("Right-click to copy the current transform.");
+	if (ImGui::BeginPopupContextItem("RuntimeTransformActions")) {
+		if (ui.MenuItem("Copy Transform", nullptr, TransformUtils::IsValid(object->transform))) {
 			copied = object->transform;
 		}
+		ImGui::EndPopup();
+	}
 
-		ui.EndDisabled();
-
+	if (transformOpen) {
 		auto transform = object->transform;
 		auto rotation = TransformUtils::RotationToEuler(transform.rotation);
 		rotation = {DirectX::XMConvertToDegrees(rotation.x),
