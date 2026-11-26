@@ -586,6 +586,9 @@ void ControlsPanel::Draw() {
 	        {"Inspector > Add Component",
 	         "Add Collider, Character Controller, Camera, Follow Camera or "
 	         "Respawn. Changes support Undo and scene saving."},
+	        {"Right-click a component heading",
+	         "Open component actions such as Remove or Reset, where available. "
+	         "The actions are also available while the component is collapsed."},
 	        {"View > Colliders",
 	         "Show collider outlines for selected objects or turn them off. "
 	         "Selected objects can be hidden or have no model. "

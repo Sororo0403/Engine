@@ -49,9 +49,9 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	bool changed = false;
 	const auto componentHeader = [&](const char *label, const char *removeLabel,
 	                                 auto removeComponent) {
-		ImGui::PushID(label);
 		const bool open = ui.CollapsingHeader(label);
 		ImGui::SetItemTooltip("Right-click for component actions.");
+		ImGui::PushID(label);
 		bool remove = false;
 		if (ImGui::BeginPopupContextItem("ComponentActions")) {
 			remove = ui.MenuItem(removeLabel);
