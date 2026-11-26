@@ -209,16 +209,12 @@ bool RuntimeScene::Update(float seconds) {
 		reportSceneError(audioError);
 		return false;
 	}
-	const bool audioReady =
-	    sceneChanged
-	        ? audioPlayer_.Start(
-	              simulation_.GetCameraPose(),
-	              !inputActive || simulation_.IsGamePaused(), audioError,
-	              &invalidObject, simulation_.GetAudioActions())
-	        : audioPlayer_.Update(
-	              simulation_.GetCameraPose(),
-	              !inputActive || simulation_.IsGamePaused(), audioError,
-	              &invalidObject, simulation_.GetAudioActions());
+	const auto &cameraPose = simulation_.GetCameraPose();
+	const auto &audioActions = simulation_.GetAudioActions();
+	const bool audioPaused = !inputActive || simulation_.IsGamePaused();
+	const bool audioReady = sceneChanged
+	    ? audioPlayer_.Start(cameraPose, audioPaused, audioError, &invalidObject, audioActions)
+	    : audioPlayer_.Update(cameraPose, audioPaused, audioError, &invalidObject, audioActions);
 	if (!audioReady) {
 		reportSceneError(audioError);
 		return false;
@@ -244,7 +240,7 @@ bool RuntimeScene::Update(float seconds) {
 	const bool renderReady =
 	       renderer_.SetUIButtonVisuals(simulation_.GetUI().GetVisuals()) &&
 	       renderer_.SetLighting(config_.lighting) &&
-	       renderer_.SetCameraPose(simulation_.GetCameraPose()) &&
+	       renderer_.SetCameraPose(cameraPose) &&
 	       renderer_.SetCameraSettings(simulation_.GetCameraSettings()) &&
 	       renderer_.Update();
 	if (!renderReady) {
