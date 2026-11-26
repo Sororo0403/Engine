@@ -139,8 +139,9 @@ void RuntimeScene::SaveScriptSettings() {
 }
 
 bool RuntimeScene::Update(float seconds) {
+	const bool inputActive = input_.IsActive();
 	CharacterInput input;
-	const auto tunedGamepad = config_.gamepadEnabled
+	const auto tunedGamepad = inputActive && config_.gamepadEnabled
 	    ? std::optional{input_.GetGamepad().WithDeadZones(
 	          config_.input.leftStickDeadZone, config_.input.rightStickDeadZone)}
 	    : std::nullopt;
@@ -148,7 +149,7 @@ bool RuntimeScene::Update(float seconds) {
 	const auto actions = actionReader_.Read(
 	    config_.actions, input_.GetKeyboard(), &input_.GetMouse(),
 	    gamepad,
-	    input_.IsActive(), true, config_.input.axisPressThreshold,
+	    inputActive, true, config_.input.axisPressThreshold,
 	    config_.input.axisReleaseThreshold);
 	const auto revision = simulation_.GetSceneRevision();
 	SceneObjectId invalidObject = 0;
@@ -165,7 +166,7 @@ bool RuntimeScene::Update(float seconds) {
 		Logger::Error(message, path);
 	};
 
-	if (input_.IsActive()) {
+	if (inputActive) {
 		const auto &keys = input_.GetKeyboard();
 
 		input = CharacterInputReader::Read(
@@ -207,7 +208,7 @@ bool RuntimeScene::Update(float seconds) {
 		return true;
 	}
 
-	if (!input_.IsActive())
+	if (!inputActive)
 		simulation_.CancelUIInput();
 	std::string audioError;
 	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
@@ -219,11 +220,11 @@ bool RuntimeScene::Update(float seconds) {
 	    sceneChanged
 	        ? audioPlayer_.Start(
 	              simulation_.GetCameraPose(),
-	              !input_.IsActive() || simulation_.IsGamePaused(), audioError,
+	              !inputActive || simulation_.IsGamePaused(), audioError,
 	              &invalidObject, simulation_.GetAudioActions())
 	        : audioPlayer_.Update(
 	              simulation_.GetCameraPose(),
-	              !input_.IsActive() || simulation_.IsGamePaused(), audioError,
+	              !inputActive || simulation_.IsGamePaused(), audioError,
 	              &invalidObject, simulation_.GetAudioActions());
 	if (!audioReady) {
 		reportSceneError(audioError);
