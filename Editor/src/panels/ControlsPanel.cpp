@@ -130,19 +130,15 @@ void ControlsPanel::Draw() {
 	        {"Hierarchy drag and drop",
 	         "Drop an object or the selection onto another object to change "
 	         "its "
-	         "parent. Drop onto Scene Root to unparent. World placement is "
-	         "kept "
-	         "by default; hold Alt while dropping to keep local Transform "
-	         "values. "
+	         "parent. Drop onto Scene Root to unparent. World placement is kept "
+	         "by default. If that would require local shear, hold Alt while "
+	         "dropping to keep the local Transform. "
 	         "A parent cannot be a descendant of its child. Parent changes "
 	         "support Undo/Redo."},
 	        {"Local Transform",
 	         "Inspector values are relative to the parent. Parent movement, "
 	         "rotation and scale affect descendants. Copy, duplicate and "
-	         "delete "
-	         "include descendants. Keeping world placement may be rejected "
-	         "when it requires local shear. Hold Alt while dropping onto a "
-	         "parent or Scene Root to retain the existing local SRT. "
+	         "delete include descendants. "
 	         "Copying a branch without its external parent also "
 	         "requires a representable root SRT."},
 	        {"Hierarchy > Options > Sort by Name",
