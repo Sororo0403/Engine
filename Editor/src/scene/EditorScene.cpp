@@ -2795,12 +2795,7 @@ void EditorScene::InitializeScenePicker(FileDialog &dialog, bool searchProject) 
 	if (root.empty())
 		return;
 
-	std::string error;
-	const bool refreshed = assets_.RefreshProjectScenes(error);
 	dialog.SetProjectScenes(root, assets_.GetSceneTargets(), searchProject);
-	if (!refreshed) {
-		dialog.SetProjectSceneRefreshError(std::move(error));
-	}
 }
 
 void EditorScene::RefreshScenePicker(FileDialog &dialog) {

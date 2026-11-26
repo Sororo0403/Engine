@@ -261,6 +261,7 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 		}
 		if (shown == openEditorPicker) {
 			searchProjectScenes_ = true;
+			projectSceneRefreshRequested_ = true;
 			fileName_.clear();
 			return FileDialogResult::NONE;
 		}
@@ -308,6 +309,8 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			}
 			if (!destinationExists_)
 				Refresh(false);
+			if (searchProjectScenes_)
+				projectSceneRefreshRequested_ = true;
 		}
 		ui.OpenPopup(title);
 		openRequested_ = false;
