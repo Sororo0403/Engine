@@ -1364,8 +1364,9 @@ void ControlsPanel::Draw() {
 	         "Open, Save, Save Copy and folder selection use the Windows "
 	         "dialog. Use Search project scenes to filter the project scene "
 	         "list in Editor. Overwrite confirmation names the chosen destination."},
-	        {"File > Open Recent", "Reopen a recently used scene, with a save "
-	                               "prompt for unsaved changes."},
+	        {"File > Open Recent", "Open a recently used scene, with a save "
+	                               "prompt for unsaved changes. Use Reload Scene "
+	                               "to reopen the active scene from disk."},
 	    });
 
 	DrawSection(

@@ -1583,6 +1583,9 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			std::size_t index = 0;
 
 			for (const auto &path : recent) {
+				if (!current.empty() && PathUtils::IsSameFile(path, current))
+					continue;
+
 				const auto label = std::format("{}###RecentScene{}",
 				                               RecentPathName(path, recent), index++);
 
@@ -1595,7 +1598,8 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(path).c_str());
 			}
 
-			ui_.Separator();
+			if (index != 0)
+				ui_.Separator();
 
 			if (ui_.MenuItem("Clear Recent", nullptr, enabled)) {
 				recentScenes_.Clear();
