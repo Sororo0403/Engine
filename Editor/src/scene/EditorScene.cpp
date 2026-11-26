@@ -3975,27 +3975,6 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 		}
 
 		ui_.EndChild();
-		ui_.BeginDisabled(matchingCount == 0);
-		if (ui_.Button("Copy List")) {
-			std::string list;
-			for (const auto &source : assetReferences_) {
-				if (!matches(source)) {
-					continue;
-				}
-				list += source.message;
-				list += '\n';
-				const auto &path = source.editingScene ? document_.GetFilePath()
-				                   : source.scenePath.empty() ? source.sourcePath
-				                                              : source.scenePath;
-				if (!path.empty()) {
-					list += std::format("Source: {}\n", PathUtils::ToUtf8(path));
-				}
-			}
-			ImGui::SetClipboardText(list.c_str());
-		}
-		ui_.EndDisabled();
-		ImGui::SetItemTooltip("Copy the references shown. Empty the search field to copy all references.");
-		ui_.SameLine();
 	} else if (!recycle) {
 		ui_.Text("No external references found.");
 	}
