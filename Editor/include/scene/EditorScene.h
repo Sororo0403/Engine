@@ -37,7 +37,6 @@
 #include "panels/SceneCheckPanel.h"
 #include "panels/SceneViewPanel.h"
 #include "physics/ColliderBounds.h"
-#include "physics/ColliderPlacement.h"
 #include "scene/IScene.h"
 #include "scene/ProjectDocument.h"
 #include "scene/SceneDocument.h"
