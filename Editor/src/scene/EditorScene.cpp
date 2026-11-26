@@ -677,9 +677,6 @@ bool EditorScene::Update(float deltaTime) {
 
 		if (!move.sources.empty() && !IsBusy() && action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			FinishEdit();
-			std::string error;
-
 			AssetUsage::Moves moves;
 			for (const auto &source : move.sources) {
 				if (!PathUtils::IsSameFile(source.parent_path(), move.directory)) {
@@ -687,6 +684,10 @@ bool EditorScene::Update(float deltaTime) {
 				}
 			}
 
+			if (!moves.empty())
+				FinishEdit();
+
+			std::string error;
 			std::filesystem::path failurePath;
 			bool nameConflict = false;
 			if (!moves.empty() && !RelocateAssets(moves, error, failurePath, &nameConflict)) {
