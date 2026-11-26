@@ -1663,16 +1663,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::REVEAL_ACTIVE;
 		}
 
-		const auto &objects = document_.GetScene().GetObjects();
-		const bool hasHidden =
-		    std::any_of(objects.begin(), objects.end(), [](const auto &entry) {
-			    return entry.second.IsHidden();
-		    });
-
-		if (hasHidden && ui_.MenuItem("Show All Models", nullptr, enabled)) {
-			action = EditorAction::SHOW_ALL_MODELS;
-		}
-
 		const bool hasCopiedObjects = clipboard_.HasObjects();
 		if (hasSelection || hasCopiedObjects)
 			ui_.Separator();
@@ -2203,9 +2193,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::RESET_COLLIDER_BOUNDS:
 		ResetSelectedColliderBounds();
-		return;
-	case EditorAction::SHOW_ALL_MODELS:
-		ShowAllModels();
 		return;
 	case EditorAction::REVEAL_ACTIVE:
 		hierarchyPanel_.RequestReveal(selection_.GetActiveId());
@@ -5751,26 +5738,6 @@ void EditorScene::RestoreHistory(std::size_t index) {
 		Logger::Error(
 		    std::format("EditorScene::RestoreHistory: {}", error.what()));
 		ShowError("Could not restore history. See the log for details.");
-	}
-}
-
-void EditorScene::ShowAllModels() {
-	try {
-		std::vector<SceneObjectId> ids;
-
-		for (const auto &[id, object] : document_.GetScene().GetObjects()) {
-			if (object.IsHidden()) {
-				ids.push_back(id);
-			}
-		}
-
-		if (!ids.empty()) {
-			ChangeVisibility(ids, true);
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(
-		    std::format("EditorScene::ShowAllModels: {}", error.what()));
-		ShowError("Could not show all models. See the log for details.");
 	}
 }
 

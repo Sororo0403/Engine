@@ -188,7 +188,6 @@ class EditorScene final : public IScene {
 		OPEN_EXPORT_ISSUE,
 		RECOVER_SCENE,
 		RESTORE_RECOVERY,
-		SHOW_ALL_MODELS,
 		REVEAL_ACTIVE,
 	};
 
@@ -631,11 +630,6 @@ class EditorScene final : public IScene {
 	/// <returns>true:成功 false:対象または変更が無効</returns>
 	bool ChangeVisibility(std::span<const SceneObjectId> objectIds,
 	                      bool visible);
-
-	/// <summary>
-	/// 非表示の物体を全て再表示する。選択状態は変更しない
-	/// </summary>
-	void ShowAllModels();
 
 	/// <summary>
 	/// 編集を確定し、履歴パネルで選択した状態へ戻す

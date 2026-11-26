@@ -265,9 +265,6 @@ void ControlsPanel::Draw() {
 	         "rendering, scene files or history."},
 	        {"Hierarchy > Options > Hidden only", "List hidden models. Search and range "
 	                                    "selection use this filtered list."},
-	        {"Edit > Show All Models",
-	         "Restore every hidden model in one undoable operation without "
-	         "changing selection."},
 	        {"Edit > Reveal Active",
 	         "Scroll to the active object without changing visibility or "
 	         "selection. The command clears the filters if they hide the object."},
