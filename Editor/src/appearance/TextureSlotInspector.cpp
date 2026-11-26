@@ -163,7 +163,7 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
                                 SceneObject &object, EditorHistory &history,
                                 ModelManager &models,
                                 AssetDatabase &assets, Request &request,
-                                bool canPasteUvToSelection) {
+                                bool canPasteUv) {
 	request = {};
 
 	if (!object.meshRenderer) {
@@ -206,9 +206,9 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			request.copyUv = true;
 		}
 
-		if (canPasteUvToSelection &&
-		    ui.MenuItem("Paste UV to Selected Objects")) {
-			request.pasteUvToSelection = true;
+		if (canPasteUv &&
+		    ui.MenuItem("Paste UV")) {
+			request.pasteUv = true;
 		}
 
 		ImGui::EndPopup();

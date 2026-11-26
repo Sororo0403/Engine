@@ -64,7 +64,7 @@ class InspectorPanel {
 		ADD_MESH_RENDERER,
 		REMOVE_MESH_RENDERER,
 		COPY_UV,
-		PASTE_UV_TO_SELECTION,
+		PASTE_UV,
 		PLAY_FROM_CAMERA,
 	};
 
@@ -166,14 +166,12 @@ class InspectorPanel {
 	/// <param name="canPasteCollider">貼り付けるColliderのコピーを保持しているか</param>
 	/// <param name="canPasteUv">コピー済みの有効なUVがあるか</param>
 	/// <param name="inputBindings">ゲーム設定の名前付き操作</param>
-	/// <param name="uvTargets">表示物体のUVを一括適用する選択先。空またはMesh Rendererなしの物体を含む場合は要求不可</param>
 	/// <returns>true:物体を編集した false:シーンへの変更なし</returns>
 	bool Draw(const ImGuiSystem &ui, Scene &scene,
 	          SceneObjectId selectedObjectId, EditorHistory &history,
 	          bool canPasteTransform = false, ModelManager *models = nullptr,
 	          AssetDatabase *assets = nullptr,
 	          bool canPasteCollider = false,
-	          std::span<const SceneObjectId> uvTargets = {},
 	          bool canPasteUv = false,
 	          std::span<const GameActionBinding> inputBindings = {});
 

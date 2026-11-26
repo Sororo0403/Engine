@@ -227,7 +227,7 @@ bool InspectorPanel::Draw(
     const ImGuiSystem &ui, Scene &scene, SceneObjectId selectedObjectId,
     EditorHistory &history, bool canPasteTransform, ModelManager *models,
     AssetDatabase *assets, bool canPasteCollider,
-    std::span<const SceneObjectId> uvTargets, bool canPasteUv,
+    bool canPasteUv,
     std::span<const GameActionBinding> inputBindings) {
 	objectRequest_ = {};
 	prefabRequest_ = {};
@@ -557,25 +557,16 @@ bool InspectorPanel::Draw(
 				slotModelRevision_ = models->GetCacheRevision();
 			}
 
-			const bool canPasteUvToSelection =
-			    canPasteUv && !uvTargets.empty() &&
-			    std::all_of(uvTargets.begin(), uvTargets.end(),
-			                [&scene](SceneObjectId id) {
-				                const auto *target = scene.FindObject(id);
-				                return target && target->meshRenderer &&
-				                       target->meshRenderer->IsValid();
-			                });
-
 			TextureSlotInspector::Request request;
 			changed |= textureSlots_.Draw(
 			    ui, inspectedObjectId, *object, history, *models, *assets,
-			    request, canPasteUvToSelection);
+			    request, canPasteUv && object->meshRenderer->IsValid());
 			assetRevealPath_ = std::move(request.revealTexture);
 
 			if (request.copyUv) {
 				objectRequest_ = {ObjectAction::COPY_UV, inspectedObjectId};
-			} else if (request.pasteUvToSelection) {
-				objectRequest_ = {ObjectAction::PASTE_UV_TO_SELECTION,
+			} else if (request.pasteUv) {
+				objectRequest_ = {ObjectAction::PASTE_UV,
 				                  inspectedObjectId};
 			}
 		}
