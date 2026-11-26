@@ -2119,7 +2119,6 @@ void EditorScene::DrawGridSettings() {
 
 	ImGui::BeginDisabled(IsBusy() || gizmo_.IsUsing() ||
 	                     sceneViewPanel_.IsSelecting());
-	ImGui::Checkbox("Show grid", &showGrid_);
 	auto settings = sceneGrid_.GetSettings();
 	bool changed = ImGui::DragFloat("Spacing", &settings.spacing, 0.01f, 0.001f,
 	                                SceneGrid::kMaximumSpacing, "%.3f");
