@@ -463,26 +463,17 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		}
 		issuePage_ = (std::min)(issuePage_, lastPage);
 		bool resetScroll = issueToScrollTo_ == 0;
-		const auto goToPage = [&](std::size_t page) {
-			issuePage_ = page;
-			selectedIssue_ = matching[page * kIssuesPerPage];
-			issueToScrollTo_.reset();
-			resetScroll = true;
-		};
 		if (lastPage != 0) {
-			const auto currentPage = issuePage_;
-			if (currentPage > 0) {
-				if (ui.Button("Previous Issues")) {
-					goToPage(currentPage - 1);
-				}
-				ui.SameLine();
-			}
-			ui.Text(std::format("Page {} / {}", issuePage_ + 1, lastPage + 1));
-			if (currentPage < lastPage) {
-				ui.SameLine();
-				if (ui.Button("Next Issues")) {
-					goToPage(currentPage + 1);
-				}
+			ImU64 page = issuePage_ + 1;
+			const ImU64 firstPage = 1;
+			const ImU64 pageCount = lastPage + 1;
+			const auto pageFormat = std::format("%llu / {}", pageCount);
+			if (ImGui::SliderScalar("Page", ImGuiDataType_U64, &page, &firstPage,
+			                        &pageCount, pageFormat.c_str(), ImGuiSliderFlags_AlwaysClamp)) {
+				issuePage_ = static_cast<std::size_t>(page - 1);
+				selectedIssue_ = matching[issuePage_ * kIssuesPerPage];
+				issueToScrollTo_.reset();
+				resetScroll = true;
 			}
 		}
 		if (matching.empty()) {
