@@ -22,12 +22,13 @@ class GameActionReader {
 	/// <param name="gamepad">今回のゲームパッド状態。nullは無効</param>
 	/// <param name="enabled">ゲーム操作を許可する。falseでは全状態を解除する</param>
 	/// <param name="pointerEnabled">マウス操作を許可する。Game画像の外ではfalseを渡す</param>
+	/// <param name="pressThreshold">軸入力を押下として扱うしきい値</param>
+	/// <param name="releaseThreshold">軸入力を解放として扱うしきい値</param>
 	/// <returns>次のRead・Resetまで有効な一覧。無効な設定は空。入力禁止中も操作名は保持する</returns>
 	std::span<const GameActionState>
 	Read(std::span<const GameActionBinding> bindings, const Keyboard &keyboard,
-	     const Mouse *mouse, const Gamepad *gamepad, bool enabled = true,
-	     bool pointerEnabled = true, float pressThreshold = .6f,
-	     float releaseThreshold = .4f);
+	     const Mouse *mouse, const Gamepad *gamepad, bool enabled,
+	     bool pointerEnabled, float pressThreshold, float releaseThreshold);
 
 	/// <summary>
 	/// 操作の履歴を解放し、次の取得を開始直後として扱う
