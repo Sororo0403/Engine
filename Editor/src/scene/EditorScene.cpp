@@ -5071,18 +5071,20 @@ void EditorScene::UpdateDialogs() {
 			}
 
 			if (sceneSaveFailed_) {
-				if (ui_.Button("Retry Save")) {
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					stage_ = DialogStage::IDLE;
-					StartSave(false);
-					return;
+				if (pendingAction_ != EditorAction::NONE) {
+					if (ui_.Button("Retry Save and Continue")) {
+						ui_.CloseCurrentPopup();
+						ui_.EndPopup();
+						stage_ = DialogStage::IDLE;
+						StartSave(false);
+						return;
+					}
+					if (sceneSaveConflict_) {
+						ImGui::SetItemTooltip(
+						    "Retry after restoring the file to the version opened in the editor.");
+					}
+					ui_.SameLine();
 				}
-				if (sceneSaveConflict_) {
-					ImGui::SetItemTooltip(
-					    "Retry after restoring the file to the version opened in the editor.");
-				}
-				ui_.SameLine();
 				if (ui_.Button(pendingAction_ == EditorAction::NONE
 				                   ? "Save As..."
 				                   : "Save As and Continue...")) {
