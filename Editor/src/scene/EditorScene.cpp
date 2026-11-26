@@ -2881,10 +2881,8 @@ void EditorScene::StartSave(bool saveAs) {
 			// 初期フォルダを確認できない場合も、保存先を手動で選べるようにする。
 		}
 	}
-	fileDialog_.Show(FileDialogMode::SAVE, path);
-	if (current.empty()) {
-		fileDialog_.RequireNewFile();
-	}
+	fileDialog_.Show(current.empty() ? FileDialogMode::SAVE_NEW : FileDialogMode::SAVE,
+	                 path);
 
 	stage_ = DialogStage::SAVE_FILE;
 }
@@ -4653,8 +4651,7 @@ void EditorScene::UpdateDialogs() {
 				                   ? "Save As..."
 				                   : "Save As and Continue...")) {
 					try {
-						fileDialog_.Show(FileDialogMode::SAVE, GetSceneCopyPath());
-						fileDialog_.RequireNewFile();
+						fileDialog_.Show(FileDialogMode::SAVE_NEW, GetSceneCopyPath());
 						ui_.CloseCurrentPopup();
 						ui_.EndPopup();
 						stage_ = DialogStage::SAVE_FILE_AFTER_ERROR;

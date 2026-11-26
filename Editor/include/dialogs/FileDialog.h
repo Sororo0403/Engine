@@ -15,6 +15,7 @@ class ImGuiSystem;
 enum class FileDialogMode {
 	OPEN,
 	SAVE,
+	SAVE_NEW,
 	SAVE_COPY,
 	SELECT_DIRECTORY,
 };
@@ -57,11 +58,6 @@ class FileDialog {
 	/// <param name="filter">取り込めるファイルの種類</param>
 	void ShowImportSource(const std::filesystem::path &source,
 	                      FileDialogFilter filter);
-
-	/// <summary>
-	/// 保存先に未使用のファイル名を要求する。Showのあとに指定する
-	/// </summary>
-	void RequireNewFile() { requireNewFile_ = true; }
 
 	/// <summary>
 	/// 開くダイアログで検索できるプロジェクトと初期検索範囲を設定する
@@ -198,7 +194,6 @@ class FileDialog {
 	enum class OpenRequest { NONE, WINDOWS, EDITOR };
 	OpenRequest openRequest_ = OpenRequest::NONE;
 	bool destinationExists_ = false;
-	bool requireNewFile_ = false;
 	bool overwriteConfirmed_ = false;
 	bool searchProjectScenes_ = false;
 	bool projectSceneRefreshRequested_ = false;

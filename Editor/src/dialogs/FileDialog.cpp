@@ -99,7 +99,6 @@ void FileDialog::Show(FileDialogMode mode,
 	directoryText_.clear();
 	search_.clear();
 	destinationExists_ = false;
-	requireNewFile_ = mode_ == FileDialogMode::SAVE_COPY;
 	overwriteConfirmed_ = false;
 	openRequest_ = OpenRequest::WINDOWS;
 
@@ -177,7 +176,8 @@ void FileDialog::RetrySelection(std::string error,
 FileDialogResult FileDialog::BrowseWindows(const char *title) {
 	using Microsoft::WRL::ComPtr;
 	const bool pickFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
-	const bool save = mode_ == FileDialogMode::SAVE || mode_ == FileDialogMode::SAVE_COPY;
+	const bool save = mode_ == FileDialogMode::SAVE || mode_ == FileDialogMode::SAVE_NEW ||
+	                  mode_ == FileDialogMode::SAVE_COPY;
 	constexpr DWORD restoreSessionControl = 100;
 
 	try {
@@ -323,14 +323,16 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 	}
 
 	FileDialogResult result = FileDialogResult::NONE;
+	const bool requireNewFile = mode_ == FileDialogMode::SAVE_NEW ||
+	                            mode_ == FileDialogMode::SAVE_COPY;
 
 	if (destinationExists_) {
 		ui.Text("This file already exists:");
 		ui.Text(PathUtils::ToUtf8(selectedPath_));
-		ui.Text(requireNewFile_ ? "Choose a new filename." : "Overwrite it?");
+		ui.Text(requireNewFile ? "Choose a new filename." : "Overwrite it?");
 		ui.Separator();
 
-		if (!requireNewFile_) {
+		if (!requireNewFile) {
 			if (ui.Button("Overwrite")) {
 				overwriteConfirmed_ = true;
 				result = FileDialogResult::ACCEPTED;
@@ -537,7 +539,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		bool fileSubmitted = false;
 
 		if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
-			const bool enterSubmits = mode_ == FileDialogMode::OPEN || requireNewFile_;
+			const bool enterSubmits = mode_ == FileDialogMode::OPEN || requireNewFile;
 			const bool submittedByEnter = ImGui::InputText(
 			    "File name", &fileName_, enterSubmits ? ImGuiInputTextFlags_EnterReturnsTrue
 			                                         : ImGuiInputTextFlags_None);
