@@ -136,11 +136,7 @@ void RuntimeScene::SaveScriptSettings() {
 	}
 	savedScriptSettings_ = std::move(settings);
 	observedScriptData_ = current;
-	if (nextScriptSettingsWrite_ != std::chrono::steady_clock::time_point{}) {
-		nextScriptSettingsWrite_ = {};
-		Logger::Info("Game script settings saved after retry: " +
-		             PathUtils::ToUtf8(scriptSettingsPath_), scriptSettingsPath_);
-	}
+	nextScriptSettingsWrite_ = {};
 }
 
 bool RuntimeScene::Update(float seconds) {
