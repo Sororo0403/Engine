@@ -199,8 +199,7 @@ struct Engine::Impl {
 		    audio_,
 		});
 
-		if (!sceneManager_.RequestChange(sceneFactory(*context_)) ||
-		    !sceneManager_.ApplyPendingChange()) {
+		if (!sceneManager_.Initialize(sceneFactory(*context_))) {
 			return false;
 		}
 
@@ -262,10 +261,6 @@ struct Engine::Impl {
 			}
 
 			const float deltaTime = frameTimer.Tick();
-
-			if (!sceneManager_.ApplyPendingChange()) {
-				return -1;
-			}
 
 			frameTimer.Reset();
 

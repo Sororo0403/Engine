@@ -6,32 +6,17 @@
 #include <format>
 #include <utility>
 
-bool SceneManager::RequestChange(std::unique_ptr<IScene> nextScene) {
+bool SceneManager::Initialize(std::unique_ptr<IScene> nextScene) {
 	if (!nextScene) {
-		Logger::Error("SceneManager::RequestChange: シーンが無効です。");
+		Logger::Error("SceneManager::Initialize: シーンが無効です。");
 		return false;
 	}
 
-	if (pendingScene_) {
+	if (currentScene_) {
 		Logger::Error(
-		    "SceneManager::RequestChange: 切り替えはすでに予約されています。");
+		    "SceneManager::Initialize: シーンは初期化済みです。");
 		return false;
 	}
-
-	pendingScene_ = std::move(nextScene);
-
-	Logger::Info("シーンの切り替えを予約しました。");
-	return true;
-}
-
-bool SceneManager::ApplyPendingChange() {
-	if (!pendingScene_) {
-		return true;
-	}
-
-	// 初期化処理中に予約用の変数が変わっても、
-	// 今回初期化するシーンは保持できるようにする
-	auto nextScene = std::move(pendingScene_);
 
 	bool initialized = false;
 
@@ -47,18 +32,13 @@ bool SceneManager::ApplyPendingChange() {
 		nextScene->Finalize();
 
 		Logger::Error(
-		    "次のシーンの初期化に失敗しました。現在のシーンを保持します。");
+		    "シーンの初期化に失敗しました。");
 		return false;
-	}
-
-	// 次のシーンの初期化に成功してから、現在のシーンを終了する
-	if (currentScene_) {
-		currentScene_->Finalize();
 	}
 
 	currentScene_ = std::move(nextScene);
 
-	Logger::Info("シーンを切り替えました。");
+	Logger::Info("シーンを初期化しました。");
 	return true;
 }
 
@@ -86,9 +66,6 @@ void SceneManager::Draw() const {
 }
 
 void SceneManager::Finalize() {
-	// 予約中のシーンは未初期化なので、そのまま破棄する
-	pendingScene_.reset();
-
 	if (currentScene_) {
 		currentScene_->Finalize();
 		currentScene_.reset();

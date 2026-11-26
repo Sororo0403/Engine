@@ -6,7 +6,7 @@
 #include <string>
 
 /// <summary>
-/// 現在のシーンと、シーン切り替えの予約を管理する
+/// 起動時に生成されるアプリケーションのシーンを管理する
 /// </summary>
 class SceneManager {
   public:
@@ -16,17 +16,11 @@ class SceneManager {
 	SceneManager &operator=(const SceneManager &) = delete;
 
 	/// <summary>
-	/// 次のシーンへの切り替えを予約する
+	/// アプリケーションのシーンを初期化する
 	/// </summary>
 	/// <param name="nextScene">未初期化のシーン。所有権をこのクラスへ渡す</param>
-	/// <returns>true:予約成功 false:シーンが無効、または予約済み</returns>
-	bool RequestChange(std::unique_ptr<IScene> nextScene);
-
-	/// <summary>
-	/// 予約されたシーンへ切り替える。GPUの利用完了後、フレーム開始前に呼び出す
-	/// </summary>
-	/// <returns>true:切り替え成功または予約なし false:次のシーンの初期化失敗</returns>
-	bool ApplyPendingChange();
+	/// <returns>true:初期化成功 false:シーンが無効、初期化済み、または初期化失敗</returns>
+	bool Initialize(std::unique_ptr<IScene> nextScene);
 
 	/// <summary>
 	/// 現在のシーンを更新する
@@ -41,7 +35,7 @@ class SceneManager {
 	void Draw() const;
 
 	/// <summary>
-	/// 現在のシーンと切り替え予約を解放する。GPUの利用完了後に呼び出す
+	/// 現在のシーンを解放する。GPUの利用完了後に呼び出す
 	/// </summary>
 	void Finalize();
 
@@ -65,5 +59,4 @@ class SceneManager {
 
   private:
 	std::unique_ptr<IScene> currentScene_;
-	std::unique_ptr<IScene> pendingScene_;
 };
