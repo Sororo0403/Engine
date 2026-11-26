@@ -1260,8 +1260,9 @@ void ControlsPanel::Draw() {
 	         "Restart attempt onward. "
 	         "Clear Console resets recent messages while file output is kept."},
 	        {"Windows file picker",
-	         "Open, Save, Save Copy and folder selection use the Windows "
-	         "dialog. Use Search project scenes to filter the project scene "
+	         "Open, Save As, and folder selection use Windows dialogs. "
+	         "Save Copy and Reload also uses a Windows dialog to choose a new file. "
+	         "Use Search project scenes to filter the project scene "
 	         "list in Editor. Overwrite confirmation names the chosen destination."},
 	        {"File > Open Recent", "Open a recently used scene, with a save "
 	                               "prompt for unsaved changes. Use Reload Scene "
