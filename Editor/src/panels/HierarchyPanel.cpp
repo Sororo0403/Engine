@@ -102,16 +102,16 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	revealRequested_ = false;
 
-	ui.BeginDisabled(!editable);
-	if (ui.Button("+ Empty"))
-		result.action = Action::CREATE_EMPTY;
-	ImGui::SetItemTooltip("Create Empty");
-	ui.SameLine();
-	if (ui.Button("+ Box"))
-		result.action = Action::CREATE_BOX;
-	ImGui::SetItemTooltip("Create Box");
-	ui.EndDisabled();
-	ui.SameLine();
+	if (editable) {
+		if (ui.Button("+ Empty"))
+			result.action = Action::CREATE_EMPTY;
+		ImGui::SetItemTooltip("Create Empty");
+		ui.SameLine();
+		if (ui.Button("+ Box"))
+			result.action = Action::CREATE_BOX;
+		ImGui::SetItemTooltip("Create Box");
+		ui.SameLine();
+	}
 
 	const bool filtersActive = filter_.hiddenOnly || pickingDisabledOnly_ ||
 	                           filter_.component != HierarchyFilter::Component::ALL;
