@@ -5107,16 +5107,19 @@ void EditorScene::UpdateDialogs() {
 				ImGui::SetItemTooltip(
 				    "Save your edits to a separate scene, then reload the original.");
 				ui_.SameLine();
-				if (ui_.Button("Reload Scene...")) {
+				if (pendingAction_ != EditorAction::NONE &&
+				    ui_.Button("Reload Scene and Continue...")) {
 					sceneReloadDialog_.Show(
 					    PathUtils::ToUtf8(document_.GetFilePath()), document_.IsModified(),
-					    pendingAction_ != EditorAction::NONE);
+					    true);
 					ui_.CloseCurrentPopup();
 					ui_.EndPopup();
 					stage_ = DialogStage::CONFIRM_CONFLICT_RELOAD;
 					return;
 				}
-				ui_.SameLine();
+				if (pendingAction_ != EditorAction::NONE) {
+					ui_.SameLine();
+				}
 			}
 
 			if (!errorActionMessage_.empty()) {
