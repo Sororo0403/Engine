@@ -413,7 +413,7 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 			std::optional<std::uint32_t> exitCode;
 			std::string processError;
 			if (!other.process.Poll(exitCode, processError) || !exitCode) {
-				error_ = "Another export is using this test save. Close it or choose Run Without Save Data.\n" +
+				error_ = "Another export is using this test save. Close it, or right-click Run Game and choose Run Without Save Data.\n" +
 				         PathUtils::ToUtf8(directory);
 				return false;
 			}
@@ -652,13 +652,17 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	if (ui.Button("Run Game")) {
 		jumpToLatest |= StartGame();
 	}
-	ImGui::SetItemTooltip("Runs with separate Editor test save data.");
 	if (supportsFreshStart_) {
-		ui.SameLine();
-		if (ui.Button("Run Without Save Data")) {
-			jumpToLatest |= StartGame(true);
+		ImGui::SetItemTooltip("Runs with separate Editor test save data. Right-click for launch options.");
+		if (!run.process.IsTracking())
+			ImGui::OpenPopupOnItemClick("ExportRunOptions");
+		if (ImGui::BeginPopup("ExportRunOptions")) {
+			if (ui.MenuItem("Run Without Save Data")) {
+				jumpToLatest |= StartGame(true);
+			}
+			ImGui::SetItemTooltip("Start with default progress. This run will not read or write save data.");
+			ImGui::EndPopup();
 		}
-		ImGui::SetItemTooltip("Start with default progress. This run will not read or write save data.");
 	}
 	ui.EndDisabled();
 
