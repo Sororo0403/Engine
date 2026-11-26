@@ -30,7 +30,6 @@ struct Reference {
 	std::filesystem::path scenePath;
 	SceneObjectId objectId = 0;
 	bool editingScene = false;
-	bool undoHistory = false;
 	// Prefab・モデルの参照元、または検査に失敗したファイルやフォルダ
 	std::filesystem::path sourcePath;
 	bool startupScene = false;

@@ -262,7 +262,7 @@ std::vector<AssetUsage::Reference> Scan(
 						usages.push_back({
 						    std::format("{} / {} (ID {}) -> {}", label, object.name,
 						                id, PathUtils::ToUtf8(path)),
-						    openPath, id, source.empty(), false, sourcePath});
+						    openPath, id, source.empty(), sourcePath});
 					}
 				} else {
 					scheduleReference(path, kind);
@@ -297,8 +297,7 @@ std::vector<AssetUsage::Reference> Scan(
 						return;
 					}
 					if (matches(path)) {
-						usages.push_back({label + " -> " + PathUtils::ToUtf8(path),
-						                  {}, 0, false, true});
+						usages.push_back({label + " -> " + PathUtils::ToUtf8(path)});
 					} else {
 						scheduleReference(path, kind);
 					}
@@ -360,7 +359,7 @@ std::vector<AssetUsage::Reference> Scan(
 					    (!recordEdge || !recordEdge(path, file))) {
 						usages.push_back({(source == Source::MATERIAL ? "Material: " : "Model: ") + label + " -> " +
 						                  PathUtils::ToUtf8(file), {}, 0, false,
-						                  false, path});
+						                  path});
 					}
 				}
 

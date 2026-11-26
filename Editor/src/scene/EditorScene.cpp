@@ -3839,7 +3839,6 @@ void EditorScene::RestoreRecovery() {
 
 std::vector<std::filesystem::path>
 EditorScene::CheckAssetReferences(bool recycle) {
-	confirmClearAssetUndoHistory_ = false;
 	try {
 		const auto &assets = assets_.GetRootDirectory();
 
@@ -3999,30 +3998,6 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 		ui_.SameLine();
 	} else if (!recycle) {
 		ui_.Text("No external references found.");
-	}
-	const bool historyOnly = recycle && !assetReferences_.empty() &&
-	                         std::ranges::all_of(assetReferences_,
-	                                             &AssetUsage::Reference::undoHistory);
-	if (historyOnly) {
-		if (confirmClearAssetUndoHistory_) {
-			ui_.Text("Discard all Undo and Redo operations for the current scene?");
-			if (ui_.Button("Discard Undo and Redo History")) {
-				auto &history = document_.GetHistory();
-				const bool modified = history.IsModified();
-				history.Reset();
-				if (modified) {
-					history.Invalidate();
-				}
-				CheckAssetReferences(true);
-			}
-			ui_.SameLine();
-			if (ui_.Button("Keep History")) {
-				confirmClearAssetUndoHistory_ = false;
-			}
-		} else if (ui_.Button("Clear Scene Undo History...")) {
-			confirmClearAssetUndoHistory_ = true;
-		}
-		ui_.SameLine();
 	}
 
 	bool close = false;
