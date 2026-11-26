@@ -1,5 +1,6 @@
 #include "gameplay/EditorPlayMode.h"
-#include "gameplay/GameplayInput.h"
+#include "gameplay/CharacterInputReader.h"
+#include "gameplay/OrbitCameraInputReader.h"
 #include "gameplay/SceneValidation.h"
 #include "graphics/model/ModelManager.h"
 #include "graphics/render/RenderSystem.h"
@@ -395,11 +396,12 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 
 	lastUpdateError_.clear();
 	inputBlocked = inputBlocked || suspended;
+	const bool gameViewInputEnabled =
+	    !inputBlocked && viewport_.windowFocused && viewport_.applicationFocused &&
+	    !viewport_.widgetActive && !ImGui::GetIO().WantTextInput;
 	const bool actionsEnabled =
-	    !inputBlocked && visible_ && input.IsActive() &&
-	    viewport_.windowFocused && viewport_.applicationFocused &&
-	    !viewport_.widgetActive && !ImGui::GetIO().AppFocusLost &&
-	    !ImGui::GetIO().WantTextInput;
+	    gameViewInputEnabled && visible_ && input.IsActive() &&
+	    !ImGui::GetIO().AppFocusLost;
 	const auto &rawGamepad = input.GetGamepad();
 	const auto tunedGamepad = !inputBlocked && gamepadEnabled_ && rawGamepad.IsConnected()
 	    ? std::optional{rawGamepad.WithDeadZones(
@@ -415,16 +417,14 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	const auto *movementCamera =
 	    cameraRelativeMovement_ ? &session_.GetCameraPose() : nullptr;
 	const auto controls =
-	    inputBlocked
-	        ? CharacterInput{}
-	        : GameplayInput::Read(
-	              input.GetKeyboard(), viewport_, ImGui::GetIO().WantTextInput,
+	    gameViewInputEnabled
+	        ? CharacterInputReader::Read(
+	              input.GetKeyboard(),
 	              inputBindings_, movementCamera, gamepad,
-	              session_.GetInputCharacterSettings());
+	              session_.GetInputCharacterSettings())
+	        : CharacterInput{};
 
-	if (!inputBlocked && viewport_.windowFocused &&
-	    viewport_.applicationFocused && !viewport_.widgetActive &&
-	    !ImGui::GetIO().WantTextInput) {
+	if (gameViewInputEnabled) {
 		const auto &keys = input.GetKeyboard();
 
 		if (keys.IsPressed(Key::ESCAPE) &&
@@ -452,11 +452,11 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		session_.CancelUIInput();
 	} else {
 		const auto cameraControls =
-		    inputBlocked
-		        ? OrbitCameraInput{}
-		        : GameplayInput::ReadOrbit(
-		              input.GetMouse(), viewport_, ImGui::GetIO().WantTextInput,
-		              gamepad, inputBindings_.camera);
+		    gameViewInputEnabled
+		        ? OrbitCameraInputReader::Read(
+		              viewport_.imageHovered ? &input.GetMouse() : nullptr,
+		              gamepad, inputBindings_.camera)
+		        : OrbitCameraInput{};
 		auto uiInput = UIInputReader::Read(
 		    input.GetKeyboard(), nullptr,
 		    gamepad,

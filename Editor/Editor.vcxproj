@@ -292,7 +292,6 @@ exit /b 0</Command>
   <ItemGroup>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\gameplay\GameplayInput.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\camera\CameraInspector.h" />
