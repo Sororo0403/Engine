@@ -136,7 +136,6 @@ void RuntimeScene::SaveScriptSettings() {
 
 bool RuntimeScene::Update(float seconds) {
 	const bool inputActive = input_.IsActive();
-	CharacterInput input;
 	const auto tunedGamepad = inputActive && config_.gamepadEnabled
 	    ? std::optional{input_.GetGamepad().WithDeadZones(
 	          config_.input.leftStickDeadZone, config_.input.rightStickDeadZone)}
@@ -165,7 +164,7 @@ bool RuntimeScene::Update(float seconds) {
 	if (inputActive) {
 		const auto &keys = input_.GetKeyboard();
 
-		input = CharacterInputReader::Read(
+		const auto characterInput = CharacterInputReader::Read(
 		    keys, config_.input,
 		    config_.cameraRelativeMovement ? &simulation_.GetCameraPose()
 		                                   : nullptr,
@@ -177,7 +176,7 @@ bool RuntimeScene::Update(float seconds) {
 		    gamepad, size[0],
 		    size[1], true, true, config_.input.ui);
 		if (!simulation_.Update(
-		        GameConfig::LimitFrameTime(seconds, config_.frameTimeLimit), input,
+		        GameConfig::LimitFrameTime(seconds, config_.frameTimeLimit), characterInput,
 		        OrbitCameraInputReader::Read(
 		            &input_.GetMouse(),
 		            gamepad, config_.input.camera),
