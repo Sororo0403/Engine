@@ -137,12 +137,6 @@ class EditorPlaySession {
 	void RequestStep();
 
 	/// <summary>
-	/// 再生シーンの更新に成功したゲーム時間を累積して取得する
-	/// </summary>
-	/// <returns>フレーム上限を反映した秒数。Start・Restart・Stopで0に戻る</returns>
-	double GetElapsedSeconds() const;
-
-	/// <summary>
 	/// 時間制御に従って再生シーンを更新する。開始・再実行後の最初の表示は初期状態を保持する
 	/// </summary>
 	/// <param name="seconds">有限な0以上の経過秒数</param>
@@ -308,7 +302,6 @@ class EditorPlaySession {
 	CameraPose initialFallback_{};
 	std::string initialScriptData_ = "{}";
 	PlaybackClock clock_;
-	double elapsedSeconds_ = 0.0;
 	bool firstFrame_ = false;
 	std::uint64_t initialSceneRevision_ = 0;
 };

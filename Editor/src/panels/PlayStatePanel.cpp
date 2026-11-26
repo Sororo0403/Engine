@@ -49,14 +49,11 @@ SceneObjectId PlayStatePanel::Draw(
 	const char *status = session.IsPaused()       ? "Editor Paused"
 	                     : session.IsGamePaused() ? "Game Paused"
 	                                              : "Running";
-	const auto time =
-	    std::format("Simulated Time: {:.3f} s", session.GetElapsedSeconds());
 	ui.Text("Scene: " + sceneName);
 	if (!scenePath.empty()) {
 		ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(scenePath).c_str());
 	}
 	ui.Text(status);
-	ui.Text(time);
 
 	auto data = session.GetSharedScriptData();
 	if (data.empty())

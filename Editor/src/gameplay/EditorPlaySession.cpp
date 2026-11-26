@@ -70,7 +70,6 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 		initialFallback_ = fallbackPose;
 		initialScriptData_ = std::move(initialScriptData);
 		clock_.Start();
-		elapsedSeconds_ = 0.0;
 		firstFrame_ = true;
 		return true;
 	} catch (const std::exception &exception) {
@@ -119,7 +118,6 @@ bool EditorPlaySession::Restart(std::string &error, bool currentScene,
 		simulation_.CancelUIInput();
 	}
 
-	elapsedSeconds_ = 0.0;
 	firstFrame_ = true;
 	return true;
 }
@@ -131,7 +129,6 @@ void EditorPlaySession::Stop() {
 	initialFallback_ = {};
 	initialScriptData_.clear();
 	clock_.Stop();
-	elapsedSeconds_ = 0.0;
 	firstFrame_ = false;
 }
 
@@ -141,10 +138,6 @@ void EditorPlaySession::TogglePause() {
 
 void EditorPlaySession::RequestStep() {
 	clock_.RequestStep();
-}
-
-double EditorPlaySession::GetElapsedSeconds() const {
-	return elapsedSeconds_;
 }
 
 bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
@@ -177,19 +170,9 @@ bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
 		return true;
 	}
 
-	const bool gamePaused = simulation_.IsGamePaused();
-
 	const float elapsed = GameConfig::LimitFrameTime(*time, frameTimeLimit);
-	if (!simulation_.Update(elapsed, input, cameraInput, uiInput, actions,
-	                        invalidObject, destinationBindings)) {
-		return false;
-	}
-
-	if (elapsed > 0.0f && !gamePaused) {
-		elapsedSeconds_ += static_cast<double>(elapsed);
-	}
-
-	return true;
+	return simulation_.Update(elapsed, input, cameraInput, uiInput, actions,
+	                          invalidObject, destinationBindings);
 }
 
 bool EditorPlaySession::IsPlaying() const {
