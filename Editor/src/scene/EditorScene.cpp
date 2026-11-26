@@ -1964,7 +1964,8 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			windowFocusRequest_ = "Performance";
 		}
 
-		if (ui_.MenuItem("Play State...", nullptr,
+		if (playMode_.IsPlaying() &&
+		    ui_.MenuItem("Play State...", nullptr,
 		                 stage_ == DialogStage::IDLE && !exitQueued_)) {
 			playStatePanel_.Show();
 			windowFocusRequest_ = "Play State";
