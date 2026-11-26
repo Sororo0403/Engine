@@ -80,20 +80,9 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 	issues.insert(issues.end(), std::make_move_iterator(assets.begin()),
 	              std::make_move_iterator(assets.end()));
 
-	auto searchPath = PathUtils::FromPathSearch(filter_);
-	const auto matches = [&](const SceneValidationIssue &issue) {
-		return MatchesFilter(issue, scene, searchPath);
-	};
 	scrollToIssue_.reset();
-	const bool hadSelection = lastIssue_ && *lastIssue_ < issues_.size();
-	if (!filter_.empty() && !issues.empty() &&
-	    (hadSelection || std::ranges::any_of(issues_, matches)) &&
-	    std::ranges::none_of(issues, matches)) {
-		filter_.clear();
-		searchPath.clear();
-	}
-
-	if (hadSelection) {
+	if (lastIssue_ && *lastIssue_ < issues_.size()) {
+		const auto searchPath = PathUtils::FromPathSearch(filter_);
 		const auto &previous = issues_[*lastIssue_];
 		const auto found = std::ranges::find_if(issues, [&](const auto &issue) {
 			return issue.objectId == previous.objectId &&
@@ -101,7 +90,8 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 			       issue.modelPath == previous.modelPath &&
 			       issue.assetPath == previous.assetPath &&
 			       issue.inputAction == previous.inputAction &&
-			       issue.message == previous.message && matches(issue);
+			       issue.message == previous.message &&
+			       MatchesFilter(issue, scene, searchPath);
 		});
 		if (found != issues.end()) {
 			scrollToIssue_ = static_cast<std::size_t>(found - issues.begin());
