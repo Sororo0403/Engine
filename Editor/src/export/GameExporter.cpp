@@ -943,7 +943,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 						candidate.ReplaceObjects(found->objects);
 						SceneSimulation::ValidateArrival(
 						    candidate, action.arrivalTag, arrival.error,
-						    options.config.fallbackCamera, &arrival.invalidObject);
+							    options.config.fallbackCamera, arrival.invalidObject);
 					}
 					if (!arrival.error.empty())
 						appendIssue(

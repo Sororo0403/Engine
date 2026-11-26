@@ -45,9 +45,8 @@ SceneObjectId SelectInputCharacter(const Scene &scene, SceneObjectId previous = 
 /// <param name="invalidObject">特定できる場合は遷移先の問題物体を返す</param>
 /// <returns>true:準備成功 false:到着地点か操作対象を解決できない、または位置が無効</returns>
 bool PlaceSceneArrival(Scene &scene, std::string_view tag, std::string &error,
-                       SceneObjectId *invalidObject = nullptr) {
-	if (invalidObject)
-		*invalidObject = 0;
+                       SceneObjectId &invalidObject) {
+	invalidObject = 0;
 	if (tag.empty())
 		return true;
 	SceneObjectId arrival = 0;
@@ -60,8 +59,7 @@ bool PlaceSceneArrival(Scene &scene, std::string_view tag, std::string &error,
 			if (arrival) {
 				error = std::format(
 				    "Arrival Tag '{}' matches multiple active objects.", tag);
-				if (invalidObject)
-					*invalidObject = id;
+				invalidObject = id;
 				return false;
 			}
 
@@ -86,16 +84,14 @@ bool PlaceSceneArrival(Scene &scene, std::string_view tag, std::string &error,
 
 	if (!SceneHierarchy::GetWorldTransform(scene, arrival, world)) {
 		error = "Could not resolve the world position of the Arrival Tag.";
-		if (invalidObject)
-			*invalidObject = arrival;
+		invalidObject = arrival;
 		return false;
 	}
 	if (!SceneHierarchy::SetWorldPosition(scene, character,
 	                                      world.GetPosition())) {
 		error = "The destination Character Controller cannot be placed at the "
 		        "Arrival Tag.";
-		if (invalidObject)
-			*invalidObject = character;
+		invalidObject = character;
 		return false;
 	}
 
@@ -164,11 +160,11 @@ bool SceneSimulation::Validate(const Scene &source, std::string &error,
 bool SceneSimulation::ValidateArrival(const Scene &source, std::string_view tag,
                                       std::string &error,
                                       const CameraPose &fallbackPose,
-                                      SceneObjectId *invalidObject) {
+                                      SceneObjectId &invalidObject) {
 	Scene candidate;
 	candidate.CopyFrom(source);
 	return PlaceSceneArrival(candidate, tag, error, invalidObject) &&
-	       Validate(candidate, error, fallbackPose, invalidObject);
+	       Validate(candidate, error, fallbackPose, &invalidObject);
 }
 
 bool SceneSimulation::StartScene(const Scene &source, std::string &error,
@@ -736,7 +732,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 				}
 
 				if (!PlaceSceneArrival(destination, pendingScene_.arrivalTag,
-				                       error, &failedDestination_->objectId)) {
+				                       error, failedDestination_->objectId)) {
 					lastUpdateError_ = std::move(error) + "\nDestination scene: " +
 					                   PathUtils::ToUtf8(pendingScene_.path);
 					return false;

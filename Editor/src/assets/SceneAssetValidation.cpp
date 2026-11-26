@@ -104,7 +104,7 @@ SceneAssetValidation::Inspect(const Scene &scene) {
 							        PathUtils::ToUtf8(action.scenePath);
 						else
 							SceneSimulation::ValidateArrival(
-							    target, action.arrivalTag, error, {}, &invalidObject);
+							    target, action.arrivalTag, error, {}, invalidObject);
 						if (!error.empty()) {
 							const auto &path = action.scenePath;
 							const auto location =
