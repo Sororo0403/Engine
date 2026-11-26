@@ -970,11 +970,11 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			                        : "No matching assets.");
 		}
 
-		if (canManageFiles &&
+		if (canManageFiles && !clipboardItems_.empty() &&
 		    ImGui::BeginPopupContextWindow("AssetsBackground",
 		                                   ImGuiPopupFlags_MouseButtonRight |
 		                                       ImGuiPopupFlags_NoOpenOverItems)) {
-			if (ui.MenuItem("Paste", "Ctrl+V", !clipboardItems_.empty())) {
+			if (ui.MenuItem("Paste", "Ctrl+V")) {
 				requestPaste();
 			}
 			ImGui::EndPopup();
