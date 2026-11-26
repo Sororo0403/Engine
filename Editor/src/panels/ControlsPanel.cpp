@@ -1176,7 +1176,7 @@ void ControlsPanel::Draw() {
 	         "Jump Buffer Time keeps a press made before landing and consumes "
 	         "it once on contact. Set seconds from 0 to 1; 0 disables that "
 	         "grace. Both default to 0, including scenes saved before version "
-	         "10. Try 0.1 seconds while tuning a platforming stage. Timers "
+	         "10. Timers "
 	         "advance with the 120 Hz simulation, pause with Play and reset "
 	         "on Restart or respawn. A jump consumes the ground grace, so it "
 	         "does not enable double jumping. Edits support Undo, copying, "
