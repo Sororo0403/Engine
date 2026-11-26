@@ -588,8 +588,15 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	ImGui::SetNextItemWidth(-1.f);
 	const bool searchChanged = ImGui::InputTextWithHint("##AssetSearch", "Search", &filter_);
 	ImGui::SetItemTooltip("Search by name or paste a file or folder path.");
+	auto search = NormalizeSearch(filter_);
+	const auto searchPath = FullSearchPath(search);
+	const bool absoluteSearch = !searchPath.empty();
+	if (absoluteSearch) {
+		search = searchPath.generic_wstring();
+	}
+
 	bool scopeChanged = false;
-	if (!filter_.empty()) {
+	if (!filter_.empty() && !absoluteSearch) {
 		scopeChanged = ui.Checkbox("All Asset Types", searchAllTypes_);
 	}
 	if (searchChanged || scopeChanged) {
@@ -601,13 +608,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		selectionAnchor_.clear();
 		scrollToSelected_ = false;
 		revealMessage_.clear();
-	}
-
-	auto search = NormalizeSearch(filter_);
-	const auto searchPath = FullSearchPath(search);
-	const bool absoluteSearch = !searchPath.empty();
-	if (absoluteSearch) {
-		search = searchPath.generic_wstring();
 	}
 
 	const bool mixedTypes = absoluteSearch ||
