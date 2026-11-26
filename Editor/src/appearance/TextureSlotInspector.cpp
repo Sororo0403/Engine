@@ -300,9 +300,12 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			}
 			ImGui::PushID(std::format("unused{}", slot).c_str());
 			ui.Text(std::format("Unused slot {}: {}", slot, PathUtils::ToUtf8(path)));
-
-			if (ui.Button("Clear Assignment")) {
-				clearSlot = slot;
+			ImGui::SetItemTooltip("Right-click to clear this unused assignment.");
+			if (ImGui::BeginPopupContextItem("UnusedTextureActions")) {
+				if (ui.MenuItem("Clear Assignment")) {
+					clearSlot = slot;
+				}
+				ImGui::EndPopup();
 			}
 
 			ImGui::PopID();

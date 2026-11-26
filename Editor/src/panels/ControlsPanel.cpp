@@ -489,7 +489,8 @@ void ControlsPanel::Draw() {
 	         "Selection "
 	         "or double-click an image to assign it to every selected Mesh "
 	         "Renderer. "
-	         "Use Clear Assignment in Inspector to remove an override. "
+	         "Choose Inherit Texture in Inspector to remove an override. For an "
+	         "unused slot, right-click its entry and choose Clear Assignment. "
 	         "One Undo restores the entire assignment. Assignment is blocked "
 	         "during Play and modal operations."},
 
