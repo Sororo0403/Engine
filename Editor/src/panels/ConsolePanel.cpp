@@ -347,30 +347,33 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 						ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(*failedScene).c_str());
 					}
 				}
-				if (!retryInput.empty()) {
-					if (ui.Button("Edit Input Binding")) {
-						request.logId = selected->id;
-						request.editInput = true;
-					}
-					ImGui::SetItemTooltip("Edit the input binding for %.*s.",
-					                      static_cast<int>(retryInput.size()), retryInput.data());
-				}
 				if (ui.Button("Play Scene Again")) {
 					request.logId = selected->id;
 					request.retryPlay = true;
 				}
-				ImGui::SetItemTooltip(failedTestSave ? "Start Play in %s. Right-click to retry without the test save." : "Start Play in %s.",
+				const bool hasRetryOptions = failedTestSave || !retryInput.empty();
+				ImGui::SetItemTooltip(hasRetryOptions ? "Start Play in %s. Right-click for retry options." : "Start Play in %s.",
 				                      retryScene.empty() ? "the editing scene"
 				                                         : PathUtils::ToUtf8(retryScene).c_str());
-				if (failedTestSave) {
+				if (hasRetryOptions) {
 					ImGui::OpenPopupOnItemClick("ConsoleRetryPlayOptions");
 					if (ImGui::BeginPopup("ConsoleRetryPlayOptions")) {
-						if (ui.MenuItem("Play Without Test Save")) {
-							request.logId = selected->id;
-							request.retryPlay = true;
-							request.playWithoutTestSave = true;
+						if (!retryInput.empty()) {
+							if (ui.MenuItem("Edit Input Binding")) {
+								request.logId = selected->id;
+								request.editInput = true;
+							}
+							ImGui::SetItemTooltip("Edit the input binding for %.*s.",
+							                      static_cast<int>(retryInput.size()), retryInput.data());
 						}
-						ImGui::SetItemTooltip("Retry the same scene without loading the test save for this run.");
+						if (failedTestSave) {
+							if (ui.MenuItem("Play Without Test Save")) {
+								request.logId = selected->id;
+								request.retryPlay = true;
+								request.playWithoutTestSave = true;
+							}
+							ImGui::SetItemTooltip("Retry the same scene without loading the test save for this run.");
+						}
 						ImGui::EndPopup();
 					}
 				}
