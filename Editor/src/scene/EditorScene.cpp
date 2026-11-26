@@ -1697,10 +1697,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::RESET_COLLIDER_BOUNDS;
 		}
 
-		if (ui_.MenuItem("Rename", "F2", objectEnabled)) {
-			action = EditorAction::RENAME_OBJECT;
-		}
-
 		ui_.EndMenu();
 	}
 
