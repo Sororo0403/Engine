@@ -1876,11 +1876,11 @@ void ControlsPanel::Draw() {
 	         "The current position and velocity are preserved. Restart "
 	         "starts from the authored Respawn settings."},
 	        {"Lua > Character State",
-	         "In update, input.character describes the active Character "
+	         "In update, input.character describes the input-controlled Character "
 	         "Controller after movement and Trigger Actions. It provides "
 	         "object, grounded, ground (Collider object or nil), "
 	         "verticalVelocity and respawnCount. The snapshot is shared "
-	         "for the update and is nil when there is no active character."},
+	         "for the update and is nil when no character is selected for input."},
 	        {"Lua > Viewport Input",
 	         "In update, input.viewport gives width and height in pixels. "
 	         "input.pointer gives normalized top-left x/y and left-button "
