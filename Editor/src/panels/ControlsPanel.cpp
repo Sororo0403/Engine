@@ -287,17 +287,6 @@ void ControlsPanel::Draw() {
 	         "Drop the selection to Y=0 using the lowest visible selected "
 	         "model bounds. Empty and hidden objects move with the group; "
 	         "relative positions are preserved."},
-	        {"Edit > Align and Distribute > Align X / Y / Z to Active",
-	         "Use Edit to align selected origins to the "
-	         "active object's world coordinate on one axis. Other axes, "
-	         "rotation and scale stay unchanged."},
-
-
-	        {"Edit > Align and Distribute > Distribute X / Y / Z",
-	         "For three or more selected objects, space origins evenly in "
-	         "world coordinate order with both endpoints fixed. Other axes, "
-	         "rotation and scale stay unchanged."},
-
 	        {"Ctrl + C / X / V", "Copy / cut / paste scene objects."},
 	    });
 

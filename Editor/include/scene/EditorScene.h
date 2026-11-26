@@ -24,7 +24,6 @@
 #include "gameplay/EditorPlayMode.h"
 #include "gizmo/TransformGizmo.h"
 #include "graphics/camera/CameraSettings.h"
-#include "history/AlignmentAxis.h"
 #include "layout/EditorDockLayout.h"
 #include "panels/AssetsPanel.h"
 #include "panels/ConsolePanel.h"
@@ -179,12 +178,6 @@ class EditorScene final : public IScene {
 		ADD_COLLIDERS,
 		FIT_COLLIDERS,
 		REMOVE_COLLIDERS,
-		ALIGN_X,
-		ALIGN_Y,
-		ALIGN_Z,
-		DISTRIBUTE_X,
-		DISTRIBUTE_Y,
-		DISTRIBUTE_Z,
 		RESET_CAMERA,
 		VIEW_FRONT,
 		VIEW_BACK,
@@ -801,18 +794,6 @@ class EditorScene final : public IScene {
 	/// 選択した全物体の名前を保持し、一括リネームのプレビューを開く
 	/// </summary>
 	void StartBatchRename();
-
-	/// <summary>
-	/// 選択物体の原点を、アクティブ物体の指定軸の座標へそろえる
-	/// </summary>
-	/// <param name="axis">ワールド座標のX・Y・Zのいずれか</param>
-	void AlignSelection(AlignmentAxis axis);
-
-	/// <summary>
-	/// 選択物体の原点を指定軸の方向で等間隔に配置する。両端は固定する
-	/// </summary>
-	/// <param name="axis">ワールド座標のX・Y・Zのいずれか</param>
-	void DistributeSelection(AlignmentAxis axis);
 
 	/// <summary>
 	/// シーンに存在する物体が1つ以上選択されているか確認する

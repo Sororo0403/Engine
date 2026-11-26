@@ -55,27 +55,6 @@ bool ReadWorldPositions(const Scene &scene, std::span<const SceneObjectId> ids,
 	return true;
 }
 
-/// <summary>
-/// 配置に使うワールド座標の軸か確認する
-/// </summary>
-/// <param name="axis">確認する軸</param>
-/// <returns>true:X・Y・Z false:未対応の値</returns>
-bool IsPlacementAxis(AlignmentAxis axis) {
-	return axis == AlignmentAxis::X || axis == AlignmentAxis::Y ||
-	       axis == AlignmentAxis::Z;
-}
-
-/// <summary>
-/// 配置対象の指定軸を参照する
-/// </summary>
-/// <param name="value">ワールド位置</param>
-/// <param name="axis">有効な軸</param>
-/// <returns>指定軸の成分</returns>
-float &Coordinate(DirectX::XMFLOAT3 &value, AlignmentAxis axis) {
-	return axis == AlignmentAxis::X   ? value.x
-	       : axis == AlignmentAxis::Y ? value.y
-	                                  : value.z;
-}
 } // namespace
 
 EditorHistory::EditorHistory(Scene &scene) noexcept : scene_(scene) {
@@ -1099,62 +1078,6 @@ bool EditorHistory::RenameObjects(std::span<const ObjectRename> renames) {
 	AppendPrepared(Command{std::move(group)}, next,
 	               renames.size() == 1 ? "Rename Object" : "Rename Objects");
 	return true;
-}
-
-bool EditorHistory::AlignObjects(std::span<const SceneObjectId> objectIds,
-                                 SceneObjectId referenceId,
-                                 AlignmentAxis axis) {
-	CommitEdit();
-	std::map<SceneObjectId, DirectX::XMFLOAT3> positions;
-	if (!IsPlacementAxis(axis) ||
-	    !ReadWorldPositions(scene_, objectIds, positions) ||
-	    !positions.contains(referenceId)) {
-		return false;
-	}
-
-	const float reference = Coordinate(positions.at(referenceId), axis);
-
-	for (auto &[id, position] : positions) {
-		(void)id;
-		Coordinate(position, axis) = reference;
-	}
-
-	return ApplyWorldPositions(
-	    positions, axis == AlignmentAxis::X   ? "Align X to Active"
-	               : axis == AlignmentAxis::Y ? "Align Y to Active"
-	                                          : "Align Z to Active");
-}
-
-bool EditorHistory::DistributeObjects(std::span<const SceneObjectId> objectIds,
-                                      AlignmentAxis axis) {
-	CommitEdit();
-	std::map<SceneObjectId, DirectX::XMFLOAT3> positions;
-
-	if (objectIds.size() < 3 || !IsPlacementAxis(axis) ||
-	    !ReadWorldPositions(scene_, objectIds, positions)) {
-		return false;
-	}
-
-	std::vector<SceneObjectId> order(objectIds.begin(), objectIds.end());
-	std::sort(order.begin(), order.end(),
-	          [&](SceneObjectId a, SceneObjectId b) {
-		          const auto first = Coordinate(positions.at(a), axis),
-		                     second = Coordinate(positions.at(b), axis);
-		          return first != second ? first < second : a < b;
-	          });
-	const double first = Coordinate(positions.at(order.front()), axis);
-	const double last = Coordinate(positions.at(order.back()), axis);
-
-	for (std::size_t i = 1; i + 1 < order.size(); ++i) {
-		const double ratio = double(i) / double(order.size() - 1);
-		Coordinate(positions.at(order[i]), axis) =
-		    static_cast<float>(std::lerp(first, last, ratio));
-	}
-
-	return ApplyWorldPositions(positions,
-	                           axis == AlignmentAxis::X   ? "Distribute X"
-	                           : axis == AlignmentAxis::Y ? "Distribute Y"
-	                                                      : "Distribute Z");
 }
 
 bool EditorHistory::HasPendingChanges() const {

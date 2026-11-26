@@ -3,7 +3,6 @@
 #include "graphics/camera/CameraPose.h"
 #include "graphics/lighting/LightingSettings.h"
 #include "history/ActiveCommand.h"
-#include "history/AlignmentAxis.h"
 #include "history/ColliderCommand.h"
 #include "history/CommandGroup.h"
 #include "history/ComponentCommand.h"
@@ -570,25 +569,6 @@ class EditorHistory {
 	/// <param name="renames">重複のない対象と変更前後の名前。変更後の名前は空にしない</param>
 	/// <returns>true:成功、または変更なし false:対象や名前が無効、またはプレビューから名前が変わっている</returns>
 	bool RenameObjects(std::span<const ObjectRename> renames);
-
-	/// <summary>
-	/// 全対象の原点を基準物体の指定軸の座標へそろえ、1操作として記録する。編集中の内容は先に確定する
-	/// </summary>
-	/// <param name="objectIds">重複のない対象ID一覧</param>
-	/// <param name="referenceId">一覧に含まれる基準物体のID</param>
-	/// <param name="axis">ワールド座標のX・Y・Zのいずれか</param>
-	/// <returns>true:成功、または変更なし false:対象や値が無効。全件を変更しない</returns>
-	bool AlignObjects(std::span<const SceneObjectId> objectIds,
-	                  SceneObjectId referenceId, AlignmentAxis axis);
-
-	/// <summary>
-	/// 指定軸の座標順で両端を固定し、間の原点を等間隔に配置して1操作として記録する
-	/// </summary>
-	/// <param name="objectIds">重複のない3件以上の対象ID一覧。編集中の内容は先に確定する</param>
-	/// <param name="axis">ワールド座標のX・Y・Zのいずれか。同じ座標ではID順を使用する</param>
-	/// <returns>true:成功、または変更なし false:対象や値が無効。全件を変更しない</returns>
-	bool DistributeObjects(std::span<const SceneObjectId> objectIds,
-	                       AlignmentAxis axis);
 
 	/// <summary>
 	/// 作業シーンへの変更を検証し、追加・変更・削除を1回の履歴操作として確定する

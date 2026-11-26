@@ -148,7 +148,6 @@
     <ClInclude Include="include\dialogs\SaveChangesDialog.h" />
     <ClInclude Include="include\dialogs\BatchRenameDialog.h" />
     <ClInclude Include="include\history\ObjectRename.h" />
-    <ClInclude Include="include\history\AlignmentAxis.h" />
     <ClInclude Include="include\dialogs\FileDialog.h" />
     <ClInclude Include="include\scene\SceneObjects.h" />
     <ClInclude Include="include\scene\ProjectDocument.h" />

@@ -1803,35 +1803,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			ui_.EndMenu();
 		}
 
-		if (selection_.GetCount() > 1 && ImGui::BeginMenu("Align and Distribute", objectEnabled)) {
-			if (ui_.MenuItem("Align X to Active")) {
-				action = EditorAction::ALIGN_X;
-			}
-
-			if (ui_.MenuItem("Align Y to Active")) {
-				action = EditorAction::ALIGN_Y;
-			}
-
-			if (ui_.MenuItem("Align Z to Active")) {
-				action = EditorAction::ALIGN_Z;
-			}
-
-			if (selection_.GetCount() > 2) {
-				if (ui_.MenuItem("Distribute X")) {
-					action = EditorAction::DISTRIBUTE_X;
-				}
-
-				if (ui_.MenuItem("Distribute Y")) {
-					action = EditorAction::DISTRIBUTE_Y;
-				}
-
-				if (ui_.MenuItem("Distribute Z")) {
-					action = EditorAction::DISTRIBUTE_Z;
-				}
-			}
-			ui_.EndMenu();
-		}
-
 		if (ui_.MenuItem("Rename", "F2", objectEnabled)) {
 			action = EditorAction::RENAME_OBJECT;
 		}
@@ -2348,24 +2319,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::REMOVE_COLLIDERS:
 		ConfigureSelectedColliders(ColliderOperation::REMOVE_ALL);
-		return;
-	case EditorAction::ALIGN_X:
-		AlignSelection(AlignmentAxis::X);
-		return;
-	case EditorAction::ALIGN_Y:
-		AlignSelection(AlignmentAxis::Y);
-		return;
-	case EditorAction::ALIGN_Z:
-		AlignSelection(AlignmentAxis::Z);
-		return;
-	case EditorAction::DISTRIBUTE_X:
-		DistributeSelection(AlignmentAxis::X);
-		return;
-	case EditorAction::DISTRIBUTE_Y:
-		DistributeSelection(AlignmentAxis::Y);
-		return;
-	case EditorAction::DISTRIBUTE_Z:
-		DistributeSelection(AlignmentAxis::Z);
 		return;
 	case EditorAction::SHOW_ALL_MODELS:
 		ShowAllModels();
@@ -6725,46 +6678,6 @@ void EditorScene::StartBatchRename() {
 		Logger::Error(
 		    std::format("EditorScene::StartBatchRename: {}", error.what()));
 		ShowError("Could not prepare object names. See the log for details.");
-	}
-}
-
-void EditorScene::AlignSelection(AlignmentAxis axis) {
-	if (!HasSelection() || selection_.GetCount() < 2) {
-		return;
-	}
-
-	try {
-		FinishEdit();
-
-		if (!document_.GetHistory().AlignObjects(
-		        selection_.GetIds(), selection_.GetActiveId(), axis)) {
-			ShowError("Could not align the selected objects.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(
-		    std::format("EditorScene::AlignSelection: {}", error.what()));
-		ShowError(
-		    "Could not align the selected objects. See the log for details.");
-	}
-}
-
-void EditorScene::DistributeSelection(AlignmentAxis axis) {
-	if (!HasSelection() || selection_.GetCount() < 3) {
-		return;
-	}
-
-	try {
-		FinishEdit();
-
-		if (!document_.GetHistory().DistributeObjects(selection_.GetIds(),
-		                                              axis)) {
-			ShowError("Could not distribute the selected objects.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(
-		    std::format("EditorScene::DistributeSelection: {}", error.what()));
-		ShowError("Could not distribute the selected objects. See the log for "
-		          "details.");
 	}
 }
 
