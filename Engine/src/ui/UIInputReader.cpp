@@ -49,8 +49,7 @@ UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
 		const auto modifier = static_cast<std::size_t>(bindings.reverseModifier);
 		const bool reverse = modifier > 0 && modifier < reverseKeys.size() &&
 		                     keyboard.IsDown(reverseKeys[modifier]);
-		result.next = !reverse;
-		result.previous = reverse;
+		result.focusStep = reverse ? -1 : 1;
 	}
 	result.horizontal = int(pressed(UI::RIGHT)) - int(pressed(UI::LEFT));
 	result.vertical = int(pressed(UI::DOWN)) - int(pressed(UI::UP));

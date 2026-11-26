@@ -260,7 +260,7 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 			const bool submitReady = next.submitArmed_;
 			if (!input.submitDown)
 				next.submitArmed_ = true;
-			const int step = int(input.next) - int(input.previous);
+			const int step = input.focusStep;
 
 			if (!next.selected_ && !hit.button && !input.pointerDown) {
 				const auto initial = std::ranges::find_if(buttons, [&](auto id) {

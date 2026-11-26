@@ -10,7 +10,7 @@ struct UIInput {
 	bool pointerValid = false;
 	float pointerX = 0, pointerY = 0;
 	bool pointerPressed = false, pointerDown = false;
-	bool next = false, previous = false;
+	int focusStep = 0;
 	int horizontal = 0, vertical = 0;
 	bool submitPressed = false, submitDown = false;
 	bool capturesGameplay = true;
