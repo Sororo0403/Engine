@@ -485,14 +485,13 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 				}
 			}
 		}
-		if (resetScroll) {
+		if (matching.empty()) {
+			ui.Text("No issues match the search. Empty the search field to see all issues.");
+		} else if (resetScroll) {
 			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
 		}
 		const float height = 8.0f * ImGui::GetTextLineHeightWithSpacing();
-		if (ImGui::BeginChild("ExportCheckResult", {0.0f, height})) {
-			if (matching.empty()) {
-				ui.Text("No issues match the search. Empty the search field to see all issues.");
-			}
+		if (!matching.empty() && ImGui::BeginChild("ExportCheckResult", {0.0f, height})) {
 			const auto first = issuePage_ * kIssuesPerPage;
 			const auto end = (std::min)(first + kIssuesPerPage, matching.size());
 			for (auto row = first; row < end; ++row) {
@@ -556,7 +555,8 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			}
 			issueToScrollTo_.reset();
 		}
-		ImGui::EndChild();
+		if (!matching.empty())
+			ImGui::EndChild();
 	} else if (!checkResult_.empty() && !checkResultStale_) {
 		if (ImGui::BeginChild("ExportCheckSummary",
 		                      {0.0f, 8.0f * ImGui::GetTextLineHeightWithSpacing()})) {
