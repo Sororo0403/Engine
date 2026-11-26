@@ -403,8 +403,7 @@ void ControlsPanel::Draw() {
 	         "objects. With Object Markers enabled, an unreadable visible "
 	         "model has a red origin marker; click or box-select it, or select "
 	         "it in Hierarchy. F frames its Collider or origin. Repair the "
-	         "reference in Inspector or right-click a model in Assets and choose "
-	         "Replace Mesh of Selection. After restoring the original file, "
+	         "reference in Inspector. After restoring the original file, "
 	         "right-click its diagnostic in Scene Check and choose Reload Model "
 	         "when available. "
 	         "The missing reference stays in scene saves and Undo/Redo. "
@@ -413,18 +412,6 @@ void ControlsPanel::Draw() {
 	         "that visible models load before starting; failed Play keeps "
 	         "editing. Empty scenes still play. Invalid scene JSON keeps the "
 	         "current scene unchanged. Export still requires asset files."},
-	        {"Assets > Right-click a model > Replace Mesh of Selection",
-	         "Replace every selected object's existing Mesh with the chosen "
-	         "model in one Undo/Redo operation. Use the model row "
-	         "context menu. Every selected object must already have a Mesh; "
-	         "a Mesh without an assigned model is supported. Hidden objects "
-	         "and Mesh-only objects are included. Names, IDs, Transforms, "
-	         "visibility, texture slot numbers, Colliders and gameplay "
-	         "settings "
-	         "stay unchanged. Fit Colliders again if the new shape needs it. "
-	         "Selection and Inspector locks stay unchanged. Failed model "
-	         "loading changes no Mesh. Identical assignments add no history. "
-	         "Unavailable during Play, modal operations or Scene gestures."},
 	        {"Assets > Import > Model",
 	         "Choose a GLB, glTF or OBJ model, an Assets destination and a new "
 	         "model folder name. Import copies the model and referenced "

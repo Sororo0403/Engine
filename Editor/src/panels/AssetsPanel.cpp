@@ -170,7 +170,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	referencePaths_.clear();
 	renamePath_.clear();
 	moveRequest_ = {};
-	meshReplacementPath_.clear();
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
 	modelImportRequested_ = false;
@@ -311,8 +310,7 @@ bool AssetsPanel::SelectAsset(const std::filesystem::path &path,
 
 std::filesystem::path
 AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
-                  bool canEditAssets, bool canReplaceMesh,
-                  bool canCreatePrefab) {
+                  bool canEditAssets, bool canCreatePrefab) {
 	refreshed_ = false;
 	sceneOpenPath_.clear();
 	sceneAppendPath_.clear();
@@ -321,7 +319,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	renamePath_.clear();
 	moveRequest_ = {};
 	pasteRequest_ = {};
-	meshReplacementPath_.clear();
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
 	modelImportRequested_ = false;
@@ -894,11 +891,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 					sceneAppendPath_ = assetPath;
 				}
 
-				if (assetType == AssetType::MODEL && canEditAssets && canReplaceMesh &&
-				    ui.MenuItem("Replace Mesh of Selection")) {
-					meshReplacementPath_ = assetPath;
-				}
-
 				ImGui::EndPopup();
 			}
 
@@ -1058,7 +1050,6 @@ void AssetsPanel::Clear() {
 	sceneOpenPath_.clear();
 	sceneAppendPath_.clear();
 	prefabAppendPath_.clear();
-	meshReplacementPath_.clear();
 	currentDirectory_.clear();
 	filter_.clear();
 	revealPath_.clear();
@@ -1117,10 +1108,6 @@ void AssetsPanel::RequestOpenDirectory(const std::filesystem::path &folder) {
 
 bool AssetsPanel::IsModelImportRequested() const {
 	return modelImportRequested_;
-}
-
-const std::filesystem::path &AssetsPanel::GetMeshReplacementRequest() const {
-	return meshReplacementPath_;
 }
 
 const std::filesystem::path &AssetsPanel::GetSceneOpenRequest() const {

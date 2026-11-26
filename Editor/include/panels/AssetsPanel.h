@@ -46,13 +46,11 @@ class AssetsPanel {
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <param name="assets">一覧を表示するアセットデータベース</param>
 	/// <param name="canEditAssets">素材の取り込み、画像・モデルの再読み込み、フォルダ作成・シーンを開く操作・保存済み物体の追加を開始できるか</param>
-	/// <param name="canReplaceMesh">全選択物体の既存Meshを差し替えられるか</param>
 	/// <param name="canCreatePrefab">単独選択の階層をPrefabとして作成できるか</param>
 	/// <returns>配置を要求したモデルの相対パス。要求がない場合は空のパス</returns>
 	std::filesystem::path
 	Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	     bool canEditAssets = false,
-	     bool canReplaceMesh = false,
 	     bool canCreatePrefab = false);
 
 	/// <summary>
@@ -78,12 +76,6 @@ class AssetsPanel {
 	/// </summary>
 	/// <returns>true:作成要求あり false:要求なし。次のDraw・種類切り替え・Clearで解除する</returns>
 	bool IsPrefabCreateRequested() const;
-
-	/// <summary>
-	/// このフレームに選択物体のMeshへの差し替えを要求したモデルを取得する
-	/// </summary>
-	/// <returns>モデルの相対パス。要求なしは空。次のDraw・種類切り替え・Clearまで有効</returns>
-	const std::filesystem::path &GetMeshReplacementRequest() const;
 
 	/// <summary>
 	/// このフレームに外部画像の取り込みを要求したか確認する
@@ -227,7 +219,6 @@ class AssetsPanel {
 	std::filesystem::path sceneOpenPath_;
 	std::filesystem::path sceneAppendPath_;
 	std::filesystem::path prefabAppendPath_;
-	std::filesystem::path meshReplacementPath_;
 	/// <summary>
 	/// コピー・切り取り元を検査し、欠損時は貼り付けを保留する
 	/// </summary>

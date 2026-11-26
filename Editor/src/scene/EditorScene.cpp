@@ -558,13 +558,6 @@ bool EditorScene::Update(float deltaTime) {
 	    ui_, assets_,
 	    !gizmo_.IsUsing() && !gizmoEditActive_ &&
 	        !sceneViewPanel_.IsSelecting(),
-	    HasSelection() &&
-	        std::ranges::all_of(selection_.GetIds(),
-	                            [&](const auto id) {
-		                            const auto *object = scene.FindObject(id);
-		                            return object && object->mesh &&
-		                                   object->mesh->IsValid();
-	                            }),
 	    selection_.GetCount() == 1);
 	if (!wasBusy && assetsPanel_.DidRefresh()) {
 		sceneCheckPanel_.RequestRecheckIfOpen();
@@ -573,8 +566,6 @@ bool EditorScene::Update(float deltaTime) {
 	                                  ? assetsPanel_.GetPrefabAppendRequest()
 	                                  : assetsPanel_.GetSceneAppendRequest();
 	const auto &requestedAssetReload = checkedRequest.reloadPath;
-	const auto requestedMeshReplacement =
-	    assetsPanel_.GetMeshReplacementRequest();
 
 	const auto historyRequest =
 	    historyPanel_.Draw(ui_, history,
@@ -955,12 +946,6 @@ bool EditorScene::Update(float deltaTime) {
 		}
 
 		if (!IsBusy() && action == EditorAction::NONE &&
-		    !requestedMeshReplacement.empty() &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			ReplaceSelectedMeshes(requestedMeshReplacement);
-		}
-
-		if (!IsBusy() && action == EditorAction::NONE &&
 		    !requestedAssetReload.empty() &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
 			ReloadAsset(requestedAssetReload);
@@ -994,7 +979,6 @@ bool EditorScene::Update(float deltaTime) {
 			    !hasAssetDrop &&
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
 			    !hasObjectRequest &&
-			    requestedMeshReplacement.empty() &&
 			    !hasCheckRequest &&
 			    requestedObjects.empty() &&
 			    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
@@ -1005,7 +989,6 @@ bool EditorScene::Update(float deltaTime) {
 			    !hasAssetDrop &&
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
 			    !hasObjectRequest &&
-			    requestedMeshReplacement.empty() &&
 			    !hasCheckRequest &&
 			    requestedObjects.empty() &&
 			    !historyRequest) {
@@ -1034,7 +1017,6 @@ bool EditorScene::Update(float deltaTime) {
 	const bool inputBlocked =
 	    wasBusy || IsBusy() || action != EditorAction::NONE ||
 	    hasCheckRequest || hasPrefabRequest ||
-	    !requestedMeshReplacement.empty() ||
 	    !requestedModelPath.empty() ||
 	    !requestedObjects.empty() || hasAssetDrop ||
 	    modelRequest.objectId != 0 || visibilityRequest.objectId != 0 ||
@@ -5963,37 +5945,6 @@ void EditorScene::ReloadAsset(const std::filesystem::path &path) {
 	if (!reloaded) {
 		ShowError(std::format("Could not reload {}.\n{}", PathUtils::ToUtf8(path),
 		                      error.empty() ? "See the log for details." : error));
-	}
-}
-
-bool EditorScene::ReplaceSelectedMeshes(
-    const std::filesystem::path &modelPath) {
-	try {
-		FinishEdit();
-
-		if (modelPath.empty() || !models_.Load(modelPath)) {
-			ShowError(
-			    "Could not load the model. The selected meshes were kept.");
-			return false;
-		}
-
-		auto &history = document_.GetHistory();
-		const auto previousState = history.GetCurrentStateId();
-		if (!history.SetModelPaths(selection_.GetIds(), modelPath)) {
-			ShowError("Could not replace the meshes. Every selected object "
-			          "must have a Mesh component.");
-			return false;
-		}
-		if (history.GetCurrentStateId() != previousState) {
-			sceneCheckPanel_.RequestRecheckIfOpen();
-		}
-
-		return true;
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorScene::ReplaceSelectedMeshes: {}",
-		                          error.what()));
-		ShowError("Could not replace the meshes. See the log for details.");
-		return false;
 	}
 }
 
