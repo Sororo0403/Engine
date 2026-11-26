@@ -32,10 +32,21 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 		return std::nullopt;
 	}
 
-	ImGui::TextUnformatted("Click a state to undo or redo up to that point.");
+	const auto stateCount = history.GetStateCount();
+	if (stateCount <= 1) {
+		if (const auto state = history.GetState(0)) {
+			ui.Text(std::format("{}{}", state->description,
+			                    state->saved ? " [Saved]" : ""));
+		}
+		followCurrent_ = true;
+		ImGui::End();
+		return std::nullopt;
+	}
 
 	if (history.IsEditing()) {
 		ImGui::TextDisabled("Finish the current edit to navigate history.");
+	} else if (enabled) {
+		ImGui::TextUnformatted("Click a state to undo or redo up to that point.");
 	}
 
 	std::optional<std::size_t> requested;
@@ -45,7 +56,7 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 	    "HistoryStates", {0.0f, 0.0f}, ImGuiChildFlags_Borders);
 
 	if (drawStates) {
-		for (std::size_t i = 0; i < history.GetStateCount(); ++i) {
+		for (std::size_t i = 0; i < stateCount; ++i) {
 			const auto state = history.GetState(i);
 
 			if (!state) {
