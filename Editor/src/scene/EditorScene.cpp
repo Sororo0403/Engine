@@ -5331,9 +5331,14 @@ void EditorScene::UpdateDialogs() {
 			}
 			if (errorReplayPath_ && !playMode_.IsPlaying()) {
 				const bool retry = ui_.Button("Play Scene Again");
+				ImGui::SetItemTooltip(
+				    errorTestSave_ ? "Start Play in %s. Right-click to play without the test save."
+				                   : "Start Play in %s.",
+				    errorReplayPath_->empty()
+				        ? "the editing scene"
+				        : PathUtils::ToUtf8(*errorReplayPath_).c_str());
 				bool withoutSave = false;
 				if (errorTestSave_) {
-					ImGui::SetItemTooltip("Right-click for retry options.");
 					ImGui::OpenPopupOnItemClick("PlayErrorRetryOptions");
 					if (ImGui::BeginPopup("PlayErrorRetryOptions")) {
 						withoutSave = ui_.MenuItem("Play Without Test Save");
@@ -5349,10 +5354,6 @@ void EditorScene::UpdateDialogs() {
 					StartPlay(path, camera, true, withoutSave);
 					return;
 				}
-				ImGui::SetItemTooltip("Start Play in %s.",
-				                      errorReplayPath_->empty()
-				                          ? "the editing scene"
-				                          : PathUtils::ToUtf8(*errorReplayPath_).c_str());
 				ui_.SameLine();
 			}
 			const bool canShowPlayLog = errorPlayLogId_ != 0;
