@@ -276,15 +276,14 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 				}
 
 				ImGui::EndCombo();
-			}
-
-			const auto assigned = std::find_if(
-			    object.meshRenderer->textures.slots.begin(),
-			    object.meshRenderer->textures.slots.end(),
-			    [slot](const auto &binding) { return binding.first == slot; });
-			if (assigned != object.meshRenderer->textures.slots.end() &&
-			    ui.Button("Show Texture in Assets")) {
-				request.revealTexture = assigned->second;
+			} else if (found != object.meshRenderer->textures.slots.end()) {
+				ImGui::SetItemTooltip("Right-click to show the assigned texture in Assets.");
+				if (ImGui::BeginPopupContextItem("TextureOverrideActions")) {
+					if (ui.MenuItem("Show Texture in Assets")) {
+						request.revealTexture = found->second;
+					}
+					ImGui::EndPopup();
+				}
 			}
 
 			ImGui::PopID();
