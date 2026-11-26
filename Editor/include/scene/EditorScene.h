@@ -167,7 +167,6 @@ class EditorScene final : public IScene {
 		GIZMO_ROTATE,
 		GIZMO_SCALE,
 		GIZMO_SPACE,
-		GIZMO_PIVOT,
 		COPY_OBJECTS,
 		CUT_OBJECTS,
 		PASTE_OBJECTS,

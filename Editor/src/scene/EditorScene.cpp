@@ -1963,10 +1963,6 @@ EditorScene::ReadShortcut(bool objectPanelFocused) const {
 			return EditorAction::GIZMO_SCALE;
 		}
 
-		if (selection_.GetCount() > 1 && keyboard.IsPressed(Key::Z)) {
-			return EditorAction::GIZMO_PIVOT;
-		}
-
 		if (HasSingleSelection() &&
 		    gizmo_.GetOperation() != TransformGizmo::Operation::SCALE &&
 		    keyboard.IsPressed(Key::X)) {
@@ -2179,12 +2175,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::GIZMO_SCALE:
 		gizmo_.SetOperation(TransformGizmo::Operation::SCALE);
-		return;
-	case EditorAction::GIZMO_PIVOT:
-		gizmo_.SetPivotMode(gizmo_.GetPivotMode() ==
-		                            SelectionPivot::Mode::CENTER
-		                        ? SelectionPivot::Mode::ACTIVE
-		                        : SelectionPivot::Mode::CENTER);
 		return;
 	case EditorAction::GIZMO_SPACE:
 		gizmo_.SetSpace(gizmo_.GetSpace() == TransformGizmo::Space::LOCAL
