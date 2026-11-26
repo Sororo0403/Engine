@@ -631,6 +631,7 @@ void ControlsPanel::Draw() {
 	         "layers decide which overlaps produce events. Once per Play "
 	         "runs that action at most once, even after disabling and "
 	         "re-enabling the owner; Start and Restart clear that state. "
+	         "Right-click an action heading to reorder or remove it. "
 	         "Add/remove, target changes, reordering and component removal "
 	         "support Undo/Redo. Duplicating a group remaps internal targets. "
 	         "Deleting a target clears its reference, which Undo restores. "

@@ -212,7 +212,18 @@ bool TriggerActionsInspector::Draw(
 		auto &action = edited.actions[i];
 		const auto title = std::format("Action {}", i + 1);
 
-		if (ui.CollapsingHeader(title.c_str())) {
+		const bool actionOpen = ui.CollapsingHeader(title.c_str());
+		ImGui::SetItemTooltip("Right-click to reorder or remove this action.");
+		if (ImGui::BeginPopupContextItem("TriggerActionOptions")) {
+			if (i > 0 && ui.MenuItem("Move Up"))
+				move = std::pair{i, i - 1};
+			if (i + 1 < edited.actions.size() && ui.MenuItem("Move Down"))
+				move = std::pair{i, i + 1};
+			if (ui.MenuItem("Remove Action"))
+				remove = i;
+			ImGui::EndPopup();
+		}
+		if (actionOpen) {
 			if (ImGui::BeginCombo("Event", EventLabel(action.event))) {
 				for (const auto event :
 				     std::array{TriggerAction::Event::ENTER,
@@ -745,26 +756,6 @@ bool TriggerActionsInspector::Draw(
 				changed = true;
 			}
 			changed |= ImGui::Checkbox("Once per Scene", &action.once);
-			ui.BeginDisabled(i == 0);
-
-			if (ImGui::SmallButton("Move Up")) {
-				move = std::pair{i, i - 1};
-			}
-
-			ui.EndDisabled();
-			ui.SameLine();
-			ui.BeginDisabled(i + 1 == edited.actions.size());
-
-			if (ImGui::SmallButton("Move Down")) {
-				move = std::pair{i, i + 1};
-			}
-
-			ui.EndDisabled();
-			ui.SameLine();
-
-			if (ImGui::SmallButton("Remove Action")) {
-				remove = i;
-			}
 		}
 
 		ImGui::PopID();
