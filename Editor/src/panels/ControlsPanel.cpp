@@ -1345,6 +1345,7 @@ void ControlsPanel::Draw() {
 	         "to include their edits."},
 	        {"Export Result > Source Scenes",
 	         "Open a scene from the current project's export in the Editor. "
+	         "Open Source Scene takes you directly to a scene with a run error. "
 	         "Use File > Open Existing Game Export to see its logs."},
 	        {"File > Save Copy", "Save a separate scene file and keep the "
 	                             "active file and saved state."},
