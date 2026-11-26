@@ -1301,17 +1301,14 @@ bool EditorScene::Update(float deltaTime) {
 	const auto selectionRequest = sceneViewPanel_.UpdateSelection(
 	    ui_, !inputBlocked, gizmoResult.blocksSelection);
 
-	if (selectionRequest.action !=
-	    SceneViewPanel::SelectionRequest::Action::NONE) {
-		try {
-			if (ApplySceneSelection(selectionRequest, view, projection)) {
-				FinishEdit();
-			}
-		} catch (const std::exception &error) {
-			Logger::Error(std::format(
-			    "EditorScene: 物体の選択に失敗しました: {}", error.what()));
-			ShowError("Could not select objects. See the log for details.");
+	try {
+		if (ApplySceneSelection(selectionRequest, view, projection)) {
+			FinishEdit();
 		}
+	} catch (const std::exception &error) {
+		Logger::Error(std::format(
+		    "EditorScene: 物体の選択に失敗しました: {}", error.what()));
+		ShowError("Could not select objects. See the log for details.");
 	}
 
 	// ギズモによる再更新とクリック選択が終わってから登録する
@@ -6220,11 +6217,15 @@ bool EditorScene::ApplySceneSelection(
     const SceneViewPanel::SelectionRequest &request,
     const DirectX::XMFLOAT4X4 &view, const DirectX::XMFLOAT4X4 &projection,
     bool runtimeScene) {
+	using Action = SceneViewPanel::SelectionRequest::Action;
+	if (request.action == Action::NONE) {
+		return false;
+	}
+
 	const auto &scene =
 	    runtimeScene ? playMode_.GetSession().GetScene() : document_.GetScene();
 	auto &renderer = runtimeScene ? playSceneRenderer_ : renderer_;
 	auto &selection = runtimeScene ? playSelection_ : selection_;
-	using Action = SceneViewPanel::SelectionRequest::Action;
 	const auto excluded = runtimeScene
 	                          ? std::span<const SceneObjectId>{}
 	                          : hierarchyPanel_.GetScenePickingDisabledIds();
