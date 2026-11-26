@@ -829,19 +829,15 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 		if (json.contains("grid")) {
 			const auto &settings = json.at("grid");
 			const auto &count = settings.at("halfLineCount");
-			const auto &major = settings.at("majorLineInterval");
 
 			if (!count.is_number_integer() || count < 1 ||
-			    count > SceneGrid::kMaximumHalfLineCount ||
-			    !major.is_number_integer() || major < 1 ||
-			    major > SceneGrid::kMaximumMajorLineInterval) {
-				throw std::runtime_error("グリッドのセル数・周期が無効です。");
+			    count > SceneGrid::kMaximumHalfLineCount) {
+				throw std::runtime_error("グリッドのセル数が無効です。");
 			}
 
 			loaded.grid.spacing = settings.at("spacing").get<float>();
 			loaded.grid.height = settings.value("height", 0.0f);
 			loaded.grid.halfLineCount = count.get<int>();
-			loaded.grid.majorLineInterval = major.get<int>();
 		}
 
 		SceneGrid gridValidator;
@@ -1165,7 +1161,8 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		     {{"spacing", grid.spacing},
 		      {"height", grid.height},
 		      {"halfLineCount", grid.halfLineCount},
-		      {"majorLineInterval", grid.majorLineInterval}}},
+		      // 旧Editorはこのキーを必須として読み込む。
+		      {"majorLineInterval", SceneGrid::kMajorLineInterval}}},
 		    {"sceneProjection", ProjectionJson(sceneProjection)},
 		    {"camera",
 		     {{"moveSpeed", camera.moveSpeed},

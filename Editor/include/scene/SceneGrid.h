@@ -15,7 +15,6 @@ class SceneGrid {
 	struct Settings {
 		float spacing = 1.0f;
 		int halfLineCount = 20;
-		int majorLineInterval = 5;
 		float height = 0.0f;
 
 		/// <summary>
@@ -27,7 +26,7 @@ class SceneGrid {
 	};
 
 	static constexpr int kMaximumHalfLineCount = 200;
-	static constexpr int kMaximumMajorLineInterval = 200;
+	static constexpr int kMajorLineInterval = 5;
 	static constexpr float kMaximumSpacing = 10000.0f;
 	static constexpr float kMaximumHeight = 100000.0f;
 

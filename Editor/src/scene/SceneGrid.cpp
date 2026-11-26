@@ -10,9 +10,7 @@ bool SceneGrid::SetSettings(const Settings &settings) {
 	    std::abs(settings.height) > kMaximumHeight ||
 	    !std::isfinite(settings.spacing) || settings.spacing <= 0.0f ||
 	    settings.spacing > kMaximumSpacing || settings.halfLineCount < 1 ||
-	    settings.halfLineCount > kMaximumHalfLineCount ||
-	    settings.majorLineInterval < 1 ||
-	    settings.majorLineInterval > kMaximumMajorLineInterval) {
+	    settings.halfLineCount > kMaximumHalfLineCount) {
 		return false;
 	}
 
@@ -37,7 +35,7 @@ bool SceneGrid::Update(SceneRenderer &renderer) const {
 
 		const float offset = static_cast<float>(index) * settings_.spacing;
 
-		const auto &color = index % settings_.majorLineInterval == 0
+		const auto &color = index % kMajorLineInterval == 0
 		                        ? majorColor_
 		                        : minorColor_;
 

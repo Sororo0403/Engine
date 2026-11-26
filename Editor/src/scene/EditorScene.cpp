@@ -2129,8 +2129,6 @@ void EditorScene::DrawGridSettings() {
 	changed |= ImGui::SliderInt("Cells per side", &settings.halfLineCount, 1,
 	                            SceneGrid::kMaximumHalfLineCount);
 	ImGui::SetItemTooltip("Number of cells from the origin to either edge.");
-	changed |= ImGui::SliderInt("Major line every", &settings.majorLineInterval,
-	                            1, SceneGrid::kMaximumMajorLineInterval);
 
 	if (ImGui::Button("Restore Defaults")) {
 		settings = SceneGrid::Settings{};
