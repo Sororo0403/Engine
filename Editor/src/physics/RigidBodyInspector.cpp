@@ -49,10 +49,12 @@ bool RigidBodyInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	    RigidBodySettings::kMaximumMass, "%.3f", ImGuiSliderFlags_AlwaysClamp));
 	apply(ImGui::SliderFloat("Friction", &value.friction, 0, 1));
 	apply(ImGui::SliderFloat("Restitution", &value.restitution, 0, 1));
-	apply(ImGui::DragFloat("Gravity Factor", &value.gravityFactor, .02f, 0, 10,
-	                       "%.3f", ImGuiSliderFlags_AlwaysClamp));
-	apply(ImGui::SliderFloat("Linear Damping", &value.linearDamping, 0, 1));
-	apply(ImGui::SliderFloat("Angular Damping", &value.angularDamping, 0, 1));
+	if (!value.isKinematic) {
+		apply(ImGui::DragFloat("Gravity Factor", &value.gravityFactor, .02f, 0, 10,
+		                       "%.3f", ImGuiSliderFlags_AlwaysClamp));
+		apply(ImGui::SliderFloat("Linear Damping", &value.linearDamping, 0, 1));
+		apply(ImGui::SliderFloat("Angular Damping", &value.angularDamping, 0, 1));
+	}
 	apply(ImGui::DragFloat3("Initial Velocity", &value.linearVelocity.x, .05f,
 	                        -RigidBodySettings::kMaximumLinearSpeed,
 	                        RigidBodySettings::kMaximumLinearSpeed, "%.3f",
@@ -79,8 +81,9 @@ void RigidBodyInspector::DrawReadOnly(const ImGuiSystem &ui,
 	    std::format("Enabled: {} / Kinematic: {}", r.enabled, r.isKinematic));
 	ui.Text(std::format("Mass: {:g} kg / Friction: {:g} / Restitution: {:g}",
 	                    r.mass, r.friction, r.restitution));
-	ui.Text(std::format("Gravity Factor: {:g} / Damping: {:g}, {:g}",
-	                    r.gravityFactor, r.linearDamping, r.angularDamping));
+	if (!r.isKinematic)
+		ui.Text(std::format("Gravity Factor: {:g} / Damping: {:g}, {:g}",
+		                    r.gravityFactor, r.linearDamping, r.angularDamping));
 	ui.Text(std::format("Initial Velocity: {:g}, {:g}, {:g}",
 	                    r.linearVelocity.x, r.linearVelocity.y,
 	                    r.linearVelocity.z));
