@@ -670,9 +670,9 @@ class EditorScene final : public IScene {
 	bool ReplaceSelectedMeshes(const std::filesystem::path &modelPath);
 
 	/// <summary>
-	/// モデルと画像を再読み込みし、失敗した素材だけを再試行できるようにする
+	/// 指定したモデルまたは画像を再読み込みする
 	/// </summary>
-	void ReloadAssets(std::span<const std::filesystem::path> paths);
+	void ReloadAsset(const std::filesystem::path &path);
 
 	/// <summary>
 	/// モデルが読み込めない場合も、編集用の表示状態をまとめて変更する
@@ -968,11 +968,6 @@ class EditorScene final : public IScene {
 	bool sceneReloadFailed_ = false;
 	SceneObjectId failedOpenSceneObject_ = 0;
 	bool failedSceneCheckReference_ = false;
-	struct AssetReloadFailure {
-		std::filesystem::path path;
-		std::string reason;
-	};
-	std::vector<AssetReloadFailure> failedAssetReloads_;
 	std::optional<std::filesystem::path> errorTestSave_;
 	std::filesystem::path errorPlayModelFile_;
 	std::optional<std::filesystem::path> errorReplayPath_;

@@ -979,7 +979,7 @@ bool EditorScene::Update(float deltaTime) {
 		if (!IsBusy() && action == EditorAction::NONE &&
 		    !requestedAssetReload.empty() &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			ReloadAssets(std::span(&requestedAssetReload, 1));
+			ReloadAsset(requestedAssetReload);
 		}
 
 		if (!IsBusy() && action == EditorAction::NONE && textureAssignment &&
@@ -4923,21 +4923,6 @@ void EditorScene::UpdateDialogs() {
 				ImGui::TextWrapped("Test save: %s", PathUtils::ToUtf8(*errorTestSave_).c_str());
 			}
 
-			if (!failedAssetReloads_.empty()) {
-				if (ui_.BeginChild("FailedAssetReloads", 500.0f, 160.0f)) {
-					ImGui::PushTextWrapPos();
-					for (const auto &failure : failedAssetReloads_) {
-						const auto path = PathUtils::ToUtf8(failure.path);
-						ui_.Text(path);
-						if (!failure.reason.empty()) {
-							ui_.Text(failure.reason);
-						}
-						ui_.Separator();
-					}
-					ImGui::PopTextWrapPos();
-				}
-				ui_.EndChild();
-			}
 
 			const auto startup = project_.GetStartupScene();
 			const auto &failedStartupCandidate =
@@ -5164,21 +5149,6 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 
-			if (!failedAssetReloads_.empty()) {
-				if (ui_.Button("Retry Failed Reloads")) {
-					std::vector<std::filesystem::path> paths;
-					for (auto &failure : failedAssetReloads_) {
-						paths.push_back(std::move(failure.path));
-					}
-					failedAssetReloads_.clear();
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					stage_ = DialogStage::IDLE;
-					ReloadAssets(paths);
-					return;
-				}
-				ui_.SameLine();
-			}
 			if (errorRestartCurrentScene_ && playMode_.IsPlaying()) {
 				if (ui_.Button("Retry Restart")) {
 					const bool currentScene = *errorRestartCurrentScene_;
@@ -5807,7 +5777,6 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	sceneReloadFailed_ = false;
 	failedOpenSceneObject_ = 0;
 	failedSceneCheckReference_ = false;
-	failedAssetReloads_.clear();
 	errorTestSave_.reset();
 	errorPlayModelFile_.clear();
 	errorReplayPath_.reset();
@@ -6104,43 +6073,27 @@ bool EditorScene::AssignModel(SceneObjectId objectId,
 	}
 }
 
-void EditorScene::ReloadAssets(std::span<const std::filesystem::path> paths) {
+void EditorScene::ReloadAsset(const std::filesystem::path &path) {
+	std::string error;
+	bool reloaded = false;
 	try {
 		FinishEdit();
+		if (PathUtils::IsImageFile(path)) {
+			reloaded = materials_.ReloadTexture(path) &&
+			           renderer_.ReloadCanvasImage(path, error) &&
+			           playMode_.ReloadCanvasImage(path, error);
+		} else {
+			reloaded = static_cast<bool>(models_.Reload(path));
+		}
 	} catch (const std::exception &failure) {
-		ShowError(failure.what());
-		for (const auto &path : paths) {
-			failedAssetReloads_.push_back({path, {}});
-		}
-		return;
-	}
-
-	std::vector<AssetReloadFailure> failed;
-	for (const auto &path : paths) {
-		std::string error;
-		try {
-			if (PathUtils::IsImageFile(path)) {
-				if (materials_.ReloadTexture(path)) {
-					if (renderer_.ReloadCanvasImage(path, error) &&
-					    playMode_.ReloadCanvasImage(path, error)) {
-						continue;
-					}
-				}
-			} else if (models_.Reload(path)) {
-				continue;
-			}
-		} catch (const std::exception &failure) {
-			error = failure.what();
-			Logger::Error(error, path);
-		}
-		failed.push_back({path, error.empty() ? "See the log for details." : std::move(error)});
+		error = failure.what();
+		Logger::Error(error, path);
 	}
 
 	sceneCheckPanel_.RequestRecheckIfOpen();
-	if (!failed.empty()) {
-		ShowError(std::format("Reloaded {} of {} assets.", paths.size() - failed.size(),
-		                      paths.size()));
-		failedAssetReloads_ = std::move(failed);
+	if (!reloaded) {
+		ShowError(std::format("Could not reload {}.\n{}", PathUtils::ToUtf8(path),
+		                      error.empty() ? "See the log for details." : error));
 	}
 }
 
