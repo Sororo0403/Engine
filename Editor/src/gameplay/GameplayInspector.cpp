@@ -185,7 +185,7 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		changed |= ApplyField(history, id, object.followCamera, edited, value,
 		                      &EditorHistory::BeginFollowCamera);
 
-		if (object.followCamera->orbit.enabled) {
+		if (object.followCamera->orbit.enabled && ImGui::TreeNode("Orbit Settings")) {
 			// 各連続編集を既存のFollow Camera履歴へまとめる。
 			const auto orbitField =
 			    [&](const char *label, float OrbitCameraSettings::*member,
@@ -218,6 +218,7 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			changed |= orbitField(
 			    "Maximum Distance", &OrbitCameraSettings::maximumDistance,
 			    0.05f, object.followCamera->orbit.minimumDistance, 10000);
+			ImGui::TreePop();
 		}
 	}
 
