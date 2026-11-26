@@ -515,16 +515,13 @@ bool InspectorPanel::Draw(
 			    "%s\nClick to reveal in Assets. Drop a model "
 			    "here to replace it.",
 			    PathUtils::ToUtf8(object->mesh->modelPath).c_str());
+			bool preload = object->mesh->preload;
+			if (ImGui::Checkbox("Preload on Scene Load", &preload)) {
+				auto mesh = *object->mesh;
+				mesh.preload = preload;
+				changed |= history.SetMesh(inspectedObjectId, std::move(mesh));
+			}
 		}
-
-		ImGui::BeginDisabled(object->mesh->modelPath.empty());
-
-		auto mesh = *object->mesh;
-		if (ImGui::Checkbox("Preload on Scene Load", &mesh.preload)) {
-			changed |= history.SetMesh(inspectedObjectId, std::move(mesh));
-		}
-
-		ImGui::EndDisabled();
 	}
 
 	bool rendererOpen = false;
