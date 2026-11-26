@@ -270,10 +270,6 @@ bool TriggerActionsInspector::Draw(
 				if (clipDuration && action.clipTime > *clipDuration) {
 					const auto warning = std::format("Marker is past the clip end ({} s).", *clipDuration);
 					ImGui::TextWrapped("%s", warning.c_str());
-					if (ui.Button("Move Marker to Clip End")) {
-						action.clipTime = *clipDuration;
-						changed = true;
-					}
 				}
 			}
 
