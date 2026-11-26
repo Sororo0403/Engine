@@ -16,8 +16,9 @@ namespace UIInputReader {
 /// <param name="height">実際に描画する領域の高さ</param>
 /// <param name="enabled">アプリにフォーカスがあり操作を受け付けるか</param>
 /// <param name="navigationEnabled">キーボード・パッドの選択も受け付けるか</param>
+/// <param name="bindings">ゲーム側で指定したUIの操作設定</param>
 /// <returns>正規化された入力。描画寸法が無効な場合は操作を無効にする</returns>
 UIInput Read(const Keyboard &keyboard, const Mouse *mouse,
-             const Gamepad *gamepad, int width, int height, bool enabled = true,
-             bool navigationEnabled = true, const GameInputBindings::UI &bindings = {});
+             const Gamepad *gamepad, int width, int height, bool enabled,
+             bool navigationEnabled, const GameInputBindings::UI &bindings);
 } // namespace UIInputReader
