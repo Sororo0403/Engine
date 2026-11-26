@@ -1176,7 +1176,7 @@ void ControlsPanel::Draw() {
 	         "changes. "
 	         "Pending edits finish first. Unavailable during Play."},
 
-	        {"Inspector > Camera > Reset Lens Settings",
+	        {"Inspector > Camera right-click > Reset Lens Settings",
 	         "Restore the default FOV and Near/Far Clip in one Undo operation. "
 	         "Primary, Transform and Follow Camera settings stay unchanged. "
 	         "Pending edits finish first. Default values add no history."},

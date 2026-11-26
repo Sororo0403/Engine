@@ -18,9 +18,15 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	bool changed = false;
 
 	const bool open = ui.CollapsingHeader("Camera");
-	ImGui::SetItemTooltip("Right-click for camera actions.");
+	ImGui::SetItemTooltip("Right-click to reset the lens or remove Camera.");
 	bool remove = false;
 	if (ImGui::BeginPopupContextItem("CameraActions")) {
+		if (ui.MenuItem("Reset Lens Settings")) {
+			const auto before = object.camera;
+			changed |= history.ResetComponentSettings(
+			               id, EditorHistory::ComponentSettings::CAMERA_LENS) &&
+			           object.camera != before;
+		}
 		remove = ui.MenuItem("Remove Camera");
 		ImGui::EndPopup();
 	}
@@ -63,13 +69,6 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		      179);
 		field("Near Clip", &CameraSettings::nearClip, 0.001f, 0.001f, 100000);
 		field("Far Clip", &CameraSettings::farClip, 0.1f, 0.002f, 100000);
-
-		if (ui.Button("Reset Lens Settings")) {
-			const auto before = object.camera;
-			changed |= history.ResetComponentSettings(
-			               id, EditorHistory::ComponentSettings::CAMERA_LENS) &&
-			           object.camera != before;
-		}
 
 		if (ui.Button("Align to Scene View")) {
 			request = {Action::ALIGN_VIEW, id};
