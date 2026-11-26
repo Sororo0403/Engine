@@ -6,7 +6,6 @@
 #include "camera/CameraFrustum.h"
 #include "camera/EditorCameraController.h"
 #include "dialogs/AudioImportDialog.h"
-#include "dialogs/BatchRenameDialog.h"
 #include "dialogs/FileDialog.h"
 #include "dialogs/GameExportDialog.h"
 #include "dialogs/GameExportResultDialog.h"
@@ -238,7 +237,6 @@ class EditorScene final : public IScene {
 		SCENE_SETTINGS,
 		CONFIRM_RELOAD,
 		CONFIRM_CONFLICT_RELOAD,
-		BATCH_RENAME,
 		ERROR,
 		RECOVERY,
 	};
@@ -733,11 +731,6 @@ class EditorScene final : public IScene {
 	void PasteObjects();
 
 	/// <summary>
-	/// 選択した全物体の名前を保持し、一括リネームのプレビューを開く
-	/// </summary>
-	void StartBatchRename();
-
-	/// <summary>
 	/// シーンに存在する物体が1つ以上選択されているか確認する
 	/// </summary>
 	/// <returns>true:有効な選択あり false:未選択、または存在しないIDあり</returns>
@@ -838,7 +831,6 @@ class EditorScene final : public IScene {
 	EditorClipboard clipboard_;
 
 	SaveChangesDialog saveChangesDialog_;
-	BatchRenameDialog batchRenameDialog_;
 	FileDialog fileDialog_;
 	FileDialog openSceneDialog_;
 	FileDialog projectDialog_;

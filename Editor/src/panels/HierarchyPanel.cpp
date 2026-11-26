@@ -419,7 +419,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 						SetScenePickingDisabled(scene, selection.GetIds(), false);
 					}
 
-					if (ui.MenuItem("Rename", "F2", selection.GetCount() != 0)) {
+					if (ui.MenuItem("Rename", "F2", selection.GetCount() == 1)) {
 						result.action = Action::RENAME_OBJECT;
 					}
 

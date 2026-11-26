@@ -8,7 +8,6 @@
 #include "history/ComponentCommand.h"
 #include "history/ModelPathCommand.h"
 #include "history/ObjectCommand.h"
-#include "history/ObjectRename.h"
 #include "history/ParentCommand.h"
 #include "history/RenameCommand.h"
 #include "history/ScenePatchCommand.h"
@@ -505,13 +504,6 @@ class EditorHistory {
 	/// <returns>true:成功、または変更なし false:対象や変形情報が無効</returns>
 	bool SetTransforms(std::span<const SceneObjectId> objectIds,
 	                   const Transform &transform);
-
-	/// <summary>
-	/// 全対象の名前を変更し、1操作として記録する。編集中の内容は先に確定する
-	/// </summary>
-	/// <param name="renames">重複のない対象と変更前後の名前。変更後の名前は空にしない</param>
-	/// <returns>true:成功、または変更なし false:対象や名前が無効、またはプレビューから名前が変わっている</returns>
-	bool RenameObjects(std::span<const ObjectRename> renames);
 
 	/// <summary>
 	/// 作業シーンへの変更を検証し、追加・変更・削除を1回の履歴操作として確定する

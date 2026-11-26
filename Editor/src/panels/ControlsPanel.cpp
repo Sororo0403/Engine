@@ -197,9 +197,7 @@ void ControlsPanel::Draw() {
 	         "Keep showing and editing one object while selection changes. F2 "
 	         "for one object unlocks Inspector; switching scenes clears the "
 	         "lock."},
-	        {"F2", "Rename one object in Inspector, or preview numbered names "
-	               "for multiple selected objects. Batch rename follows "
-	               "Hierarchy order and supports Undo / Redo."},
+	        {"F2", "Rename the selected object in Inspector."},
 	        {"Visible / Hierarchy menu",
 	         "Show or hide models without deleting objects. Visibility changes "
 	         "support Undo / Redo."},
