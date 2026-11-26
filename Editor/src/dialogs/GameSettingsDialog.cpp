@@ -193,9 +193,11 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 			}
 		}
 		key("UI Cycle Focus", input_.ui.next);
-		int reverse = static_cast<int>(input_.ui.reverseModifier);
-		if (ImGui::Combo("UI Reverse Focus Modifier", &reverse, "None\0Shift\0Ctrl\0Alt\0"))
-			input_.ui.reverseModifier = static_cast<GameInputBindings::UI::ReverseModifier>(reverse);
+		if (input_.ui.next) {
+			int reverse = static_cast<int>(input_.ui.reverseModifier);
+			if (ImGui::Combo("UI Reverse Focus Modifier", &reverse, "None\0Shift\0Ctrl\0Alt\0"))
+				input_.ui.reverseModifier = static_cast<GameInputBindings::UI::ReverseModifier>(reverse);
+		}
 		key("UI Alternate Submit", input_.ui.alternateSubmit);
 		mouseButton("UI Pointer Button", input_.ui.pointer);
 		ImGui::Checkbox("UI Captures Gameplay Input", &input_.ui.capturesGameplay);
