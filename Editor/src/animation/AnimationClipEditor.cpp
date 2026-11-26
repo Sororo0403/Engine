@@ -189,9 +189,12 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 					                  key.value.data(), 1.f, -100000, 100000,
 					                  "%.1f", ImGuiSliderFlags_AlwaysClamp);
 				if (track.keys.size() > 1) {
-					ImGui::SameLine();
-					if (ImGui::SmallButton("Remove Key"))
-						removedKey = k;
+					ImGui::SetItemTooltip("Right-click to remove this key.");
+					if (ImGui::BeginPopupContextItem("KeyActions")) {
+						if (ImGui::MenuItem("Remove Key"))
+							removedKey = k;
+						ImGui::EndPopup();
+					}
 				}
 				ImGui::PopID();
 			}
