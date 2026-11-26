@@ -4,15 +4,14 @@
 #include <cmath>
 #include <stdexcept>
 
-bool FrameTimingHistory::AddSample(float seconds) {
+void FrameTimingHistory::AddSample(float seconds) {
 	if (!std::isfinite(seconds) || seconds <= 0.0f) {
-		return false;
+		return;
 	}
 
 	samples_[nextIndex_] = seconds;
 	nextIndex_ = (nextIndex_ + 1) % kCapacity;
 	count_ = (std::min)(count_ + 1, kCapacity);
-	return true;
 }
 
 void FrameTimingHistory::Clear() {

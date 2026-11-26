@@ -26,9 +26,8 @@ class FrameTimingHistory {
 	/// <summary>
 	/// フレーム間隔を追加する。容量を超えると最も古い記録を置き換える
 	/// </summary>
-	/// <param name="seconds">有限で正の経過時間（秒）</param>
-	/// <returns>true:追加成功 false:値が無効。記録は保持する</returns>
-	bool AddSample(float seconds);
+	/// <param name="seconds">経過時間（秒）。有限の正の値だけを記録する</param>
+	void AddSample(float seconds);
 
 	/// <summary>
 	/// すべての記録をクリアする
