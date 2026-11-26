@@ -150,8 +150,12 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		if (ui.CollapsingHeader("Gamepad Sensitivity")) {
 			ImGui::SliderFloat("Left Stick Dead Zone", &input_.leftStickDeadZone, 0, .99f);
 			ImGui::SliderFloat("Right Stick Dead Zone", &input_.rightStickDeadZone, 0, .99f);
-			ImGui::SliderFloat("Axis Press Threshold", &input_.axisPressThreshold, .01f, 1);
-			ImGui::SliderFloat("Axis Release Threshold", &input_.axisReleaseThreshold, 0, .99f);
+			if (std::ranges::any_of(actions_, [](const auto &action) {
+				    return action.gamepadAxis.has_value();
+			    })) {
+				ImGui::SliderFloat("Axis Press Threshold", &input_.axisPressThreshold, .01f, 1);
+				ImGui::SliderFloat("Axis Release Threshold", &input_.axisReleaseThreshold, 0, .99f);
+			}
 		}
 		drawButtonCombo("Gamepad Jump", input_.gamepadJump, GameActionBinding::kGamepadOptions);
 		drawButtonCombo("Gamepad Interact", input_.gamepadInteract, GameActionBinding::kGamepadOptions);
