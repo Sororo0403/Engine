@@ -1052,12 +1052,12 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			scriptCreateRequested_ = true;
 		if (ui.MenuItem("Create Animation Clip", nullptr, canWriteAssets))
 			clipCreateRequested_ = true;
-		if (selectedType == AssetType::TEXTURE) {
+		if (canSetTexture && selectedType == AssetType::TEXTURE && !selectedPath_.empty()) {
 			ImGui::Separator();
 			ImGui::InputInt("Texture Slot", &textureSlot_);
 
 			if (ui.MenuItem("Assign Texture to Selection", nullptr,
-			                canSetTexture && textureSlot_ >= 0 && !selectedPath_.empty())) {
+			                textureSlot_ >= 0)) {
 				textureSelectionPath_ = selectedPath_;
 			}
 		}
