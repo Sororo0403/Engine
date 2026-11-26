@@ -553,8 +553,9 @@ void ControlsPanel::Draw() {
 	         "visible model bounds to Y=0."},
 
 	        {"Edit > Colliders",
-	         "Apply to all selected objects, including hidden ones. Add "
-	         "Missing keeps existing colliders. Fit All to Models and Remove All "
+	         "Use Add Component > Collider in Inspector for one object. Add "
+	         "Missing adds colliders to a multi-selection and keeps existing "
+	         "colliders. Fit All to Models and Remove All "
 	         "apply to multiple selected objects. Use the Collider header in "
 	         "Inspector to fit or remove one model's collider. For a single "
 	         "object without a model, Reset Collider Bounds restores the default "
