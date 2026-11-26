@@ -25,7 +25,7 @@ void MigrateLegacyDirectionalLight(Scene &scene, const LightingSettings &fallbac
 bool CollectDirectionalLights(const Scene &scene,
                               const SceneHierarchy::WorldTransforms &transforms,
                               const SceneActivity::States &active,
-                              const LightingSettings &fallback,
+                              float fallbackAmbient,
                               DirectionalLightsData &lights, ShadowSettings &shadows,
                               std::string &error,
                               SceneObjectId *invalidObject = nullptr);

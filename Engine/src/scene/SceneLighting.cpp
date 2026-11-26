@@ -46,7 +46,7 @@ void SceneLighting::MigrateLegacyDirectionalLight(
 
 bool SceneLighting::CollectDirectionalLights(
     const Scene &scene, const SceneHierarchy::WorldTransforms &transforms,
-    const SceneActivity::States &active, const LightingSettings &fallback,
+    const SceneActivity::States &active, float fallbackAmbient,
     DirectionalLightsData &lights, ShadowSettings &shadows, std::string &error,
     SceneObjectId *invalidObject) {
 	error.clear();
@@ -55,7 +55,7 @@ bool SceneLighting::CollectDirectionalLights(
 
 	const auto &settings = scene.GetLighting();
 	DirectionalLightsData result;
-	result.ambient = settings ? settings->ambient : fallback.ambient;
+	result.ambient = settings ? settings->ambient : fallbackAmbient;
 	ShadowSettings shadow;
 
 	for (const auto &[id, object] : scene.GetObjects()) {

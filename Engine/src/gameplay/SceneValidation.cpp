@@ -58,7 +58,7 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 	DirectionalLightsData directionalLights;
 	ShadowSettings shadows;
 	if (!SceneLighting::CollectDirectionalLights(scene, sourceTransforms, active,
-	                                             LightingSettings{}, directionalLights,
+	                                             LightingSettings{}.ambient, directionalLights,
 	                                             shadows, lightError, &invalidLight)) {
 		add(invalidLight, lightError);
 	}

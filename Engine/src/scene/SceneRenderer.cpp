@@ -36,7 +36,7 @@ bool SceneRenderer::SetLighting(const LightingSettings &fallback) {
 	if (!world_ || !fallback.IsValid())
 		return false;
 
-	fallbackLighting_ = fallback;
+	fallbackAmbient_ = fallback.ambient;
 	return true;
 }
 
@@ -310,7 +310,7 @@ bool SceneRenderer::SynchronizeObjects() {
 	ShadowSettings shadows;
 
 	if (!SceneLighting::CollectDirectionalLights(scene_, transforms, active,
-	                                             fallbackLighting_, directionalLights,
+	                                             fallbackAmbient_, directionalLights,
 	                                             shadows, lightError) ||
 	    !world_->SetShadows(shadows)) {
 		Logger::Error(lightError.empty() ? "Directional Light update failed."
