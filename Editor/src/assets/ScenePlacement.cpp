@@ -1,4 +1,5 @@
 #include "assets/ScenePlacement.h"
+#include "assets/ModelPlacement.h"
 #include "camera/ObjectFrameBounds.h"
 #include "graphics/model/ModelManager.h"
 #include "math/MathUtils.h"

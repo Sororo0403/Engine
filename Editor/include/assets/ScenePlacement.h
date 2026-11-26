@@ -1,6 +1,6 @@
 #pragma once
 
-#include "assets/ModelPlacement.h"
+#include <DirectXMath.h>
 #include <optional>
 
 class Scene;
