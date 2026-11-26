@@ -181,11 +181,11 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 					                      ? "Width / Height" : "XY",
 					                  key.value.data(), 1.f, -100000, 100000,
 					                  "%.1f", ImGuiSliderFlags_AlwaysClamp);
-				ImGui::SameLine();
-				ImGui::BeginDisabled(track.keys.size() == 1);
-				if (ImGui::SmallButton("Remove Key"))
-					removedKey = k;
-				ImGui::EndDisabled();
+				if (track.keys.size() > 1) {
+					ImGui::SameLine();
+					if (ImGui::SmallButton("Remove Key"))
+						removedKey = k;
+				}
 				ImGui::PopID();
 			}
 			if (removedKey)
@@ -194,12 +194,11 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 			const bool hasKey = std::ranges::any_of(track.keys, [&](const auto &key) {
 				return std::abs(key.seconds - playhead) < .0001f;
 			});
-			ImGui::BeginDisabled(hasKey || track.keys.size() >= AnimationClipComponent::kMaximumKeys);
-			if (ImGui::Button("Add Key at Playhead")) {
+			if (!hasKey && track.keys.size() < AnimationClipComponent::kMaximumKeys &&
+			    ImGui::Button("Add Key at Playhead")) {
 				track.keys.push_back({playhead, track.Sample(playhead)});
 				std::ranges::sort(track.keys, {}, &AnimationClipKey::seconds);
 			}
-			ImGui::EndDisabled();
 			const auto sample = track.Sample(playhead);
 			if (opacity)
 				ImGui::Text("At playhead: %.2f", sample[0]);
@@ -225,14 +224,13 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 	if (removedTrack)
 		timeline.tracks.erase(timeline.tracks.begin() + static_cast<std::ptrdiff_t>(*removedTrack));
 
-	ImGui::BeginDisabled(timeline.tracks.size() >= AnimationClipComponent::kMaximumTracks);
-	if (ImGui::Button("Add Track")) {
+	if (timeline.tracks.size() < AnimationClipComponent::kMaximumTracks &&
+	    ImGui::Button("Add Track")) {
 		auto &track = timeline.tracks.emplace_back();
 		if (!scene)
 			track.target = 1;
 		track.keys.back().seconds = timeline.duration;
 	}
-	ImGui::EndDisabled();
 }
 
 
