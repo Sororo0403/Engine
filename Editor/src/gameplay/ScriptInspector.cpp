@@ -159,22 +159,31 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		changed |= history.SetScript(id, value);
 	}
 
-	ui.InputText("Reference Name", referenceName_);
-	ImGui::BeginDisabled(value.references.size() >=
-	                     ScriptComponent::kMaximumReferences);
-	if (ui.Button("Add Reference")) {
-		auto next = value;
-		next.references.emplace_back(referenceName_, 0);
-		if (!next.IsValid())
-			error_ =
-			    "Use a unique, nonempty reference name of at most 64 bytes.";
-		else {
-			changed |= history.SetScript(id, next);
-			error_.clear();
-		}
-	}
+	const auto drawAddSlot = [&](const char *nameLabel, const char *addLabel,
+	                             std::string &name, auto member, std::size_t maximum,
+	                             const char *invalidName) {
+		if ((value.*member).size() >= maximum)
+			return;
 
-	ImGui::EndDisabled();
+		ui.InputText(nameLabel, name);
+		if (!ui.Button(addLabel))
+			return;
+
+		auto next = value;
+		auto &slots = next.*member;
+		slots.emplace_back();
+		slots.back().first = name;
+		if (!next.IsValid()) {
+			error_ = invalidName;
+			return;
+		}
+		changed |= history.SetScript(id, next);
+		error_.clear();
+	};
+
+	drawAddSlot("Reference Name", "Add Reference", referenceName_, &ScriptComponent::references,
+	            ScriptComponent::kMaximumReferences,
+	            "Use a unique, nonempty reference name of at most 64 bytes.");
 
 	std::size_t removePrefab = value.prefabs.size();
 	ImGui::PushID("PrefabSlots");
@@ -226,21 +235,9 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		changed |= history.SetScript(id, value);
 	}
 
-	ui.InputText("Prefab Name", prefabName_);
-	ImGui::BeginDisabled(value.prefabs.size() >=
-	                     ScriptComponent::kMaximumPrefabs);
-	if (ui.Button("Add Prefab")) {
-		auto next = value;
-		next.prefabs.emplace_back(prefabName_, std::filesystem::path{});
-		if (!next.IsValid())
-			error_ = "Use a unique, nonempty Prefab name of at most 64 bytes.";
-		else {
-			changed |= history.SetScript(id, next);
-			error_.clear();
-		}
-	}
-
-	ImGui::EndDisabled();
+	drawAddSlot("Prefab Name", "Add Prefab", prefabName_, &ScriptComponent::prefabs,
+	            ScriptComponent::kMaximumPrefabs,
+	            "Use a unique, nonempty Prefab name of at most 64 bytes.");
 	ImGui::PopID();
 	std::size_t removeScene = value.scenes.size();
 	ImGui::PushID("SceneSlots");
@@ -295,21 +292,9 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		changed |= history.SetScript(id, value);
 	}
 
-	ui.InputText("Scene Name", sceneName_);
-	ImGui::BeginDisabled(value.scenes.size() >=
-	                     ScriptComponent::kMaximumScenes);
-	if (ui.Button("Add Scene")) {
-		auto next = value;
-		next.scenes.emplace_back(sceneName_, std::filesystem::path{});
-		if (!next.IsValid())
-			error_ = "Use a unique, nonempty Scene name of at most 64 bytes.";
-		else {
-			changed |= history.SetScript(id, next);
-			error_.clear();
-		}
-	}
-
-	ImGui::EndDisabled();
+	drawAddSlot("Scene Name", "Add Scene", sceneName_, &ScriptComponent::scenes,
+	            ScriptComponent::kMaximumScenes,
+	            "Use a unique, nonempty Scene name of at most 64 bytes.");
 	ImGui::PopID();
 	if (!error_.empty())
 		ImGui::TextWrapped("%s", error_.c_str());
