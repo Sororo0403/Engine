@@ -16,23 +16,14 @@ class Scene;
 class ColliderBounds {
   public:
 	/// <summary>
-	/// Sceneビューへ表示する衝突形状の範囲
-	/// </summary>
-	enum class Mode {
-		NONE,
-		SELECTED,
-	};
-
-	/// <summary>
 	/// 指定範囲の衝突形状をScene描画へ登録する。非表示物体の形状も対象とする
 	/// </summary>
 	/// <param name="renderer">更新済みのScene描画先</param>
 	/// <param name="scene">表示するシーン</param>
 	/// <param name="selected">選択物体のID一覧。削除済みのIDは無視する</param>
-	/// <param name="mode">表示する範囲</param>
-	/// <returns>true:成功または対象なし false:表示範囲が無効、または線の登録失敗</returns>
+	/// <returns>true:成功または対象なし false:線の登録失敗</returns>
 	bool Update(SceneRenderer &renderer, const Scene &scene,
-	            std::span<const SceneObjectId> selected, Mode mode) const;
+	            std::span<const SceneObjectId> selected) const;
 
 	/// <summary>
 	/// 祖先の変形を含む衝突形状の8頂点を取得する

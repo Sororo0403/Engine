@@ -6,7 +6,6 @@
 #include "gameplay/GameConfig.h"
 #include "gizmo/TransformGizmo.h"
 #include "graphics/camera/CameraSettings.h"
-#include "physics/ColliderBounds.h"
 #include "scene/SceneGrid.h"
 #include "scene/SceneObjectId.h"
 
@@ -27,7 +26,7 @@ class EditorPreferences {
 	bool showGrid = true;
 	bool searchProjectScenes = false;
 	bool showObjectMarkers = true;
-	ColliderBounds::Mode colliderDisplay = ColliderBounds::Mode::SELECTED;
+	bool showSelectedColliders = true;
 	bool snapping = false;
 	TransformGizmo::Operation operation = TransformGizmo::Operation::TRANSLATE;
 	TransformGizmo::Space space = TransformGizmo::Space::LOCAL;

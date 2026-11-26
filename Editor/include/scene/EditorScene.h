@@ -1030,7 +1030,7 @@ class EditorScene final : public IScene {
 	SelectionBounds selectionBounds_;
 	ObjectMarkers objectMarkers_;
 	ColliderBounds colliderBounds_;
-	ColliderBounds::Mode colliderDisplay_ = ColliderBounds::Mode::SELECTED;
+	bool showSelectedColliders_ = true;
 	CameraFrustum cameraFrustum_;
 
 	SceneGrid sceneGrid_;

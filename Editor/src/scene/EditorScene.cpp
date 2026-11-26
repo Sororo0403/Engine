@@ -124,7 +124,7 @@ bool EditorScene::Initialize() {
 	showGrid_ = preferences_.showGrid;
 	sceneGrid_.SetSettings(preferences_.grid);
 	showObjectMarkers_ = preferences_.showObjectMarkers;
-	colliderDisplay_ = preferences_.colliderDisplay;
+	showSelectedColliders_ = preferences_.showSelectedColliders;
 	gizmo_.SetSnapSettings(preferences_.snap);
 	gizmo_.SetSnapping(preferences_.snapping);
 	gizmo_.SetOperation(preferences_.operation);
@@ -1344,8 +1344,8 @@ bool EditorScene::Update(float deltaTime) {
 		return false;
 	}
 
-	if (!colliderBounds_.Update(renderer_, scene, selection_.GetIds(),
-	                            colliderDisplay_)) {
+	if (showSelectedColliders_ &&
+	    !colliderBounds_.Update(renderer_, scene, selection_.GetIds())) {
 		Logger::Error("EditorScene: 衝突形状を表示できませんでした。");
 		return false;
 	}
@@ -1418,7 +1418,7 @@ void EditorScene::Finalize() {
 		auto current = preferences_;
 		current.showGrid = showGrid_;
 		current.showObjectMarkers = showObjectMarkers_;
-		current.colliderDisplay = colliderDisplay_;
+		current.showSelectedColliders = showSelectedColliders_;
 		current.operation = gizmo_.GetOperation();
 		current.space = gizmo_.GetSpace();
 		current.pivotMode = gizmo_.GetPivotMode();
@@ -2046,12 +2046,8 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		ImGui::MenuItem("Object Markers", nullptr, &showObjectMarkers_,
 		                !IsBusy());
 
-		bool showSelectedColliders = colliderDisplay_ == ColliderBounds::Mode::SELECTED;
-		if (ImGui::MenuItem("Selected Colliders", nullptr, &showSelectedColliders,
-		                    !IsBusy())) {
-			colliderDisplay_ = showSelectedColliders ? ColliderBounds::Mode::SELECTED
-			                                        : ColliderBounds::Mode::NONE;
-		}
+		ImGui::MenuItem("Selected Colliders", nullptr, &showSelectedColliders_,
+		                !IsBusy());
 
 		ui_.Separator();
 
@@ -7155,8 +7151,8 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 	}
 
 	if ((showGrid_ && !sceneGrid_.Update(playSceneRenderer_)) ||
-	    !colliderBounds_.Update(playSceneRenderer_, runtime,
-	                            playSelection_.GetIds(), colliderDisplay_) ||
+	    (showSelectedColliders_ &&
+	     !colliderBounds_.Update(playSceneRenderer_, runtime, playSelection_.GetIds())) ||
 	    (showObjectMarkers_ &&
 	     !objectMarkers_.Update(playSceneRenderer_, runtime,
 	                            playSelection_.GetIds()))) {

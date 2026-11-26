@@ -548,9 +548,9 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 			const auto mode = json.at("colliderDisplay").get<std::string>();
 
 			if (mode == "none") {
-				loaded.colliderDisplay = ColliderBounds::Mode::NONE;
+				loaded.showSelectedColliders = false;
 			} else if (mode == "selected" || mode == "all") {
-				loaded.colliderDisplay = ColliderBounds::Mode::SELECTED;
+				loaded.showSelectedColliders = true;
 			} else {
 				throw std::runtime_error("衝突形状の表示範囲が無効です。");
 			}
@@ -1011,9 +1011,7 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		    !gridValidator.SetSettings(grid) || !gameExport.IsValid() ||
 		    (!lastProject.empty() &&
 		     (!lastProject.is_absolute() ||
-		      lastProject.native().find(L'\0') != std::wstring::npos)) ||
-		    (colliderDisplay != ColliderBounds::Mode::NONE &&
-		     colliderDisplay != ColliderBounds::Mode::SELECTED)) {
+		      lastProject.native().find(L'\0') != std::wstring::npos))) {
 			throw std::runtime_error("保存するEditor設定が無効です。");
 		}
 
@@ -1133,7 +1131,7 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		    {"searchProjectScenes", searchProjectScenes},
 		    {"showObjectMarkers", showObjectMarkers},
 		    {"colliderDisplay",
-		     colliderDisplay == ColliderBounds::Mode::NONE ? "none" : "selected"},
+		     showSelectedColliders ? "selected" : "none"},
 		    {"snapping", snapping},
 		    {"tool", tool},
 		    {"space",
@@ -1187,7 +1185,7 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 
 bool EditorPreferences::operator==(const EditorPreferences &other) const {
 	return sceneProjection == other.sceneProjection &&
-	       colliderDisplay == other.colliderDisplay &&
+	       showSelectedColliders == other.showSelectedColliders &&
 	       pivotMode == other.pivotMode && grid == other.grid &&
 	       recentScenes == other.recentScenes && lastProject == other.lastProject &&
 	       recentProjects == other.recentProjects &&

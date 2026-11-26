@@ -41,23 +41,13 @@ bool GetCorners(const AxisAlignedBox &box,
 } // namespace
 
 bool ColliderBounds::Update(SceneRenderer &renderer, const Scene &scene,
-                            std::span<const SceneObjectId> selected,
-                            Mode mode) const {
-	switch (mode) {
-	case Mode::NONE:
-		return true;
-	case Mode::SELECTED:
-		for (const auto id : selected) {
-			if (const auto *object = scene.FindObject(id);
-			    object && !Update(renderer, scene, id)) {
-				return false;
-			}
+                            std::span<const SceneObjectId> selected) const {
+	for (const auto id : selected) {
+		if (scene.Contains(id) && !Update(renderer, scene, id)) {
+			return false;
 		}
-
-		return true;
-	default:
-		return false;
 	}
+	return true;
 }
 
 bool ColliderBounds::GetFrameBounds(const Scene &scene, SceneObjectId id,
