@@ -887,12 +887,11 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			for (const auto &[packagedPath, sourcePath] : run.sceneSources) {
 				const auto label = PathUtils::ToUtf8(packagedPath);
 				ImGui::PushID(label.c_str());
-				ui.Text(label);
-				ui.SameLine();
-				if (ui.Button("Open in Editor")) {
+				if (ui.Selectable(label.c_str(), false)) {
 					openSource(sourcePath);
 				}
-				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(sourcePath).c_str());
+				ImGui::SetItemTooltip("Open in Editor\n%s",
+				                      PathUtils::ToUtf8(sourcePath).c_str());
 				ImGui::PopID();
 			}
 		}
