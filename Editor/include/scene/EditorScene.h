@@ -856,12 +856,6 @@ class EditorScene final : public IScene {
 	bool HasSelection() const;
 
 	/// <summary>
-	/// 選択物体の読み込み済みモデルから、画像スロットの名前と使用物体数をまとめる
-	/// </summary>
-	/// <returns>スロット番号順の候補。名前が異なる場合はMixed Materials。モデルの読み込みやシーン変更は行わない</returns>
-	std::vector<AssetsPanel::TextureSlotChoice> GetTextureSlotChoices() const;
-
-	/// <summary>
 	/// シーンに存在する物体が1つだけ選択されているか確認する
 	/// </summary>
 	/// <returns>true:単一選択 false:未選択、複数選択、または物体なし</returns>

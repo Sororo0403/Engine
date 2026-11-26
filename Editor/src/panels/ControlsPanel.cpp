@@ -231,16 +231,10 @@ void ControlsPanel::Draw() {
 	         "resource validation. All combine with name/ID and Hidden only, "
 	         "sorting, range selection and Select All Visible, including "
 	         "Play."},
-	        {"Assets > Actions > Model Slots",
-	         "Choose a slot number from the selected objects' loaded models. "
-	         "The table shows source material names and Used counts: how many "
-	         "selected objects actually draw with each slot. Mixed Materials "
-	         "means different names share that number; Unused means none use "
-	         "it. Selecting a row only changes the assignment target number. "
-	         "Assign Texture to Selection in the Assets Actions menu supports "
-	         "Undo/Redo. Manual Texture Slot input remains available "
-	         "for unused or not-yet-loaded slots. Slot numbers and existing "
-	         "assignments are never changed automatically."},
+	        {"Assets > Actions > Assign Texture to Selection",
+	         "Enter a Texture Slot number to apply the selected image to "
+	         "the selected objects. Use Inspector to check their model "
+	         "slots. The assignment supports Undo/Redo."},
 	        {"Inspector > Mesh Renderer > Material Asset",
 	         "Assign a shared material to a model slot. New Material saves "
 	         "an asset in the Assets folder and assigns it to the slot. "

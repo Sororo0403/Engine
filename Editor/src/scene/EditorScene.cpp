@@ -42,7 +42,6 @@
 #include <format>
 #include <imgui.h>
 #include <limits>
-#include <map>
 #include <span>
 #include <stdexcept>
 #include <system_error>
@@ -610,7 +609,6 @@ bool EditorScene::Update(float deltaTime) {
 		    return object && object->meshRenderer &&
 		           object->meshRenderer->IsValid();
 	    });
-	const auto textureSlots = GetTextureSlotChoices();
 	const auto requestedModelPath = assetsPanel_.Draw(
 	    ui_, assets_, canSetTexture,
 	    !gizmo_.IsUsing() && !gizmoEditActive_ &&
@@ -622,7 +620,7 @@ bool EditorScene::Update(float deltaTime) {
 		                            return object && object->mesh &&
 		                                   object->mesh->IsValid();
 	                            }),
-	    textureSlots, selection_.GetCount() == 1);
+	    selection_.GetCount() == 1);
 	if (!wasBusy && assetsPanel_.DidRefresh()) {
 		sceneCheckPanel_.RequestRecheckIfOpen();
 	}
@@ -7461,55 +7459,6 @@ void EditorScene::DistributeSelection(AlignmentAxis axis) {
 		ShowError("Could not distribute the selected objects. See the log for "
 		          "details.");
 	}
-}
-
-std::vector<AssetsPanel::TextureSlotChoice>
-EditorScene::GetTextureSlotChoices() const {
-	std::map<int, AssetsPanel::TextureSlotChoice> choices;
-
-	for (const auto id : selection_.GetIds()) {
-		const auto *object = document_.GetScene().FindObject(id);
-
-		if (!object || !object->meshRenderer || !object->HasMesh()) {
-			continue;
-		}
-
-		const auto model = models_.FindLoaded(object->mesh->modelPath);
-		const auto count = models_.GetMaterialCount(model);
-
-		for (std::size_t slot = 0;
-		     slot < count && slot <= static_cast<std::size_t>(
-		                                 (std::numeric_limits<int>::max)());
-		     ++slot) {
-			const auto index = static_cast<int>(slot);
-			const auto name = models_.GetMaterialName(model, slot);
-			const std::string label =
-			    name.empty() ? "Unnamed" : std::string{name};
-			auto [entry, inserted] = choices.try_emplace(index);
-			auto &choice = entry->second;
-
-			if (inserted) {
-				choice.index = index;
-				choice.name = label;
-				choice.selectedCount = selection_.GetCount();
-			} else if (choice.name != label) {
-				choice.name = "Mixed Materials";
-			}
-
-			if (models_.GetMaterialMeshCount(model, slot) != 0) {
-				++choice.usedBy;
-			}
-		}
-	}
-
-	std::vector<AssetsPanel::TextureSlotChoice> result;
-	result.reserve(choices.size());
-
-	for (auto &[index, choice] : choices) {
-		result.push_back(std::move(choice));
-	}
-
-	return result;
 }
 
 bool EditorScene::HasVisibleSelectedModel() const {
