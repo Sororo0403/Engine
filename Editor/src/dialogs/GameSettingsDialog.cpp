@@ -201,7 +201,8 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 	}
 	ImGui::SeparatorText("Named Input Actions");
 
-	if (ImGui::BeginChild("NamedActions", {0, 200}, ImGuiChildFlags_Borders)) {
+	const bool showActions = !actions_.empty();
+	if (showActions && ImGui::BeginChild("NamedActions", {0, 200}, ImGuiChildFlags_Borders)) {
 		for (std::size_t i = 0; i < actions_.size();) {
 			ImGui::PushID(static_cast<int>(i));
 			auto &action = actions_[i];
@@ -265,7 +266,8 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		}
 	}
 
-	ImGui::EndChild();
+	if (showActions)
+		ImGui::EndChild();
 	ui.BeginDisabled(actions_.size() >= GameActionBinding::kMaximumCount);
 
 	if (ui.Button("Add Action")) {
