@@ -3021,23 +3021,17 @@ void EditorScene::FitCollider(SceneObjectId id) {
 
 bool EditorScene::GetFittedCollider(const SceneObject &object,
                                     Collider &collider) {
-	Collider fitted = object.collider.value_or(Collider{});
-
 	if (!object.HasMesh()) {
-		fitted.center = {};
-		fitted.halfExtents = {.5f, .5f, .5f};
-		fitted.radius = .5f;
-		fitted.halfHeight = .5f;
+		return false;
 	}
 
-	if (object.HasMesh()) {
-		const auto model = models_.Load(object.mesh->modelPath);
-		std::array<DirectX::XMFLOAT3, 8> corners;
+	Collider fitted = object.collider.value_or(Collider{});
+	const auto model = models_.Load(object.mesh->modelPath);
+	std::array<DirectX::XMFLOAT3, 8> corners;
 
-		if (!models_.GetLocalBounds(model, corners) ||
-		    !ColliderUtils::FitToPoints(corners, fitted)) {
-			return false;
-		}
+	if (!models_.GetLocalBounds(model, corners) ||
+	    !ColliderUtils::FitToPoints(corners, fitted)) {
+		return false;
 	}
 
 	collider = fitted;

@@ -525,7 +525,7 @@ class EditorScene final : public IScene {
 	void FitCollider(SceneObjectId id);
 
 	/// <summary>
-	/// モデルに合うローカル形状を作る。モデルなしは単位ボックスを使用する
+	/// モデルに合うローカル形状を作る
 	/// </summary>
 	/// <param name="object">形状を作る物体</param>
 	/// <param name="collider">成功時に設定する形状</param>
