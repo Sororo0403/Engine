@@ -820,48 +820,30 @@ bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
 	return true;
 }
 
-bool EditorHistory::SetTransforms(std::span<const SceneObjectId> objectIds,
-                                  const Transform &transform) {
+bool EditorHistory::SetTransform(SceneObjectId objectId,
+                                 const Transform &transform) {
 	CommitEdit();
+	const auto *object = scene_.FindObject(objectId);
 	Transform after = transform;
 
-	if (objectIds.empty() || !TransformUtils::IsValid(after) ||
+	if (!object || !TransformUtils::IsValid(object->transform) ||
+	    !TransformUtils::IsValid(after) ||
 	    !TransformUtils::TryNormalizeRotation(after.rotation, after.rotation)) {
 		return false;
 	}
 
-	std::set<SceneObjectId> seen;
-	std::vector<CommandGroup::Command> commands;
-	commands.reserve(objectIds.size());
-
-	for (const auto id : objectIds) {
-		const auto *object = scene_.FindObject(id);
-
-		if (!object || !seen.insert(id).second ||
-		    !TransformUtils::IsValid(object->transform)) {
-			return false;
-		}
-
-		if (!TransformUtils::AreEqual(object->transform, after)) {
-			commands.emplace_back(
-			    TransformCommand{id, object->transform, after});
-		}
-	}
-
-	if (commands.empty()) {
+	if (TransformUtils::AreEqual(object->transform, after)) {
 		return true;
 	}
 
-	CommandGroup group{std::move(commands)};
+	TransformCommand command{objectId, object->transform, after};
 	const auto next = PrepareAppend();
 
-	if (!group.Redo(scene_)) {
+	if (!command.Redo(scene_)) {
 		return false;
 	}
 
-	AppendPrepared(Command{std::move(group)}, next,
-	               objectIds.size() == 1 ? "Transform Object"
-	                                     : "Transform Objects");
+	AppendPrepared(Command{std::move(command)}, next, "Transform Object");
 	return true;
 }
 

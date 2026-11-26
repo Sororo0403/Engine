@@ -5556,11 +5556,10 @@ void EditorScene::ApplyInspectorRequest(
 		}
 
 		bool applied = false;
-		const std::span<const SceneObjectId> ids{&request.objectId, 1};
 
 		if (request.action == InspectorPanel::ObjectAction::PASTE_TRANSFORM) {
 			if (const auto *copied = clipboard_.GetTransform()) {
-				applied = document_.GetHistory().SetTransforms(ids, *copied);
+				applied = document_.GetHistory().SetTransform(request.objectId, *copied);
 			}
 		} else if (request.action ==
 		           InspectorPanel::ObjectAction::RESET_TRANSFORM) {

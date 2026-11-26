@@ -497,13 +497,12 @@ class EditorHistory {
 	                       std::optional<TriggerActionsComponent> value);
 
 	/// <summary>
-	/// 指定物体へ同じ変形情報を適用し、1操作として記録する。編集中の内容は先に確定する
+	/// 指定物体へ変形情報を適用し、1操作として記録する。編集中の内容は先に確定する
 	/// </summary>
-	/// <param name="objectIds">重複のない対象ID一覧</param>
+	/// <param name="objectId">対象の物体ID</param>
 	/// <param name="transform">適用する有効な変形情報</param>
 	/// <returns>true:成功、または変更なし false:対象や変形情報が無効</returns>
-	bool SetTransforms(std::span<const SceneObjectId> objectIds,
-	                   const Transform &transform);
+	bool SetTransform(SceneObjectId objectId, const Transform &transform);
 
 	/// <summary>
 	/// 作業シーンへの変更を検証し、追加・変更・削除を1回の履歴操作として確定する
