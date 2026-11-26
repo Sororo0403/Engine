@@ -26,20 +26,6 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 	const auto pastEnd = [&](const AnimationClipKey &key) {
 		return key.seconds > timeline.duration;
 	};
-	std::size_t outsideCount = 0;
-	float lastKeyTime = timeline.duration;
-	for (const auto &track : timeline.tracks) {
-		for (const auto &key : track.keys) {
-			if (pastEnd(key)) {
-				++outsideCount;
-				lastKeyTime = (std::max)(lastKeyTime, key.seconds);
-			}
-		}
-	}
-	if (outsideCount != 0) {
-		ImGui::TextWrapped("%zu key(s) are past the clip end. Last key: %.9g s.",
-		                   outsideCount, lastKeyTime);
-	}
 	playhead = std::clamp(playhead, 0.f, timeline.duration);
 	if (!timeline.tracks.empty()) {
 		ImGui::SliderFloat("Playhead", &playhead, 0.f, timeline.duration, "%.3f s");
