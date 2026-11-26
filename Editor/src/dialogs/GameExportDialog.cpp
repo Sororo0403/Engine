@@ -533,12 +533,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 				}
 				if (!issue.assetPath.empty()) {
 					const auto assetPath = PathUtils::ToUtf8(issue.assetPath);
-					std::error_code statusError;
-					const auto status = std::filesystem::symlink_status(
-					    issue.assetPath, statusError);
-					const bool missing =
-					    status.type() == std::filesystem::file_type::not_found;
-					if (ui.Button(missing ? "Open Folder in Explorer" : "Show in Explorer")) {
+					if (ui.Button("Show in Explorer")) {
 						selectedIssue_ = i;
 						ShellUtils::RevealLocationInExplorer(issue.assetPath, error_);
 					}
