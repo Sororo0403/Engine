@@ -1,5 +1,4 @@
 #include "LuaBindings.h"
-#include "gameplay/CharacterRuntimeState.h"
 #include "gameplay/SceneCameraUtils.h"
 #include "graphics/camera/Camera.h"
 #include "math/Ray.h"

@@ -7,7 +7,7 @@ class ImGuiSystem;
 class EditorPlaySession;
 
 /// <summary>
-/// 編集シーンとは独立した主人公・足元のCollider・描画カメラ・Triggerの再生状態と、対象への選択操作を表示する
+/// 再生中のシーン、入力対象キャラクター、描画カメラ、共有スクリプトデータを表示する
 /// </summary>
 class PlayStatePanel {
   public:
