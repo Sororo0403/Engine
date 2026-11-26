@@ -1789,7 +1789,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 				action = EditorAction::FIT_COLLIDERS;
 			}
 
-			if (hasCollider && ui_.MenuItem("Remove All")) {
+			if (hasCollider && selection_.GetCount() > 1 && ui_.MenuItem("Remove All")) {
 				action = EditorAction::REMOVE_COLLIDERS;
 			}
 

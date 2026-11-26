@@ -557,7 +557,8 @@ void ControlsPanel::Draw() {
 	         "Missing keeps existing collider shapes. If the selection already "
 	         "has a collider, Fit All to Models "
 	         "replaces or adds shapes; objects without models use a unit box. "
-	         "Remove All keeps other components. Each operation supports one "
+	         "Remove All is available for multiple selected objects. To remove "
+	         "one collider, use the Collider header menu in Inspector. Each operation supports one "
 	         "Undo/Redo; a failed operation changes no colliders."},
 	        {"Mesh and Mesh Renderer components",
 	         "Mesh stores the model's geometry reference. Mesh Renderer stores "
