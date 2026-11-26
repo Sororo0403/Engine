@@ -197,13 +197,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 		ImGui::SetItemTooltip("Names ignore ASCII letter case; ties keep creation "
 		                      "order. Selection is kept.");
-		if (editable && !scenePickingDisabled_.empty()) {
-			ImGui::Separator();
-			if (ui.MenuItem("Enable All Scene Picking")) {
-				scenePickingDisabled_.clear();
-				pickingDisabledOnly_ = false;
-			}
-		}
 
 		ImGui::EndPopup();
 	}
