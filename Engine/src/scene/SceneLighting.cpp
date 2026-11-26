@@ -7,7 +7,8 @@
 #include <cmath>
 #include <format>
 
-SceneObject SceneLighting::CreateDirectionalLight(const LightingSettings &settings) {
+namespace {
+SceneObject CreateDirectionalLight(const LightingSettings &settings) {
 	SceneObject sun;
 	sun.name = "Directional Light";
 	sun.directionalLight = DirectionalLightComponent{
@@ -22,6 +23,7 @@ SceneObject SceneLighting::CreateDirectionalLight(const LightingSettings &settin
 	                      DirectX::XMQuaternionRotationRollPitchYaw(pitch, yaw, 0));
 	return sun;
 }
+} // namespace
 
 void SceneLighting::MigrateLegacyDirectionalLight(
     Scene &scene, const LightingSettings &fallback) {
