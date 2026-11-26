@@ -44,7 +44,8 @@ constexpr std::array kRuntimeShaders{
     L"shaders/mesh/Mesh.hlsli",
     L"shaders/mesh/Shadow.VS.hlsl", L"shaders/mesh/SkinnedMesh.VS.hlsl",
     L"shaders/mesh/SkinnedShadow.VS.hlsl", L"shaders/mesh/Skinning.hlsli",
-    L"shaders/particles/Particle.VS.hlsl", L"shaders/particles/Particle.PS.hlsl"};
+    L"shaders/particles/Particle.VS.hlsl", L"shaders/particles/Particle.PS.hlsl",
+    L"shaders/ui/Canvas.VS.hlsl", L"shaders/ui/Canvas.PS.hlsl"};
 
 /// <summary>
 /// Windowsのパス文字列を大文字・小文字を区別せず順序付けする
