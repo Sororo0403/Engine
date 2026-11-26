@@ -100,16 +100,6 @@ class SceneSimulation {
 	}
 
 	/// <summary>
-	/// 物体の再生位置と再生指定を取得する。編集用の設定には書き戻さない
-	/// </summary>
-	/// <param name="id">再生シーンの物体</param>
-	/// <returns>再生状態。コンポーネントなし・停止中のシミュレーションはnullopt</returns>
-	std::optional<AnimationPlaybackState>
-	GetAnimationState(SceneObjectId id) const {
-		return animations_.GetState(id);
-	}
-
-	/// <summary>
 	/// ゲームの開始処理を実行せず、シーンの初期配置・物理・UIとLuaのコンパイルを検証する
 	/// </summary>
 	/// <param name="source">変更しない検証元</param>
@@ -300,14 +290,6 @@ class SceneSimulation {
 	/// <returns>再生中の縦視野角と表示距離</returns>
 	const CameraSettings &GetCameraSettings() const {
 		return cameraSettings_;
-	}
-
-	/// <summary>
-	/// 最後の正の時間の更新で生成した通常の接触通知を取得する。開始直後は空
-	/// </summary>
-	/// <returns>次の更新成功・再開始・停止まで有効。0秒更新と失敗では保持する</returns>
-	std::span<const CollisionEvent> GetCollisionEvents() const {
-		return collisions_.GetEvents();
 	}
 
 	/// <summary>

@@ -65,14 +65,6 @@ class SceneUI {
 	}
 
 	/// <summary>
-	/// 選択しているボタンを取得する
-	/// </summary>
-	/// <returns>物体ID。未選択は0</returns>
-	SceneObjectId GetSelected() const {
-		return selected_;
-	}
-
-	/// <summary>
 	/// 今回の入力で新しくハイライトされたボタンを返す
 	/// </summary>
 	SceneObjectId GetFocusEntered() const {
