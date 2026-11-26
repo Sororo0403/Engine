@@ -543,7 +543,7 @@ void ControlsPanel::Draw() {
 	         "Ctrl+A and range selection use the filtered list. Existing "
 	         "selections remain selected when filtered out; Reveal Active "
 	         "clears filters to show the active object."},
-	        {"Edit > Drop Colliders to Surface",
+	        {"Edit > Colliders > Drop to Surface",
 	         "Move selected Colliders straight down until the first one "
 	         "reaches another collider's top surface. Selection spacing is "
 	         "preserved; hidden colliders also count. Collision uses actual "

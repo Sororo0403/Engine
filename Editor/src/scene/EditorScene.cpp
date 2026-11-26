@@ -1793,14 +1793,14 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::SNAP_POSITIONS;
 		}
 
-		if (ui_.MenuItem("Drop Colliders to Surface", nullptr,
-		                 objectEnabled &&
-		                     ColliderPlacement::CanDrop(document_.GetScene(),
-		                                                selection_.GetIds()))) {
-			action = EditorAction::DROP_TO_SURFACE;
-		}
+		if (HasSelection() && ImGui::BeginMenu("Colliders", objectEnabled)) {
+			if (ui_.MenuItem("Drop to Surface", nullptr,
+			                 objectEnabled &&
+			                     ColliderPlacement::CanDrop(document_.GetScene(),
+			                                                selection_.GetIds()))) {
+				action = EditorAction::DROP_TO_SURFACE;
+			}
 
-		if (ui_.BeginMenu("Colliders")) {
 			bool hasCollider = false;
 			bool hasMissing = false;
 
