@@ -144,15 +144,9 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		if (!currentTarget || object.followCamera->target == id) {
 			ImGui::TextWrapped(
 			    "Choose another object in this scene before Play.");
-		}
-
-		ui.BeginDisabled(!currentTarget || object.followCamera->target == id);
-
-		if (ui.Button("Select Target")) {
+		} else if (ui.Button("Select Target")) {
 			targetSelectionRequest = object.followCamera->target;
 		}
-
-		ui.EndDisabled();
 
 		auto edited = *object.followCamera;
 		bool value = ui.DragFloat3("Camera Offset", edited.offset, 0.01f,
