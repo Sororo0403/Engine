@@ -997,7 +997,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			                        &invalidObject)
 			          : SceneSimulation::Validate(
 			                candidate, issue, options.config.fallbackCamera,
-			                &invalidObject))) {
+			                invalidObject))) {
 				auto scriptPath = SceneScripts::FindFailedScript(candidate, invalidObject, issue);
 				std::error_code status;
 				if (!scriptPath.empty()) {

@@ -136,12 +136,20 @@ bool SceneSimulation::RestartCurrentScene(std::string &error,
 
 bool SceneSimulation::Validate(const Scene &source, std::string &error,
                                const CameraPose &fallbackPose,
-                               SceneObjectId *invalidObject) {
-	if (invalidObject)
-		*invalidObject = 0;
+                               SceneObjectId &invalidObject) {
+	return ValidateArrival(source, {}, error, fallbackPose, invalidObject);
+}
+
+bool SceneSimulation::ValidateArrival(const Scene &source, std::string_view tag,
+                                      std::string &error,
+                                      const CameraPose &fallbackPose,
+                                      SceneObjectId &invalidObject) {
+	invalidObject = 0;
 	try {
 		Scene runtime;
 		runtime.CopyFrom(source);
+		if (!PlaceSceneArrival(runtime, tag, error, invalidObject))
+			return false;
 
 		for (const auto &[id, value] : runtime.GetObjects()) {
 			(void)value;
@@ -149,22 +157,12 @@ bool SceneSimulation::Validate(const Scene &source, std::string &error,
 		}
 
 		SceneSimulation check;
-		return check.Configure(runtime, error, fallbackPose, invalidObject,
+		return check.Configure(runtime, error, fallbackPose, &invalidObject,
 		                       false);
 	} catch (const std::exception &exception) {
 		error = exception.what();
 		return false;
 	}
-}
-
-bool SceneSimulation::ValidateArrival(const Scene &source, std::string_view tag,
-                                      std::string &error,
-                                      const CameraPose &fallbackPose,
-                                      SceneObjectId &invalidObject) {
-	Scene candidate;
-	candidate.CopyFrom(source);
-	return PlaceSceneArrival(candidate, tag, error, invalidObject) &&
-	       Validate(candidate, error, fallbackPose, &invalidObject);
 }
 
 bool SceneSimulation::StartScene(const Scene &source, std::string &error,

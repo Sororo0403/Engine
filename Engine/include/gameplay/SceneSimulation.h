@@ -105,12 +105,12 @@ class SceneSimulation {
 	/// <param name="source">変更しない検証元</param>
 	/// <param name="error">成功時は空、失敗時は理由</param>
 	/// <param name="fallbackPose">Cameraがない場合の姿勢</param>
-	/// <param name="invalidObject">指定時は問題の物体ID</param>
+	/// <param name="invalidObject">問題の物体ID。特定できない場合は0</param>
 	/// <returns>true:準備可能 false:設定・配置・コンパイルが無効</returns>
 	/// <remarks>遷移先のstartが前のシーンの共有データを必要とする場合も、初期化を先行実行しない</remarks>
 	static bool Validate(const Scene &source, std::string &error,
-	                     const CameraPose &fallbackPose = CameraPose{},
-	                     SceneObjectId *invalidObject = nullptr);
+	                     const CameraPose &fallbackPose,
+	                     SceneObjectId &invalidObject);
 
 	/// <summary>
 	/// 遷移先でタグ付き到着地点へ主人公を配置できるか、開始処理を実行せず検証する
