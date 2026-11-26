@@ -72,7 +72,9 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			if (ValidateClip(value, error_))
 				changed |= history.SetAudioSource(id, std::move(value));
 		};
-		if (ImGui::BeginCombo(
+		if (edited.clipPath.empty() && (!assets || assets->GetAudioClips().empty())) {
+			ImGui::Button("Drop audio here##AudioClip", {ImGui::CalcItemWidth(), 0.0f});
+		} else if (ImGui::BeginCombo(
 		        "Audio Clip",
 		        edited.clipPath.empty()
 		            ? "None"
@@ -102,8 +104,10 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 					reveal_ = object.audioSource->clipPath;
 				ImGui::EndPopup();
 			}
-		} else {
+		} else if (assets && !assets->GetAudioClips().empty()) {
 			ImGui::SetItemTooltip("Drop audio here or choose a clip from the list.");
+		} else {
+			ImGui::SetItemTooltip("Import an audio clip in Assets, then drop it here.");
 		}
 		edited = *object.audioSource;
 		const auto continuous = [&](bool valueChanged) {
