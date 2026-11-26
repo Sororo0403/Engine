@@ -567,12 +567,19 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	const auto activeGroup = std::ranges::find(filesByType, type_, &AssetGroup::type);
 
 	const float filterWidth = ImGui::GetContentRegionAvail().x;
+	const bool searchingAllTypes = !filter_.empty() && searchAllTypes_;
+	bool scopeChanged = false;
 	ImGui::SetNextItemWidth(filterWidth * .42f);
-	if (ImGui::BeginCombo("##AssetType",
-	                      activeGroup == std::end(filesByType) ? "" : activeGroup->label)) {
+	const auto typePreview = searchingAllTypes ? "All Asset Types"
+	    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
+	if (ImGui::BeginCombo("##AssetType", typePreview)) {
 		for (const auto &group : filesByType) {
-			if (ui.Selectable(group.label, type_ == group.type)) {
+			if (ui.Selectable(group.label, !searchingAllTypes && type_ == group.type)) {
 				SetAssetType(group.type);
+				if (searchingAllTypes) {
+					searchAllTypes_ = false;
+					scopeChanged = true;
+				}
 			}
 		}
 
@@ -590,9 +597,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		search = searchPath.generic_wstring();
 	}
 
-	bool scopeChanged = false;
 	if (!filter_.empty() && !absoluteSearch) {
-		scopeChanged = ui.Checkbox("All Asset Types", searchAllTypes_);
+		scopeChanged |= ui.Checkbox("All Asset Types", searchAllTypes_);
 	}
 	if (searchChanged || scopeChanged) {
 		unavailableRevealPath_.clear();
