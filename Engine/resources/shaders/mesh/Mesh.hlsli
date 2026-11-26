@@ -11,3 +11,15 @@ struct VertexOutput {
 	float3 normal : NORMAL0;
 	float3 worldPosition : TEXCOORD1;
 };
+
+VertexOutput TransformMeshVertex(float3 position, float3 normal, float4 color,
+                                 float2 texcoord) {
+	VertexOutput output;
+	float4 localPosition = float4(position, 1.0f);
+	output.position = mul(localPosition, worldViewProjection);
+	output.worldPosition = mul(localPosition, world).xyz;
+	output.normal = mul(normal, (float3x3)worldInverseTranspose);
+	output.color = color;
+	output.texcoord = texcoord;
+	return output;
+}
