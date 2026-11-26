@@ -573,6 +573,11 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	const auto typePreview = searchingAllTypes ? "All Asset Types"
 	    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
 	if (ImGui::BeginCombo("##AssetType", typePreview)) {
+		if (!filter_.empty() && ui.Selectable("All Asset Types", searchingAllTypes) &&
+		    !searchingAllTypes) {
+			searchAllTypes_ = true;
+			scopeChanged = true;
+		}
 		for (const auto &group : filesByType) {
 			if (ui.Selectable(group.label, !searchingAllTypes && type_ == group.type)) {
 				SetAssetType(group.type);
@@ -597,9 +602,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		search = searchPath.generic_wstring();
 	}
 
-	if (!filter_.empty() && !absoluteSearch) {
-		scopeChanged |= ui.Checkbox("All Asset Types", searchAllTypes_);
-	}
 	if (searchChanged || scopeChanged) {
 		unavailableRevealPath_.clear();
 		scrollToTop_ = true;

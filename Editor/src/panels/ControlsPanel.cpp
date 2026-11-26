@@ -172,7 +172,7 @@ void ControlsPanel::Draw() {
 	         "Open a folder or use Up to return to its parent. Search "
 	         "finds files and folders across Assets. Double-click a folder "
 	         "result to open it. "
-	         "Enable All Asset Types to search "
+	         "Choose All Asset Types in the type menu to search "
 	         "models, textures, scenes and other files together. Absolute paths "
 	         "always search all types."},
 	        {"Click / Ctrl + click",
