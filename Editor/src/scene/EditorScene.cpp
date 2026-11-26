@@ -1786,7 +1786,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 				action = EditorAction::ADD_COLLIDERS;
 			}
 
-			if (ui_.MenuItem("Fit All to Models")) {
+			if (hasCollider && ui_.MenuItem("Fit All to Models")) {
 				action = EditorAction::FIT_COLLIDERS;
 			}
 
