@@ -128,11 +128,6 @@ class GameExportResultDialog {
 	bool OpenLogAtCrashCause();
 
 	/// <summary>
-	/// 指定のオフセットでログのページを開き、周辺の行を表示する
-	/// </summary>
-	void OpenLogAtOffset(std::uintmax_t offset);
-
-	/// <summary>
 	/// 起動したゲームの終了を確認する。異常終了した場合はログを開く
 	/// </summary>
 	bool UpdateGameProcess(bool &jumpToBeginning, bool &jumpToLatest);

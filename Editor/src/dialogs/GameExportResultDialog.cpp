@@ -338,7 +338,7 @@ void GameExportResultDialog::RefreshLog() {
 	}
 	std::string text(static_cast<std::size_t>(size), '\0');
 	if (size > 0 && !input.read(text.data(), size)) {
-		logError_ = "Could not read the game log. Refresh to try again.";
+		logError_ = "Could not read the game log.";
 		return;
 	}
 
@@ -425,16 +425,11 @@ bool GameExportResultDialog::OpenLogAtCrashCause() {
 		return false;
 	}
 
-	OpenLogAtOffset(*match);
-	return true;
-}
-
-void GameExportResultDialog::OpenLogAtOffset(std::uintmax_t offset) {
-	auto &run = runs_.at(directory_);
 	error_.clear();
-	run.logErrorOffset = offset;
+	run.logErrorOffset = *match;
 	run.logFilter.clear();
 	RefreshLog();
+	return true;
 }
 
 bool GameExportResultDialog::StartGame(bool freshStart) {
