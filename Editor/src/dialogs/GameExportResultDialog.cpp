@@ -202,9 +202,6 @@ void GameExportResultDialog::Show(std::filesystem::path directory,
 	error_.clear();
 	GameConfig config;
 	ReloadGameSettings(config);
-	log_.clear();
-	logError_.clear();
-	logTruncated_ = false;
 	if (runs_.at(directory_).showLog) {
 		RefreshLog();
 	}
@@ -219,9 +216,6 @@ void GameExportResultDialog::SetSceneSources(const std::filesystem::path &projec
 	    !run->process.IsTracking()) {
 		runs_.erase(directory_);
 		run = &runs_.try_emplace(directory_).first->second;
-		log_.clear();
-		logError_.clear();
-		logTruncated_ = false;
 	}
 	run->sourceProjectRoot = projectRoot;
 	run->sceneSources = std::move(sources);
