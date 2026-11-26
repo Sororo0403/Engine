@@ -75,7 +75,8 @@ bool RuntimeScene::Initialize() {
 		return false;
 	}
 
-	if (saveMode_ != SaveMode::SESSION_ONLY && !config_.settingsId.empty()) {
+	if (saveMode_ != SaveMode::SESSION_ONLY && !config_.settingsId.empty() &&
+	    !config_.persistentScriptKeys.empty()) {
 		scriptSettingsPath_ = config_.GetScriptSettingsPath(saveMode_ == SaveMode::EDITOR_TEST);
 		if (scriptSettingsPath_.empty()) {
 			Logger::Warning("Game script settings directory is unavailable.");
