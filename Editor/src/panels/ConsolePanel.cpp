@@ -160,15 +160,11 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	Logger::ReadEntries(revision_, entries_);
 	const auto latestPlayError = Logger::GetLatestPlayError();
 	const auto playFailure = Logger::GetPlayFailure();
-	ImGui::BeginDisabled(!latestPlayError);
+	const auto *latestError = latestPlayError ? &*latestPlayError
+	                         : playFailure   ? &*playFailure : nullptr;
+	ImGui::BeginDisabled(!latestError);
 	const bool clickedLatestPlayError = ui.Button("Latest Play Error");
 	ImGui::EndDisabled();
-	bool clickedPlayFailure = false;
-	if (playFailure && (!latestPlayError || playFailure->id != latestPlayError->id)) {
-		ui.SameLine();
-		clickedPlayFailure = ui.Button("Play Failure");
-		ImGui::SetItemTooltip("Show the error reported by the Play failure dialog.");
-	}
 	const LogEntry *jumpError = nullptr;
 	const auto requested = std::exchange(requestedPlayErrorId_, 0);
 	if (requested != 0) {
@@ -184,10 +180,8 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 			selectedId_ = 0;
 			ui.Text("That play error is no longer in Console.");
 		}
-	} else if (clickedLatestPlayError && latestPlayError) {
-		jumpError = &*latestPlayError;
-	} else if (clickedPlayFailure) {
-		jumpError = &*playFailure;
+	} else if (clickedLatestPlayError) {
+		jumpError = latestError;
 	}
 	if (jumpError) {
 		latestPlayOnly_ = jumpError->id > playStartBoundary_;
