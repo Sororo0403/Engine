@@ -4388,12 +4388,9 @@ void EditorScene::UpdateDialogs() {
 
 	case DialogStage::SAVE_COPY_FILE:
 	case DialogStage::SAVE_COPY_AND_RELOAD:
-	case DialogStage::SAVE_ERROR_COPY:
 	case DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD: {
-		const bool errorCopy = stage_ == DialogStage::SAVE_ERROR_COPY;
-		const bool fromSaveError = errorCopy || stage_ == DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD;
-		const bool reload = stage_ == DialogStage::SAVE_COPY_AND_RELOAD ||
-		                    stage_ == DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD;
+		const bool fromSaveError = stage_ == DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD;
+		const bool reload = stage_ == DialogStage::SAVE_COPY_AND_RELOAD || fromSaveError;
 		const auto result = fileDialog_.Draw(ui_);
 
 		if (result == FileDialogResult::CANCELLED) {
@@ -4408,7 +4405,7 @@ void EditorScene::UpdateDialogs() {
 			}
 		} else if (result == FileDialogResult::ACCEPTED) {
 			if (document_.SaveCopy(fileDialog_.GetSelectedPath(),
-			                       !fromSaveError && !reload && !recoverySourceFile_ &&
+			                       !reload && !recoverySourceFile_ &&
 			                           fileDialog_.IsOverwriteConfirmed())) {
 				const auto &copy = fileDialog_.GetSelectedPath();
 				recentScenes_.Add(copy);
@@ -4417,10 +4414,6 @@ void EditorScene::UpdateDialogs() {
 				stage_ = DialogStage::IDLE;
 				if (reload) {
 					ReloadScene(copy);
-				} else if (errorCopy) {
-					errorActionMessage_ = "Saved a copy to " + PathUtils::ToUtf8(copy);
-					errorOpenRequested_ = true;
-					stage_ = DialogStage::ERROR;
 				}
 			} else {
 				fileDialog_.RetrySelection(document_.GetError(), fileDialog_.GetSelectedPath());
@@ -5094,19 +5087,6 @@ void EditorScene::UpdateDialogs() {
 						ui_.CloseCurrentPopup();
 						ui_.EndPopup();
 						stage_ = DialogStage::SAVE_FILE_AFTER_ERROR;
-						return;
-					} catch (const std::exception &error) {
-						errorActionMessage_ = error.what();
-					}
-				}
-				ui_.SameLine();
-				if (ui_.Button("Save Copy...")) {
-					try {
-						fileDialog_.Show(FileDialogMode::SAVE_COPY, GetSceneCopyPath());
-						fileDialog_.RequireNewFile();
-						ui_.CloseCurrentPopup();
-						ui_.EndPopup();
-						stage_ = DialogStage::SAVE_ERROR_COPY;
 						return;
 					} catch (const std::exception &error) {
 						errorActionMessage_ = error.what();
