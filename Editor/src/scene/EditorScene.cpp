@@ -506,7 +506,8 @@ bool EditorScene::Update(float deltaTime) {
 	    ui_, scene, cameraController_.GetPose(), exportConfig_.actions,
 	    history.GetCurrentStateId());
 	const bool hasCheckRequest =
-	    checkedRequest.objectId != 0 || !checkedRequest.scenePath.empty();
+	    checkedRequest.objectId != 0 || !checkedRequest.scenePath.empty() ||
+	    !checkedRequest.reloadPath.empty();
 	SceneObjectId sceneOpenObject = 0;
 
 	if (!wasBusy && checkedRequest.objectId != 0) {
@@ -1021,7 +1022,6 @@ bool EditorScene::Update(float deltaTime) {
 			    !hasAssetDrop &&
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
 			    !hasObjectRequest && !textureAssignment &&
-			    requestedAssetReload.empty() &&
 			    requestedMeshReplacement.empty() &&
 			    !hasCheckRequest &&
 			    requestedObjects.empty() &&
@@ -1033,7 +1033,6 @@ bool EditorScene::Update(float deltaTime) {
 			    !hasAssetDrop &&
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
 			    !hasObjectRequest && !textureAssignment &&
-			    requestedAssetReload.empty() &&
 			    requestedMeshReplacement.empty() &&
 			    !hasCheckRequest &&
 			    requestedObjects.empty() &&
@@ -1063,7 +1062,7 @@ bool EditorScene::Update(float deltaTime) {
 	const bool inputBlocked =
 	    wasBusy || IsBusy() || action != EditorAction::NONE ||
 	    hasCheckRequest || hasPrefabRequest || textureAssignment ||
-	    !requestedMeshReplacement.empty() || !requestedAssetReload.empty() ||
+	    !requestedMeshReplacement.empty() ||
 	    !requestedModelPath.empty() ||
 	    !requestedObjects.empty() || hasAssetDrop ||
 	    modelRequest.objectId != 0 || visibilityRequest.objectId != 0 ||
