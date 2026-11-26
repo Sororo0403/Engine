@@ -117,11 +117,13 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 	    ? PathUtils::ResolveFromExecutable(assets.GetRootDirectory())
 	    : PathUtils::ResolveFromExecutable(editingMaterial_).parent_path();
 	const auto &texture = materialDraft_.baseColorTexture;
+	const auto &textures = assets.GetTextures();
 	const auto textureLabel = texture.empty() ? "White" : PathUtils::ToUtf8(texture);
-	if (ImGui::BeginCombo("Base Color Texture", textureLabel.c_str())) {
+	if ((!texture.empty() || !textures.empty()) &&
+	    ImGui::BeginCombo("Base Color Texture", textureLabel.c_str())) {
 		if (ImGui::Selectable("White", texture.empty()))
 			materialDraft_.baseColorTexture.clear();
-		for (const auto &path : assets.GetTextures()) {
+		for (const auto &path : textures) {
 			const auto relative = PathUtils::ResolveFromExecutable(path).lexically_relative(materialDirectory);
 			if (relative.empty()) {
 				continue;
