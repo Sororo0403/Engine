@@ -66,12 +66,10 @@ SceneObjectId PlayStatePanel::Draw(
 	}
 
 	SceneObjectId requested = 0;
-	const auto select = [&](SceneObjectId id, const char *label) {
-		ui.BeginDisabled(id == 0);
-		if (ui.Button(label) && id != 0) {
+	const auto select = [&](SceneObjectId id, const std::string &label) {
+		if (ui.Selectable(label.c_str(), false)) {
 			requested = id;
 		}
-		ui.EndDisabled();
 	};
 
 	const auto vector = [&ui](const char *label,
@@ -84,8 +82,13 @@ SceneObjectId PlayStatePanel::Draw(
 
 	if (const auto character = session.GetCharacterState()) {
 		const auto *object = session.GetScene().FindObject(character->objectId);
-		ui.Text(std::format("Character: {} (ID {})", object ? object->name : "",
-		                    character->objectId));
+		const auto label = std::format("Character: {} (ID {})",
+		    object && !object->name.empty() ? object->name : "Object",
+		    character->objectId);
+		if (object)
+			select(character->objectId, label);
+		else
+			ui.Text(label);
 		vector("Position", character->position);
 		ui.Text(std::format("Vertical Velocity: {:.3f}",
 		                    character->verticalVelocity));
@@ -98,22 +101,18 @@ SceneObjectId PlayStatePanel::Draw(
 			ui.Text("Last Respawn: None");
 		}
 
-		select(object ? character->objectId : 0, "Select Character");
-
 		const auto *ground =
 		    session.GetScene().FindObject(character->groundObjectId);
 		const bool hasGround = ground && ground->collider;
 
 		if (hasGround) {
-			ui.Text(std::format("Ground Collider: {} (ID {})",
+			select(character->groundObjectId, std::format("Ground Collider: {} (ID {})",
 			                    ground->name.empty() ? "Object" : ground->name,
 			                    character->groundObjectId));
 		} else {
 			ui.Text("Ground Collider: None");
 		}
 
-		select(hasGround ? character->groundObjectId : 0,
-		       "Select Ground Collider");
 	} else {
 		ui.Text("Character: None");
 	}
@@ -123,14 +122,13 @@ SceneObjectId PlayStatePanel::Draw(
 	const auto *camera = session.GetScene().FindObject(cameraId);
 
 	if (camera && camera->camera) {
-		ui.Text(std::format("Camera: {} (ID {})",
+		select(cameraId, std::format("Camera: {} (ID {})",
 		                    camera->name.empty() ? "Object" : camera->name,
 		                    cameraId));
 	} else {
 		ui.Text("Camera: Fixed View");
 	}
 
-	select(camera && camera->camera ? cameraId : 0, "Select Camera");
 	const auto &pose = session.GetCameraPose();
 	const auto &lens = session.GetCameraSettings();
 	vector("Position", pose.position);
