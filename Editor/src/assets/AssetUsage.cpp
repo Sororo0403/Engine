@@ -1058,18 +1058,22 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 		error = failure.what();
 	}
 
+	bool rollbackFailed = false;
 	while (applied != 0) {
 		const auto &edit = edits[--applied];
 		try {
 			std::string issue;
 			if (ReadText(edit.path) != edit.after) {
+				rollbackFailed = true;
 				error += "\nCould not restore references in " + PathUtils::ToUtf8(edit.path) +
 				         ": the file changed after the references were updated.";
 			} else if (!FileUtils::WriteTextAtomically(edit.path, edit.before, issue)) {
+				rollbackFailed = true;
 				error += "\nCould not restore references in " + PathUtils::ToUtf8(edit.path) +
 				         ": " + issue;
 			}
 		} catch (const std::exception &failure) {
+			rollbackFailed = true;
 			error += "\nCould not restore references in " + PathUtils::ToUtf8(edit.path) +
 			         ": " + failure.what();
 		}
@@ -1078,11 +1082,15 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 	while (moved != 0) {
 		const auto &item = items[--moved];
 		if (!MoveFileW(item.to.c_str(), item.from.c_str())) {
+			rollbackFailed = true;
 			const auto code = GetLastError();
 			error += std::format("\nCould not move {} back to {} (Windows error {}).",
 			                     PathUtils::ToUtf8(item.to), PathUtils::ToUtf8(item.from), code);
 		}
 	}
 
+	if (rollbackFailed && nameConflict) {
+		*nameConflict = false;
+	}
 	return false;
 }
