@@ -144,8 +144,12 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			ImGui::EndCombo();
 		}
 
-		if (ui.Button("Remove Reference"))
-			remove = i;
+		ImGui::SetItemTooltip("Right-click to remove this object reference.");
+		if (ImGui::BeginPopupContextItem("ObjectReferenceActions")) {
+			if (ui.MenuItem("Remove Reference"))
+				remove = i;
+			ImGui::EndPopup();
+		}
 		ImGui::PopID();
 	}
 
@@ -207,8 +211,12 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			value.prefabs[i].second = std::move(droppedPrefab);
 			changed |= history.SetScript(id, value);
 		}
-		if (ui.Button("Remove Prefab"))
-			removePrefab = i;
+		ImGui::SetItemTooltip("Right-click to remove this prefab reference.");
+		if (ImGui::BeginPopupContextItem("PrefabReferenceActions")) {
+			if (ui.MenuItem("Remove Prefab"))
+				removePrefab = i;
+			ImGui::EndPopup();
+		}
 		ImGui::PopID();
 	}
 
