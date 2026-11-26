@@ -144,7 +144,6 @@ void AssetsPanel::RelocatePaths(
 	};
 	relocateList(clipboardItems_);
 	relocateList(resultPaths_);
-	relocateList(displayedResults_);
 	relocateList(selectedItems_);
 	selectedPath_ = PathUtils::AfterMove(selectedPath_, moves);
 	selectionAnchor_ = PathUtils::AfterMove(selectionAnchor_, moves);
@@ -155,9 +154,7 @@ void AssetsPanel::RelocatePaths(
 }
 
 void AssetsPanel::RemoveMissingPaths() {
-	for (auto *paths : {&displayedResults_, &selectedItems_}) {
-		std::erase_if(*paths, IsMissingAsset);
-	}
+	std::erase_if(selectedItems_, IsMissingAsset);
 	if (IsMissingAsset(selectedPath_)) {
 		selectedPath_.clear();
 	}
@@ -179,7 +176,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	}
 
 	type_ = type;
-	displayedResults_.clear();
 	selectedPath_.clear();
 	selectedItems_.clear();
 	selectionAnchor_.clear();
@@ -207,7 +203,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 }
 
 void AssetsPanel::OpenDirectory(std::filesystem::path directory) {
-	displayedResults_.clear();
 	currentDirectory_.swap(directory);
 	selectedPath_.clear();
 	selectedItems_.clear();
@@ -303,7 +298,6 @@ bool AssetsPanel::SelectAsset(const std::filesystem::path &path,
 		auto folder = selected.lexically_relative(assets.GetRootDirectory())
 		                  .parent_path();
 		SetAssetType(type);
-		displayedResults_.clear();
 		selectedPath_.swap(selected);
 		selectedItems_ = {selectedPath_};
 		selectionAnchor_ = selectedPath_;
@@ -461,9 +455,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			}
 		}
 		selectedItems_ = std::exchange(resultPaths_, {});
-		if (selectedItems_.size() > 1) {
-			displayedResults_ = selectedItems_;
-		}
 		selectionAnchor_ = selectedItems_.front();
 		scrollToSelected_ = true;
 	}
@@ -622,7 +613,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		scopeChanged = ui.Checkbox("All Asset Types", searchAllTypes_);
 	}
 	if (searchChanged || scopeChanged) {
-		displayedResults_.clear();
 		unavailableRevealPath_.clear();
 		scrollToTop_ = true;
 		// 検索で隠れたアセットを誤って操作しないよう選択を解除する
@@ -633,19 +623,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		revealMessage_.clear();
 	}
 
-	if (!displayedResults_.empty()) {
-		if (ui.Button("Back to Current Folder")) {
-			auto selection = std::move(selectedItems_);
-			auto anchor = std::move(selectionAnchor_);
-			OpenDirectory(currentDirectory_);
-			// 表示するフォルダに残る選択は、この後の表示項目との照合で保持する。
-			selectedItems_ = std::move(selection);
-			selectionAnchor_ = std::move(anchor);
-			scrollToSelected_ = !selectedItems_.empty();
-		}
-		ImGui::SetItemTooltip("Leave the operation results and return to the current folder.");
-	}
-
 	auto search = NormalizeSearch(filter_);
 	const auto searchPath = FullSearchPath(search);
 	const bool absoluteSearch = !searchPath.empty();
@@ -653,7 +630,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		search = searchPath.generic_wstring();
 	}
 
-	const bool mixedTypes = !displayedResults_.empty() || absoluteSearch ||
+	const bool mixedTypes = absoluteSearch ||
 	                        (!filter_.empty() && searchAllTypes_);
 	const std::array filesByType{
 	    std::pair{AssetType::MODEL, &assets.GetModels()},
@@ -665,13 +642,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	    std::pair{AssetType::SCRIPT, &assets.GetScripts()},
 	    std::pair{AssetType::ANIMATION_CLIP, &assets.GetAnimationClips()},
 	    std::pair{AssetType::GAME_SETTINGS, &assets.GetGameConfigurations()}};
-	const auto inResults = [&](const std::filesystem::path &path) {
-		return std::ranges::find(displayedResults_, path) != displayedResults_.end();
-	};
 	const auto visiblePath = [&](const std::filesystem::path &path) {
-		if (!displayedResults_.empty()) {
-			return inResults(path);
-		}
 		const auto relative = path.lexically_relative(assets.GetRootDirectory());
 		if (filter_.empty()) {
 			return relative.parent_path() == currentDirectory_;
@@ -871,7 +842,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			}
 
 			anyVisible = true;
-			const auto name = filter_.empty() && displayedResults_.empty()
+			const auto name = filter_.empty()
 			                      ? relative.filename() : relative;
 			const auto label = std::format(
 			    "[Folder] {}", PathUtils::ToUtf8(name));
@@ -938,7 +909,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			anyVisible = true;
 
 			ImGui::PushID(PathUtils::ToUtf8(assetPath).c_str());
-			const auto label = filter_.empty() && displayedResults_.empty()
+			const auto label = filter_.empty()
 			                       ? PathUtils::ToUtf8(displayPath.filename())
 			                       : PathUtils::ToUtf8(displayPath);
 
@@ -1218,7 +1189,6 @@ void AssetsPanel::Clear() {
 	filter_.clear();
 	revealPath_.clear();
 	resultPaths_.clear();
-	displayedResults_.clear();
 	unavailableRevealPath_.clear();
 	focusRequested_ = false;
 	revealMessage_.clear();

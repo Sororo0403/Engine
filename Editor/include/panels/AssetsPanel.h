@@ -283,7 +283,6 @@ class AssetsPanel {
 	bool searchAllTypes_ = false;
 	std::filesystem::path revealPath_;
 	std::vector<std::filesystem::path> resultPaths_;
-	std::vector<std::filesystem::path> displayedResults_;
 	std::filesystem::path unavailableRevealPath_;
 	bool focusRequested_ = false;
 	std::string revealMessage_;
