@@ -249,23 +249,6 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 			state->CursorFollow = true;
 	}
 	ImGui::PopID();
-	const auto validateSyntax = [&] {
-		if (LuaScript::Validate(source_, error_)) {
-			return true;
-		}
-		pendingLine_ = LuaScript::FindErrorLine("Script", error_);
-		if (pendingLine_ > 0) {
-			targetLine_ = pendingLine_;
-			findRequested_ = false;
-		}
-		return false;
-	};
-	if (ui.Button("Check Syntax")) {
-		if (validateSyntax())
-			error_ = "Syntax OK";
-	}
-
-	ui.SameLine();
 	const bool save = ui.Button("Save Script");
 	bool saveAndPlay = false;
 	if (playScene) {
@@ -292,8 +275,14 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 
 	if (save || saveCopy || saveAndPlay) {
 		try {
-			if (!validateSyntax())
+			if (!LuaScript::Validate(source_, error_)) {
+				pendingLine_ = LuaScript::FindErrorLine("Script", error_);
+				if (pendingLine_ > 0) {
+					targetLine_ = pendingLine_;
+					findRequested_ = false;
+				}
 				throw std::runtime_error(error_);
+			}
 			auto destination = path_;
 			auto reference = path_;
 
