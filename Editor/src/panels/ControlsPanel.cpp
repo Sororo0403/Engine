@@ -171,7 +171,8 @@ void ControlsPanel::Draw() {
 	         "finds files and folders across Assets. Double-click a folder "
 	         "result to open it. "
 	         "Enable All Asset Types to search "
-	         "models, textures, scenes and other files together."},
+	         "models, textures, scenes and other files together. Absolute paths "
+	         "always search all types."},
 	        {"Click / Ctrl + click",
 	         "Select one object / toggle an object in the selection."},
 	        {"Drag in Scene", "Select models inside the rectangle."},
@@ -396,7 +397,7 @@ void ControlsPanel::Draw() {
 	         "All objects form one Undo / Redo operation. Failed placement "
 	         "adds "
 	         "nothing; the source file is kept unchanged."},
-	        {"Assets > Scenes > Add Objects",
+	        {"Assets > Right-click a scene > Add Objects",
 	         "Add a saved scene's objects at their saved positions without "
 	         "closing "
 	         "the current scene. Internal Follow Camera targets receive the "
@@ -433,7 +434,7 @@ void ControlsPanel::Draw() {
 	         "that visible models load before starting; failed Play keeps "
 	         "editing. Empty scenes still play. Invalid scene JSON keeps the "
 	         "current scene unchanged. Export still requires asset files."},
-	        {"Assets > Replace Mesh of Selection",
+	        {"Assets > Right-click a model > Replace Mesh of Selection",
 	         "Replace every selected object's existing Mesh with the chosen "
 	         "model in one Undo/Redo operation. Use the model row "
 	         "context menu. Every selected object must already have a Mesh; "
@@ -445,7 +446,7 @@ void ControlsPanel::Draw() {
 	         "Selection and Inspector locks stay unchanged. Failed model "
 	         "loading changes no Mesh. Identical assignments add no history. "
 	         "Unavailable during Play, modal operations or Scene gestures."},
-	        {"Assets > Import Model",
+	        {"Assets > Import > Model",
 	         "Choose a GLB, glTF or OBJ model, an Assets destination and a new "
 	         "model folder name. Import copies the model and referenced "
 	         "buffers, "
@@ -462,7 +463,7 @@ void ControlsPanel::Draw() {
 	         "blocked "
 	         "during Play, modal operations and Scene gestures."},
 
-	        {"Assets > Import Audio",
+	        {"Assets > Import > Audio",
 	         "Choose a WAV, a destination folder and an Audio Name ending in "
 	         ".wav. Import validates the full file and copies its original "
 	         "bytes without changing the source or overwriting an existing "
@@ -470,7 +471,7 @@ void ControlsPanel::Draw() {
 	         "The imported clip is revealed in Assets > Audio; assign it in "
 	         "the Audio Source Inspector or drag it onto its clip field. "
 	         "Importing alone does not modify the scene or its Undo history."},
-	        {"Assets > Import Texture",
+	        {"Assets > Import > Texture",
 	         "Choose an external PNG, JPEG, BMP, TIFF or GIF image, an "
 	         "existing "
 	         "Assets folder and a new image name. Import validates and copies "
