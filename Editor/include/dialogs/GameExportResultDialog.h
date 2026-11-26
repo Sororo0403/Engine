@@ -18,7 +18,7 @@ class ImGuiSystem;
 struct GameConfig;
 
 enum class GameExportResultAction {
-	NONE, CLOSE, OPEN_SOURCE_SCENE, EDIT_INPUT_BINDING
+	NONE, CLOSE, OPEN_SOURCE_SCENE
 };
 
 /// <summary>
@@ -60,20 +60,10 @@ class GameExportResultDialog {
 	}
 
 	/// <summary>
-	/// 表示中の配布版のフォルダを取得する
-	/// </summary>
-	const std::filesystem::path &GetDirectory() const { return directory_; }
-
-	/// <summary>
 	/// 開くよう要求された編集元シーンを取得する
 	/// </summary>
 	const std::filesystem::path &GetRequestedSourceScene() const { return requestedSourceScene_; }
 	SceneObjectId GetRequestedSourceObject() const { return requestedSourceObject_; }
-
-	/// <summary>
-	/// 編集を要求された名前付き入力を取得する
-	/// </summary>
-	const std::string &GetRequestedInputAction() const { return requestedInputAction_; }
 
 	/// <summary>
 	/// 出力先を表示し、開く・起動・閉じる操作を受け付ける。失敗時は画面を保持する
@@ -89,7 +79,6 @@ class GameExportResultDialog {
 		ShellUtils::ExecutableProcess process;
 		std::string status;
 		std::string crashError;
-		std::string failedInputAction;
 		std::filesystem::path startupScenePath;
 		std::filesystem::path launchFailurePath;
 		std::filesystem::path destinationFailurePath;
@@ -134,7 +123,6 @@ class GameExportResultDialog {
 	std::filesystem::path directory_;
 	std::filesystem::path requestedSourceScene_;
 	SceneObjectId requestedSourceObject_ = 0;
-	std::string requestedInputAction_;
 	std::map<std::filesystem::path, GameRun> runs_;
 	std::string error_;
 	std::string packageSettingsError_;

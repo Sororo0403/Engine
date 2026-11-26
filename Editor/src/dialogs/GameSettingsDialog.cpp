@@ -42,8 +42,7 @@ void GameSettingsDialog::Reopen(std::string error) {
 	opening_ = true;
 }
 
-GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPlay,
-                                            bool canPrepareExport) {
+GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPlay) {
 	constexpr const char *title = "Game Settings###GameSettingsDialog";
 
 	if (opening_) {
@@ -357,11 +356,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 	}
 	const bool apply = ui.Button(retryPlay ? "Apply and Retry Play" : "Apply");
 	ui.SameLine();
-	bool prepareExport = false;
-	if (canPrepareExport) {
-		prepareExport = ui.Button("Apply and Prepare Export");
-		ui.SameLine();
-	}
 	const bool cancel =
 	    ui.Button("Cancel") ||
 	    (!selecting_ && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
@@ -369,13 +363,12 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 
 	if (cancel) {
 		result = GameSettingsResult::CANCELLED;
-	} else if (apply || prepareExport) {
+	} else if (apply) {
 		GameConfig candidate;
 
 		if (BuildConfiguration(candidate)) {
 			config_ = std::move(candidate);
-			result = prepareExport ? GameSettingsResult::PREPARE_EXPORT
-			                       : GameSettingsResult::ACCEPTED;
+			result = GameSettingsResult::ACCEPTED;
 		}
 	}
 

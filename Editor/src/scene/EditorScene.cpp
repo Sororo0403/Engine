@@ -4913,11 +4913,7 @@ void EditorScene::UpdateDialogs() {
 		const auto result = exportResultDialog_.Draw(ui_, project_.GetRoot());
 		if (result != GameExportResultAction::NONE) {
 			stage_ = DialogStage::IDLE;
-			if (result == GameExportResultAction::EDIT_INPUT_BINDING) {
-				gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(),
-				                         exportResultDialog_.GetRequestedInputAction());
-				stage_ = DialogStage::EDIT_EXPORT_RESULT_INPUT;
-			} else if (result == GameExportResultAction::OPEN_SOURCE_SCENE) {
+			if (result == GameExportResultAction::OPEN_SOURCE_SCENE) {
 				const auto &source = exportResultDialog_.GetRequestedSourceScene();
 				const auto object = exportResultDialog_.GetRequestedSourceObject();
 				if (document_.GetFilePath().empty() ||
@@ -5067,17 +5063,14 @@ void EditorScene::UpdateDialogs() {
 	case DialogStage::GAME_SETTINGS:
 	case DialogStage::EDIT_PLAY_INPUT:
 	case DialogStage::EDIT_CONSOLE_PLAY_INPUT:
-	case DialogStage::EDIT_EXPORT_RESULT_INPUT:
 	case DialogStage::EDIT_EXPORT_INPUT: {
 		const bool fromExport = stage_ == DialogStage::EDIT_EXPORT_INPUT;
-		const bool fromExportResult = stage_ == DialogStage::EDIT_EXPORT_RESULT_INPUT;
 		const bool fromPlayError = stage_ == DialogStage::EDIT_PLAY_INPUT;
 		const bool fromConsole = stage_ == DialogStage::EDIT_CONSOLE_PLAY_INPUT;
 		const bool fromPlay = fromPlayError || fromConsole;
-		const auto result = gameSettingsDialog_.Draw(ui_, fromPlay, fromExportResult);
+		const auto result = gameSettingsDialog_.Draw(ui_, fromPlay);
 
-		if (result == GameSettingsResult::ACCEPTED ||
-		    result == GameSettingsResult::PREPARE_EXPORT) {
+		if (result == GameSettingsResult::ACCEPTED) {
 			const auto &settings = gameSettingsDialog_.GetConfig();
 			std::string error;
 
@@ -5104,13 +5097,6 @@ void EditorScene::UpdateDialogs() {
 				}
 				exportDialog_.Reopen();
 				stage_ = DialogStage::EXPORT_GAME;
-			} else if (fromExportResult) {
-				if (result == GameSettingsResult::PREPARE_EXPORT) {
-					ShowGameExport(exportResultDialog_.GetDirectory());
-				} else {
-					exportResultDialog_.Reopen();
-					stage_ = DialogStage::EXPORT_RESULT;
-				}
 			} else if (fromConsole) {
 				stage_ = DialogStage::IDLE;
 				if (result == GameSettingsResult::ACCEPTED && playFailureReplay_) {

@@ -10,7 +10,6 @@
 #include <format>
 #include <fstream>
 #include <imgui.h>
-#include <json.hpp>
 #include <limits>
 #include <string_view>
 #include <system_error>
@@ -423,7 +422,6 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	run.launchedPackageId = GameExporter::ReadPackageId(directory_);
 	auto launchError = packageSettingsError_;
 	run.crashError.clear();
-	run.failedInputAction.clear();
 	run.startupScenePath.clear();
 	run.launchFailurePath.clear();
 	run.destinationFailurePath.clear();
@@ -511,15 +509,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 		}
 		auto diagnostic = std::string_view(run.crashError);
 		const auto detail = TakeLastDiagnosticDetail(diagnostic);
-		if (detail.starts_with(kInputActionPrefix)) {
-			const auto value = nlohmann::json::parse(detail.substr(kInputActionPrefix.size()), nullptr, false);
-			if (const auto *name = value.get_ptr<const std::string *>();
-			    name && GameActionBinding::IsValidName(*name) &&
-			    (heading.starts_with(kStartupPrepareError) ||
-			     !heading.starts_with(" [ERROR] Could not load "))) {
-				run.failedInputAction = *name;
-			}
-		} else {
+		if (!detail.starts_with(kInputActionPrefix)) {
 			diagnostic = run.crashError;
 		}
 		run.destinationFailurePath = FindFailedDestination(directory_, diagnostic);
@@ -580,7 +570,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 
 	requestedSourceScene_.clear();
 	requestedSourceObject_ = 0;
-	requestedInputAction_.clear();
 	const bool canOpenSource = run.sourceProjectRoot == projectRoot && !run.sourcePackageId.empty() &&
 	                           !run.sceneSources.empty();
 	const auto openSource = [&](const std::filesystem::path &sourcePath) {
@@ -628,18 +617,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 					}
 				}
 				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(sourcePath).c_str());
-				if (!run.failedInputAction.empty() &&
-				    (destinationFailed || (!run.launchFailurePath.empty() && failedRuntimeScene.empty()))) {
-					ui.SameLine();
-					if (ui.Button("Edit Input Binding")) {
-						if (GameExporter::ReadPackageId(directory_) == run.sourcePackageId) {
-							requestedInputAction_ = run.failedInputAction;
-						} else {
-							error_ = "The export has changed. Reopen it from the File menu to find its source scenes.";
-						}
-					}
-					ImGui::SetItemTooltip("%s", run.failedInputAction.c_str());
-				}
 				break;
 			}
 		}
@@ -760,8 +737,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		action = GameExportResultAction::CLOSE;
 	} else if (!requestedSourceScene_.empty()) {
 		action = GameExportResultAction::OPEN_SOURCE_SCENE;
-	} else if (!requestedInputAction_.empty()) {
-		action = GameExportResultAction::EDIT_INPUT_BINDING;
 	}
 	if (action != GameExportResultAction::NONE) {
 		ui.CloseCurrentPopup();
