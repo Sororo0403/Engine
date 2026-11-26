@@ -1861,11 +1861,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::SNAP_POSITIONS;
 		}
 
-		if (ui_.MenuItem("Drop to Ground", "Shift+G",
-		                 objectEnabled && HasVisibleSelectedModel())) {
-			action = EditorAction::DROP_TO_GROUND;
-		}
-
 		if (ui_.MenuItem("Drop Colliders to Surface", nullptr,
 		                 objectEnabled &&
 		                     ColliderPlacement::CanDrop(document_.GetScene(),
