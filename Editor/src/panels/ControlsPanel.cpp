@@ -1286,7 +1286,7 @@ void ControlsPanel::Draw() {
 
 
 	        {"View > Grid Settings",
-	         "Adjust grid spacing, extent and work-plane "
+	         "Adjust grid spacing and work-plane "
 	         "Height. Model and saved-object-group drops use that height when "
 	         "no Collider surface is hit, even if grid lines are hidden. "
 	         "Collider faces still take priority. A parallel ray or a plane "

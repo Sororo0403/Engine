@@ -9,8 +9,7 @@ bool SceneGrid::SetSettings(const Settings &settings) {
 	if (!std::isfinite(settings.height) ||
 	    std::abs(settings.height) > kMaximumHeight ||
 	    !std::isfinite(settings.spacing) || settings.spacing <= 0.0f ||
-	    settings.spacing > kMaximumSpacing || settings.halfLineCount < 1 ||
-	    settings.halfLineCount > kMaximumHalfLineCount) {
+	    settings.spacing > kMaximumSpacing) {
 		return false;
 	}
 
@@ -24,10 +23,9 @@ SceneGrid::Settings SceneGrid::GetSettings() const {
 
 bool SceneGrid::Update(SceneRenderer &renderer) const {
 	const float extent =
-	    static_cast<float>(settings_.halfLineCount) * settings_.spacing;
+	    static_cast<float>(kHalfLineCount) * settings_.spacing;
 
-	for (int index = -settings_.halfLineCount; index <= settings_.halfLineCount;
-	     ++index) {
+	for (int index = -kHalfLineCount; index <= kHalfLineCount; ++index) {
 		// 原点を通る線は、後で座標軸の色で登録する
 		if (index == 0) {
 			continue;

@@ -1854,9 +1854,6 @@ void EditorScene::DrawGridSettings() {
 	changed |= ImGui::DragFloat(
 	    "Height", &settings.height, 0.01f, -SceneGrid::kMaximumHeight,
 	    SceneGrid::kMaximumHeight, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-	changed |= ImGui::SliderInt("Cells per side", &settings.halfLineCount, 1,
-	                            SceneGrid::kMaximumHalfLineCount);
-	ImGui::SetItemTooltip("Number of cells from the origin to either edge.");
 
 	const SceneGrid::Settings defaults{};
 	if (settings != defaults && ImGui::Button("Restore Defaults")) {

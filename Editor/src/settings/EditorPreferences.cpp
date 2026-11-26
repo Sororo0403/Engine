@@ -800,16 +800,8 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 		// グリッド設定がない旧ファイルでは初期値を使う
 		if (json.contains("grid")) {
 			const auto &settings = json.at("grid");
-			const auto &count = settings.at("halfLineCount");
-
-			if (!count.is_number_integer() || count < 1 ||
-			    count > SceneGrid::kMaximumHalfLineCount) {
-				throw std::runtime_error("グリッドのセル数が無効です。");
-			}
-
 			loaded.grid.spacing = settings.at("spacing").get<float>();
 			loaded.grid.height = settings.value("height", 0.0f);
-			loaded.grid.halfLineCount = count.get<int>();
 		}
 
 		SceneGrid gridValidator;
@@ -1124,8 +1116,8 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		    {"grid",
 		     {{"spacing", grid.spacing},
 		      {"height", grid.height},
-		      {"halfLineCount", grid.halfLineCount},
-		      // 旧Editorはこのキーを必須として読み込む。
+		      // 旧Editorは次の2キーを必須として読み込む。
+		      {"halfLineCount", SceneGrid::kHalfLineCount},
 		      {"majorLineInterval", SceneGrid::kMajorLineInterval}}},
 		    {"sceneProjection", ProjectionJson(sceneProjection)},
 		    {"camera",
