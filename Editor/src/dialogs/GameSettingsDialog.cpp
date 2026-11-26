@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <format>
 #include <imgui.h>
 #include <utility>
 
@@ -424,7 +425,9 @@ bool GameSettingsDialog::BuildConfiguration(GameConfig &candidate) {
 		    : !value.lighting.IsValid()
 		        ? "Ambient light must be between 0 and 1, and the saved legacy "
 		          "lighting settings must be valid."
-		        : "Enter a title and a valid window size (1-8192).";
+		        : std::format("Enter a title and a valid window size ({}-{}).",
+		                      GameConfig::kMinimumWindowDimension,
+		                      GameConfig::kMaximumWindowDimension);
 		return false;
 	}
 
