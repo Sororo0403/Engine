@@ -336,9 +336,10 @@ bool GameExportResultDialog::OpenLogAtCrashCause() {
 	if (end < 0) {
 		return false;
 	}
-	const auto start = run.logStart &&
-	                           *run.logStart <= static_cast<std::uintmax_t>(end)
-	                       ? static_cast<std::streamoff>(*run.logStart) : 0;
+	// ログが切り詰められた場合は、検索と表示で新しい先頭を使う。
+	if (run.logStart && *run.logStart > static_cast<std::uintmax_t>(end))
+		*run.logStart = 0;
+	const auto start = static_cast<std::streamoff>(run.logStart.value_or(0));
 	input.seekg(start);
 	std::optional<std::uintmax_t> match;
 	std::optional<std::uintmax_t> summary;
@@ -490,8 +491,6 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 	}
 	run.status = std::format("Game exited with code 0x{:08X}.", *exitCode);
 	run.showLog = true;
-	// 実行中にログが切り詰められた場合は、検索前に開始位置を更新する。
-	RefreshLog();
 	if (run.logStart && OpenLogAtCrashCause()) {
 		run.crashError = LeadingLogError(log_);
 		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
