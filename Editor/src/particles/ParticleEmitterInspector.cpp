@@ -14,15 +14,12 @@ bool ParticleEmitterInspector::Draw(
 	if (!object.particleEmitter)
 		return false;
 	const bool open = ui.CollapsingHeader("Particle Emitter");
-	ImGui::SetItemTooltip("Right-click for component actions.");
+	ImGui::SetItemTooltip("Right-click to remove Particle Emitter.");
 	if (ImGui::BeginPopupContextItem("ParticleEmitterActions")) {
-		const bool reset = ui.MenuItem("Reset Particle Emitter");
 		const bool remove = ui.MenuItem("Remove Particle Emitter");
 		ImGui::EndPopup();
 		if (remove)
 			return history.SetParticleEmitter(id, std::nullopt);
-		if (reset)
-			return history.SetParticleEmitter(id, ParticleEmitterComponent{});
 	}
 	if (!open)
 		return false;

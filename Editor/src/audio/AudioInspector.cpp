@@ -53,15 +53,13 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	bool sourceOpen = false;
 	if (object.audioSource) {
 		sourceOpen = ui.CollapsingHeader("Audio Source");
-		ImGui::SetItemTooltip("Right-click for audio source actions.");
+		ImGui::SetItemTooltip("Right-click to remove Audio Source.");
 		if (ImGui::BeginPopupContextItem("AudioSourceActions")) {
-			const bool reset = ui.MenuItem("Reset Audio Source");
 			const bool remove = ui.MenuItem("Remove Audio Source");
 			ImGui::EndPopup();
-			if (reset || remove) {
+			if (remove) {
 				error_.clear();
-				changed |= history.SetAudioSource(
-				    id, reset ? std::optional{AudioSourceComponent{}} : std::nullopt);
+				changed |= history.SetAudioSource(id, std::nullopt);
 				sourceOpen = false;
 			}
 		}

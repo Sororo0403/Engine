@@ -15,14 +15,8 @@ bool PointLightInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	}
 
 	const bool open = ui.CollapsingHeader("Point Light");
-	ImGui::SetItemTooltip("Right-click for light actions.");
-	bool changed = false;
+	ImGui::SetItemTooltip("Right-click to remove Point Light.");
 	if (ImGui::BeginPopupContextItem("PointLightActions")) {
-		if (ui.MenuItem("Reset Point Light")) {
-			const auto before = object.pointLight;
-			changed = history.SetPointLight(id, PointLightComponent{}) &&
-			          object.pointLight != before;
-		}
 		const bool remove = ui.MenuItem("Remove Point Light");
 		ImGui::EndPopup();
 		if (remove) {
@@ -30,9 +24,10 @@ bool PointLightInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		}
 	}
 	if (!open) {
-		return changed;
+		return false;
 	}
 
+	bool changed = false;
 	const auto scope = std::to_string(id);
 	ImGui::PushID(scope.c_str());
 	ImGui::PushID("PointLightInspector");

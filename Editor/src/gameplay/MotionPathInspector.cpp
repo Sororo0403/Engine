@@ -13,15 +13,12 @@ bool MotionPathInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	if (!object.motionPath)
 		return false;
 	const bool open = ui.CollapsingHeader("Motion Path");
-	ImGui::SetItemTooltip("Right-click for component actions.");
+	ImGui::SetItemTooltip("Right-click to remove Motion Path.");
 	if (ImGui::BeginPopupContextItem("MotionPathActions")) {
-		const bool reset = ui.MenuItem("Reset Motion Path");
 		const bool remove = ui.MenuItem("Remove Motion Path");
 		ImGui::EndPopup();
 		if (remove)
 			return history.SetMotionPath(id, std::nullopt);
-		if (reset)
-			return history.SetMotionPath(id, MotionPathComponent{});
 	}
 	if (!open)
 		return false;

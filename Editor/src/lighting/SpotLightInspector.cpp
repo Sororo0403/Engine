@@ -16,14 +16,8 @@ bool SpotLightInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	}
 
 	const bool open = ui.CollapsingHeader("Spot Light");
-	ImGui::SetItemTooltip("Right-click for light actions.");
-	bool changed = false;
+	ImGui::SetItemTooltip("Right-click to remove Spot Light.");
 	if (ImGui::BeginPopupContextItem("SpotLightActions")) {
-		if (ui.MenuItem("Reset Spot Light")) {
-			const auto before = object.spotLight;
-			changed = history.SetSpotLight(id, SpotLightComponent{}) &&
-			          object.spotLight != before;
-		}
 		const bool remove = ui.MenuItem("Remove Spot Light");
 		ImGui::EndPopup();
 		if (remove) {
@@ -31,9 +25,10 @@ bool SpotLightInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		}
 	}
 	if (!open) {
-		return changed;
+		return false;
 	}
 
+	bool changed = false;
 	const auto scope = std::to_string(id);
 	ImGui::PushID(scope.c_str());
 	ImGui::PushID("SpotLightInspector");
