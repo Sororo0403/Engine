@@ -244,15 +244,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			}
 
 			ui.EndDisabled();
-			if (canSelectObject && !issue.assetPath.empty()) {
-				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
-				ImGui::OpenPopupOnItemClick("SceneIssueObjectOptions");
-				if (ImGui::BeginPopup("SceneIssueObjectOptions")) {
-					revealAsset = ui.MenuItem("Show in Explorer");
-					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
-					ImGui::EndPopup();
-				}
-			}
 		}
 
 		if (!issue.assetPath.empty()) {
@@ -295,16 +286,21 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			    std::filesystem::is_regular_file(
 			        PathUtils::ResolveFromExecutable(issue.modelPath), status);
 			const bool reloadModel = isReferencedModel || modelDependency;
-			if ((reloadModel || isReferencedTexture) && assetExists) {
-				if (isReferencedModel)
-					ui.SameLine();
-				if (ui.Button(reloadModel ? "Reload Model" : "Reload Texture")) {
-					lastIssue_ = i;
-					requested = {};
-					requested.reloadPath = modelDependency ? issue.modelPath : issue.assetPath;
+			if (canSelectObject) {
+				ImGui::SetItemTooltip("Right-click for asset actions.");
+				ImGui::OpenPopupOnItemClick("SceneIssueObjectOptions");
+				if (ImGui::BeginPopup("SceneIssueObjectOptions")) {
+					revealAsset = ui.MenuItem("Show in Explorer");
+					ImGui::SetItemTooltip("%s", path.c_str());
+					if ((reloadModel || isReferencedTexture) && assetExists &&
+					    ui.MenuItem(reloadModel ? "Reload Model" : "Reload Texture")) {
+						lastIssue_ = i;
+						requested = {};
+						requested.reloadPath = modelDependency ? issue.modelPath : issue.assetPath;
+					}
+					ImGui::EndPopup();
 				}
-			}
-			if (!canSelectObject) {
+			} else {
 				revealAsset = ui.Button("Show in Explorer");
 				ImGui::SetItemTooltip("%s", path.c_str());
 			}
