@@ -3919,11 +3919,16 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 	if (!assetReferences_.empty()) {
 		ui_.Text(recycle ? "The selection could not be moved. References or errors:"
 		                 : "External references or items that could not be checked:");
-		ui_.InputText("Search References", assetReferenceFilter_);
-		ImGui::SetItemTooltip("Search reference details or paste a source path.");
-		const auto searchPath = PathUtils::FromPathSearch(assetReferenceFilter_);
+		const bool searchable = assetReferences_.size() > 1;
+		if (searchable) {
+			ui_.InputText("Search References", assetReferenceFilter_);
+			ImGui::SetItemTooltip("Search reference details or paste a source path.");
+		}
+		const std::string_view filter = searchable ? std::string_view(assetReferenceFilter_)
+		                                           : std::string_view{};
+		const auto searchPath = PathUtils::FromPathSearch(filter);
 		const auto matches = [&](const AssetUsage::Reference &source) {
-			return source.message.find(assetReferenceFilter_) != std::string::npos ||
+			return source.message.find(filter) != std::string::npos ||
 			       PathUtils::MatchesPathSearch(source.scenePath, searchPath) ||
 			       PathUtils::MatchesPathSearch(source.sourcePath, searchPath) ||
 			       (source.editingScene &&
