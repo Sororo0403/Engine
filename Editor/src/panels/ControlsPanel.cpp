@@ -1297,7 +1297,7 @@ void ControlsPanel::Draw() {
 	         "Right-click Destination Scene to open it or show it in Explorer. "
 	         "Set a unique tag on an active marker in the destination scene. "
 	         "Type that tag in Arrival Tag and press Enter. The destination "
-	         "must have an active Character Controller. Preferred Player Character "
+	         "must have an active Character Controller. Preferred Input Target "
 	         "takes priority. Call scene.set_input_character(object) to switch "
 	         "during Play. The marker must "
 	         "leave space for its Collider. The character keeps its authored "

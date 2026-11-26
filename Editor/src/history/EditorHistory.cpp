@@ -1666,7 +1666,7 @@ bool EditorHistory::SetCharacter(SceneObjectId id,
 		const auto next = PrepareAppend();
 		if (!group.Redo(scene_))
 			return false;
-		AppendPrepared(Command{std::move(group)}, next, "Set Preferred Player Character");
+		AppendPrepared(Command{std::move(group)}, next, "Set Preferred Input Target");
 		return true;
 	}
 
