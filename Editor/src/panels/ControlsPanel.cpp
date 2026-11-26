@@ -392,8 +392,8 @@ void ControlsPanel::Draw() {
 	         "uses its combined Collider and visible model bounds; camera-only "
 	         "groups use object origins. Relative placement, rotations and "
 	         "scales "
-	         "are kept. Respawn positions and fall heights move with the "
-	         "group. "
+	         "are kept. Respawn positions move with the group, and each Fall "
+	         "Boundary shifts along its configured Fall Axis. "
 	         "All objects form one Undo / Redo operation. Failed placement "
 	         "adds "
 	         "nothing; the source file is kept unchanged."},
