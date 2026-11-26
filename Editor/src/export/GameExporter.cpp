@@ -570,15 +570,21 @@ class CopyPlan {
 			    "Output must be outside runtime resource and license folders.");
 		}
 
-		for (const auto &entry : fs::recursive_directory_iterator(source)) {
+		for (auto it = fs::recursive_directory_iterator(source);
+		     it != fs::recursive_directory_iterator{}; ++it) {
+			const auto &entry = *it;
 			if (GetFileAttributesW(entry.path().c_str()) &
 			    FILE_ATTRIBUTE_REPARSE_POINT) {
 				throw std::runtime_error(
 				    "Runtime resources cannot contain links.");
 			}
 
-			if (entry.is_regular_file() &&
-			    (excludedDirectory.empty() || entry.path().parent_path() != excludedDirectory)) {
+			if (!excludedDirectory.empty() && entry.path() == excludedDirectory) {
+				it.disable_recursion_pending();
+				continue;
+			}
+
+			if (entry.is_regular_file()) {
 				File(entry.path(),
 				     relative / entry.path().lexically_relative(source));
 			}
