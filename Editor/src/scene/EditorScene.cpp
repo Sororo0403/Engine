@@ -1794,10 +1794,8 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		}
 
 		if (HasSelection() && ImGui::BeginMenu("Colliders", objectEnabled)) {
-			if (ui_.MenuItem("Drop to Surface", nullptr,
-			                 objectEnabled &&
-			                     ColliderPlacement::CanDrop(document_.GetScene(),
-			                                                selection_.GetIds()))) {
+			if (ColliderPlacement::CanDrop(document_.GetScene(), selection_.GetIds()) &&
+			    ui_.MenuItem("Drop to Surface")) {
 				action = EditorAction::DROP_TO_SURFACE;
 			}
 
@@ -1811,17 +1809,15 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 				}
 			}
 
-			if (ui_.MenuItem("Add Missing", nullptr,
-			                 objectEnabled && hasMissing)) {
+			if (hasMissing && ui_.MenuItem("Add Missing")) {
 				action = EditorAction::ADD_COLLIDERS;
 			}
 
-			if (ui_.MenuItem("Fit All to Models", nullptr, objectEnabled)) {
+			if (ui_.MenuItem("Fit All to Models")) {
 				action = EditorAction::FIT_COLLIDERS;
 			}
 
-			if (ui_.MenuItem("Remove All", nullptr,
-			                 objectEnabled && hasCollider)) {
+			if (hasCollider && ui_.MenuItem("Remove All")) {
 				action = EditorAction::REMOVE_COLLIDERS;
 			}
 
