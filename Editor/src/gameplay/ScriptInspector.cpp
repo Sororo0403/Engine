@@ -38,7 +38,18 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		error_.clear();
 	}
 
-	if (!ui.CollapsingHeader("Lua Script"))
+	const bool open = ui.CollapsingHeader("Lua Script");
+	ImGui::SetItemTooltip("Right-click for script component actions.");
+	if (ImGui::BeginPopupContextItem("LuaScriptActions")) {
+		const bool remove = ui.MenuItem("Remove Lua Script");
+		ImGui::EndPopup();
+		if (remove) {
+			const bool changed = history.SetScript(id, std::nullopt);
+			Clear();
+			return changed;
+		}
+	}
+	if (!open)
 		return false;
 	const auto scope = std::to_string(id);
 	ImGui::PushID(scope.c_str());
@@ -288,10 +299,6 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	ImGui::PopID();
 	if (!error_.empty())
 		ImGui::TextWrapped("%s", error_.c_str());
-	if (ui.Button("Remove Lua Script")) {
-		changed |= history.SetScript(id, std::nullopt);
-		Clear();
-	}
 
 	ImGui::PopID();
 	ImGui::PopID();
