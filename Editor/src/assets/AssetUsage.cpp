@@ -107,8 +107,9 @@ fs::path DuplicateDestination(const fs::path &source, bool folder,
 		       });
 	};
 
-	if (available(parent / source.filename())) {
-		return parent / source.filename();
+	auto target = parent / source.filename();
+	if (available(target)) {
+		return target;
 	}
 
 	auto stem = folder ? source.filename() : source.stem();
@@ -650,6 +651,8 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 		};
 		std::vector<Original> originals;
 		Paths copies;
+		originals.reserve(sources.size());
+		copies.reserve(sources.size());
 
 		if (!destination.is_absolute() ||
 		    destination.native().find(L'\0') != std::wstring::npos) {
