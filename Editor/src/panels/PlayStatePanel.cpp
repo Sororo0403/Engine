@@ -126,57 +126,6 @@ SceneObjectId PlayStatePanel::Draw(
 	const auto &pose = session.GetCameraPose();
 	vector("Position", pose.position);
 	vector("Target", pose.target);
-	ui.Separator();
-
-	if (ui.CollapsingHeader("Triggers")) {
-		const auto selectObject = [&](SceneObjectId id) {
-			const auto *object = session.GetScene().FindObject(id);
-			const auto label = std::format(
-			    "{} (ID {})", object ? object->name : "Missing", id);
-			ui.BeginDisabled(!object);
-
-			if (ImGui::Selectable(label.c_str())) {
-				requested = id;
-			}
-
-			ui.EndDisabled();
-		};
-		const auto flags = ImGuiTableFlags_RowBg |
-		                   ImGuiTableFlags_BordersInnerV |
-		                   ImGuiTableFlags_ScrollY;
-		const auto records = session.GetTriggerHistory();
-		ui.Text(std::format("Recent Enter / Exit: {}", records.size()));
-
-		if (!records.empty() &&
-		    ImGui::BeginTable("TriggerHistory", 4, flags, {0, 180})) {
-			ImGui::TableSetupColumn("Event");
-			ImGui::TableSetupColumn("Frame / Time");
-			ImGui::TableSetupColumn("First Collider");
-			ImGui::TableSetupColumn("Second Collider");
-			ImGui::TableSetupScrollFreeze(0, 1);
-			ImGui::TableHeadersRow();
-
-			for (std::size_t i = records.size(); i > 0; --i) {
-				const auto &record = records[i - 1];
-				ImGui::PushID(static_cast<int>(i));
-				ImGui::TableNextRow();
-				ImGui::TableNextColumn();
-				ui.Text(record.event.type == TriggerEvent::Type::ENTER
-				            ? "Enter"
-				            : "Exit");
-				ImGui::TableNextColumn();
-				ui.Text(
-				    std::format("{} / {:.3f} s", record.frame, record.seconds));
-				ImGui::TableNextColumn();
-				selectObject(record.event.contact.first);
-				ImGui::TableNextColumn();
-				selectObject(record.event.contact.second);
-				ImGui::PopID();
-			}
-
-			ImGui::EndTable();
-		}
-	}
 
 	ImGui::End();
 	return requested;

@@ -293,14 +293,6 @@ class SceneSimulation {
 	}
 
 	/// <summary>
-	/// 開始時・有効設定の変更時・最後の正の時間の更新で生成したTriggerイベントを取得する。一時停止相当の0秒更新では保持する
-	/// </summary>
-	/// <returns>検知した組のID順のイベントと、その操作で生成したイベント。次の正の時間の更新成功・有効設定の変更成功・再生開始・停止まで有効</returns>
-	std::span<const TriggerEvent> GetTriggerEvents() const {
-		return frameEvents_;
-	}
-
-	/// <summary>
 	/// 成功した開始・正の時間の更新で確定した音声要求を取得する。0秒更新・一時停止・失敗では保持する
 	/// </summary>
 	/// <returns>次の成功または停止まで有効な参照。同じrevisionは再実行しない</returns>

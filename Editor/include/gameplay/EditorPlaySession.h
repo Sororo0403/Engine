@@ -247,29 +247,12 @@ class EditorPlaySession {
 	const CameraSettings &GetCameraSettings() const;
 
 	/// <summary>
-	/// Play中の進入・退出を、発生したフレームとゲーム時間とともに保持する
-	/// </summary>
-	struct TriggerRecord {
-		TriggerEvent event;
-		std::uint64_t frame = 0;
-		double seconds = 0;
-	};
-
-	static constexpr std::size_t kMaximumTriggerRecords = 128;
-
-	/// <summary>
 	/// 最後に成功したシミュレーションの音声要求を取得する。一時停止中は同じrevisionを返す
 	/// </summary>
 	/// <returns>次の成功または停止まで有効な要求。音声側は同じrevisionを再実行しない</returns>
 	SceneAudioActions GetAudioActions() const {
 		return simulation_.GetAudioActions();
 	}
-
-	/// <summary>
-	/// 最新128件までの進入・退出を、古い順で取得する。Stayは履歴へ追加しない
-	/// </summary>
-	/// <returns>Start・Restart・Stopで初期化する履歴。開始時のEnterはフレーム0、時間0</returns>
-	std::span<const TriggerRecord> GetTriggerHistory() const;
 
 	/// <summary>
 	/// 最後の再生更新に失敗した具体的な理由を取得する
@@ -320,20 +303,12 @@ class EditorPlaySession {
 	}
 
   private:
-	/// <summary>
-	/// 最後の更新で確定した進入・退出を、再生時間とフレーム数とともに固定長の履歴へ記録する
-	/// </summary>
-	void RememberTriggerEvents();
-
 	SceneSimulation simulation_;
 	std::unique_ptr<Scene> initialScene_;
 	CameraPose initialFallback_{};
 	std::string initialScriptData_ = "{}";
 	PlaybackClock clock_;
 	double elapsedSeconds_ = 0.0;
-	std::uint64_t simulationFrameCount_ = 0;
 	bool firstFrame_ = false;
 	std::uint64_t initialSceneRevision_ = 0;
-	std::array<TriggerRecord, kMaximumTriggerRecords> triggerRecords_{};
-	std::size_t triggerRecordCount_ = 0;
 };

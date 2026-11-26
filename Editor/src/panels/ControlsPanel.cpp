@@ -974,8 +974,7 @@ void ControlsPanel::Draw() {
 	         "ID order and actions in list order. Conflicting writes use "
 	         "that order; two "
 	         "Toggles cancel. Stay does not run actions. Activity changes are "
-	         "applied as one batch. Events caused by that batch are visible "
-	         "in Play State immediately, while their actions wait for the "
+	         "applied as one batch. Actions caused by that batch wait for the "
 	         "next positive update. Disabled receivers do not receive new "
 	         "signals. Zero-time updates and Pause do not execute queued "
 	         "actions. Invalid changes, such as enabling a wall inside a "
@@ -1007,20 +1006,6 @@ void ControlsPanel::Draw() {
 	         "supports. The flag "
 	         "supports Undo/Redo, copy/paste and duplication; fitting the "
 	         "shape keeps it. Older scenes load as solid Colliders."},
-	        {"View > Play State > Triggers",
-	         "Inspect the latest 128 Trigger Enter/Exit "
-	         "events, including object IDs, simulation frames and game time. "
-	         "Click an object to select it. Start "
-	         "and Restart record initial overlaps at frame 0, while Pause "
-	         "retains the display and Step advances it. Stop clears events. "
-	         "Stay is available to runtime code each positive update but does "
-	         "not fill the history. Face-only touches do not count. A volume "
-	         "crossed between updates produces Enter then Exit from linear "
-	         "relative translation of unchanged shapes; curved motion, size "
-	         "changes and "
-	         "intermediate rotation are not reconstructed. Respawn teleports "
-	         "test their endpoints without crossing the intervening space. "
-	         "No gameplay component is needed to start Play or use Triggers."},
 	        {"Inspector > Collider > Collision Layer / Collides With",
 	         "Choose one of 32 layers per Collider (0 is Default), then check "
 	         "the layers it can collide with. Both Colliders must allow the "
