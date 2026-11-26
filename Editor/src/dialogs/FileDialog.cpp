@@ -362,16 +362,13 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		if (choosingFolder) {
 			ui.SameLine();
 		}
-
-		if (ui.Button("Up")) {
-			const auto parent = directory_.parent_path();
-
-			if (!parent.empty() && parent != directory_) {
+		const auto parent = directory_.parent_path();
+		if (!parent.empty() && parent != directory_) {
+			if (ui.Button("Up")) {
 				ChangeDirectory(parent);
 			}
+			ui.SameLine();
 		}
-
-		ui.SameLine();
 
 		if (ui.Button("Browse in Windows...")) {
 			result = BrowseWindows(title);
