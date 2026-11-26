@@ -281,15 +281,19 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			     (object->meshRenderer &&
 			      std::ranges::any_of(object->meshRenderer->textures.slots,
 			                          [&](const auto &slot) { return matchesAsset(slot.second); })));
+			const bool script = PathUtils::HasExtension(issue.assetPath, ".lua");
+			const bool sceneFile = PathUtils::HasExtension(issue.assetPath, ".json") &&
+			                       PathUtils::HasExtension(issue.assetPath.stem(), ".scene");
 			std::error_code status;
-			const auto assetStatus = std::filesystem::status(
-			    validPath(issue.assetPath) ? PathUtils::ResolveFromExecutable(issue.assetPath)
-			                               : issue.assetPath,
-			    status);
-			const bool assetExists = std::filesystem::is_regular_file(assetStatus);
-			const bool missing = assetStatus.type() == std::filesystem::file_type::not_found;
+			const bool canReloadModel = isReferencedModel || (object && object->HasMesh());
+			const bool assetExists =
+			    (canReloadModel || isReferencedTexture || script || sceneFile) &&
+			    std::filesystem::is_regular_file(
+			        validPath(issue.assetPath) ? PathUtils::ResolveFromExecutable(issue.assetPath)
+			                                   : issue.assetPath,
+			        status);
 			const bool modelDependency =
-			    !isReferencedModel && object && object->HasMesh() &&
+			    assetExists && !isReferencedModel && object && object->HasMesh() &&
 			    validPath(issue.modelPath) && validPath(object->mesh->modelPath) &&
 			    PathUtils::IsSameFile(issue.modelPath, object->mesh->modelPath) &&
 			    std::filesystem::is_regular_file(
@@ -304,14 +308,11 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					requested.reloadPath = modelDependency ? issue.modelPath : issue.assetPath;
 				}
 			}
-			if (ui.Button(missing ? "Open Folder in Explorer" : "Show Location in Explorer")) {
+			if (ui.Button("Show in Explorer")) {
 				lastIssue_ = i;
 				ShellUtils::RevealLocationInExplorer(issue.assetPath, assetActionError_);
 			}
 			ImGui::SetItemTooltip("%s", path.c_str());
-			const bool script = PathUtils::HasExtension(issue.assetPath, ".lua");
-			const bool sceneFile = PathUtils::HasExtension(issue.assetPath, ".json") &&
-			                       PathUtils::HasExtension(issue.assetPath.stem(), ".scene");
 			if ((script || sceneFile) && assetExists) {
 				const char *label = script ? "Edit Script"
 				                    : issue.destinationObjectId != 0 ? "Show Destination Object"
