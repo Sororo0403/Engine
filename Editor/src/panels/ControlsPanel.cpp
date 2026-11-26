@@ -1688,27 +1688,12 @@ void ControlsPanel::Draw() {
 	         "speed 0-16 (exclusive of 0), 128 Lua operations per callback and "
 	         "1024 per step. "
 	         "Scene/Prefab save, cloning and game output retain the keys."},
-	        {"Directional Shadows", "Game Settings > Directional Shadows "
-	                                "enables a camera-centered shadow map "
-	                                "for the global directional light. "
-	                                "Resolution is 512, 1024 or 2048. Extent "
-	                                "is half the covered width in world units; "
-	                                "increase it for a larger stage "
-	                                "or decrease it for finer detail. Strength "
-	                                "affects direct sunlight only, "
-	                                "leaving ambient, point/spot lights and "
-	                                "Unlit materials unchanged. Depth "
-	                                "and Normal Bias reduce self-shadow "
-	                                "artifacts; excessive values detach "
-	                                "shadows. The edge fades into unshadowed "
-	                                "lighting. Visible meshes cast "
-	                                "and receive shadows; hidden/inactive "
-	                                "meshes are excluded. Scene and "
-	                                "Game keep separate maps. Apply updates "
-	                                "Scene and the next Play; settings "
-	                                "save and game output retain the "
-	                                "configuration. Old configurations keep "
-	                                "shadows disabled."},
+	        {"Inspector > Directional Light > Edit Directional Light",
+	         "Enable Shadows uses a camera-centered shadow map for the first active "
+	         "directional light with shadows enabled. Extent is half the covered "
+	         "width in world units. Depth Bias and Normal Bias reduce self-shadowing, "
+	         "but excessive bias can detach shadows. Click Apply to save the changes "
+	         "to the light component."},
 	        {"Named Input Actions",
 	         "Game Settings > Named Input Actions assigns up to 32 unique "
 	         "names to "
