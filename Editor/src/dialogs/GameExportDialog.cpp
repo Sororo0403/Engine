@@ -153,6 +153,7 @@ void GameExportDialog::SwitchProject(const std::filesystem::path &projectRoot) {
 		checkResult_ = std::move(draft.checkResult);
 		issueFilter_ = std::move(draft.issueFilter);
 		checkIssues_ = std::move(draft.issues);
+		matchingIssues_.reset();
 		selectedIssue_ = draft.selectedIssue;
 		recheckRestoredDraft_ = draft.recheck;
 		resumeDraft_ = true;
@@ -234,6 +235,7 @@ void GameExportDialog::FollowMovedScene(
     std::span<const std::pair<std::filesystem::path, std::filesystem::path>> moves) {
 	if (resumeDraft_ && projectRoot_ == projectRoot) {
 		options_.startupScenePath = PathUtils::AfterMove(options_.startupScenePath, moves);
+		matchingIssues_.reset();
 		for (auto &issue : checkIssues_) {
 			issue.scenePath = PathUtils::AfterMove(issue.scenePath, moves);
 			auto scriptPath = PathUtils::AfterMove(issue.scriptPath, moves);
@@ -297,6 +299,7 @@ void GameExportDialog::SetCheckResult(std::string message,
 	recheckRestoredDraft_ = false;
 	checkResultStale_ = false;
 	checkIssues_ = std::move(issues);
+	matchingIssues_.reset();
 }
 
 const GameExportIssue &GameExportDialog::GetSelectedIssue() const {
@@ -308,6 +311,7 @@ void GameExportDialog::ClearCheckResult() {
 	recheckRestoredDraft_ = false;
 	checkResultStale_ = false;
 	checkIssues_.clear();
+	matchingIssues_.reset();
 	selectedIssue_.reset();
 	issueToScrollTo_.reset();
 	issuePage_ = 0;
@@ -437,6 +441,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	if (!checkIssues_.empty()) {
 		const bool searchable = checkIssues_.size() > 1;
 		if (searchable && ui.InputText("Search Issues", issueFilter_)) {
+			matchingIssues_.reset();
 			if (!issueFilter_.empty()) {
 				selectedIssue_.reset();
 			}
@@ -445,23 +450,27 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		}
 		const std::string_view filter = searchable ? std::string_view(issueFilter_)
 		                                           : std::string_view{};
-		std::vector<std::size_t> matching;
 		if (!filter.empty()) {
-			const auto searchPath = PathUtils::FromPathSearch(filter);
-			for (std::size_t i = 0; i < checkIssues_.size(); ++i) {
-				if (MatchesIssue(checkIssues_[i], filter, searchPath))
-					matching.push_back(i);
+			if (!matchingIssues_) {
+				const auto searchPath = PathUtils::FromPathSearch(filter);
+				std::vector<std::size_t> matching;
+				for (std::size_t i = 0; i < checkIssues_.size(); ++i) {
+					if (MatchesIssue(checkIssues_[i], filter, searchPath))
+						matching.push_back(i);
+				}
+				matchingIssues_.emplace(std::move(matching));
 			}
-			ui.Text(std::format("Matching issues: {} / {}", matching.size(), checkIssues_.size()));
+			ui.Text(std::format("Matching issues: {} / {}", matchingIssues_->size(), checkIssues_.size()));
 		}
-		const auto issueCount = filter.empty() ? checkIssues_.size() : matching.size();
+		const auto issueCount = filter.empty() ? checkIssues_.size() : matchingIssues_->size();
 		const auto issueIndex = [&](std::size_t row) {
-			return filter.empty() ? row : matching[row];
+			return filter.empty() ? row : (*matchingIssues_)[row];
 		};
 		const auto lastPage = issueCount == 0 ? 0 : (issueCount - 1) / kIssuesPerPage;
 		if (issueToScrollTo_) {
 			auto row = *issueToScrollTo_;
 			if (!filter.empty()) {
+				const auto &matching = *matchingIssues_;
 				const auto found = std::ranges::lower_bound(matching, row);
 				row = static_cast<std::size_t>(found - matching.begin());
 			}

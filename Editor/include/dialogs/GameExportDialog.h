@@ -173,6 +173,7 @@ class GameExportDialog {
 	bool checkResultStale_ = false;
 	std::string issueFilter_;
 	std::vector<GameExportIssue> checkIssues_;
+	std::optional<std::vector<std::size_t>> matchingIssues_;
 	std::optional<std::size_t> selectedIssue_;
 	int width_ = 1280, height_ = 720;
 	bool opening_ = false;
