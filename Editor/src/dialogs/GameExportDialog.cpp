@@ -291,24 +291,20 @@ void GameExportDialog::SetCheckResult(std::string message,
 	    *selectedIssue_ < checkIssues_.size()) {
 		const auto &previous = checkIssues_[*selectedIssue_];
 		const auto searchPath = PathUtils::FromPathSearch(issueFilter_);
-		const auto matches = [&](const auto &issue) {
-			return MatchesIssue(issue, issueFilter_, searchPath);
-		};
-		const auto sameSource = [](const GameExportIssue &a, const GameExportIssue &b) {
-			return a.objectId == b.objectId && a.scenePath == b.scenePath &&
-			       a.scriptPath == b.scriptPath && a.assetPath == b.assetPath &&
-			       a.locationPath == b.locationPath && a.field == b.field &&
-			       a.inputAction == b.inputAction &&
-			       a.transitionScenePath == b.transitionScenePath &&
-			       a.transitionObjectId == b.transitionObjectId;
-		};
-		const auto findIssue = [&](const GameExportIssue &target) {
-			return std::ranges::find_if(issues, [&](const auto &issue) {
-				return matches(issue) && sameSource(issue, target) &&
-				       issue.message == target.message;
-			});
-		};
-		const auto sameIssue = findIssue(previous);		if (sameIssue != issues.end()) {
+		const auto sameIssue = std::ranges::find_if(issues, [&](const GameExportIssue &issue) {
+			return issue.objectId == previous.objectId &&
+			       issue.scenePath == previous.scenePath &&
+			       issue.scriptPath == previous.scriptPath &&
+			       issue.assetPath == previous.assetPath &&
+			       issue.locationPath == previous.locationPath &&
+			       issue.field == previous.field &&
+			       issue.inputAction == previous.inputAction &&
+			       issue.transitionScenePath == previous.transitionScenePath &&
+			       issue.transitionObjectId == previous.transitionObjectId &&
+			       issue.message == previous.message &&
+			       MatchesIssue(issue, issueFilter_, searchPath);
+		});
+		if (sameIssue != issues.end()) {
 			issueToScrollTo_ = static_cast<std::size_t>(sameIssue - issues.begin());
 		}
 	}
