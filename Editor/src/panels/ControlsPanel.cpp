@@ -421,10 +421,10 @@ void ControlsPanel::Draw() {
 	         "objects. With Object Markers enabled, an unreadable visible "
 	         "model has a red origin marker; click or box-select it, or select "
 	         "it in Hierarchy. F frames its Collider or origin. Repair the "
-	         "reference in Inspector or use Assets > Replace Mesh of "
-	         "Selection. "
-	         "After restoring the original file, Refresh Assets and Reload "
-	         "Model to retry. A successful model cache load also allows retry. "
+	         "reference in Inspector or right-click a model in Assets and choose "
+	         "Replace Mesh of Selection. After restoring the original file, "
+	         "right-click its diagnostic in Scene Check and choose Reload Model "
+	         "when available. "
 	         "The missing reference stays in scene saves and Undo/Redo. "
 	         "Scene Check lists missing files; Console reports loading errors. "
 	         "A previously cached valid model can remain visible. Play checks "
@@ -874,7 +874,7 @@ void ControlsPanel::Draw() {
 	         "support Undo/Redo and are included in saved and exported "
 	         "scenes."},
 	        {"Assets > Prefabs",
-	         "Select one root object and choose Create Prefab from Selection "
+	         "Select one root object and choose Actions > Create Prefab from Selection "
 	         "to save it and all descendants as a .prefab.json asset in the "
 	         "current Assets folder. The root's saved position is the origin; "
 	         "its rotation, scale, child transforms and component settings are "
