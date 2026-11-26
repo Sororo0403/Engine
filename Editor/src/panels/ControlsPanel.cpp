@@ -1058,6 +1058,7 @@ void ControlsPanel::Draw() {
 	         "open, use Play."},
 	        {"F5 / F6 / F7 / F8",
 	         "Play or Stop / Pause or Resume / Step while paused / Restart. "
+	         "While paused, right-click Resume to access Step. "
 	         "Use without Ctrl, Shift or Alt. Shortcuts are ignored while "
 	         "editing text or fields, dragging, showing a popup, or when "
 	         "Editor is not active. Holding a key does not repeat the action."},

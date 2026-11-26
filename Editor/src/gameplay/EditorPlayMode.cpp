@@ -108,14 +108,20 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		ImGui::SameLine();
 		if (ui.Button(session_.IsPaused() ? "Resume" : "Pause"))
 			action = Action::TOGGLE_PAUSE;
+		if (session_.IsPaused()) {
+			ImGui::SetItemTooltip("Right-click or press F7 to step one frame.");
+			ImGui::OpenPopupOnItemClick("PausedGameOptions");
+		}
+		if (ImGui::BeginPopup("PausedGameOptions")) {
+			if (!session_.IsPaused())
+				ImGui::CloseCurrentPopup();
+			else if (ui.MenuItem("Step", "F7"))
+				action = Action::STEP;
+			ImGui::EndPopup();
+		}
 		ImGui::SameLine();
 		if (ui.Button("Restart"))
 			action = Action::RESTART;
-		if (session_.IsPaused()) {
-			ImGui::SameLine();
-			if (ui.Button("Step"))
-				action = Action::STEP;
-		}
 		if (ImGui::BeginPopup("RunningGameOptions")) {
 			if (playSourcePath.empty()) {
 				ImGui::CloseCurrentPopup();
