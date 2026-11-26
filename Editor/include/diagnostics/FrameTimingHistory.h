@@ -9,14 +9,12 @@
 class FrameTimingHistory {
   public:
 	static constexpr std::size_t kCapacity = 240;
-	static constexpr float kLongIntervalSeconds = 1.0f;
 
 	/// <summary>
 	/// 記録中のフレーム間隔の集計。時間は名前に示した単位を使用する
 	/// </summary>
 	struct Summary {
 		std::size_t sampleCount = 0;
-		std::size_t longIntervalCount = 0;
 		double durationSeconds = 0.0;
 		double framesPerSecond = 0.0;
 		double meanMilliseconds = 0.0;

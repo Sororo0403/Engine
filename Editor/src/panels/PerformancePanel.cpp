@@ -72,8 +72,6 @@ void PerformancePanel::Draw(const ImGuiSystem &ui, int width, int height) {
 		    },
 		    &timing_, static_cast<int>(summary.sampleCount), 0, nullptr, 0.0f,
 		    static_cast<float>(maximum), {0.0f, kGraphHeight});
-		ui.Text(std::format("Intervals >= 1 s: {} (included in statistics)",
-		                    summary.longIntervalCount));
 	} else {
 		ui.Text("Waiting for frame samples...");
 	}

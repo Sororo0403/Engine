@@ -34,7 +34,6 @@ FrameTimingHistory::Summary FrameTimingHistory::GetSummary() const {
 		const float seconds = GetSampleSeconds(i);
 		sorted[i] = seconds;
 		result.durationSeconds += seconds;
-		result.longIntervalCount += seconds >= kLongIntervalSeconds;
 	}
 
 	std::sort(sorted.begin(), sorted.begin() + count_);
