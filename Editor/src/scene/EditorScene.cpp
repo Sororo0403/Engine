@@ -634,10 +634,9 @@ bool EditorScene::Update(float deltaTime) {
 	const auto requestedObjects = !assetsPanel_.GetPrefabAppendRequest().empty()
 	                                  ? assetsPanel_.GetPrefabAppendRequest()
 	                                  : assetsPanel_.GetSceneAppendRequest();
-	const auto &requestedModelReload = checkedRequest.modelReloadPath;
+	const auto &requestedAssetReload = checkedRequest.reloadPath;
 	const auto requestedMeshReplacement =
 	    assetsPanel_.GetMeshReplacementRequest();
-	const auto &requestedTextureReload = checkedRequest.textureReloadPath;
 	const bool textureAssignment = !requestedTexture.empty();
 
 	const auto historyRequest =
@@ -1060,15 +1059,9 @@ bool EditorScene::Update(float deltaTime) {
 		}
 
 		if (!IsBusy() && action == EditorAction::NONE &&
-		    !requestedModelReload.empty() &&
+		    !requestedAssetReload.empty() &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			ReloadAssets(std::span(&requestedModelReload, 1));
-		}
-
-		if (!IsBusy() && action == EditorAction::NONE &&
-		    !requestedTextureReload.empty() &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			ReloadAssets(std::span(&requestedTextureReload, 1));
+			ReloadAssets(std::span(&requestedAssetReload, 1));
 		}
 
 		if (!IsBusy() && action == EditorAction::NONE && textureAssignment &&
@@ -1110,9 +1103,9 @@ bool EditorScene::Update(float deltaTime) {
 			    !hasAssetDrop &&
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
 			    !hasObjectRequest && !textureAssignment &&
-			    requestedModelReload.empty() &&
+			    requestedAssetReload.empty() &&
 			    requestedMeshReplacement.empty() &&
-			    requestedTextureReload.empty() && !hasCheckRequest &&
+			    !hasCheckRequest &&
 			    requestedObjects.empty() &&
 			    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
 				RestoreHistory(*historyRequest);
@@ -1122,9 +1115,9 @@ bool EditorScene::Update(float deltaTime) {
 			    !hasAssetDrop &&
 			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
 			    !hasObjectRequest && !textureAssignment &&
-			    requestedModelReload.empty() &&
+			    requestedAssetReload.empty() &&
 			    requestedMeshReplacement.empty() &&
-			    requestedTextureReload.empty() && !hasCheckRequest &&
+			    !hasCheckRequest &&
 			    requestedObjects.empty() &&
 			    !historyRequest) {
 				const bool objectPanelFocused =
@@ -1152,8 +1145,8 @@ bool EditorScene::Update(float deltaTime) {
 	const bool inputBlocked =
 	    wasBusy || IsBusy() || action != EditorAction::NONE ||
 	    hasCheckRequest || hasPrefabRequest || textureAssignment ||
-	    !requestedMeshReplacement.empty() || !requestedModelReload.empty() ||
-	    !requestedTextureReload.empty() || !requestedModelPath.empty() ||
+	    !requestedMeshReplacement.empty() || !requestedAssetReload.empty() ||
+	    !requestedModelPath.empty() ||
 	    !requestedObjects.empty() || hasAssetDrop ||
 	    modelRequest.objectId != 0 || visibilityRequest.objectId != 0 ||
 	    colliderFitRequest != 0 || hasObjectRequest ||

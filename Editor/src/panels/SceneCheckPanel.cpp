@@ -301,10 +301,7 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				if (ui.Button(reloadModel ? "Reload Model" : "Reload Texture")) {
 					lastIssue_ = i;
 					requested = {};
-					if (reloadModel)
-						requested.modelReloadPath = modelDependency ? issue.modelPath : issue.assetPath;
-					else
-						requested.textureReloadPath = issue.assetPath;
+					requested.reloadPath = modelDependency ? issue.modelPath : issue.assetPath;
 				}
 			}
 			if (!missing) {

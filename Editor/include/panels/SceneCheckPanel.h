@@ -25,8 +25,7 @@ class SceneCheckPanel {
 		std::string scriptDiagnostic;
 		std::filesystem::path scenePath;
 		SceneObjectId destinationObjectId = 0;
-		std::filesystem::path modelReloadPath;
-		std::filesystem::path textureReloadPath;
+		std::filesystem::path reloadPath;
 		std::string inputAction;
 	};
 
