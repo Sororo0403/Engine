@@ -224,9 +224,8 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 		}
 
 		ComPtr<IFileDialogCustomize> controls;
-		const bool hasEditorOptions = !projectRoot_.empty() || filter_ == FileDialogFilter::PROJECT ||
-		                              filter_ == FileDialogFilter::GAME_EXPORT;
-		if (hasEditorOptions || offerPreviousProjectSession_) {
+		const bool canSearchProjectScenes = !projectRoot_.empty();
+		if (canSearchProjectScenes || offerPreviousProjectSession_) {
 			CheckDialogResult(dialog.As(&controls));
 		}
 		if (offerPreviousProjectSession_) {
@@ -236,9 +235,9 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 		}
 
 		DWORD eventCookie = 0;
-		if (hasEditorOptions) {
+		if (canSearchProjectScenes) {
 			CheckDialogResult(controls->AddPushButton(
-			    editorPickerControl, projectRoot_.empty() ? L"Editor options..." : L"Search project scenes..."));
+			    editorPickerControl, L"Search project scenes..."));
 			const auto events = Microsoft::WRL::Make<EditorPickerEvents>(*dialog.Get());
 			if (!events) {
 				throw std::bad_alloc();
@@ -246,7 +245,7 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 			CheckDialogResult(dialog->Advise(events.Get(), &eventCookie));
 		}
 		const auto shown = dialog->Show(GetActiveWindow());
-		if (hasEditorOptions) {
+		if (canSearchProjectScenes) {
 			CheckDialogResult(dialog->Unadvise(eventCookie));
 		}
 		if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
@@ -261,10 +260,8 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 			restorePreviousProjectSession_ = restore != FALSE;
 		}
 		if (shown == openEditorPicker) {
-			if (!projectRoot_.empty()) {
-				searchProjectScenes_ = true;
-				fileName_.clear();
-			}
+			searchProjectScenes_ = true;
+			fileName_.clear();
 			return FileDialogResult::NONE;
 		}
 
