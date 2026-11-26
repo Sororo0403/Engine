@@ -374,10 +374,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					scrollToId_ = 0;
 				}
 
-				if (ui.MenuItem("Frame Selected", "F")) {
-					result.action = Action::FRAME_SELECTED;
-				}
-
 				if (editable) {
 					std::vector<SceneObjectId> selectionRoots;
 					const bool canUnparent =
