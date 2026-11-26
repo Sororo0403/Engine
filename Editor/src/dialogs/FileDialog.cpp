@@ -100,7 +100,7 @@ void FileDialog::Show(FileDialogMode mode,
 	directoryText_.clear();
 	search_.clear();
 	destinationExists_ = false;
-	requireNewFile_ = false;
+	requireNewFile_ = mode_ == FileDialogMode::SAVE_COPY;
 	overwriteConfirmed_ = false;
 	openRequested_ = true;
 	windowsBrowseRequested_ = true;

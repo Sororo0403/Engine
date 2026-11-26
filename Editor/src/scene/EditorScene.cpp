@@ -3239,7 +3239,6 @@ std::filesystem::path EditorScene::GetSceneCopyPath() const {
 void EditorScene::StartSaveCopyAndReload(bool fromConflict) {
 	try {
 		fileDialog_.Show(FileDialogMode::SAVE_COPY, GetSceneCopyPath());
-		fileDialog_.RequireNewFile();
 		stage_ = fromConflict ? DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD
 		         : DialogStage::SAVE_COPY_AND_RELOAD;
 	} catch (const std::exception &error) {
