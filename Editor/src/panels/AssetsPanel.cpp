@@ -525,9 +525,11 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ImGui::EndPopup();
 	}
 
-	ui.SameLine();
-	if (ui.Button("Actions"))
-		ImGui::OpenPopup("AssetActions");
+	if (canWriteAssets || (canSetTexture && PathUtils::IsImageFile(selectedPath_))) {
+		ui.SameLine();
+		if (ui.Button("Actions"))
+			ImGui::OpenPopup("AssetActions");
+	}
 
 	if (!currentDirectory_.empty()) {
 		if (ImGui::GetContentRegionAvail().x >= 340.f)
@@ -1044,15 +1046,19 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (ImGui::BeginPopup("AssetActions")) {
-		if (canWriteAssets && canCreatePrefab &&
-		    ui.MenuItem("Create Prefab from Selection"))
-			prefabCreateRequested_ = true;
-		if (ui.MenuItem("Create Script", nullptr, canWriteAssets))
-			scriptCreateRequested_ = true;
-		if (ui.MenuItem("Create Animation Clip", nullptr, canWriteAssets))
-			clipCreateRequested_ = true;
-		if (canSetTexture && selectedType == AssetType::TEXTURE && !selectedPath_.empty()) {
-			ImGui::Separator();
+		const bool canAssignTexture =
+		    canSetTexture && selectedType == AssetType::TEXTURE && !selectedPath_.empty();
+		if (canWriteAssets) {
+			if (canCreatePrefab && ui.MenuItem("Create Prefab from Selection"))
+				prefabCreateRequested_ = true;
+			if (ui.MenuItem("Create Script"))
+				scriptCreateRequested_ = true;
+			if (ui.MenuItem("Create Animation Clip"))
+				clipCreateRequested_ = true;
+		}
+		if (canAssignTexture) {
+			if (canWriteAssets)
+				ImGui::Separator();
 			ImGui::InputInt("Texture Slot", &textureSlot_);
 
 			if (ui.MenuItem("Assign Texture to Selection", nullptr,
@@ -1060,6 +1066,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				textureSelectionPath_ = selectedPath_;
 			}
 		}
+		if (!canWriteAssets && !canAssignTexture)
+			ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
 	}
 
