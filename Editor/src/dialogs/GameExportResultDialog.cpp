@@ -675,22 +675,10 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	if (ui.Button(logButton)) {
 		run.showLog = !run.showLog;
 		if (run.showLog) {
+			run.logErrorOffset.reset();
 			RefreshLog();
+			jumpToBeginning = false;
 			jumpToLatest = true;
-		}
-	}
-
-	if (run.showLog && run.logErrorOffset) {
-		ImGui::SetItemTooltip("Right-click to return to the latest logs.");
-		ImGui::OpenPopupOnItemClick("ExportLogOptions");
-		if (ImGui::BeginPopup("ExportLogOptions")) {
-			if (ui.MenuItem("Show Latest Logs")) {
-				run.logErrorOffset.reset();
-				RefreshLog();
-				jumpToBeginning = false;
-				jumpToLatest = true;
-			}
-			ImGui::EndPopup();
 		}
 	}
 	ui.SameLine();

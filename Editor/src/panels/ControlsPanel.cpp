@@ -1230,7 +1230,7 @@ void ControlsPanel::Draw() {
 	         "When supported, "
 	         "right-click Run Game for Run Without Save Data when the game has "
 	         "persistent script keys. After a crash, "
-	         "right-click Hide Game Log to return from the error to the latest logs."},
+	         "hide and reopen the Game Log to return to the latest entries."},
 	        {"Export Game > Check Export",
 	         "Use the diagnostic's source button to open its primary reference. "
 	         "Right-click it for additional actions, such as Show Transition "
