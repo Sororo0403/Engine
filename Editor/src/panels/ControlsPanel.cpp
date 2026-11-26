@@ -1272,10 +1272,10 @@ void ControlsPanel::Draw() {
 	         "Use a Directional Light component for the direction, color and "
 	         "intensity of a scene's directional light."},
 	        {"File > Game Settings",
-	         "Set the game title, render size and five gameplay keys before "
+	         "Set the game title, render size and input bindings before "
 	         "Play or export. Choose distinct letters, digits, Space or arrow "
-	         "keys for movement and jumping. Reset Gameplay Input restores "
-	         "WASD and Space. Apply validates all fields; Cancel keeps the "
+	         "keys for movement and jumping. Apply validates all fields. "
+	         "Cancel keeps the "
 	         "previous settings. Scene data and undo history stay unchanged. "
 	         "Play and exported games share these bindings. Game focus and "
 	         "text-input guards still apply. Assign Escape to a named action "

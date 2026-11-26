@@ -148,10 +148,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui, bool retryPla
 	gamepadButton("Gamepad Interact", input_.gamepadInteract);
 	ImGui::EndDisabled();
 
-	if (ui.Button("Reset Gameplay Input")) {
-		input_ = {};
-	}
-
 	const auto mouseButton = [&](const char *label, std::optional<MouseButton> &button) {
 		const auto &options = GameActionBinding::kMouseOptions;
 		if (ImGui::BeginCombo(label, button ? options[static_cast<std::size_t>(*button)].name : "None")) {
