@@ -46,7 +46,6 @@ enum class GameExportField {
 	TITLE,
 	WIDTH,
 	HEIGHT,
-	STARTUP_SCENE,
 };
 
 /// <summary>

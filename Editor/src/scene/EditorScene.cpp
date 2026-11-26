@@ -2581,11 +2581,10 @@ const Scene *EditorScene::PrepareGameExport(SceneDocument &startup,
 		if (!scene) {
 			error = std::format(
 			    "Could not load the project startup scene: {}\n{}\n"
-			    "Choose a valid scene with Choose Startup Scene.",
+			    "Right-click Startup Scene and choose a valid scene.",
 			    PathUtils::ToUtf8(project_.GetStartupScene()), startup.GetError());
 			issues.push_back({.message = error,
-			                  .locationPath = project_.GetStartupScene(),
-			                  .field = GameExportField::STARTUP_SCENE});
+			                  .locationPath = project_.GetStartupScene()});
 			return nullptr;
 		}
 		options.assetDirectories = assetSources_.ForScene(*scene);
