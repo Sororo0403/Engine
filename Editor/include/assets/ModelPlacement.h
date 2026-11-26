@@ -48,11 +48,11 @@ class ModelPlacement {
 	/// レイと地面の交点を求める。交差しない場合はレイ上の手前に配置する
 	/// </summary>
 	/// <param name="ray">描画範囲内の正規化されたワールド座標レイ</param>
-	/// <param name="position">成功した場合に設定する配置位置</param>
+	/// <param name="surface">成功した場合に設定する配置位置と作業平面の法線</param>
 	/// <param name="planeHeight">水平な作業平面の高さ。有限値。交差しない場合は従来の手前配置を使用する</param>
 	/// <returns>true:成功 false:レイまたは高さが無効。失敗時は出力を保持する</returns>
-	static bool GetPosition(const Ray &ray, DirectX::XMFLOAT3 &position,
-	                        float planeHeight);
+	static bool GetFallbackSurface(const Ray &ray, Surface &surface,
+	                               float planeHeight);
 
 	static constexpr float kSurfaceClearance = 0.0001f;
 	static constexpr float kRoundoffFactor = 4.0f;

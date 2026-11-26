@@ -10,8 +10,8 @@
 #include <cmath>
 #include <limits>
 
-bool ModelPlacement::GetPosition(const Ray &ray, DirectX::XMFLOAT3 &position,
-                                 float planeHeight) {
+bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
+                                        float planeHeight) {
 	if (!std::isfinite(planeHeight) || !MathUtils::IsFinite(ray.origin) ||
 	    !MathUtils::IsFinite(ray.direction) ||
 	    !std::isfinite(ray.maxDistance) || ray.maxDistance <= 0.0f) {
@@ -29,12 +29,14 @@ bool ModelPlacement::GetPosition(const Ray &ray, DirectX::XMFLOAT3 &position,
 	}
 
 	double distance = (std::min)(kDefaultDistance, ray.maxDistance * 0.5f);
+	bool onSurface = false;
 
 	if (std::abs(direction.y) > kParallelTolerance) {
 		const double groundDistance =
 		    (double(planeHeight) - ray.origin.y) / direction.y;
 
-		if (groundDistance >= 0.0 && groundDistance <= ray.maxDistance) {
+		onSurface = groundDistance >= 0.0 && groundDistance <= ray.maxDistance;
+		if (onSurface) {
 			distance = groundDistance;
 		}
 	}
@@ -49,7 +51,11 @@ bool ModelPlacement::GetPosition(const Ray &ray, DirectX::XMFLOAT3 &position,
 		return false;
 	}
 
-	position = result;
+	surface = {result, {}, onSurface};
+	if (onSurface) {
+		surface.position.y = planeHeight;
+		surface.normal = {0.0f, 1.0f, 0.0f};
+	}
 	return true;
 }
 
@@ -123,19 +129,8 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
                                 Surface &surface, float planeHeight) {
 	Surface result;
 
-	if (!GetPosition(ray, result.position, planeHeight)) {
+	if (!GetFallbackSurface(ray, result, planeHeight)) {
 		return false;
-	}
-
-	if (std::abs(ray.direction.y) > kParallelTolerance) {
-		const double ground =
-		    (double(planeHeight) - ray.origin.y) / ray.direction.y;
-		result.onSurface = ground >= 0.0 && ground <= ray.maxDistance;
-
-		if (result.onSurface) {
-			result.position.y = planeHeight;
-			result.normal = {0.0f, 1.0f, 0.0f};
-		}
 	}
 
 	double closest = std::numeric_limits<double>::infinity();
