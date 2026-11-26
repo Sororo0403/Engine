@@ -26,6 +26,7 @@
 #include <type_traits>
 
 namespace {
+constexpr std::string_view kAssetTypeSuffixes[]{".scene", ".prefab", ".settings", ".clip", ".material"};
 namespace fs = std::filesystem;
 enum class Source { SCENE, PREFAB, MODEL, MATERIAL };
 using DocumentVisitor = std::function<void(
@@ -116,7 +117,7 @@ fs::path DuplicateDestination(const fs::path &source, bool folder,
 	auto suffix = folder ? fs::path{} : source.extension();
 
 	if (!folder && PathUtils::HasExtension(source, ".json")) {
-		for (const auto kind : {".scene", ".prefab", ".settings", ".clip", ".material"}) {
+		for (const auto kind : kAssetTypeSuffixes) {
 			if (PathUtils::HasExtension(stem, kind)) {
 				suffix = stem.extension().native() + suffix.native();
 				stem = stem.stem();
@@ -863,11 +864,9 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 					throw std::runtime_error("Keep the original file extension.");
 				}
 
-				if (MaterialSerializer::IsPath(from) && !MaterialSerializer::IsPath(to)) {
-					throw std::runtime_error("Keep the .material.json suffix.");
-				}
-
-				for (const auto suffix : {".scene", ".prefab", ".settings", ".clip"}) {
+				for (const auto suffix : kAssetTypeSuffixes) {
+					if (suffix == ".material" && !MaterialSerializer::IsPath(from))
+						continue;
 					if (PathUtils::HasExtension(from.stem(), suffix) &&
 					    !PathUtils::HasExtension(to.stem(), suffix)) {
 						throw std::runtime_error("Keep the original file type suffix.");
