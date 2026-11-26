@@ -145,7 +145,7 @@ class FileDialog {
 	/// 表示するフォルダを変更する
 	/// </summary>
 	/// <param name="path">移動先の絶対パス</param>
-	void ChangeDirectory(const std::filesystem::path &path);
+	bool ChangeDirectory(const std::filesystem::path &path);
 
 	/// <summary>
 	/// Folder欄とファイル名を検証し、入力したフォルダを基準に選択を確定する

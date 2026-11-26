@@ -155,15 +155,15 @@ void FileDialog::RetrySelection(std::string error,
                                 std::filesystem::path failedLocation) {
 	const bool selectingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
 	const auto folder = selectingFolder ? selectedPath_ : selectedPath_.parent_path();
-	if (!searchProjectScenes_ && !folder.empty() && folder != directory_) {
-		ChangeDirectory(folder);
-	}
+	const bool changedDirectory = !searchProjectScenes_ && !folder.empty() &&
+	                              folder != directory_ && ChangeDirectory(folder);
 	if (!selectingFolder && !selectedPath_.empty()) {
 		fileName_ = PathUtils::ToUtf8(searchProjectScenes_ ? selectedPath_
 		                                                 : selectedPath_.filename());
 	}
 	selectedPath_.clear();
-	Refresh();
+	if (!changedDirectory)
+		Refresh();
 	if (!error.empty()) {
 		error_ = std::move(error);
 	}
@@ -726,18 +726,18 @@ bool FileDialog::TakeProjectSceneRefreshRequest() {
 	return std::exchange(projectSceneRefreshRequested_, false);
 }
 
-void FileDialog::ChangeDirectory(const std::filesystem::path &path) {
+bool FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 	try {
 		if (!path.is_absolute()) {
 			error_ = "Enter an absolute folder path.";
-			return;
+			return false;
 		}
 
 		std::error_code error;
 
 		if (!std::filesystem::is_directory(path, error)) {
 			error_ = error ? error.message() : "The folder does not exist.";
-			return;
+			return false;
 		}
 
 		auto next = path.lexically_normal();
@@ -752,8 +752,10 @@ void FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 		}
 
 		Refresh();
+		return true;
 	} catch (const std::exception &error) {
 		error_ = error.what();
+		return false;
 	}
 }
 
