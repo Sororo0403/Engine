@@ -86,7 +86,7 @@ bool GetWorldTransform(const Scene &scene, SceneObjectId id,
 /// <param name="keepWorld">true:ワールド行列を維持 false:ローカル変形を維持</param>
 /// <returns>true:変更成功、または同じ親 false:不正な親子関係、または必要なローカル変形がSRTで表現できない</returns>
 bool SetParent(Scene &scene, SceneObjectId id, SceneObjectId parent,
-               bool keepWorld = true);
+               bool keepWorld);
 
 /// <summary>
 /// 親を維持したまま、指定したワールド行列をローカルSRTへ変換して反映する
