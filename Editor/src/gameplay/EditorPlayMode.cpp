@@ -210,15 +210,11 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
                            const GameConfig &config,
                            SceneObjectId *invalidObject,
                            SceneObjectId cameraOverride,
-                           std::string *invalidInputAction,
                            std::optional<std::filesystem::path> *failedTestSave,
                            std::filesystem::path *failedModelFile,
                            bool skipTestSave) {
 	if (invalidObject) {
 		*invalidObject = 0;
-	}
-	if (invalidInputAction) {
-		invalidInputAction->clear();
 	}
 	if (failedTestSave) {
 		failedTestSave->reset();
@@ -251,8 +247,6 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		error = inputIssues.front().message;
 		if (invalidObject)
 			*invalidObject = inputIssues.front().objectId;
-		if (invalidInputAction)
-			*invalidInputAction = inputIssues.front().inputAction;
 		return false;
 	}
 

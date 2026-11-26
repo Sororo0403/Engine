@@ -5453,7 +5453,7 @@ void EditorScene::StartPlay(const std::filesystem::path &path,
 	std::optional<std::filesystem::path> failedTestSave;
 	std::filesystem::path failedModelFile;
 	if (!playMode_.Start(*scene, error, fallback, exportConfig_, &invalidObject,
-	                     cameraOverride, nullptr, &failedTestSave,
+	                     cameraOverride, &failedTestSave,
 	                     &failedModelFile, skipTestSave)) {
 		auto scriptPath = SceneScripts::FindFailedScript(*scene, invalidObject, error);
 		ShowError(std::move(error), usesEditingScene ? invalidObject : 0,
