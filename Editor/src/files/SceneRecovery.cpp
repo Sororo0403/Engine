@@ -478,7 +478,3 @@ void SceneRecovery::Release() {
 bool SceneRecovery::IsReady() const {
 	return impl_->lock != nullptr;
 }
-
-const std::filesystem::path &SceneRecovery::GetCurrentPath() const {
-	return impl_->path;
-}

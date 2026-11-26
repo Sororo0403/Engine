@@ -121,11 +121,6 @@ class SceneRecovery {
 	/// </summary>
 	bool IsReady() const;
 
-	/// <summary>
-	/// このセッションの復旧先を取得する。作成前は空。解放後も最後の復旧先を保持する
-	/// </summary>
-	const std::filesystem::path &GetCurrentPath() const;
-
   private:
 	struct Impl;
 	std::unique_ptr<Impl> impl_;
