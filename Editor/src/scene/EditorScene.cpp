@@ -2791,9 +2791,13 @@ void EditorScene::RevealGameExportObject(SceneObjectId object) {
 }
 
 void EditorScene::InitializeScenePicker(FileDialog &dialog, bool searchProject) {
+	const auto &root = project_.GetRoot();
+	if (root.empty())
+		return;
+
 	std::string error;
 	const bool refreshed = assets_.RefreshProjectScenes(error);
-	dialog.SetProjectScenes(project_.GetRoot(), assets_.GetSceneTargets(), searchProject);
+	dialog.SetProjectScenes(root, assets_.GetSceneTargets(), searchProject);
 	if (!refreshed) {
 		dialog.SetProjectSceneRefreshError(std::move(error));
 	}
