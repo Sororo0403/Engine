@@ -306,7 +306,8 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 				openRequested_ = false;
 				return result;
 			}
-			Refresh(false);
+			if (!destinationExists_)
+				Refresh(false);
 		}
 		ui.OpenPopup(title);
 		openRequested_ = false;
@@ -334,6 +335,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 
 		if (ui.Button("Back")) {
 			destinationExists_ = false;
+			Refresh(false);
 		}
 		if (!error_.empty()) {
 			ImGui::TextWrapped("%s", error_.c_str());
@@ -374,7 +376,8 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			result = BrowseWindows(title);
 			if (result != FileDialogResult::ACCEPTED) {
 				result = FileDialogResult::NONE;
-				Refresh(false);
+				if (!destinationExists_)
+					Refresh(false);
 			}
 		}
 		ui.SameLine();
