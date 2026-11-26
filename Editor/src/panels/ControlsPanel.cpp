@@ -424,15 +424,10 @@ void ControlsPanel::Draw() {
 	         "pixels. Animated images use their first frame for textures."},
 	        {"Assets > Asset Type > Textures",
 	         "Browse PNG, JPEG, BMP, TIFF and GIF images by folder or search. "
-	         "Choose a zero-based Texture Slot, then Assign Texture to "
-	         "Selection "
-	         "or double-click an image to assign it to every selected Mesh "
-	         "Renderer. "
-	         "Choose Inherit Texture in Inspector to remove an override. For an "
-	         "unused slot, expand Unused Assignments, right-click its entry "
-	         "and choose Clear Assignment. "
-	         "One Undo restores the entire assignment. Assignment is blocked "
-	         "during Play and modal operations."},
+	         "Assign an image to a model slot with Texture Override in the "
+	         "Mesh Renderer Inspector. Choose Inherit Texture to remove the "
+	         "override. To clear an unused slot, expand Unused Assignments "
+	         "and choose Clear Assignment from the slot's context menu."},
 
 	        {"Assets > Add to Scene",
 	         "Place the selected model at the world origin."},
