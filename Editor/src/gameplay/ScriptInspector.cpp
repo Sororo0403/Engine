@@ -90,9 +90,16 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		edit_ = value.asset;
 	if (ImGui::InputTextMultiline("Initial State", &draft_, {0, 100}))
 		initialStateError_.clear();
-	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("JSON object used at Play / Restart. Apply to record "
-		                  "one undo step.");
+	ImGui::SetItemTooltip("JSON object used at Play / Restart. Apply to record "
+	                      "one undo step. Right-click to reload saved values.");
+	if (draft_ != initial_ && ImGui::BeginPopupContextItem("InitialStateActions")) {
+		if (ui.MenuItem("Reload Initial State")) {
+			initial_ = object.script->initialState;
+			draft_ = initial_;
+			initialStateError_.clear();
+		}
+		ImGui::EndPopup();
+	}
 	if (draft_ != initial_) {
 		if (ui.Button("Apply Initial State")) {
 			std::string normalized;
@@ -103,14 +110,6 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 				initial_ = value.initialState;
 				draft_ = initial_;
 			}
-		}
-
-		ui.SameLine();
-
-		if (ui.Button("Reload Initial State")) {
-			initial_ = object.script->initialState;
-			draft_ = initial_;
-			initialStateError_.clear();
 		}
 	}
 	if (!initialStateError_.empty())
