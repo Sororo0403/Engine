@@ -555,16 +555,19 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	                             result == GameExportResult::OPEN_TRANSITION_SOURCE ||
 	                             result == GameExportResult::EDIT_ISSUE_SCRIPT;
 	ui.SameLine();
-	const bool keepDraft = ui.Button("Keep Draft and Close");
-	ImGui::SetItemTooltip(
-	    "Restore these settings when reopening Export Game for the same scene. "
-	    "Saved project scenes also keep the draft after restarting the Editor.");
-	ui.SameLine();
 	if (ui.Button("Cancel") ||
 	    (!browsing_ && !wasBrowsing && ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
 		result = GameExportResult::CANCELLED;
 	}
 	ImGui::SetItemDefaultFocus();
+	ImGui::SetItemTooltip("Right-click to keep the export draft before closing.");
+	ImGui::OpenPopupOnItemClick("ExportCancelOptions");
+	bool keepDraft = false;
+	if (ImGui::BeginPopup("ExportCancelOptions")) {
+		keepDraft = ui.MenuItem("Keep Draft and Close");
+		ImGui::SetItemTooltip("Saved project scenes keep the draft after restarting the Editor.");
+		ImGui::EndPopup();
+	}
 	ui.EndDisabled();
 
 	if (browsing_ && result == GameExportResult::NONE) {
