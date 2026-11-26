@@ -352,14 +352,16 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	}
 
 	const auto searchPath = PathUtils::FromPathSearch(filter_);
-	const auto matchingCount =
-	    std::count_if(issues_.begin(), issues_.end(), [&](const auto &issue) {
-		    return MatchesFilter(issue, scene, searchPath);
-	    });
-	ui.Text(std::format("Showing {} of {} issue(s)", matchingCount,
-	                    issues_.size()));
-	if (checked_ && matchingCount == 0 && !issues_.empty()) {
-		ui.Text("No issues match the search.");
+	if (!filter_.empty()) {
+		const auto matchingCount =
+		    std::count_if(issues_.begin(), issues_.end(), [&](const auto &issue) {
+			    return MatchesFilter(issue, scene, searchPath);
+		    });
+		ui.Text(std::format("Showing {} of {} issue(s)", matchingCount,
+		                    issues_.size()));
+		if (checked_ && matchingCount == 0 && !issues_.empty()) {
+			ui.Text("No issues match the search.");
+		}
 	}
 
 	Request requested;

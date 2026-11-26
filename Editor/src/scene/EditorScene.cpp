@@ -4190,9 +4190,14 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 			       (source.editingScene &&
 			        PathUtils::MatchesPathSearch(document_.GetFilePath(), searchPath));
 		};
-		const auto matchingCount = std::ranges::count_if(assetReferences_, matches);
-		ui_.Text(std::format("Matching references: {} / {}", matchingCount,
-		                     assetReferences_.size()));
+		const auto matchingCount = assetReferenceFilter_.empty()
+		                               ? assetReferences_.size()
+		                               : static_cast<std::size_t>(
+		                                     std::ranges::count_if(assetReferences_, matches));
+		if (!assetReferenceFilter_.empty()) {
+			ui_.Text(std::format("Matching references: {} / {}", matchingCount,
+			                     assetReferences_.size()));
+		}
 
 		if (ui_.BeginChild("AssetReferences", 500.0f, 160.0f)) {
 			if (matchingCount == 0) {
