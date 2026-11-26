@@ -24,7 +24,6 @@ struct SceneAudioSource {
 /// 1シーンから同じ時点で収集した、リスナー姿勢と有効な音源
 /// </summary>
 struct SceneAudioFrame {
-	SceneObjectId listenerObject = 0;
 	AudioListenerPose listener;
 	std::vector<SceneAudioSource> sources;
 };

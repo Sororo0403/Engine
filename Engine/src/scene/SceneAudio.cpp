@@ -64,6 +64,8 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 
 	try {
 		SceneAudioFrame next;
+		SceneObjectId listenerObject = 0;
+		bool preferredListener = false;
 
 		for (const auto &[id, object] : scene.GetObjects()) {
 			if (!active.at(id))
@@ -71,10 +73,10 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 			current = id;
 
 			if (object.audioListener &&
-			    (!next.listenerObject ||
-			     (object.audioListener->preferred &&
-			      !scene.FindObject(next.listenerObject)->audioListener->preferred)))
-				next.listenerObject = id;
+			    (!listenerObject || (object.audioListener->preferred && !preferredListener))) {
+				listenerObject = id;
+				preferredListener = object.audioListener->preferred;
+			}
 
 			if (!object.audioSource)
 				continue;
@@ -95,11 +97,11 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 			next.sources.push_back(std::move(item));
 		}
 
-		current = next.listenerObject;
-		if (next.listenerObject)
-			next.listener = FromWorld(transforms.at(next.listenerObject));
+		current = listenerObject;
+		if (listenerObject)
+			next.listener = FromWorld(transforms.at(listenerObject));
 
-		if (!next.listenerObject && !next.sources.empty()) {
+		if (!listenerObject && !next.sources.empty()) {
 			Camera checked;
 			if (!checked.SetPose(camera))
 				throw std::runtime_error(
