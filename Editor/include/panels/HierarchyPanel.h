@@ -3,7 +3,6 @@
 #include "panels/HierarchyFilter.h"
 #include "scene/SceneObjectId.h"
 
-#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -167,13 +166,7 @@ class HierarchyPanel {
 	/// <returns>true:絞り込み中 false:親子ツリー表示</returns>
 	bool IsFiltered() const;
 
-	struct FilterState {
-		HierarchyFilter filter;
-		bool pickingDisabledOnly = false;
-	};
-
 	HierarchyFilter filter_;
-	std::optional<FilterState> previousFilters_;
 	std::set<SceneObjectId> collapsed_;
 	std::vector<SceneObjectId> scenePickingDisabled_;
 	SortMode sortMode_ = SortMode::CREATION;

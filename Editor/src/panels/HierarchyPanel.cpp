@@ -83,7 +83,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	if (focusWindow) {
 		if (!MatchesFilters(scrollToId_, *scene.FindObject(scrollToId_))) {
-			previousFilters_ = FilterState{std::move(filter_), pickingDisabledOnly_};
 			filter_.Clear();
 			pickingDisabledOnly_ = false;
 		}
@@ -131,16 +130,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	if (ImGui::BeginPopup("HierarchyOptions")) {
 		ImGui::Checkbox("Hidden only", &filter_.hiddenOnly);
-		if (previousFilters_) {
-			if (ui.MenuItem("Restore Filters", nullptr, true)) {
-				filter_ = std::move(previousFilters_->filter);
-				pickingDisabledOnly_ = previousFilters_->pickingDisabledOnly;
-				previousFilters_.reset();
-				scrollToId_ = activeId;
-			}
-			ImGui::SetItemTooltip("Restore the filters cleared to reveal an object.");
-		}
-
 		ImGui::Checkbox("Scene picking disabled only", &pickingDisabledOnly_);
 		using Component = HierarchyFilter::Component;
 		struct ComponentOption {
@@ -551,7 +540,6 @@ void HierarchyPanel::OnSceneReloaded(const Scene &scene, SceneObjectId activeId)
 
 void HierarchyPanel::Clear() {
 	filter_.Clear();
-	previousFilters_.reset();
 	collapsed_.clear();
 	pickingDisabledOnly_ = false;
 	scenePickingDisabled_.clear();

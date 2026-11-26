@@ -299,8 +299,7 @@ void ControlsPanel::Draw() {
 	         "changing selection."},
 	        {"Edit > Reveal Active",
 	         "Scroll to the active object without changing visibility or "
-	         "selection. If it is filtered out, use Restore Filters to return "
-	         "to the previous list."},
+	         "selection. The command clears the filters if they hide the object."},
 	        {"Ctrl + D / Delete", "Duplicate / delete the selected objects."},
 	        {"Deleting referenced objects",
 	         "Remaining Follow Cameras lose targets that were deleted. Undo "
