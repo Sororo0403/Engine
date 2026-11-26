@@ -74,15 +74,17 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			changed |= history.SetCanvas(id, c);
 		if (ui.Checkbox("Scale With Screen", c.scaleWithScreen))
 			changed |= history.SetCanvas(id, c);
-		changed |= Apply(
-		    history, id, object.canvas, c,
-		    ImGui::DragFloat2("Reference Resolution", c.referenceSize.data(), 1,
-		                      1, 16384, "%.0f", ImGuiSliderFlags_AlwaysClamp),
-		    &EditorHistory::BeginCanvas);
-		changed |= Apply(history, id, object.canvas, c,
-		                 ImGui::SliderFloat("Match Width / Height",
-		                                    &c.matchWidthOrHeight, 0, 1),
-		                 &EditorHistory::BeginCanvas);
+		if (c.scaleWithScreen) {
+			changed |= Apply(
+			    history, id, object.canvas, c,
+			    ImGui::DragFloat2("Reference Resolution", c.referenceSize.data(), 1,
+			                      1, 16384, "%.0f", ImGuiSliderFlags_AlwaysClamp),
+			    &EditorHistory::BeginCanvas);
+			changed |= Apply(history, id, object.canvas, c,
+			                 ImGui::SliderFloat("Match Width / Height",
+			                                    &c.matchWidthOrHeight, 0, 1),
+			                 &EditorHistory::BeginCanvas);
+		}
 		changed |=
 		    Apply(history, id, object.canvas, c,
 		          ImGui::DragInt("Canvas Sort Order", &c.sortOrder, 1, -10000,
