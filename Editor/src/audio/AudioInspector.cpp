@@ -136,7 +136,7 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 				edited = *object.audioSource;
 		}
 
-		if (edited.spatial) {
+		if (edited.spatial && ImGui::TreeNode("Attenuation Distances")) {
 			continuous(ImGui::DragFloat("Min Distance", &edited.minDistance, .05f,
 			                            0, std::nextafter(edited.maxDistance, 0.f),
 			                            "%.3f", ImGuiSliderFlags_AlwaysClamp));
@@ -147,6 +147,7 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			                          (std::numeric_limits<float>::infinity)())),
 			    AudioEmitterSettings::kMaximumDistance, "%.3f",
 			    ImGuiSliderFlags_AlwaysClamp));
+			ImGui::TreePop();
 		}
 		if (!error_.empty())
 			ImGui::TextWrapped("%s", error_.c_str());
