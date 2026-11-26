@@ -12,6 +12,8 @@
 #include <string_view>
 
 namespace {
+constexpr bool kEnableDebugLines = false;
+
 /// <summary>
 /// 起動ウィンドウを作らず、実行ファイルと同じ場所へビルド構成と対応形式を記録する
 /// </summary>
@@ -36,7 +38,8 @@ int WriteBuildInfo() {
 		     << "\",\"gameConfigVersion\":" << GameConfig::kCurrentVersion
 		     << ",\"sceneVersion\":" << SceneSerializer::kCurrentVersion
 		     << ",\"scriptApiVersion\":" << LuaScript::kApiVersion
-		     << ",\"supportsFreshStart\":true,\"requiresDebugLineShaders\":false}\n";
+	     << ",\"supportsFreshStart\":true,\"requiresDebugLineShaders\":"
+	     << std::boolalpha << kEnableDebugLines << "}\n";
 		file.close();
 		return file ? 0 : 1;
 	} catch (const std::exception &) {
@@ -84,7 +87,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
 	config.fullscreen = game.fullscreen;
 	config.verticalSync = game.verticalSync;
 	config.enableUI = false;
-	config.enableDebugLines = false;
+	config.enableDebugLines = kEnableDebugLines;
 	config.enableGamepad = game.gamepadEnabled;
 	const auto result = Engine::Run(config, [&game, saveMode](const EngineContext &context) {
 		return std::make_unique<RuntimeScene>(context, game, saveMode);
