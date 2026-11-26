@@ -95,6 +95,14 @@ bool TransformAnimationInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			                       maximum, "%.4f",
 			                       ImGuiSliderFlags_AlwaysClamp));
 			ImGui::EndDisabled();
+			if (i > 0 && edited.keys.size() > 2) {
+				ImGui::SetItemTooltip("Right-click to remove this key.");
+				if (ImGui::BeginPopupContextItem("AnimationKeyActions")) {
+					if (ui.MenuItem("Remove Key"))
+						remove = i;
+					ImGui::EndPopup();
+				}
+			}
 			apply(ImGui::DragFloat3(
 			    "Position Offset", &key.offset.translation.x, .05f,
 			    -TransformAnimationComponent::kMaximumOffset,
@@ -118,10 +126,6 @@ bool TransformAnimationInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			                        -TransformAnimationComponent::kMaximumScale,
 			                        TransformAnimationComponent::kMaximumScale,
 			                        "%.3f", ImGuiSliderFlags_AlwaysClamp));
-			ImGui::BeginDisabled(i == 0 || edited.keys.size() <= 2);
-			if (ui.Button("Remove Key"))
-				remove = i;
-			ImGui::EndDisabled();
 			ImGui::PopID();
 		}
 	}
