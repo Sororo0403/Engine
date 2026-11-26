@@ -47,8 +47,26 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	ImGui::PushID(scope.c_str());
 	ImGui::PushID("UIInspector");
 	bool changed = false;
+	const auto componentHeader = [&](const char *label, const char *removeLabel,
+	                                 auto removeComponent) {
+		ImGui::PushID(label);
+		const bool open = ui.CollapsingHeader(label);
+		ImGui::SetItemTooltip("Right-click for component actions.");
+		bool remove = false;
+		if (ImGui::BeginPopupContextItem("ComponentActions")) {
+			remove = ui.MenuItem(removeLabel);
+			ImGui::EndPopup();
+		}
+		ImGui::PopID();
+		if (remove) {
+			changed |= (history.*removeComponent)(id, std::nullopt);
+			return false;
+		}
+		return open;
+	};
 
-	if (object.canvas && ui.CollapsingHeader("Canvas")) {
+	if (object.canvas && componentHeader("Canvas", "Remove Canvas",
+	                                   &EditorHistory::SetCanvas)) {
 		auto c = *object.canvas;
 		if (ui.Checkbox("Canvas Enabled", c.enabled))
 			changed |= history.SetCanvas(id, c);
@@ -70,11 +88,10 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		          ImGui::DragInt("Canvas Sort Order", &c.sortOrder, 1, -10000,
 		                         10000, "%d", ImGuiSliderFlags_AlwaysClamp),
 		          &EditorHistory::BeginCanvas);
-		if (ui.Button("Remove Canvas"))
-			changed |= history.SetCanvas(id, std::nullopt);
 	}
 
-	if (object.rectTransform && ui.CollapsingHeader("Rect Transform")) {
+	if (object.rectTransform && componentHeader("Rect Transform", "Remove Rect Transform",
+	                                   &EditorHistory::SetRectTransform)) {
 		auto r = *object.rectTransform;
 
 		if (ImGui::BeginCombo("Anchor Preset", "Choose...")) {
@@ -137,11 +154,10 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		                                  .5f, -36000, 36000, "%.2f",
 		                                  ImGuiSliderFlags_AlwaysClamp),
 		                 &EditorHistory::BeginRectTransform);
-		if (ui.Button("Remove Rect Transform"))
-			changed |= history.SetRectTransform(id, std::nullopt);
 	}
 
-	if (object.button && ui.CollapsingHeader("UI Button")) {
+	if (object.button && componentHeader("UI Button", "Remove UI Button",
+	                                   &EditorHistory::SetButton)) {
 		auto b = *object.button;
 		if (ui.Checkbox("Button Enabled", b.enabled))
 			changed |= history.SetButton(id, b);
@@ -167,11 +183,10 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		    Apply(history, id, object.button, b,
 		          ImGui::ColorEdit4("Disabled Color", b.disabledColor.data()),
 		          &EditorHistory::BeginButton);
-		if (ui.Button("Remove UI Button"))
-			changed |= history.SetButton(id, std::nullopt);
 	}
 
-	if (object.text && ui.CollapsingHeader("UI Text")) {
+	if (object.text && componentHeader("UI Text", "Remove UI Text",
+	                                   &EditorHistory::SetText)) {
 		auto t = *object.text;
 		if (ui.Checkbox("Text Enabled", t.enabled))
 			changed |= history.SetText(id, t);
@@ -235,11 +250,10 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		changed |= Apply(history, id, object.text, t,
 		                 ImGui::ColorEdit4("Text Color", t.color.data()),
 		                 &EditorHistory::BeginText);
-		if (ui.Button("Remove UI Text"))
-			changed |= history.SetText(id, std::nullopt);
 	}
 
-	if (object.image && ui.CollapsingHeader("UI Image")) {
+	if (object.image && componentHeader("UI Image", "Remove UI Image",
+	                                   &EditorHistory::SetImage)) {
 		auto i = *object.image;
 		if (ui.Checkbox("Image Enabled", i.enabled))
 			changed |= history.SetImage(id, i);
@@ -287,8 +301,6 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		          ImGui::SliderFloat("Fill Amount", &i.fillAmount, 0, 1, "%.3f",
 		                             ImGuiSliderFlags_AlwaysClamp),
 		          &EditorHistory::BeginImage);
-		if (ui.Button("Remove UI Image"))
-			changed |= history.SetImage(id, std::nullopt);
 	}
 
 	ImGui::PopID();
