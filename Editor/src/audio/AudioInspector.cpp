@@ -182,15 +182,13 @@ void AudioInspector::DrawReadOnly(const ImGuiSystem &ui,
                                   const SceneObject &object) const {
 	if (object.audioSource && ui.CollapsingHeader("Audio Source")) {
 		const auto &v = *object.audioSource;
-		ui.Text(PathUtils::ToUtf8(v.clipPath));
+		ui.Text(v.clipPath.empty() ? "No audio clip" : PathUtils::ToUtf8(v.clipPath));
 		ui.Text(std::format("Volume: {:.3f} | Loop: {} | Play on Start: {}",
 		                    v.volume, v.loop ? "Yes" : "No",
 		                    v.playOnStart ? "Yes" : "No"));
 		if (v.spatial) {
 			ui.Text(std::format("Spatial | Distance: {:.3f} - {:.3f}",
 			                    v.minDistance, v.maxDistance));
-		} else {
-			ui.Text("Spatial: No");
 		}
 	}
 
