@@ -273,7 +273,10 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		const auto preview = i.texture.empty()
 		                         ? std::string("Solid Color")
 		                         : PathUtils::ToUtf8(i.texture.filename());
-		if (ImGui::BeginCombo("UI Image Asset", preview.c_str())) {
+		if (i.texture.empty() && images.empty()) {
+			ImGui::Button("Solid Color##UIImageAsset", {ImGui::CalcItemWidth(), 0.0f});
+			ImGui::SetItemTooltip("Drop a texture here to replace the solid color.");
+		} else if (ImGui::BeginCombo("UI Image Asset", preview.c_str())) {
 			if (ui.Selectable("Solid Color", i.texture.empty())) {
 				i.texture.clear();
 				changed |= history.SetImage(id, i);
@@ -294,7 +297,7 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			i.texture = std::move(path);
 			changed |= history.SetImage(id, i);
 		}
-		if (ui.Checkbox("Preserve Aspect", i.preserveAspect))
+		if (!i.texture.empty() && ui.Checkbox("Preserve Aspect", i.preserveAspect))
 			changed |= history.SetImage(id, i);
 		changed |= Apply(history, id, object.image, i,
 		                 ImGui::ColorEdit4("Image Color", i.color.data()),
