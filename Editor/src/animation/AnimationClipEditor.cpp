@@ -54,7 +54,15 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 			ImGui::EndPopup();
 		}
 		if (trackOpen) {
-			if (scene && ImGui::BeginCombo("Target", target ? target->name.c_str() : "(None)")) {
+			const bool hasTargetChoices = scene &&
+			    ((target && target->CanAnimate(track)) ||
+			     std::ranges::any_of(scene->GetObjects(), [&](const auto &entry) {
+				     return entry.second.CanAnimate(track);
+			     }));
+			if (scene && !hasTargetChoices) {
+				ImGui::TextDisabled("No compatible target for this property");
+			} else if (hasTargetChoices &&
+			           ImGui::BeginCombo("Target", target ? target->name.c_str() : "(None)")) {
 				for (const auto &[id, object] : scene->GetObjects()) {
 					if (!object.CanAnimate(track))
 						continue;
