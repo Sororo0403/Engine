@@ -228,20 +228,13 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		                       : models.FindLoaded(object.mesh->modelPath);
 		const auto count = models.GetMaterialCount(model);
 		for (std::size_t slot = 0; slot < count; ++slot) {
+			const auto meshes = models.GetMaterialMeshCount(model, slot);
+			if (meshes == 0)
+				continue;
 			ImGui::PushID(static_cast<int>(slot));
 			const auto materialName = models.GetMaterialName(model, slot);
-			const auto meshes = models.GetMaterialMeshCount(model, slot);
-			const auto heading = std::format("Material: {} | Meshes: {}{}",
-			                                 materialName.empty() ? "Unnamed" : materialName,
-			                                 meshes, meshes == 0 ? " [Unused]" : "");
-			if (meshes == 0) {
-				if (!ImGui::TreeNodeEx(heading.c_str(), ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
-					ImGui::PopID();
-					continue;
-				}
-			} else {
-				ui.Text(heading);
-			}
+			ui.Text(std::format("Material: {} | Meshes: {}",
+			                    materialName.empty() ? "Unnamed" : materialName, meshes));
 			changed |= DrawMaterialSlot(id, static_cast<std::uint32_t>(slot),
 			                            object, history, assets);
 			const auto found = std::find_if(
@@ -290,8 +283,9 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			ImGui::PopID();
 		}
 
-		const auto unusedSlot = [count](const auto &binding) {
-			return binding.first >= count;
+		const auto unusedSlot = [&](const auto &binding) {
+			return binding.first >= count ||
+			       models.GetMaterialMeshCount(model, binding.first) == 0;
 		};
 		const bool hasUnused =
 		    std::ranges::any_of(object.meshRenderer->materials.slots, unusedSlot) ||
@@ -299,9 +293,10 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		if (hasUnused && ImGui::TreeNode("Unused Assignments")) {
 			// モデルの差し替えで使用されなくなった割り当ても、勝手に破棄しない。
 			std::optional<std::uint32_t> clearMaterialSlot;
-			for (const auto &[slot, path] : object.meshRenderer->materials.slots) {
-				if (slot < count)
+			for (const auto &binding : object.meshRenderer->materials.slots) {
+				if (!unusedSlot(binding))
 					continue;
+				const auto &[slot, path] = binding;
 				ImGui::PushID(std::format("unusedMaterial{}", slot).c_str());
 				ui.Text(std::format("Unused material slot {}: {}", slot, PathUtils::ToUtf8(path)));
 				ImGui::OpenPopupOnItemClick("UnusedMaterialActions");
@@ -322,10 +317,10 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			}
 
 			std::optional<std::uint32_t> clearSlot;
-			for (const auto &[slot, path] : object.meshRenderer->textures.slots) {
-				if (slot < count) {
+			for (const auto &binding : object.meshRenderer->textures.slots) {
+				if (!unusedSlot(binding))
 					continue;
-				}
+				const auto &[slot, path] = binding;
 				ImGui::PushID(std::format("unused{}", slot).c_str());
 				ui.Text(std::format("Unused slot {}: {}", slot, PathUtils::ToUtf8(path)));
 				ImGui::SetItemTooltip("Right-click to clear this unused assignment.");

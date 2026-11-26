@@ -220,13 +220,10 @@ void ControlsPanel::Draw() {
 	         "Save Shared Material updates every slot using the asset. "
 	         "Texture Override replaces the base color image for this slot."},
 	        {"Inspector > Mesh Renderer > Texture Slots",
-	         "Each slot shows the source material name and how many model "
-	         "meshes use it. Unused slots keep their original numbers and "
-	         "assignments, but changing their image does not affect the "
-	         "current "
-	         "model. Names are hints; assignments continue to use slot numbers "
-	         "after reload or mesh replacement. Right-click an out-of-range "
-	         "assignment under Unused Assignments to clear it. No image is assigned "
+	         "Each slot used by a mesh shows the source material name and "
+	         "mesh count. Assignments keep their slot numbers after reload "
+	         "or mesh replacement. Right-click an entry under Unused "
+	         "Assignments to clear it. No image is assigned "
 	         "automatically. White remains the default until an image is "
 	         "explicitly selected."},
 	        {"Inspector > Mesh Renderer > UV",
