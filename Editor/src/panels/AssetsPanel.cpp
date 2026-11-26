@@ -695,9 +695,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (!displayedResults_.empty()) {
-		ui.Text("Operation Results");
-		ui.SameLine();
-		if (ui.Button("Show Current Folder")) {
+		if (ui.Button("Back to Current Folder")) {
 			auto previous = CaptureResults();
 			auto selection = std::move(selectedItems_);
 			auto anchor = std::move(selectionAnchor_);
@@ -708,6 +706,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			scrollToSelected_ = !selectedItems_.empty();
 			previousView_ = std::move(previous);
 		}
+		ImGui::SetItemTooltip("Leave the operation results and return to the current folder.");
 	}
 
 	auto search = NormalizeSearch(filter_);
