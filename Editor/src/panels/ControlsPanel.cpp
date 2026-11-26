@@ -1134,7 +1134,7 @@ void ControlsPanel::Draw() {
 	         "operation. Leave all Cameras non-Primary to use the Scene view "
 	         "camera at Play start. Adding a Camera makes it Primary; "
 	         "duplicate and pasted Cameras keep the existing Primary."},
-	        {"Inspector > Camera > Align to Scene View",
+	        {"Inspector > Right-click Camera > Align to Scene View",
 	         "Copy the Scene view position and direction to the inspected "
 	         "Camera. Follow Camera uses world Y as up and updates its offsets "
 	         "in one Undo operation. Lens, scale and follow smoothing are "

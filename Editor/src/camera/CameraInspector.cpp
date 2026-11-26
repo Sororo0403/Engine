@@ -21,6 +21,9 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	ImGui::SetItemTooltip("Right-click for camera actions.");
 	bool remove = false;
 	if (ImGui::BeginPopupContextItem("CameraActions")) {
+		if (ui.MenuItem("Align to Scene View")) {
+			request = {Action::ALIGN_VIEW, id};
+		}
 		if (object.camera->IsValid() && ui.MenuItem("Play From This Camera")) {
 			request = {Action::PLAY_FROM_CAMERA, id};
 		}
@@ -66,10 +69,6 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		      179);
 		field("Near Clip", &CameraSettings::nearClip, 0.001f, 0.001f, 100000);
 		field("Far Clip", &CameraSettings::farClip, 0.1f, 0.002f, 100000);
-
-		if (ui.Button("Align to Scene View")) {
-			request = {Action::ALIGN_VIEW, id};
-		}
 
 	}
 
