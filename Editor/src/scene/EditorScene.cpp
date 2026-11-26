@@ -2716,11 +2716,13 @@ void EditorScene::CheckGameExport(bool continueFromIssue) {
 			report += std::format("\nAvailable at destination: {:.1f} MiB",
 			                      static_cast<double>(*summary.availableBytes) / kBytesPerMiB);
 		}
-		report += std::format("\n\nIncluded scenes ({}):", includedScenes.size());
-		for (std::size_t i = 0; i < includedScenes.size(); ++i) {
-			const auto &path = includedScenes[i];
-			report += std::format("\n{}{}", i == 0 ? "Startup: " : "",
-			                      path.empty() ? "Untitled" : PathUtils::ToUtf8(path));
+		if (includedScenes.size() > 1) {
+			report += std::format("\n\nIncluded scenes ({}):", includedScenes.size());
+			for (std::size_t i = 0; i < includedScenes.size(); ++i) {
+				const auto &path = includedScenes[i];
+				report += std::format("\n{}{}", i == 0 ? "Startup: " : "",
+				                      path.empty() ? "Untitled" : PathUtils::ToUtf8(path));
+			}
 		}
 		if (!summary.sceneReferences.empty()) {
 			report += "\n\nScene references:";
