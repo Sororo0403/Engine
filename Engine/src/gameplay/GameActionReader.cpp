@@ -45,13 +45,21 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
                        const Gamepad *gamepad, bool enabled,
                        bool pointerEnabled, float pressThreshold,
                        float releaseThreshold) {
-	if (bindings.empty() || !GameActionBinding::IsValid(bindings)) {
-		Reset();
-		return {};
+	if (!std::ranges::equal(history_, bindings, {}, &History::binding)) {
+		if (!GameActionBinding::IsValid(bindings)) {
+			Reset();
+			return {};
+		}
+
+		std::vector<History> next;
+		next.reserve(bindings.size());
+		for (const auto &binding : bindings) {
+			const auto previous = std::ranges::find(history_, binding, &History::binding);
+			next.push_back(previous == history_.end() ? History{binding} : *previous);
+		}
+		history_.swap(next);
 	}
 
-	std::vector<History> next;
-	next.reserve(bindings.size());
 	states_.clear();
 	states_.reserve(bindings.size());
 
@@ -60,11 +68,8 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 	constexpr std::size_t axisIndex = 3;
 	const std::array<bool, 4> allowed{true, mouseAllowed, padConnected, padConnected};
 
-	for (const auto &binding : bindings) {
-		const auto previous =
-		    std::find_if(history_.begin(), history_.end(),
-		                 [&](const auto &h) { return h.binding == binding; });
-		History h = previous == history_.end() ? History{binding} : *previous;
+	for (auto &h : history_) {
+		const auto &binding = h.binding;
 
 		if (!enabled) {
 			h.blocked.fill(true);
@@ -114,11 +119,8 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 			                   !down && h.down && !cancelled, value});
 			h.down = down;
 		}
-
-		next.push_back(std::move(h));
 	}
 
-	history_ = std::move(next);
 	return states_;
 }
 
