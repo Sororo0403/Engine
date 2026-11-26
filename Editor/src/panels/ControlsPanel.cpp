@@ -1017,8 +1017,9 @@ void ControlsPanel::Draw() {
 	         "Start Play with the test save written by Run Game in the export "
 	         "result. In-Editor Play keeps changes in memory. Restart Play "
 	         "returns to the data loaded when Play began. If the save cannot "
-	         "be read, fix the file and retry, or right-click Play Scene Again "
-	         "and choose Play Without Test Save."},
+	         "be read, fix the file and retry. To retry without the save, open "
+	         "the error in Console, right-click Play Scene Again and choose "
+	         "Play Without Test Save."},
 	        {"View > Play State",
 	         "Inspect the live character position, vertical velocity and "
 	         "grounded state. The panel is read-only and can be opened "
