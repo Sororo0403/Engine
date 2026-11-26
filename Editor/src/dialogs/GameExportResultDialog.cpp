@@ -248,7 +248,6 @@ void GameExportResultDialog::Show(std::filesystem::path directory,
 	log_.clear();
 	logError_.clear();
 	logTruncated_ = false;
-	nextLogPage_.reset();
 	if (runs_.at(directory_).showLog) {
 		RefreshLog();
 	}
@@ -266,7 +265,6 @@ void GameExportResultDialog::SetSceneSources(const std::filesystem::path &projec
 		log_.clear();
 		logError_.clear();
 		logTruncated_ = false;
-		nextLogPage_.reset();
 	}
 	run->sourceProjectRoot = projectRoot;
 	run->sceneSources = std::move(sources);
@@ -304,13 +302,11 @@ void GameExportResultDialog::RefreshLog() {
 	log_.clear();
 	logError_.clear();
 	logTruncated_ = false;
-	nextLogPage_.reset();
 	const auto path = directory_ / kGameLogPath;
 	std::error_code status;
 	if (!std::filesystem::exists(path, status) && !status) {
 		if (run.logStart)
 			*run.logStart = 0;
-		run.earlierLogPages.clear();
 		run.logPageOffset = 0;
 		logError_ = "Game log hasn't been created yet.";
 		return;
@@ -325,13 +321,11 @@ void GameExportResultDialog::RefreshLog() {
 	if (run.logStart && *run.logStart > static_cast<std::uintmax_t>(end)) {
 		// ログが切り詰められた場合は、新しいファイルの先頭から表示する。
 		*run.logStart = 0;
-		run.earlierLogPages.clear();
 		run.logPageOffset = 0;
 	}
 	const auto firstIncluded = static_cast<std::streamoff>(run.logStart.value_or(0));
 	const auto available = end - firstIncluded;
 	if (run.logPageOffset >= static_cast<std::uintmax_t>(available)) {
-		run.earlierLogPages.clear();
 		run.logPageOffset = 0;
 	}
 	const auto start = run.showLogBeginning
@@ -364,24 +358,6 @@ void GameExportResultDialog::RefreshLog() {
 			}
 			text.resize(last);
 		}
-	}
-	if (run.showLogBeginning && start + static_cast<std::streamoff>(text.size()) < end) {
-		// 次のページが詳細行から始まる場合は、見出しごと次へ送る。
-		input.seekg(start + static_cast<std::streamoff>(text.size()));
-		std::array<char, 128> prefix{};
-		input.getline(prefix.data(), prefix.size());
-		if (!ParseLogLevel(prefix.data())) {
-			std::size_t lastHeader = 0;
-			VisitLogLines(text, [&](std::size_t offset, std::string_view line) {
-				if (ParseLogLevel(line)) {
-					lastHeader = offset;
-				}
-			});
-			if (lastHeader != 0) {
-				text.resize(lastHeader);
-			}
-		}
-		nextLogPage_ = run.logPageOffset + text.size();
 	}
 	if (partialLine) {
 		// 先頭が行の途中なら取り除く。長い1行ではUTF-8の継続バイトだけ除く。
@@ -467,12 +443,7 @@ bool GameExportResultDialog::OpenLogAtError(ErrorSearch search, bool reportMissi
 void GameExportResultDialog::OpenLogAtOffset(std::uintmax_t offset) {
 	auto &run = runs_.at(directory_);
 	error_.clear();
-	if (!run.showLogBeginning || run.logPageOffset != offset) {
-		run.earlierLogPages.clear();
-		if (offset != 0)
-			run.earlierLogPages.push_back(0);
-		run.logPageOffset = offset;
-	}
+	run.logPageOffset = offset;
 	run.showLogBeginning = true;
 	run.logFilter.clear();
 	RefreshLog();
@@ -557,7 +528,6 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	else if (status == std::errc::no_such_file_or_directory)
 		run.logStart = 0;
 	run.showLogBeginning = false;
-	run.earlierLogPages.clear();
 	run.logPageOffset = 0;
 	if (run.showLog)
 		RefreshLog();
@@ -800,8 +770,9 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		if (run.launchFailed) {
 			ui.Text("Previous game log. The latest attempt did not start.");
 		}
-		if (ui.Checkbox("Show Log Beginning", run.showLogBeginning)) {
-			run.earlierLogPages.clear();
+		if ((run.showLogBeginning || logTruncated_) &&
+		    ui.Button(run.showLogBeginning ? "Show Latest Logs" : "Show Log Beginning")) {
+			run.showLogBeginning = !run.showLogBeginning;
 			run.logPageOffset = 0;
 			RefreshLog();
 			jumpToBeginning = run.showLogBeginning;
@@ -814,25 +785,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			refreshedLog |= log_ != previous;
 		}
 
-		if (run.showLogBeginning) {
-			ui.BeginDisabled(run.earlierLogPages.empty());
-			if (ui.Button("Previous Page") && !run.earlierLogPages.empty()) {
-				run.logPageOffset = run.earlierLogPages.back();
-				run.earlierLogPages.pop_back();
-				RefreshLog();
-				jumpToBeginning = true;
-			}
-			ui.EndDisabled();
-			ui.SameLine();
-			ui.BeginDisabled(!nextLogPage_);
-			if (ui.Button("Next Page") && nextLogPage_) {
-				run.earlierLogPages.push_back(run.logPageOffset);
-				run.logPageOffset = *nextLogPage_;
-				RefreshLog();
-				jumpToBeginning = true;
-			}
-			ui.EndDisabled();
-		}
 		constexpr std::array levelLabels{"All Messages", "Warnings and Errors", "Errors Only"};
 		auto levelIndex = static_cast<int>(run.minimumLogLevel);
 		ImGui::SetNextItemWidth(190.0f);

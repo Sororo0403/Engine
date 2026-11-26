@@ -100,7 +100,6 @@ class GameExportResultDialog {
 		std::string sourcePackageId;
 		std::string launchedPackageId;
 		std::optional<std::uintmax_t> logStart;
-		std::vector<std::uintmax_t> earlierLogPages;
 		std::uintmax_t logPageOffset = 0;
 		std::string logFilter;
 		bool showLog = false;
@@ -155,5 +154,4 @@ class GameExportResultDialog {
 	bool opening_ = false;
 	bool reopening_ = false;
 	bool logTruncated_ = false;
-	std::optional<std::uintmax_t> nextLogPage_;
 };
