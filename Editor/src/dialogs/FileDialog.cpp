@@ -383,12 +383,14 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		}
 
 		if (ui.Button("Browse in Windows...")) {
-			result = BrowseWindows(title);
-			if (result != FileDialogResult::ACCEPTED) {
-				if (result == FileDialogResult::NONE)
-					refreshVisibleList();
-				result = FileDialogResult::NONE;
+			const auto windowsResult = BrowseWindows(title);
+			if (windowsResult == FileDialogResult::ACCEPTED) {
+				ui.CloseCurrentPopup();
+				ui.EndPopup();
+				return windowsResult;
 			}
+			if (windowsResult == FileDialogResult::NONE)
+				refreshVisibleList();
 		}
 		ui.SameLine();
 
