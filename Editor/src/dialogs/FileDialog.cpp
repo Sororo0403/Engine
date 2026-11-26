@@ -401,6 +401,8 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			projectSearchChange_ = searchProjectScenes_;
 			fileName_.clear();
 			error_.clear();
+			if (!searchProjectScenes_)
+				Refresh();
 			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
 		}
 		const bool choosingProject = filter_ == FileDialogFilter::PROJECT;
@@ -635,6 +637,8 @@ void FileDialog::Refresh(bool clearError) {
 	if (clearError) {
 		error_.clear();
 	}
+	if (searchProjectScenes_)
+		return;
 
 	try {
 		std::error_code error;
