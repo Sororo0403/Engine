@@ -132,12 +132,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	}
 
 	ImGui::SetItemTooltip("Clear recent messages. File output is kept.");
-	ui.SameLine();
-
-	if (ImGui::Checkbox("Auto-scroll", &autoScroll_) && autoScroll_) {
-		scrollRequested_ = true;
-	}
-	ImGui::SetItemTooltip("Follow new messages while the list is at the bottom.");
 
 	ImGui::Checkbox("Info", &showInfo_);
 	ui.SameLine();
@@ -244,9 +238,8 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 		}
 
 		const auto lastVisible = rows.empty() ? 0 : rows.back().last->id;
-		const bool followLatest = autoScroll_ &&
-		                          (scrollRequested_ ||
-		                           (wasAtBottom && lastVisible != lastVisibleId_));
+		const bool followLatest =
+		    scrollRequested_ || (wasAtBottom && lastVisible != lastVisibleId_);
 		const bool scrollToLatest = !jumpToSelection && followLatest;
 		if (rows.empty()) {
 			ui.Text("No matching messages.");

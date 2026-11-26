@@ -81,7 +81,6 @@ class ConsolePanel {
 	bool open_ = false;
 	bool focusRequested_ = false;
 	std::uint64_t requestedPlayErrorId_ = 0;
-	bool autoScroll_ = true;
 	bool scrollRequested_ = true;
 	bool showInfo_ = true;
 	bool showWarnings_ = true;
