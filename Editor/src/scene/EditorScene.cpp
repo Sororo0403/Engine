@@ -1566,18 +1566,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		    enabled && !project_.GetRoot().empty() && !projectScenes.empty();
 		if (ImGui::BeginMenu("Choose Startup Scene",
 		                     enabled && !project_.GetRoot().empty())) {
-			const auto directory = project_.GetScenesDirectory();
-			for (const auto &path : projectScenes) {
-				const auto label = PathUtils::ToUtf8(path.lexically_relative(directory));
-				const bool selected =
-				    !startup.empty() && PathUtils::IsSameFile(path, startup);
-				if (ImGui::MenuItem(label.c_str(), nullptr, selected, !selected)) {
-					pendingOpenPath_ = path;
-					action = EditorAction::SET_STARTUP_SCENE;
-				}
-			}
-			if (!projectScenes.empty())
-				ui_.Separator();
 			if (ui_.MenuItem("Browse...")) {
 				action = EditorAction::BROWSE_STARTUP_SCENE;
 			}
@@ -2265,13 +2253,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 	FinishEdit();
 
 	switch (action) {
-	case EditorAction::SET_STARTUP_SCENE: {
-		const auto path = std::exchange(pendingOpenPath_, std::filesystem::path{});
-		std::string error;
-		if (!SetStartupScene(path, error))
-			ShowError(std::move(error));
-		return;
-	}
 	case EditorAction::CLEAR_STARTUP_SCENE: {
 		const auto previous = project_.GetStartupScene();
 		std::string error;
