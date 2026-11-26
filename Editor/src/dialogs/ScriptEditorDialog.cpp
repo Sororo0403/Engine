@@ -211,6 +211,10 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui,
 		pendingLine_ = (std::max)(1, targetLine_);
 		findRequested_ = false;
 	}
+	if (ImGui::GetContentRegionAvail().x >= 620.0f) {
+		ui.SameLine();
+		ImGui::SetNextItemWidth(220.0f);
+	}
 	if (ui.InputText("Find", search_)) {
 		searchMissed_ = false;
 	}
