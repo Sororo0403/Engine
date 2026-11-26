@@ -10,6 +10,7 @@
 #include "platform/windows/PathUtils.h"
 #include "ui/UIInputReader.h"
 #include <cmath>
+#include <optional>
 #include <format>
 #include <imgui.h>
 #include <initializer_list>
@@ -388,9 +389,11 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	    viewport_.windowFocused && viewport_.applicationFocused &&
 	    !viewport_.widgetActive && !ImGui::GetIO().AppFocusLost &&
 	    !ImGui::GetIO().WantTextInput;
-	const auto tunedGamepad = input.GetGamepad().WithDeadZones(
-	    inputBindings_.leftStickDeadZone, inputBindings_.rightStickDeadZone);
-	const auto *gamepad = gamepadEnabled_ ? &tunedGamepad : nullptr;
+	const auto tunedGamepad = gamepadEnabled_
+	    ? std::optional{input.GetGamepad().WithDeadZones(
+	          inputBindings_.leftStickDeadZone, inputBindings_.rightStickDeadZone)}
+	    : std::nullopt;
+	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
 	    actionBindings_, input.GetKeyboard(), &input.GetMouse(),
 	    gamepad, actionsEnabled,

@@ -12,6 +12,7 @@
 #include "scene/SceneSerializer.h"
 #include "ui/UIInputReader.h"
 #include <format>
+#include <optional>
 #include <json.hpp>
 #include <utility>
 
@@ -139,9 +140,11 @@ void RuntimeScene::SaveScriptSettings() {
 
 bool RuntimeScene::Update(float seconds) {
 	CharacterInput input;
-	const auto tunedGamepad = input_.GetGamepad().WithDeadZones(
-	    config_.input.leftStickDeadZone, config_.input.rightStickDeadZone);
-	const auto *gamepad = config_.gamepadEnabled ? &tunedGamepad : nullptr;
+	const auto tunedGamepad = config_.gamepadEnabled
+	    ? std::optional{input_.GetGamepad().WithDeadZones(
+	          config_.input.leftStickDeadZone, config_.input.rightStickDeadZone)}
+	    : std::nullopt;
+	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
 	    config_.actions, input_.GetKeyboard(), &input_.GetMouse(),
 	    gamepad,
