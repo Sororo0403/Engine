@@ -180,7 +180,7 @@ SceneViewPanel::UpdateSelection(const ImGuiSystem &ui, bool enabled,
 
 	if (!selecting_) {
 		if (gizmoBlocksSelection || !input_.leftPressed ||
-		    !input_.imageHovered || !input_.imagePositionValid) {
+		    !input_.imagePositionValid) {
 			return request;
 		}
 
@@ -223,7 +223,7 @@ SceneViewPanel::UpdateSelection(const ImGuiSystem &ui, bool enabled,
 			request.action = SelectionRequest::Action::BOX;
 			request.minimum = minimum;
 			request.maximum = maximum;
-		} else if (input_.imageHovered && input_.imagePositionValid) {
+		} else if (input_.imagePositionValid) {
 			request.action = SelectionRequest::Action::CLICK;
 			request.minimum = selectionStart_;
 			request.maximum = selectionStart_;

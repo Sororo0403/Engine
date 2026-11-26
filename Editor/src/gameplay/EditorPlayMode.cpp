@@ -456,8 +456,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		        !viewport_.widgetActive && !ImGui::GetIO().WantTextInput,
 		    viewport_.windowFocused, inputBindings_.ui);
 		if (uiInput.enabled) {
-			uiInput.pointerValid =
-			    viewport_.imageHovered && viewport_.imagePositionValid;
+			uiInput.pointerValid = viewport_.imagePositionValid;
 			uiInput.pointerX = viewport_.imageX;
 			uiInput.pointerY = viewport_.imageY;
 			if (const auto button = inputBindings_.ui.pointer) {

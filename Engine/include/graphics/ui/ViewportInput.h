@@ -9,7 +9,7 @@ struct ViewportInput {
 	bool applicationFocused = false;
 	bool widgetActive = false;
 
-	// マウスが画像内にあり、正規化位置を取得できたか
+	// 画像がホバーされ、画像内の正規化位置を取得できたか
 	bool imagePositionValid = false;
 
 	// 画像の左上が(0, 0)、右下が(1, 1)
