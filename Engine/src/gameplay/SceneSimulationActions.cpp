@@ -286,7 +286,7 @@ bool SceneSimulation::ApplyTriggerActions(
 	std::vector<ScriptMessage> scriptMessages;
 	auto audio = audioActions_;
 	std::map<SceneObjectId, SceneObjectId> destinations;
-	// 有効な主人公は一体なので、同じ更新では最後に通った設定を使う。
+	// 同じ更新で同じキャラクターに複数の設定が届いた場合は、最後の設定を使う。
 	std::map<SceneObjectId, SceneObjectId> checkpoints;
 	std::map<SceneObjectId, float> launches;
 	std::set<SceneObjectId> respawns;
