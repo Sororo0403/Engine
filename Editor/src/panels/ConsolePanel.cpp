@@ -81,25 +81,6 @@ bool ConsolePanel::MatchesFilter(const LogEntry &entry,
 	       PathUtils::MatchesPathSearch(entry.sourcePath, searchPath);
 }
 
-std::string ConsolePanel::BuildFilteredText(const std::filesystem::path &searchPath) const {
-	std::string text;
-
-	for (const auto &entry : entries_) {
-		if (MatchesFilter(entry, searchPath)) {
-			text += std::format("[{}] {}: ", entry.timestamp,
-			                    LevelName(entry.level));
-			AppendClipboardMessage(text, entry.message);
-			if (!entry.sourcePath.empty()) {
-				text += "\nSource: ";
-				AppendClipboardMessage(text, PathUtils::ToUtf8(entry.sourcePath));
-			}
-			text += '\n';
-		}
-	}
-
-	return text;
-}
-
 ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
                                          bool canEditScript,
                                          bool stopPlayToEdit,
@@ -219,7 +200,20 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	ImGui::BeginDisabled(matchingCount == 0);
 
 	if (ui.Button("Copy Filtered Logs")) {
-		const auto text = BuildFilteredText(searchPath);
+		std::string text;
+		for (const auto &row : rows) {
+			for (auto current = row.first; current != row.last + 1; ++current) {
+				const auto &entry = *current;
+				text += std::format("[{}] {}: ", entry.timestamp,
+				                    LevelName(entry.level));
+				AppendClipboardMessage(text, entry.message);
+				if (!entry.sourcePath.empty()) {
+					text += "\nSource: ";
+					AppendClipboardMessage(text, PathUtils::ToUtf8(entry.sourcePath));
+				}
+				text += '\n';
+			}
+		}
 		ImGui::SetClipboardText(text.c_str());
 	}
 

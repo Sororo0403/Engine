@@ -72,12 +72,6 @@ class ConsolePanel {
 	bool MatchesFilter(const LogEntry &entry,
 	                   const std::filesystem::path &searchPath) const;
 
-	/// <summary>
-	/// 現在の絞り込みに一致するログを時刻・重要度付きでまとめる
-	/// </summary>
-	/// <returns>コピー用のUTF-8文字列。メッセージのNUL文字は\0へ変換する</returns>
-	std::string BuildFilteredText(const std::filesystem::path &searchPath) const;
-
 	bool open_ = false;
 	bool focusRequested_ = false;
 	std::uint64_t requestedPlayErrorId_ = 0;
