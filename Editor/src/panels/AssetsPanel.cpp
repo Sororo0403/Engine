@@ -848,15 +848,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			storeClipboard(true);
 		}
 	};
-	const auto drawBackgroundMenu = [&] {
-		if (canManageFiles &&
-		    ImGui::BeginPopupContextWindow("AssetsBackground",
-		                                   ImGuiPopupFlags_MouseButtonRight |
-		                                       ImGuiPopupFlags_NoOpenOverItems)) {
-			drawPaste("Paste", currentFolder());
-			ImGui::EndPopup();
-		}
-	};
 
 	const auto drawLocationMenu = [&](const std::filesystem::path &path) {
 		if (ui.MenuItem("Show in Explorer")) {
@@ -1099,7 +1090,13 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			                        : "No matching assets.");
 		}
 
-		drawBackgroundMenu();
+		if (canManageFiles &&
+		    ImGui::BeginPopupContextWindow("AssetsBackground",
+		                                   ImGuiPopupFlags_MouseButtonRight |
+		                                       ImGuiPopupFlags_NoOpenOverItems)) {
+			drawPaste("Paste", currentFolder());
+			ImGui::EndPopup();
+		}
 	}
 
 	ui.EndChild();
@@ -1237,7 +1234,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ImGui::EndPopup();
 	}
 
-	drawBackgroundMenu();
 	// 上部の移動先も、現在の一覧と選択を確定してから処理する。
 	if (!draggedPath.empty() && std::ranges::find(visible, draggedPath) != visible.end()) {
 		moveRequest_.sources = isSelected(draggedPath)
