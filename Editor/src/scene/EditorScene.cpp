@@ -4460,10 +4460,10 @@ void EditorScene::DrawAssetRename() {
 	if (!assetRenameError_.empty()) {
 		ui_.EndChild();
 	}
-	if (!assetRenameFailurePath_.empty() && ui_.Button("Show Failed Rename Location")) {
-		std::string error;
-		if (!ShellUtils::RevealLocationInExplorer(assetRenameFailurePath_, error)) {
-			assetRenameError_ += "\n" + error;
+	if (!assetRenameFailurePath_.empty()) {
+		const auto path = PathUtils::ToUtf8(assetRenameFailurePath_);
+		if (assetRenameError_.find(path) == std::string::npos) {
+			ImGui::TextWrapped("Failed path: %s", path.c_str());
 		}
 	}
 
