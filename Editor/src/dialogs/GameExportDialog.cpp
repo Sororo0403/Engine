@@ -436,21 +436,24 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		ui.Text("Run a new check to update these results.");
 	}
 	if (!checkIssues_.empty()) {
-		if (ui.InputText("Search Issues", issueFilter_)) {
+		const bool searchable = checkIssues_.size() > 1;
+		if (searchable && ui.InputText("Search Issues", issueFilter_)) {
 			if (!issueFilter_.empty()) {
 				selectedIssue_.reset();
 			}
 			issueToScrollTo_ = selectedIssue_.value_or(0);
 			issuePage_ = 0;
 		}
-		const auto searchPath = PathUtils::FromPathSearch(issueFilter_);
+		const std::string_view filter = searchable ? std::string_view(issueFilter_)
+		                                           : std::string_view{};
+		const auto searchPath = PathUtils::FromPathSearch(filter);
 		std::vector<std::size_t> matching;
 		for (std::size_t i = 0; i < checkIssues_.size(); ++i) {
-			if (MatchesIssue(checkIssues_[i], issueFilter_, searchPath)) {
+			if (MatchesIssue(checkIssues_[i], filter, searchPath)) {
 				matching.push_back(i);
 			}
 		}
-		if (!issueFilter_.empty()) {
+		if (!filter.empty()) {
 			ui.Text(std::format("Matching issues: {} / {}", matching.size(), checkIssues_.size()));
 		}
 		const auto lastPage = matching.empty() ? 0 : (matching.size() - 1) / kIssuesPerPage;
