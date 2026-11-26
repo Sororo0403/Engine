@@ -1828,34 +1828,33 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			ui_.EndMenu();
 		}
 
-		if (ui_.MenuItem("Align X to Active", nullptr,
-		                 objectEnabled && selection_.GetCount() > 1)) {
-			action = EditorAction::ALIGN_X;
-		}
+		if (selection_.GetCount() > 1 && ImGui::BeginMenu("Align and Distribute", objectEnabled)) {
+			if (ui_.MenuItem("Align X to Active")) {
+				action = EditorAction::ALIGN_X;
+			}
 
-		if (ui_.MenuItem("Align Y to Active", nullptr,
-		                 objectEnabled && selection_.GetCount() > 1)) {
-			action = EditorAction::ALIGN_Y;
-		}
+			if (ui_.MenuItem("Align Y to Active")) {
+				action = EditorAction::ALIGN_Y;
+			}
 
-		if (ui_.MenuItem("Align Z to Active", nullptr,
-		                 objectEnabled && selection_.GetCount() > 1)) {
-			action = EditorAction::ALIGN_Z;
-		}
+			if (ui_.MenuItem("Align Z to Active")) {
+				action = EditorAction::ALIGN_Z;
+			}
 
-		if (ui_.MenuItem("Distribute X", nullptr,
-		                 objectEnabled && selection_.GetCount() > 2)) {
-			action = EditorAction::DISTRIBUTE_X;
-		}
+			if (selection_.GetCount() > 2) {
+				if (ui_.MenuItem("Distribute X")) {
+					action = EditorAction::DISTRIBUTE_X;
+				}
 
-		if (ui_.MenuItem("Distribute Y", nullptr,
-		                 objectEnabled && selection_.GetCount() > 2)) {
-			action = EditorAction::DISTRIBUTE_Y;
-		}
+				if (ui_.MenuItem("Distribute Y")) {
+					action = EditorAction::DISTRIBUTE_Y;
+				}
 
-		if (ui_.MenuItem("Distribute Z", nullptr,
-		                 objectEnabled && selection_.GetCount() > 2)) {
-			action = EditorAction::DISTRIBUTE_Z;
+				if (ui_.MenuItem("Distribute Z")) {
+					action = EditorAction::DISTRIBUTE_Z;
+				}
+			}
+			ui_.EndMenu();
 		}
 
 		if (ui_.MenuItem("Rename", "F2", objectEnabled)) {
