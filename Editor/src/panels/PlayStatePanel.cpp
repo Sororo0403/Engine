@@ -89,19 +89,6 @@ SceneObjectId PlayStatePanel::Draw(
 		ui.Text(std::format("Vertical Velocity: {:.3f}",
 		                    character->verticalVelocity));
 		ui.Text(character->grounded ? "Grounded: Yes" : "Grounded: No");
-
-		const auto *ground =
-		    session.GetScene().FindObject(character->groundObjectId);
-		const bool hasGround = ground && ground->collider;
-
-		if (hasGround) {
-			select(character->groundObjectId, std::format("Ground Collider: {} (ID {})",
-			                    ground->name.empty() ? "Object" : ground->name,
-			                    character->groundObjectId));
-		} else {
-			ui.Text("Ground Collider: None");
-		}
-
 	} else {
 		ui.Text("Character: None");
 	}
