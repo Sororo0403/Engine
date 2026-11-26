@@ -761,9 +761,8 @@ bool InspectorPanel::Draw(
 	}
 
 	std::optional<std::optional<DirectionalLightComponent>> directionalLightChange;
-	bool directionalLightOpen = false;
 	if (object->directionalLight) {
-		directionalLightOpen = ui.CollapsingHeader("Directional Light");
+		const bool editDirectionalLight = ui.Button("Edit Directional Light...");
 		ImGui::SetItemTooltip("Right-click for directional light actions.");
 		if (ImGui::BeginPopupContextItem("DirectionalLightActions")) {
 			if (ui.MenuItem("Remove Directional Light")) {
@@ -771,9 +770,7 @@ bool InspectorPanel::Draw(
 			}
 			ImGui::EndPopup();
 		}
-	}
-	if (directionalLightOpen) {
-		if (ui.Button("Edit Directional Light...")) {
+		if (editDirectionalLight) {
 			directionalLightDraft_ = *object->directionalLight;
 			ui.OpenPopup("Edit Directional Light");
 		}
@@ -799,7 +796,6 @@ bool InspectorPanel::Draw(
 			}
 			ui.EndPopup();
 		}
-
 	}
 
 	changed |=
