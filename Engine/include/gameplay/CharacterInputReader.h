@@ -17,16 +17,16 @@ inline constexpr double kMinimumHeadingRatio = 0.000001;
 /// 共通キーボードと任意のゲームパッドから、移動とジャンプ・操作の押下を合成する
 /// </summary>
 /// <param name="keyboard">呼び出し側でフォーカスを確認したキーボード</param>
-/// <param name="bindings">有効なキー設定。未指定はWASD移動とSpaceジャンプ</param>
+/// <param name="bindings">ゲーム側で設定した有効な入力割り当て</param>
 /// <param name="movementCamera">指定時は注視方向を重力に垂直な平面へ投影し、移動を合わせる</param>
 /// <param name="gamepad">指定時は設定された移動軸とボタン入力を加える。nullptrや未接続はキーボードだけを使う</param>
 /// <param name="character">操作対象の移動平面。未指定はワールドXZ平面</param>
 /// <returns>移動平面上の入力とジャンプ押下。キー設定やカメラ位置・注視点が無効な場合は全てゼロ</returns>
 inline CharacterInput Read(const Keyboard &keyboard,
-                           const GameInputBindings &bindings = {},
-                           const CameraPose *movementCamera = nullptr,
-                           const Gamepad *gamepad = nullptr,
-                           const CharacterSettings *character = nullptr) {
+                           const GameInputBindings &bindings,
+                           const CameraPose *movementCamera,
+                           const Gamepad *gamepad,
+                           const CharacterSettings *character) {
 	if (!bindings.IsValid()) {
 		return {};
 	}
