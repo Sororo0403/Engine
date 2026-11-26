@@ -1,10 +1,6 @@
 #include "Skinning.hlsli"
 
-cbuffer Transformation : register(b0) {
-	row_major float4x4 worldViewProjection;
-	row_major float4x4 worldInverseTranspose;
-	row_major float4x4 world;
-};
+#include "Mesh.hlsli"
 
 cbuffer ShadowBuffer : register(b5) {
 	row_major float4x4 shadowViewProjection;
