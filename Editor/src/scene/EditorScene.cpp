@@ -1560,12 +1560,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		const auto startup = project_.GetStartupScene();
 		const auto &current = document_.GetFilePath();
-		if (!failedRestoredScene_.empty()) {
-			if (ui_.MenuItem("Resume Current Scene Next Time", nullptr,
-			                 enabled && project_.CanUseAsStartupScene(current))) {
-				action = EditorAction::RESUME_CURRENT_SCENE;
-			}
-		}
 
 		const auto &projectScenes = assets_.GetSceneTargets();
 		const bool canBrowseProjectScenes =
