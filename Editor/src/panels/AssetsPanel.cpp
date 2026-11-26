@@ -780,14 +780,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	};
 
 	if (!assets.GetError().empty()) {
-		ui.Text("Assets could not be updated. Showing the last successful listing.");
-		ui.Text("Refresh successfully to resume file operations.");
-		if (!resultPaths_.empty()) {
-			ui.Text("Refresh to show the files from the last operation.");
-		}
-		if (directoryOpenRequested_) {
-			ui.Text("Refresh to open the folder from the last operation.");
-		}
+		ImGui::TextWrapped("Showing the last successful listing. Use Refresh to retry.");
 		ImGui::TextWrapped("%s", assets.GetError().c_str());
 	}
 
