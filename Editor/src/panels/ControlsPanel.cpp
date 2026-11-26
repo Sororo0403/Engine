@@ -1030,6 +1030,8 @@ void ControlsPanel::Draw() {
 	         "list component, follow-camera, start-position and recovery-point "
 	         "issues; Select Object reveals a result in Hierarchy and keeps "
 	         "Inspector locks. Unlock Inspector to view the selected object. "
+	         "Right-click Select Object to show the asset in Explorer or "
+	         "reload the model or texture when available. "
 	         "Use F in Scene to frame the selection. Search Issues filters by "
 	         "message, current object name or ID "
 	         "(case-sensitive). Empty the search field to show all results. "
