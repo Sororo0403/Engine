@@ -3,7 +3,6 @@
 #include "graphics/ui/ImGuiSystem.h"
 #include "platform/windows/PathUtils.h"
 #include "platform/windows/ShellUtils.h"
-#include "platform/windows/StringConversion.h"
 #include <Windows.h>
 #include <algorithm>
 #include <array>
@@ -172,47 +171,6 @@ std::string FilterLogLevel(std::string_view log, LogLevel minimumLevel) {
 			result.append(line);
 		}
 	});
-	return result;
-}
-
-/// <summary>
-/// 本文はそのまま照合し、貼り付けた絶対パスは区切りや大文字小文字を揃えて照合する
-/// </summary>
-bool MatchesLogText(std::string_view text, std::string_view query,
-                    const std::filesystem::path &searchPath) {
-	if (text.find(query) != std::string_view::npos) {
-		return true;
-	}
-	if (!searchPath.is_absolute()) {
-		return false;
-	}
-
-	auto wide = StringConversion::Utf8ToWide(text);
-	std::ranges::replace(wide, L'/', L'\\');
-	return FindStringOrdinal(FIND_FROMSTART, wide.c_str(), -1,
-	                         searchPath.c_str(), -1, TRUE) >= 0;
-}
-
-/// <summary>
-/// 検索語を含むログ項目を、複数行の詳細を保ったまま取り出す
-/// </summary>
-std::string FilterLogEntries(std::string_view log, std::string_view filter) {
-	std::string result;
-	const auto searchPath = PathUtils::FromPathSearch(filter);
-	std::size_t start = 0;
-	const auto appendMatch = [&](std::size_t end) {
-		const auto entry = log.substr(start, end - start);
-		if (MatchesLogText(entry, filter, searchPath)) {
-			result.append(entry);
-		}
-	};
-	VisitLogLines(log, [&](std::size_t offset, std::string_view line) {
-		if (offset != 0 && ParseLogLevel(line)) {
-			appendMatch(offset);
-			start = offset;
-		}
-	});
-	appendMatch(log.size());
 	return result;
 }
 
@@ -427,7 +385,6 @@ bool GameExportResultDialog::OpenLogAtCrashCause() {
 
 	error_.clear();
 	run.logErrorOffset = *match;
-	run.logFilter.clear();
 	RefreshLog();
 	return true;
 }
@@ -769,16 +726,10 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		                                  static_cast<int>(levelLabels.size()));
 		run.minimumLogLevel = static_cast<LogLevel>(levelIndex);
 		ImGui::SetItemTooltip("Filter the displayed log by severity.");
-		const bool changedSearch = ui.InputText("Filter Log", run.logFilter);
-		ImGui::SetItemTooltip("Filter displayed entries by text or absolute file path.");
-		const bool changedFilter = changedLevel || changedSearch;
-		const auto filtered = run.logFilter.empty() ? std::string{}
-		                                           : FilterLogEntries(log_, run.logFilter);
-		const auto &matching = run.logFilter.empty() ? log_ : filtered;
 		const bool filterByLevel = run.minimumLogLevel != LogLevel::LOG_INFO;
-		const auto byLevel = filterByLevel ? FilterLogLevel(matching, run.minimumLogLevel)
+		const auto byLevel = filterByLevel ? FilterLogLevel(log_, run.minimumLogLevel)
 		                                   : std::string{};
-		const auto &displayedLog = filterByLevel ? byLevel : matching;
+		const auto &displayedLog = filterByLevel ? byLevel : log_;
 
 		if (!logError_.empty()) {
 			ui.Text(logError_);
@@ -796,7 +747,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				ui.Text(displayedLog.empty() ? "No matching log entries."
 				                             : std::string_view(displayedLog));
 				ImGui::PopTextWrapPos();
-				if (jumpToBeginning || (changedFilter && !jumpToLatest)) {
+				if (jumpToBeginning || (changedLevel && !jumpToLatest)) {
 					ImGui::SetScrollY(0.0f);
 				} else if (!run.logErrorOffset &&
 				    (jumpToLatest || (refreshedLog && wasAtBottom))) {
