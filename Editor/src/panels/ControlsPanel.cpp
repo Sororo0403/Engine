@@ -1329,6 +1329,10 @@ void ControlsPanel::Draw() {
 	         "Game.exe independently. Close returns to editing. Failed open "
 	         "or launch requests keep the result screen available for retry. "
 	         "The exported game can also run directly from its folder."},
+	        {"Export Game > Check Export",
+	         "Right-click a diagnostic's Open Scene or Show Object button to "
+	         "find related actions, including Show Transition Source, Edit "
+	         "Script and Show in Explorer when available."},
 	        {"File > Return to Export Check",
 	         "After opening a reported scene, return to the same "
 	         "export settings and check again. Save linked scenes before checking "
