@@ -209,7 +209,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	sceneOpenPath_.clear();
 	sceneAppendPath_.clear();
 	prefabAppendPath_.clear();
-	modelReloadPath_.clear();
 	recyclePaths_.clear();
 	referencePaths_.clear();
 	renamePath_.clear();
@@ -367,7 +366,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	sceneOpenPath_.clear();
 	sceneAppendPath_.clear();
 	prefabAppendPath_.clear();
-	modelReloadPath_.clear();
 	recyclePaths_.clear();
 	renamePath_.clear();
 	moveRequest_ = {};
@@ -1043,13 +1041,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 					meshReplacementPath_ = assetPath;
 				}
 
-				if (assetType == AssetType::MODEL &&
-				    selectedItems_.size() == 1 &&
-				    ui.MenuItem("Reload Model", nullptr, canEditAssets)) {
-					modelReloadPath_ = assetPath;
-				}
-
-
 				ImGui::EndPopup();
 			}
 
@@ -1264,7 +1255,6 @@ void AssetsPanel::Clear() {
 	sceneOpenPath_.clear();
 	sceneAppendPath_.clear();
 	prefabAppendPath_.clear();
-	modelReloadPath_.clear();
 	meshReplacementPath_.clear();
 	currentDirectory_.clear();
 	filter_.clear();
@@ -1334,10 +1324,6 @@ void AssetsPanel::RequestOpenDirectory(const std::filesystem::path &folder) {
 
 bool AssetsPanel::IsModelImportRequested() const {
 	return modelImportRequested_;
-}
-
-const std::filesystem::path &AssetsPanel::GetModelReloadRequest() const {
-	return modelReloadPath_;
 }
 
 const std::filesystem::path &AssetsPanel::GetMeshReplacementRequest() const {

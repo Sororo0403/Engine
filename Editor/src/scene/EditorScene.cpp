@@ -634,9 +634,7 @@ bool EditorScene::Update(float deltaTime) {
 	const auto requestedObjects = !assetsPanel_.GetPrefabAppendRequest().empty()
 	                                  ? assetsPanel_.GetPrefabAppendRequest()
 	                                  : assetsPanel_.GetSceneAppendRequest();
-	const auto &requestedModelReload = checkedRequest.modelReloadPath.empty()
-	                                      ? assetsPanel_.GetModelReloadRequest()
-	                                      : checkedRequest.modelReloadPath;
+	const auto &requestedModelReload = checkedRequest.modelReloadPath;
 	const auto requestedMeshReplacement =
 	    assetsPanel_.GetMeshReplacementRequest();
 	const auto &requestedTextureReload = checkedRequest.textureReloadPath;

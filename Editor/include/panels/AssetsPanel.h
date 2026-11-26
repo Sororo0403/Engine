@@ -99,12 +99,6 @@ class AssetsPanel {
 	bool IsPrefabCreateRequested() const;
 
 	/// <summary>
-	/// このフレームに再読み込みを要求したモデルを取得する
-	/// </summary>
-	/// <returns>モデルの相対パス。要求なしは空。次のDraw・種類切り替え・Clearまで有効</returns>
-	const std::filesystem::path &GetModelReloadRequest() const;
-
-	/// <summary>
 	/// このフレームに選択物体のMeshへの差し替えを要求したモデルを取得する
 	/// </summary>
 	/// <returns>モデルの相対パス。要求なしは空。次のDraw・種類切り替え・Clearまで有効</returns>
@@ -271,7 +265,6 @@ class AssetsPanel {
 	std::filesystem::path sceneOpenPath_;
 	std::filesystem::path sceneAppendPath_;
 	std::filesystem::path prefabAppendPath_;
-	std::filesystem::path modelReloadPath_;
 	std::filesystem::path meshReplacementPath_;
 	/// <summary>
 	/// コピー・切り取り元を検査し、欠損時は貼り付けを保留する
