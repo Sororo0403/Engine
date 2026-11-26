@@ -1214,8 +1214,8 @@ void ControlsPanel::Draw() {
 	         "Unavailable when the target is missing or refers to itself."},
 	        {"Inspector > Follow Camera > Target > Search",
 	         "Filter targets by name or ID. ASCII letter case is ignored. "
-	         "Hidden objects remain valid candidates. None always clears the "
-	         "target. Search and cancellation do not change the scene; "
+	         "The list shows eligible targets, including hidden objects. "
+	         "Choose None to clear an assigned target. Search and cancellation do not change the scene; "
 	         "choosing a different target creates one Undo operation. "
 	         "Reopening starts a fresh search."},
 	        {"Multiple Follow Cameras",

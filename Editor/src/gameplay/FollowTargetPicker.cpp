@@ -54,7 +54,7 @@ std::optional<SceneObjectId> FollowTargetPicker::Draw(const ImGuiSystem &ui,
 
 		ui.InputText("Search", search_);
 
-		if (ImGui::Selectable("None###NoFollowTarget", current == 0)) {
+		if (current != 0 && ImGui::Selectable("None###NoFollowTarget")) {
 			chosen = 0;
 		}
 
@@ -65,25 +65,22 @@ std::optional<SceneObjectId> FollowTargetPicker::Draw(const ImGuiSystem &ui,
 			    (object.name.empty() ? std::string{"Object"} : object.name) +
 			    " (ID " + std::to_string(id) + ")";
 
-			if (!Matches(display, search_)) {
+			if (!Matches(display, search_) ||
+			    !SceneCameraUtils::CanSetFollowTarget(scene, owner, id)) {
 				continue;
 			}
 
 			found = true;
-			const bool allowed =
-			    SceneCameraUtils::CanSetFollowTarget(scene, owner, id);
 			const auto label = display + "###" + std::to_string(id);
-			ImGui::BeginDisabled(!allowed);
 
 			if (ImGui::Selectable(label.c_str(), current == id)) {
 				chosen = id;
 			}
 
-			ImGui::EndDisabled();
 		}
 
 		if (!found) {
-			ImGui::TextDisabled("No matching objects.");
+			ImGui::TextDisabled("No matching follow targets.");
 		}
 
 		ImGui::EndCombo();
