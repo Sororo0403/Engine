@@ -1333,7 +1333,8 @@ void ControlsPanel::Draw() {
 	         "or launch requests keep the result screen available for retry. "
 	         "The exported game can also run directly from its folder. "
 	         "When supported, "
-	         "right-click Run Game for Run Without Save Data. After a crash, "
+	         "right-click Run Game for Run Without Save Data when the game has "
+	         "persistent script keys. After a crash, "
 	         "right-click Hide Game Log to return from the error to the latest logs."},
 	        {"Export Game > Check Export",
 	         "Use the diagnostic's source button to open its primary reference. "
