@@ -32,7 +32,6 @@ struct Reference {
 	bool editingScene = false;
 	// Prefab・モデルの参照元、または検査に失敗したファイルやフォルダ
 	std::filesystem::path sourcePath;
-	bool startupScene = false;
 };
 
 /// <summary>
