@@ -85,6 +85,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
 	config.verticalSync = game.verticalSync;
 	config.enableUI = false;
 	config.enableDebugLines = false;
+	config.enableGamepad = game.gamepadEnabled;
 	const auto result = Engine::Run(config, [&game, saveMode](const EngineContext &context) {
 		return std::make_unique<RuntimeScene>(context, game, saveMode);
 	});

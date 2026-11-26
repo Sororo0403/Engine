@@ -174,7 +174,7 @@ struct Engine::Impl {
 		}
 
 		if (!input_.Initialize(
-		        std::make_unique<WindowsInputBackend>(app_.GetHwnd()))) {
+		        std::make_unique<WindowsInputBackend>(app_.GetHwnd(), config.enableGamepad))) {
 			return false;
 		}
 

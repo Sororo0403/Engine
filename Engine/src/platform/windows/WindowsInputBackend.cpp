@@ -4,7 +4,8 @@
 #include <format>
 #include <vector>
 
-WindowsInputBackend::WindowsInputBackend(HWND hwnd) : hwnd_(hwnd) {
+WindowsInputBackend::WindowsInputBackend(HWND hwnd, bool enableGamepad)
+    : hwnd_(hwnd), enableGamepad_(enableGamepad) {
 }
 
 WindowsInputBackend::~WindowsInputBackend() {
@@ -82,7 +83,7 @@ bool WindowsInputBackend::Update(InputState &state) {
 	}
 
 	if (!ReadKeyboard(state.keyboard) || !ReadMouse(state.mouse) ||
-	    !ReadGamepad(state.gamepad)) {
+	    (enableGamepad_ && !ReadGamepad(state.gamepad))) {
 		ResetMouseReading();
 		return false;
 	}

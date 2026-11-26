@@ -12,7 +12,8 @@ class WindowsInputBackend final : public IInputBackend {
 	/// 入力を受け付けるウィンドウを指定する
 	/// </summary>
 	/// <param name="hwnd">入力対象のウィンドウハンドル。所有権は受け取らない</param>
-	explicit WindowsInputBackend(HWND hwnd);
+	/// <param name="enableGamepad">ゲームパッドの状態を取得するか</param>
+	explicit WindowsInputBackend(HWND hwnd, bool enableGamepad = true);
 
 	~WindowsInputBackend() override;
 
@@ -70,6 +71,7 @@ class WindowsInputBackend final : public IInputBackend {
 
   private:
 	HWND hwnd_ = nullptr;
+	bool enableGamepad_;
 
 	Microsoft::WRL::ComPtr<GameInput::v4::IGameInput> gameInput_;
 
