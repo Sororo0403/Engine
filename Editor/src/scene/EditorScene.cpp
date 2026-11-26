@@ -2970,8 +2970,6 @@ void EditorScene::WriteGameExport() {
 	if (canSavePreferences_) {
 		preferences_.Save();
 	}
-	otherExportResult_ = returnToExportResult_ ? exportResultDialog_.GetDirectory()
-	                                           : std::filesystem::path{};
 	exportResultDialog_.Show(directory);
 	exportResultDialog_.SetSceneSources(project_.GetRoot(), std::move(sceneSources), packageId);
 	returnToExportResult_ = false;
@@ -3147,7 +3145,6 @@ bool EditorScene::OpenGameExport(std::filesystem::path directory) {
 	}
 	exportResultDialog_.Show(std::move(directory), true);
 	exportResultInterrupted_ = false;
-	otherExportResult_.clear();
 	exportResultDialog_.SetSceneSources(root, std::move(sceneSources), packageId);
 	stage_ = DialogStage::EXPORT_RESULT;
 	return true;
@@ -5150,17 +5147,14 @@ void EditorScene::UpdateDialogs() {
 	}
 
 	case DialogStage::EXPORT_RESULT: {
-		const auto result = exportResultDialog_.Draw(ui_, project_.GetRoot(), otherExportResult_);
+		const auto result = exportResultDialog_.Draw(ui_, project_.GetRoot());
 		if (result != GameExportResultAction::NONE) {
 			stage_ = DialogStage::IDLE;
 			if (result == GameExportResultAction::NEW_EXPORT) {
 				ShowGameExport(exportResultDialog_.GetDirectory());
 			} else if (result == GameExportResultAction::SWITCH_EXPORT) {
-				const auto current = exportResultDialog_.GetDirectory();
 				const auto target = exportResultDialog_.GetRequestedExport();
-				if (OpenGameExport(target)) {
-					otherExportResult_ = current;
-				} else {
+				if (!OpenGameExport(target)) {
 					exportResultDialog_.ReopenWithError(std::format(
 					    "Could not open {}.\n{}", PathUtils::ToUtf8(target),
 					    FileDialog::GameExportOpenProblem(target)));
@@ -6286,7 +6280,6 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 		document_.SetProjectRoot(candidate.GetRoot());
 		project_ = std::move(candidate);
 		exportResultInterrupted_ = false;
-		otherExportResult_.clear();
 		returnToExportResult_ = false;
 		exportCheckInterrupted_ = false;
 		const bool copiedExportDraft = preferences_.CopyProjectExportDraft(

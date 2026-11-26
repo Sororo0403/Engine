@@ -1476,11 +1476,6 @@ void ControlsPanel::Draw() {
 	         "Open a scene from the current project's export in the Editor. "
 	         "Use File > Return to Export Result to see its logs or choose "
 	         "New Export there to reuse its window settings."},
-	        {"Export Result > Switch Export",
-	         "After exporting again from a result, switch between the two "
-	         "output folders. Each keeps its own log view. Use Run Without "
-	         "Save Data to try a fresh run or to compare while the other "
-	         "export is using the same test save."},
 	        {"File > Save Copy", "Save a separate scene file and keep the "
 	                             "active file and saved state."},
 	        {"Ctrl + Z", "Undo the last edit."},

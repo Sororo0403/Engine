@@ -744,8 +744,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 }
 
 GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
-                                                     const std::filesystem::path &projectRoot,
-                                                     const std::filesystem::path &otherExport) {
+                                                     const std::filesystem::path &projectRoot) {
 	const char *title = reopening_ ? "Game Export###GameExportResultDialog"
 	                              : "Game Exported###GameExportResultDialog";
 
@@ -779,13 +778,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	const bool reload = ui.Button("Reload Export");
 	ui.EndDisabled();
 	requestedExport_.clear();
-	if (!otherExport.empty()) {
-		ui.SameLine();
-		if (ui.Button("Switch Export")) {
-			requestedExport_ = otherExport;
-		}
-		ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(otherExport).c_str());
-	}
 
 	if (!run.launchFailurePath.empty()) {
 		const auto path = PathUtils::ToUtf8(run.launchFailurePath);

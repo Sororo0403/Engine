@@ -85,11 +85,9 @@ class GameExportResultDialog {
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <param name="projectRoot">現在のプロジェクト。プロジェクト未選択時は空</param>
-	/// <param name="otherExport">切り替え先の配布フォルダ。比較する配布版がなければ空</param>
 	/// <returns>閉じる、出力する、元シーンを開く、配布版を読み直す、または切り替える要求</returns>
 	GameExportResultAction Draw(const ImGuiSystem &ui,
-	                            const std::filesystem::path &projectRoot = {},
-	                            const std::filesystem::path &otherExport = {});
+	                            const std::filesystem::path &projectRoot = {});
 
   private:
 	struct GameRun {
