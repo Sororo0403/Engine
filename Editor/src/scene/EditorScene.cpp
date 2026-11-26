@@ -1765,11 +1765,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 					action = EditorAction::VIEW_BOTTOM;
 				}
 
-				ui_.Separator();
-				if (ui_.MenuItem("Reset Camera", nullptr, enabled)) {
-					action = EditorAction::RESET_CAMERA;
-				}
-
 				ui_.EndMenu();
 			}
 
@@ -2166,11 +2161,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::VIEW_BOTTOM:
 		SetCameraView(CameraView::BOTTOM);
-		return;
-	case EditorAction::RESET_CAMERA:
-		cameraController_.Reset();
-		frameRequest_ = FrameRequest::NONE;
-		ShowSceneView();
 		return;
 	case EditorAction::REVEAL_ACTIVE:
 		hierarchyPanel_.RequestReveal(selection_.GetActiveId());

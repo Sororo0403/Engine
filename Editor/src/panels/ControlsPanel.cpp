@@ -114,8 +114,7 @@ void ControlsPanel::Draw() {
 	         "Look from the front, back, left, right, top or bottom in "
 	         "perspective. Center on selected object origins, or the world "
 	         "origin when nothing is selected; keep the current distance. "
-	         "The view presets and Reset Camera in this menu reveal the Scene tab so the "
-	         "result is visible even when Game covers it."},
+	         "Choosing a preset brings the Scene tab to the front."},
 	        {"Hierarchy double-click", "Frame the clicked object. Model-free "
 	                                   "objects use their Collider or origin."},
 	    });

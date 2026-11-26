@@ -171,7 +171,6 @@ class EditorScene final : public IScene {
 		COPY_OBJECTS,
 		CUT_OBJECTS,
 		PASTE_OBJECTS,
-		RESET_CAMERA,
 		VIEW_FRONT,
 		VIEW_BACK,
 		VIEW_LEFT,
