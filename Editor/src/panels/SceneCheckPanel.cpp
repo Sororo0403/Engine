@@ -254,45 +254,46 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				       (!reference.has_root_path() || reference.is_absolute()) &&
 				       reference.native().find(L'\0') == std::wstring::npos;
 			};
-			const auto matchesAsset = [&](const std::filesystem::path &reference) {
-				return validPath(reference) && PathUtils::IsSameFile(issue.assetPath, reference);
-			};
-			// モデル本体の診断と依存ファイルの診断で、再読み込みするパスを分ける。
-			const bool isReferencedModel =
-			    object && object->HasMesh() && PathUtils::IsModelFile(issue.assetPath) &&
-			    matchesAsset(object->mesh->modelPath);
-			const bool isReferencedTexture =
-			    object && PathUtils::IsImageFile(issue.assetPath) &&
-			    ((object->image && matchesAsset(object->image->texture)) ||
-			     (object->particleEmitter && matchesAsset(object->particleEmitter->texture)) ||
-			     (object->meshRenderer &&
-			      std::ranges::any_of(object->meshRenderer->textures.slots,
-			                          [&](const auto &slot) { return matchesAsset(slot.second); })));
 			const bool script = PathUtils::HasExtension(issue.assetPath, ".lua");
 			const bool sceneFile = PathUtils::HasExtension(issue.assetPath, ".json") &&
 			                       PathUtils::HasExtension(issue.assetPath.stem(), ".scene");
-			std::error_code status;
-			const bool canReloadModel = isReferencedModel || (object && object->HasMesh());
-			const bool assetExists =
-			    (canReloadModel || isReferencedTexture || script || sceneFile) &&
-			    std::filesystem::is_regular_file(
-			        validPath(issue.assetPath) ? PathUtils::ResolveFromExecutable(issue.assetPath)
-			                                   : issue.assetPath,
-			        status);
-			const bool modelDependency =
-			    assetExists && !isReferencedModel && object && object->HasMesh() &&
-			    validPath(issue.modelPath) && validPath(object->mesh->modelPath) &&
-			    PathUtils::IsSameFile(issue.modelPath, object->mesh->modelPath) &&
-			    std::filesystem::is_regular_file(
-			        PathUtils::ResolveFromExecutable(issue.modelPath), status);
-			const bool reloadModel = isReferencedModel || modelDependency;
+			const auto assetExists = [&] {
+				std::error_code status;
+				return std::filesystem::is_regular_file(
+				    validPath(issue.assetPath) ? PathUtils::ResolveFromExecutable(issue.assetPath)
+				                               : issue.assetPath,
+				    status);
+			};
 			if (canSelectObject) {
 				ImGui::SetItemTooltip("Right-click for asset actions.");
 				ImGui::OpenPopupOnItemClick("SceneIssueObjectOptions");
 				if (ImGui::BeginPopup("SceneIssueObjectOptions")) {
 					revealAsset = ui.MenuItem("Show in Explorer");
 					ImGui::SetItemTooltip("%s", path.c_str());
-					if ((reloadModel || isReferencedTexture) && assetExists &&
+					const auto matchesAsset = [&](const std::filesystem::path &reference) {
+						return validPath(reference) && PathUtils::IsSameFile(issue.assetPath, reference);
+					};
+					// モデル本体の診断と依存ファイルの診断で、再読み込みするパスを分ける。
+					const bool isReferencedModel =
+					    object && object->HasMesh() && PathUtils::IsModelFile(issue.assetPath) &&
+					    matchesAsset(object->mesh->modelPath);
+					const bool isReferencedTexture =
+					    object && PathUtils::IsImageFile(issue.assetPath) &&
+					    ((object->image && matchesAsset(object->image->texture)) ||
+					     (object->particleEmitter && matchesAsset(object->particleEmitter->texture)) ||
+					     (object->meshRenderer &&
+					      std::ranges::any_of(object->meshRenderer->textures.slots,
+					                          [&](const auto &slot) { return matchesAsset(slot.second); })));
+					std::error_code status;
+					const bool fileExists = assetExists();
+					const bool modelDependency =
+					    fileExists && !isReferencedModel && object && object->HasMesh() &&
+					    validPath(issue.modelPath) && validPath(object->mesh->modelPath) &&
+					    PathUtils::IsSameFile(issue.modelPath, object->mesh->modelPath) &&
+					    std::filesystem::is_regular_file(
+					        PathUtils::ResolveFromExecutable(issue.modelPath), status);
+					const bool reloadModel = isReferencedModel || modelDependency;
+					if ((reloadModel || isReferencedTexture) && fileExists &&
 					    ui.MenuItem(reloadModel ? "Reload Model" : "Reload Texture")) {
 						lastIssue_ = i;
 						requested = {};
@@ -308,7 +309,7 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				lastIssue_ = i;
 				ShellUtils::RevealLocationInExplorer(issue.assetPath, assetActionError_);
 			}
-			if ((script || sceneFile) && assetExists) {
+			if ((script || sceneFile) && assetExists()) {
 				const char *label = script ? "Edit Script"
 				                    : issue.destinationObjectId != 0 ? "Show Destination Object"
 				                                                    : "Open Referenced Scene";
