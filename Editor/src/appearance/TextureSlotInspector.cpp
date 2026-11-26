@@ -191,39 +191,36 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		}
 	};
 
-	if (ImGui::TreeNode("UV")) {
+	const bool uvOpen = ImGui::TreeNode("UV");
+	ImGui::SetItemTooltip("Right-click to reset, copy or paste UV settings.");
+	if (ImGui::BeginPopupContextItem()) {
+		if (ui.MenuItem("Reset UV", nullptr, true)) {
+			const auto before = object.meshRenderer;
+			auto reset = *object.meshRenderer;
+			reset.uvScale = {1.0f, 1.0f};
+			reset.uvOffset = {0.0f, 0.0f};
+			changed |=
+			    history.SetMeshRenderer(id, reset) && object.meshRenderer != before;
+		}
+
+		if (ui.MenuItem("Copy UV", nullptr, object.meshRenderer->IsValid())) {
+			request.copyUv = true;
+		}
+
+		if (ui.MenuItem("Paste UV to Selected Objects", nullptr,
+		                canPasteUv && canPasteUvToSelection)) {
+			request.pasteUvToSelection = true;
+		}
+
+		ImGui::EndPopup();
+	}
+	if (uvOpen) {
 		editRenderer([](auto &renderer) {
 			return ImGui::DragFloat2("UV Tiling", renderer.uvScale.data(), .01f);
 		});
 		editRenderer([](auto &renderer) {
 			return ImGui::DragFloat2("UV Offset", renderer.uvOffset.data(), .01f);
 		});
-		if (ui.Button("UV Actions"))
-			ImGui::OpenPopup("UVActions");
-		if (ImGui::BeginPopup("UVActions")) {
-			if (ui.MenuItem("Reset UV", nullptr, true)) {
-				const auto before = object.meshRenderer;
-				auto reset = *object.meshRenderer;
-				reset.uvScale = {1.0f, 1.0f};
-				reset.uvOffset = {0.0f, 0.0f};
-				changed |=
-				    history.SetMeshRenderer(id, reset) && object.meshRenderer != before;
-			}
-
-			ui.BeginDisabled(!object.meshRenderer->IsValid());
-
-			if (ui.MenuItem("Copy UV", nullptr, true) && object.meshRenderer->IsValid()) {
-				request.copyUv = true;
-			}
-
-			ui.EndDisabled();
-			if (ui.MenuItem("Paste UV to Selected Objects", nullptr,
-			                canPasteUv && canPasteUvToSelection)) {
-				request.pasteUvToSelection = true;
-			}
-
-			ImGui::EndPopup();
-		}
 		ImGui::TreePop();
 	}
 
