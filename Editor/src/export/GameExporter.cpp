@@ -579,7 +579,9 @@ class CopyPlan {
 				    "Runtime resources cannot contain links.");
 			}
 
-			if (!excludedDirectory.empty() && entry.path() == excludedDirectory) {
+			if (!excludedDirectory.empty() &&
+			    !PathLess{}(entry.path(), excludedDirectory) &&
+			    !PathLess{}(excludedDirectory, entry.path())) {
 				it.disable_recursion_pending();
 				continue;
 			}
