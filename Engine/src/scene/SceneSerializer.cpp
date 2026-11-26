@@ -1058,7 +1058,7 @@ namespace {
 /// 解析したシーンドキュメントを検証し、全件成功した場合だけ反映する
 /// </summary>
 /// <param name="scene">読み込み先</param>
-/// <param name="document">version 1から22のJSON</param>
+/// <param name="document">version 1からSceneSerializer::kCurrentVersionまでのJSON</param>
 /// <returns>true:成功 false:内容が無効</returns>
 bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
                         const std::filesystem::path &projectRoot, std::string *error) {
