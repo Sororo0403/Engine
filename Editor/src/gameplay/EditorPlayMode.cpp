@@ -141,12 +141,17 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		    "%s", editingScenePath.empty() ? "Untitled Scene"
 		                                  : PathUtils::ToUtf8(editingScenePath).c_str());
 
-		ui.SameLine();
-		if (ui.Button("Options"))
-			ImGui::OpenPopup("GameOptions");
+		const bool canLoadTestSave = !config.settingsId.empty();
+		if (canLoadTestSave || !startupScenePath.empty()) {
+			ui.SameLine();
+			if (ui.Button("Options"))
+				ImGui::OpenPopup("GameOptions");
+		}
 		if (ImGui::BeginPopup("GameOptions")) {
-			ui.Checkbox("Load Test Save", loadTestSave_);
-			ImGui::SetItemTooltip("Read the exported game's Editor test save at Play. Changes stay in memory.");
+			if (canLoadTestSave) {
+				ui.Checkbox("Load Test Save", loadTestSave_);
+				ImGui::SetItemTooltip("Read the exported game's Editor test save at Play. Changes stay in memory.");
+			}
 
 			if (!startupScenePath.empty()) {
 				std::error_code status;
