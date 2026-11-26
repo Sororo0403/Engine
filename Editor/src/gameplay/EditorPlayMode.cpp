@@ -139,10 +139,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		const auto sourceLabel = editingScenePath.empty() ? std::string{"Untitled Scene"}
 		                                                  : PathUtils::ToUtf8(editingScenePath);
 		const bool canLoadTestSave = !config.settingsId.empty();
-		const bool hasSeparateStartupScene = !startupScenePath.empty() &&
-		    (editingScenePath.empty() ||
-		     !PathUtils::IsSameFile(startupScenePath, editingScenePath));
-		if (canLoadTestSave || hasSeparateStartupScene) {
+		if (canLoadTestSave || !startupScenePath.empty()) {
 			ImGui::SetItemTooltip("%s\nRight-click for play options.", sourceLabel.c_str());
 			if (canStart)
 				ImGui::OpenPopupOnItemClick("GameOptions");
@@ -150,6 +147,9 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 			ImGui::SetItemTooltip("%s", sourceLabel.c_str());
 		}
 		if (ImGui::BeginPopup("GameOptions")) {
+			const bool hasSeparateStartupScene = !startupScenePath.empty() &&
+			    (editingScenePath.empty() ||
+			     !PathUtils::IsSameFile(startupScenePath, editingScenePath));
 			if (canLoadTestSave) {
 				ui.Checkbox("Load Test Save", loadTestSave_);
 				ImGui::SetItemTooltip("Read the exported game's Editor test save at Play. Changes stay in memory.");
@@ -169,6 +169,9 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 					                            : "Scene file is unavailable.\n%s",
 					                  PathUtils::ToUtf8(startupScenePath).c_str());
 				}
+			}
+			if (!canLoadTestSave && !hasSeparateStartupScene) {
+				ImGui::CloseCurrentPopup();
 			}
 
 			ImGui::EndPopup();

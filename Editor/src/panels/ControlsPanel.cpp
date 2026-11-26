@@ -1057,7 +1057,8 @@ void ControlsPanel::Draw() {
 	         "to open the source scene or show its source object when available."},
 	        {"Game > Right-click Play > Play Startup Scene",
 	         "Run the project's startup scene while keeping the current scene "
-	         "open for editing after Stop."},
+	         "open for editing after Stop. If the startup scene is already "
+	         "open, use Play."},
 	        {"F5 / F6 / F7 / F8",
 	         "Play or Stop / Pause or Resume / Step while paused / Restart. "
 	         "Use without Ctrl, Shift or Alt. Shortcuts are ignored while "
