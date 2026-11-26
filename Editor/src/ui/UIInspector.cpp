@@ -126,21 +126,24 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			ImGui::EndCombo();
 		}
 
-		changed |=
-		    Apply(history, id, object.rectTransform, r,
-		          ImGui::DragFloat2("Anchor Min", r.anchorMin.data(), .01f, 0,
-		                            1, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-		          &EditorHistory::BeginRectTransform);
-		changed |=
-		    Apply(history, id, object.rectTransform, r,
-		          ImGui::DragFloat2("Anchor Max", r.anchorMax.data(), .01f, 0,
-		                            1, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-		          &EditorHistory::BeginRectTransform);
-		changed |=
-		    Apply(history, id, object.rectTransform, r,
-		          ImGui::DragFloat2("Pivot", r.pivot.data(), .01f, 0, 1, "%.2f",
-		                            ImGuiSliderFlags_AlwaysClamp),
-		          &EditorHistory::BeginRectTransform);
+		if (ImGui::TreeNode("Anchor and Pivot Details")) {
+			changed |=
+			    Apply(history, id, object.rectTransform, r,
+			          ImGui::DragFloat2("Anchor Min", r.anchorMin.data(), .01f, 0,
+			                            1, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+			          &EditorHistory::BeginRectTransform);
+			changed |=
+			    Apply(history, id, object.rectTransform, r,
+			          ImGui::DragFloat2("Anchor Max", r.anchorMax.data(), .01f, 0,
+			                            1, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+			          &EditorHistory::BeginRectTransform);
+			changed |=
+			    Apply(history, id, object.rectTransform, r,
+			          ImGui::DragFloat2("Pivot", r.pivot.data(), .01f, 0, 1, "%.2f",
+			                            ImGuiSliderFlags_AlwaysClamp),
+			          &EditorHistory::BeginRectTransform);
+			ImGui::TreePop();
+		}
 		changed |= Apply(history, id, object.rectTransform, r,
 		                 ImGui::DragFloat2("UI Position", r.position.data(), 1,
 		                                   -100000, 100000, "%.1f",
