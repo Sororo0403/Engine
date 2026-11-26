@@ -2,7 +2,6 @@
 
 #include <DirectXMath.h>
 #include <array>
-#include <span>
 
 struct Ray;
 class Scene;
@@ -30,7 +29,7 @@ class ModelPlacement {
 	/// <param name="planeHeight">Collider面がない場合の水平な作業平面の高さ。有限値</param>
 	/// <returns>true:成功 false:レイまたは高さが無効。失敗時は出力を保持する</returns>
 	static bool GetSurface(const Ray &ray, const Scene &scene, Surface &surface,
-	                       float planeHeight = 0.0f);
+	                       float planeHeight);
 
 	/// <summary>
 	/// 回転なし・等倍で追加するモデルの外接ボックスを、配置先の面へ合わせる
@@ -44,6 +43,7 @@ class ModelPlacement {
 	                      const std::array<DirectX::XMFLOAT3, 8> &bounds,
 	                      DirectX::XMFLOAT3 &translation);
 
+  private:
 	/// <summary>
 	/// レイと地面の交点を求める。交差しない場合はレイ上の手前に配置する
 	/// </summary>
@@ -52,9 +52,8 @@ class ModelPlacement {
 	/// <param name="planeHeight">水平な作業平面の高さ。有限値。交差しない場合は従来の手前配置を使用する</param>
 	/// <returns>true:成功 false:レイまたは高さが無効。失敗時は出力を保持する</returns>
 	static bool GetPosition(const Ray &ray, DirectX::XMFLOAT3 &position,
-	                        float planeHeight = 0.0f);
+	                        float planeHeight);
 
-  private:
 	static constexpr float kSurfaceClearance = 0.0001f;
 	static constexpr float kRoundoffFactor = 4.0f;
 	static constexpr float kDefaultDistance = 3.0f;
