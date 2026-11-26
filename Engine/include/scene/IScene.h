@@ -41,12 +41,10 @@ class IScene {
 	}
 
 	/// <summary>
-	/// 保留していた終了が許可されたか取得する
+	/// 保留していた終了の許可、またはシーンからの終了要求を取得する
 	/// </summary>
 	/// <returns>true:終了可能 false:終了しない</returns>
-	virtual bool IsCloseApproved() const {
-		return false;
-	}
+	virtual bool IsCloseApproved() const = 0;
 
 	/// <summary>
 	/// メインウィンドウへ表示するタイトルを取得する
