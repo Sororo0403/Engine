@@ -1220,16 +1220,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				ImGui::EndCombo();
 			}
 
-			ui.BeginDisabled(!canSetTexture || textureSlot_ < 0);
-			ui.BeginDisabled(selectedPath_.empty());
-
-			if (ui.MenuItem("Assign Texture to Selection", nullptr, true)) {
+			if (ui.MenuItem("Assign Texture to Selection", nullptr,
+			                canSetTexture && textureSlot_ >= 0 && !selectedPath_.empty())) {
 				textureSelectionPath_ = selectedPath_;
 			}
-
-			ui.EndDisabled();
-
-			ui.EndDisabled();
 		}
 		ImGui::EndPopup();
 	}
