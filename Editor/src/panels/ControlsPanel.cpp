@@ -923,8 +923,8 @@ void ControlsPanel::Draw() {
 	         "the preview; incomplete movement/collider settings do not "
 	         "require Play."},
 	        {"UI Image > Fill",
-	         "Use Fill Amount from 0 to 1 and choose a Fill Origin to make a "
-	         "health or progress bar. Fill crops the image from the chosen "
+	         "Use Fill Amount from 0 to 1 for a health or progress bar. "
+	         "Right-click Fill Amount to choose the origin. Fill crops the image from the chosen "
 	         "edge, keeping the texture scale and Rect Transform. The pointer "
 	         "hit area stays the full rectangle; clear Image Raycast Target "
 	         "for a decorative gauge. Lua can read or change it with "

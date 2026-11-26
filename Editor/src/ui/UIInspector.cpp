@@ -302,19 +302,24 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		changed |= Apply(history, id, object.image, i,
 		                 ImGui::ColorEdit4("Image Color", i.color.data()),
 		                 &EditorHistory::BeginImage);
-		const char *origins[]{"Left", "Right", "Top", "Bottom"};
-		auto origin = static_cast<int>(i.fillOrigin);
-
-		if (ImGui::Combo("Fill Origin", &origin, origins, 4)) {
-			i.fillOrigin = static_cast<ImageComponent::FillOrigin>(origin);
-			changed |= history.SetImage(id, i);
-		}
-
 		changed |=
 		    Apply(history, id, object.image, i,
 		          ImGui::SliderFloat("Fill Amount", &i.fillAmount, 0, 1, "%.3f",
 		                             ImGuiSliderFlags_AlwaysClamp),
 		          &EditorHistory::BeginImage);
+		ImGui::SetItemTooltip("Right-click to choose the fill origin.");
+		if (ImGui::BeginPopupContextItem("FillOrigin")) {
+			ImGui::TextDisabled("Fill Origin");
+			const char *origins[]{"Left", "Right", "Top", "Bottom"};
+			for (int index = 0; index < IM_ARRAYSIZE(origins); ++index) {
+				const auto origin = static_cast<ImageComponent::FillOrigin>(index);
+				if (ImGui::MenuItem(origins[index], nullptr, i.fillOrigin == origin)) {
+					i.fillOrigin = origin;
+					changed |= history.SetImage(id, i);
+				}
+			}
+			ImGui::EndPopup();
+		}
 	}
 
 	ImGui::PopID();
