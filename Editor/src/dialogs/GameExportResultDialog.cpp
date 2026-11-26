@@ -251,19 +251,18 @@ void GameExportResultDialog::RefreshLog() {
 	logError_.clear();
 	logTruncated_ = false;
 	const auto path = directory_ / kGameLogPath;
-	std::error_code status;
-	if (!std::filesystem::exists(path, status) && !status) {
-		if (run.logStart)
-			*run.logStart = 0;
-		run.logErrorOffset.reset();
-		logError_ = "Game log hasn't been created yet.";
-		return;
-	}
-
 	std::ifstream input(path, std::ios::binary | std::ios::ate);
 	const auto end = static_cast<std::streamoff>(input.tellg());
 	if (end < 0) {
-		logError_ = "Could not read the game log.";
+		std::error_code status;
+		if (!std::filesystem::exists(path, status) && !status) {
+			if (run.logStart)
+				*run.logStart = 0;
+			run.logErrorOffset.reset();
+			logError_ = "Game log hasn't been created yet.";
+		} else {
+			logError_ = "Could not read the game log.";
+		}
 		return;
 	}
 	if (run.logStart && *run.logStart > static_cast<std::uintmax_t>(end)) {
