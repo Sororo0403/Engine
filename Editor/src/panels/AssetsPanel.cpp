@@ -543,15 +543,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	if (ui.Button("Actions"))
 		ImGui::OpenPopup("AssetActions");
 
-	if (!currentDirectory_.empty() || !filter_.empty()) {
+	if (!currentDirectory_.empty()) {
 		if (ImGui::GetContentRegionAvail().x >= 340.f)
 			ui.SameLine();
-		if (ui.Button("Root"))
-			OpenDirectory({});
-		acceptFolder(assets.GetRootDirectory());
-	}
-	if (!currentDirectory_.empty()) {
-		ui.SameLine();
 		if (ui.Button("Up"))
 			OpenDirectory(currentDirectory_.parent_path());
 		else

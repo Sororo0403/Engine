@@ -175,8 +175,8 @@ void ControlsPanel::Draw() {
 	         "transformed shape outline. Each drag is one Undo "
 	         "operation."},
 
-	        {"Assets folders / Up / Root",
-	         "Open a folder or return to its parent or the Assets root. Search "
+	        {"Assets folders / Up",
+	         "Open a folder or use Up to return to its parent. Search "
 	         "finds files and folders across Assets. Double-click a folder "
 	         "result to open it. "
 	         "Enable All Asset Types to search "
