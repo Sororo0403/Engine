@@ -839,12 +839,12 @@ bool InspectorPanel::Draw(
 		ui.Separator();
 
 		bool hasMatches = false;
-		const auto componentItem = [&](const char *name, bool enabled) {
-			if (!MatchesNameSearch(name, componentSearch_)) {
+		const auto componentItem = [&](const char *name, bool available) {
+			if (!available || !MatchesNameSearch(name, componentSearch_)) {
 				return false;
 			}
 			hasMatches = true;
-			return ui.MenuItem(name, nullptr, enabled);
+			return ui.MenuItem(name);
 		};
 
 		if (componentItem("Mesh", !object->mesh)) {
@@ -955,7 +955,8 @@ bool InspectorPanel::Draw(
 		}
 
 		if (!hasMatches) {
-			ui.Text("No matching components.");
+			ui.Text(componentSearch_.empty() ? "No components available."
+			                                 : "No available components match the search.");
 		}
 		ImGui::EndPopup();
 	}
