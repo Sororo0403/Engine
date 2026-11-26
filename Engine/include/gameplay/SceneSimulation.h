@@ -328,7 +328,6 @@ class SceneSimulation {
 		const std::filesystem::path &path;
 		SceneObjectId objectId;
 		const std::filesystem::path &scriptPath;
-		const std::string &inputAction;
 	};
 
 	/// <summary>
@@ -340,8 +339,7 @@ class SceneSimulation {
 			return std::nullopt;
 		}
 		return FailedSceneDestination{pendingScene_.path, failedDestination_->objectId,
-		                              failedDestination_->scriptPath,
-		                              failedDestination_->inputAction};
+		                              failedDestination_->scriptPath};
 	}
 
 	/// <summary>
@@ -604,7 +602,6 @@ class SceneSimulation {
 	struct DestinationFailure {
 		SceneObjectId objectId = 0;
 		std::filesystem::path scriptPath;
-		std::string inputAction;
 	};
 	std::optional<DestinationFailure> failedDestination_;
 	// 到着位置を反映済みで、Lua開始処理とシミュレーションを実行する前の状態。

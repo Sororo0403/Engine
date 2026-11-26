@@ -502,8 +502,7 @@ SceneValidation::InspectInputs(const Scene &scene,
 			                     "Trigger Action {}.",
 			                     name, problem,
 			                     object.name.empty() ? "Object" : object.name,
-			                     id, i + 1),
-			     .inputAction = name});
+			                     id, i + 1)});
 		}
 	}
 

@@ -731,7 +731,6 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 					if (!issues.empty()) {
 						const auto &issue = issues.front();
 						failedDestination_->objectId = issue.objectId;
-						failedDestination_->inputAction = issue.inputAction;
 						lastUpdateError_ = issue.message + "\nDestination scene: " +
 						                   PathUtils::ToUtf8(pendingScene_.path);
 						return false;
