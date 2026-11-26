@@ -2270,18 +2270,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 	FinishEdit();
 
 	switch (action) {
-	case EditorAction::RESUME_CURRENT_SCENE:
-		if (!failedRestoredScene_.empty() &&
-		    project_.CanUseAsStartupScene(document_.GetFilePath())) {
-			auto previous = std::exchange(failedRestoredScene_, {});
-			SaveEditorSession();
-			const auto saved = preferences_.LastProjectScene(project_.GetRoot());
-			if (saved.empty() || !PathUtils::IsSameFile(saved, document_.GetFilePath())) {
-				failedRestoredScene_ = std::move(previous);
-				ShowError("Could not save the scene to resume next time.");
-			}
-		}
-		return;
 	case EditorAction::SET_STARTUP_SCENE: {
 		const auto path = std::exchange(pendingOpenPath_, std::filesystem::path{});
 		std::string error;
@@ -4410,8 +4398,16 @@ void EditorScene::UpdateDialogs() {
 			if (!current.empty() && PathUtils::IsSameFile(selected, current)) {
 				locatedScenePreviousPath_.clear();
 				stage_ = DialogStage::IDLE;
-				if (locating) {
-					StartAction(EditorAction::RESUME_CURRENT_SCENE);
+				if (locating && !failedRestoredScene_.empty() &&
+				    project_.CanUseAsStartupScene(current)) {
+					FinishEdit();
+					auto previous = std::exchange(failedRestoredScene_, {});
+					SaveEditorSession();
+					const auto saved = preferences_.LastProjectScene(project_.GetRoot());
+					if (saved.empty() || !PathUtils::IsSameFile(saved, document_.GetFilePath())) {
+						failedRestoredScene_ = std::move(previous);
+						ShowError("Could not save the scene to resume next time.");
+					}
 				}
 				return;
 			}
