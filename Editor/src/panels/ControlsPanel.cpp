@@ -1159,7 +1159,7 @@ void ControlsPanel::Draw() {
 	         "panel is read-only and can be opened during Play. Pause freezes "
 	         "the values; Step shows the next simulated frame. Stop clears "
 	         "the live display. Simulated Time accumulates only successful "
-	         "game updates after the frame-time cap. Pause and zero-time updates "
+	         "game updates using the configured frame-time limit. Pause and zero-time updates "
 	         "leave the time unchanged. Step advances the simulation by 1/60 "
 	         "second. Start, Restart and Stop reset the time. "
 	         "Ground Collider shows the supporting object while grounded and "
@@ -1588,7 +1588,8 @@ void ControlsPanel::Draw() {
 	         "callback count are limited. Game output includes assigned Lua "
 	         "assets in every reachable scene."},
 	        {"Game UI",
-	         "Create > UI adds a Canvas, Text or Image. Text/Image creation "
+	         "Create > UI adds a Canvas, Text, Button or Image. Text, Button "
+	         "and Image creation "
 	         "uses the selected Canvas branch or creates a Canvas when "
 	         "necessary, as one undo step. Edit the result in Inspector and "
 	         "preview it in Game. Canvas scales from its Reference Resolution; "
@@ -1833,8 +1834,7 @@ void ControlsPanel::Draw() {
 	         "incoming and outgoing messages and the whole simulation step. "
 	         "Names use 1-64 UTF-8 bytes, data is a 4 KiB JSON object using "
 	         "state-compatible values. Limits: 32 sends per callback, 128 per "
-	         "step, 128 pending messages and 64 KiB for names/data. Play State "
-	         "shows the queued count."},
+	         "step, 128 pending messages and 64 KiB for names/data."},
 	        {"Shared Script Data",
 	         "Use game.score, game.inventory or other fields from callbacks "
 	         "to share data across objects and Scene transitions. For example, "
