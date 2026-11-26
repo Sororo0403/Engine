@@ -505,32 +505,38 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 				}
 				const bool hasTransition = issue.transitionObjectId != 0;
 				const bool hasScript = !issue.scriptPath.empty();
+				const bool hasAsset = !issue.assetPath.empty();
 				bool showTransitionSource = false;
 				bool editScript = false;
-				if (hasObject && (hasTransition || hasScript)) {
+				bool revealAsset = false;
+				if (hasObject && (hasTransition || hasScript || hasAsset)) {
 					ImGui::SetItemTooltip("Right-click for related source actions.");
 					ImGui::OpenPopupOnItemClick("ExportIssueSource");
 					if (ImGui::BeginPopup("ExportIssueSource")) {
 						showTransitionSource = hasTransition && ui.MenuItem("Show Transition Source");
 						editScript = hasScript && ui.MenuItem("Edit Script");
+						if (hasAsset) {
+							revealAsset = ui.MenuItem("Show in Explorer");
+							ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
+						}
 						ImGui::EndPopup();
 					}
 				} else if (!hasObject) {
 					showTransitionSource = hasTransition && ui.Button("Show Transition Source");
 					editScript = hasScript && ui.Button("Edit Script");
+					if (hasAsset) {
+						revealAsset = ui.Button("Show in Explorer");
+						ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
+					}
 				}
 				if (showTransitionSource || editScript) {
 					selectedIssue_ = i;
 					result = showTransitionSource ? GameExportResult::OPEN_TRANSITION_SOURCE
 					                              : GameExportResult::EDIT_ISSUE_SCRIPT;
 				}
-				if (!issue.assetPath.empty()) {
-					const auto assetPath = PathUtils::ToUtf8(issue.assetPath);
-					if (ui.Button("Show in Explorer")) {
-						selectedIssue_ = i;
-						ShellUtils::RevealLocationInExplorer(issue.assetPath, error_);
-					}
-					ImGui::SetItemTooltip("%s", assetPath.c_str());
+				if (revealAsset) {
+					selectedIssue_ = i;
+					ShellUtils::RevealLocationInExplorer(issue.assetPath, error_);
 				}
 				if (!issue.locationPath.empty() && issue.locationPath != issue.assetPath) {
 					const auto path = PathUtils::ToUtf8(issue.locationPath);
