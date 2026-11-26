@@ -198,15 +198,13 @@ class SceneSimulation {
 	/// <param name="uiInput">ゲーム内UIの操作。0秒では押下を解除し、クリックしない</param>
 	/// <param name="actions">今回の名前付き入力。更新時だけLuaのinput.actionsへ渡す</param>
 	/// <param name="invalidObject">指定時は更新に失敗したスクリプトの物体ID。特定できなければ0</param>
-	/// <param name="destinationBindings">指定時は遷移先の名前付き入力を照合する。空の一覧も検査対象</param>
+	/// <param name="destinationBindings">遷移先の名前付き入力と照合する設定。空の一覧も検査対象</param>
 	/// <returns>true:更新成功 false:未再生または更新失敗</returns>
 	bool Update(float seconds, const CharacterInput &input,
-	            const OrbitCameraInput &cameraInput = {},
-	            const UIInput &uiInput = {},
-	            std::span<const GameActionState> actions = {},
-	            SceneObjectId *invalidObject = nullptr,
-	            std::optional<std::span<const GameActionBinding>> destinationBindings =
-	                std::nullopt);
+	            const OrbitCameraInput &cameraInput,
+	            const UIInput &uiInput, std::span<const GameActionState> actions,
+	            SceneObjectId *invalidObject,
+	            std::span<const GameActionBinding> destinationBindings);
 
 	/// <summary>
 	/// 開始・再開始・シーン遷移のたびに増える識別値を取得する。失敗では変えない

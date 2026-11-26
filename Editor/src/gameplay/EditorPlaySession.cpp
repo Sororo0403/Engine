@@ -145,7 +145,7 @@ bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
                                const UIInput &uiInput,
                                std::span<const GameActionState> actions,
                                SceneObjectId *invalidObject,
-                               std::optional<std::span<const GameActionBinding>> destinationBindings,
+                               std::span<const GameActionBinding> destinationBindings,
                                float frameTimeLimit) {
 	if (invalidObject) {
 		*invalidObject = 0;
