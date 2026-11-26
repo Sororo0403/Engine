@@ -233,9 +233,17 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			ImGui::PushID(static_cast<int>(slot));
 			const auto materialName = models.GetMaterialName(model, slot);
 			const auto meshes = models.GetMaterialMeshCount(model, slot);
-			ui.Text(std::format("Material: {} | Meshes: {}{}",
-			                    materialName.empty() ? "Unnamed" : materialName,
-			                    meshes, meshes == 0 ? " [Unused]" : ""));
+			const auto heading = std::format("Material: {} | Meshes: {}{}",
+			                                 materialName.empty() ? "Unnamed" : materialName,
+			                                 meshes, meshes == 0 ? " [Unused]" : "");
+			if (meshes == 0) {
+				if (!ImGui::TreeNodeEx(heading.c_str(), ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
+					ImGui::PopID();
+					continue;
+				}
+			} else {
+				ui.Text(heading);
+			}
 			changed |= DrawMaterialSlot(id, static_cast<std::uint32_t>(slot),
 			                            object, history, assets);
 			const auto found = std::find_if(
