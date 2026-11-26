@@ -933,9 +933,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 					sceneAppendPath_ = assetPath;
 				}
 
-				if (assetType == AssetType::MODEL &&
-				    ui.MenuItem("Replace Mesh of Selection", nullptr,
-				                canEditAssets && canReplaceMesh)) {
+				if (assetType == AssetType::MODEL && canEditAssets && canReplaceMesh &&
+				    ui.MenuItem("Replace Mesh of Selection")) {
 					meshReplacementPath_ = assetPath;
 				}
 
@@ -1045,8 +1044,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (ImGui::BeginPopup("AssetActions")) {
-		if (ui.MenuItem("Create Prefab from Selection", nullptr,
-		                canWriteAssets && canCreatePrefab))
+		if (canWriteAssets && canCreatePrefab &&
+		    ui.MenuItem("Create Prefab from Selection"))
 			prefabCreateRequested_ = true;
 		if (ui.MenuItem("Create Script", nullptr, canWriteAssets))
 			scriptCreateRequested_ = true;
