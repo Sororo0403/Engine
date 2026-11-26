@@ -171,18 +171,19 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		    Apply(history, id, object.button, b,
 		          ImGui::ColorEdit4("Normal Color", b.normalColor.data()),
 		          &EditorHistory::BeginButton);
-		changed |= Apply(
-		    history, id, object.button, b,
-		    ImGui::ColorEdit4("Highlighted Color", b.highlightedColor.data()),
-		    &EditorHistory::BeginButton);
-		changed |=
-		    Apply(history, id, object.button, b,
-		          ImGui::ColorEdit4("Pressed Color", b.pressedColor.data()),
-		          &EditorHistory::BeginButton);
-		changed |=
-		    Apply(history, id, object.button, b,
-		          ImGui::ColorEdit4("Disabled Color", b.disabledColor.data()),
-		          &EditorHistory::BeginButton);
+		if (ImGui::TreeNode("Button State Colors")) {
+			changed |= Apply(
+			    history, id, object.button, b,
+			    ImGui::ColorEdit4("Highlighted Color", b.highlightedColor.data()),
+			    &EditorHistory::BeginButton);
+			changed |= Apply(history, id, object.button, b,
+			                 ImGui::ColorEdit4("Pressed Color", b.pressedColor.data()),
+			                 &EditorHistory::BeginButton);
+			changed |= Apply(history, id, object.button, b,
+			                 ImGui::ColorEdit4("Disabled Color", b.disabledColor.data()),
+			                 &EditorHistory::BeginButton);
+			ImGui::TreePop();
+		}
 	}
 
 	if (object.text && componentHeader("UI Text", "Remove UI Text",
