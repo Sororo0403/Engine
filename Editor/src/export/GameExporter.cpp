@@ -656,8 +656,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 	                             const fs::path &locationPath = {},
 	                             GameExportField field = GameExportField::NONE,
 	                             const fs::path &transitionScenePath = {},
-	                             SceneObjectId transitionObjectId = 0,
-	                             std::string inputAction = {}) {
+	                             SceneObjectId transitionObjectId = 0) {
 		if (!error.empty()) {
 			error += "\n\n";
 		}
@@ -665,8 +664,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		if (issues) {
 			issues->push_back(
 			    {std::move(issue), scenePath, objectId, scriptPath, assetPath,
-			     locationPath, field, transitionScenePath, transitionObjectId, {},
-			     std::move(inputAction)});
+			     locationPath, field, transitionScenePath, transitionObjectId, {}});
 		}
 	};
 	// 出力前に、同じ検査で独立して直せる問題をまとめる。
@@ -775,12 +773,10 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		const auto reportObjectIssue = [&](std::string issue, const auto &entry,
 		                                   SceneObjectId id,
 		                                   const fs::path &scriptPath = {},
-		                                   const fs::path &assetPath = {},
-		                                   std::string inputAction = {}) {
+		                                   const fs::path &assetPath = {}) {
 			appendIssue(std::move(issue), entry.prefab ? fs::path{} : entry.source,
 			            entry.prefab || !entry.objects.contains(id) ? 0 : id,
-			            scriptPath, assetPath, entry.prefab ? entry.source : fs::path{},
-			            GameExportField::NONE, {}, 0, std::move(inputAction));
+			            scriptPath, assetPath, entry.prefab ? entry.source : fs::path{});
 		};
 
 		bool startupIsTarget = false;
@@ -975,7 +971,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			for (const auto &inputIssue : inputIssues) {
 				reportObjectIssue(
 				    describe(inputIssue.objectId) + "\n" + inputIssue.message,
-				    entry, inputIssue.objectId, {}, {}, inputIssue.inputAction);
+				    entry, inputIssue.objectId);
 			}
 			SceneSimulation check;
 			check.SetRigidBodyGravity(options.config.rigidBodyGravity);

@@ -67,7 +67,6 @@ bool MatchesIssue(const GameExportIssue &issue, std::string_view filter,
 	};
 	return filter.empty() ||
 	       issue.message.find(filter) != std::string::npos ||
-	       issue.inputAction.find(filter) != std::string::npos ||
 	       matchesId(issue.objectId) || matchesId(issue.transitionObjectId) ||
 	       matchesPath(issue.scenePath) || matchesPath(issue.scriptPath) ||
 	       matchesPath(issue.assetPath) || matchesPath(issue.transitionScenePath) ||
@@ -281,7 +280,6 @@ void GameExportDialog::SetCheckResult(std::string message,
 			       issue.assetPath == previous.assetPath &&
 			       issue.locationPath == previous.locationPath &&
 			       issue.field == previous.field &&
-			       issue.inputAction == previous.inputAction &&
 			       issue.transitionScenePath == previous.transitionScenePath &&
 			       issue.transitionObjectId == previous.transitionObjectId &&
 			       issue.message == previous.message &&
