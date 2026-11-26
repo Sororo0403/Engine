@@ -103,8 +103,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 			ImGui::SetItemTooltip("%s", sourceLabel.c_str());
 		} else {
 			ImGui::SetItemTooltip("%s\nRight-click for source scene options.", sourceLabel.c_str());
-			if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
-				ImGui::OpenPopup("RunningGameOptions");
+			ImGui::OpenPopupOnItemClick("RunningGameOptions");
 		}
 		ImGui::SameLine();
 		if (ui.Button(session_.IsPaused() ? "Resume" : "Pause"))
@@ -142,8 +141,8 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		const bool canLoadTestSave = !config.settingsId.empty();
 		if (canLoadTestSave || !startupScenePath.empty()) {
 			ImGui::SetItemTooltip("%s\nRight-click for play options.", sourceLabel.c_str());
-			if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
-				ImGui::OpenPopup("GameOptions");
+			if (canStart)
+				ImGui::OpenPopupOnItemClick("GameOptions");
 		} else {
 			ImGui::SetItemTooltip("%s", sourceLabel.c_str());
 		}
