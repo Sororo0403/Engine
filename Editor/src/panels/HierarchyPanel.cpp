@@ -202,18 +202,13 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 		ImGui::SetItemTooltip("Names ignore ASCII letter case; ties keep creation "
 		                      "order. Selection is kept.");
-		ImGui::Separator();
-		ui.BeginDisabled(!editable);
-
-		ui.BeginDisabled(scenePickingDisabled_.empty() && !pickingDisabledOnly_);
-
-		if (ui.MenuItem("Enable All Scene Picking", nullptr, true) && editable) {
-			scenePickingDisabled_.clear();
-			pickingDisabledOnly_ = false;
+		if (editable && (!scenePickingDisabled_.empty() || pickingDisabledOnly_)) {
+			ImGui::Separator();
+			if (ui.MenuItem("Enable All Scene Picking")) {
+				scenePickingDisabled_.clear();
+				pickingDisabledOnly_ = false;
+			}
 		}
-
-		ui.EndDisabled();
-		ui.EndDisabled();
 
 		ImGui::EndPopup();
 	}
