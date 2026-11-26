@@ -118,16 +118,16 @@ struct Engine::Impl {
 		    (shaderDirectory / L"Mesh.PS.hlsl").wstring(), L"PSMain",
 		    L"ps_6_0");
 
-		const auto debugShaderDirectory = executableDirectory / L"resources" /
-		                                  L"engine" / L"shaders" / L"debug";
-
-		auto debugVertexShader = shaderCompiler_.Compile(
-		    (debugShaderDirectory / L"DebugLine.VS.hlsl").wstring(), L"VSMain",
-		    L"vs_6_0");
-
-		auto debugPixelShader = shaderCompiler_.Compile(
-		    (debugShaderDirectory / L"DebugLine.PS.hlsl").wstring(), L"PSMain",
-		    L"ps_6_0");
+		Microsoft::WRL::ComPtr<IDxcBlob> debugVertexShader;
+		Microsoft::WRL::ComPtr<IDxcBlob> debugPixelShader;
+		if (config.enableDebugLines) {
+			const auto directory = executableDirectory / L"resources" /
+			                       L"engine" / L"shaders" / L"debug";
+			debugVertexShader = shaderCompiler_.Compile(
+			    (directory / L"DebugLine.VS.hlsl").wstring(), L"VSMain", L"vs_6_0");
+			debugPixelShader = shaderCompiler_.Compile(
+			    (directory / L"DebugLine.PS.hlsl").wstring(), L"PSMain", L"ps_6_0");
+		}
 
 		auto shadowVertexShader = shaderCompiler_.Compile(
 		    (shaderDirectory / L"Shadow.VS.hlsl").wstring(), L"VSMain",
@@ -142,7 +142,7 @@ struct Engine::Impl {
 
 		if (!skinnedVertexShader || !skinnedShadowShader ||
 		    !shadowVertexShader || !vertexShader || !pixelShader ||
-		    !debugVertexShader || !debugPixelShader) {
+		    (config.enableDebugLines && (!debugVertexShader || !debugPixelShader))) {
 			return false;
 		}
 
@@ -166,7 +166,7 @@ struct Engine::Impl {
 			return false;
 		}
 
-		if (!debugLineRenderer_.Initialize(
+		if (config.enableDebugLines && !debugLineRenderer_.Initialize(
 		        graphics_.GetDevice(), debugVertexShader.Get(),
 		        debugPixelShader.Get(), graphics_.GetRenderTargetFormat(),
 		        graphics_.GetDepthStencilFormat())) {

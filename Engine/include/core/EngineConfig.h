@@ -18,4 +18,5 @@ struct EngineConfig {
 
 	// Windows のシェルダイアログを使う UI スレッドで有効にする。
 	bool useSingleThreadedCom = false;
+	bool enableDebugLines = true;
 };
