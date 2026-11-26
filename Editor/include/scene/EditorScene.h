@@ -548,11 +548,6 @@ class EditorScene final : public IScene {
 	void ResetSelectedColliderBounds();
 
 	/// <summary>
-	/// コピーしたローカル衝突形状を全選択へ一括適用する。失敗時は全対象を保持する
-	/// </summary>
-	void PasteCollidersToSelection();
-
-	/// <summary>
 	/// 画像テクスチャの同じスロットへの割り当てを、全選択へ1回のUndo操作で適用する
 	/// </summary>
 	/// <param name="path">画像パス。空は白へ戻す</param>

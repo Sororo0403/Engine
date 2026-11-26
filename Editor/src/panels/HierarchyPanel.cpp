@@ -49,8 +49,7 @@ void HierarchyPanel::RequestReveal(SceneObjectId objectId) {
 
 HierarchyPanel::Result
 HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
-                     EditorSelection &selection, bool editable,
-                     bool canPasteCollider) {
+                     EditorSelection &selection, bool editable) {
 	Result result;
 
 	// 検索で隠れた物体は残し、削除済みの物体だけ取り除く
@@ -441,11 +440,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 					if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
 						result.action = Action::DUPLICATE_OBJECTS;
-					}
-
-					if (canPasteCollider && selection.GetCount() != 0 &&
-					    ui.MenuItem("Paste Colliders")) {
-						result.action = Action::PASTE_COLLIDERS;
 					}
 
 					bool canHide = false;

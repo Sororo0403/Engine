@@ -518,7 +518,7 @@ bool EditorScene::Update(float deltaTime) {
 	}
 
 	const auto hierarchyRequest = hierarchyPanel_.Draw(
-	    ui_, scene, selection_, true, clipboard_.GetCollider() != nullptr);
+	    ui_, scene, selection_);
 
 	if (hierarchyRequest.selectionChanged) {
 		FinishEdit();
@@ -926,9 +926,6 @@ bool EditorScene::Update(float deltaTime) {
 					break;
 				case HierarchyPanel::Action::CUT_OBJECTS:
 					CopySelectedObjects(true);
-					break;
-				case HierarchyPanel::Action::PASTE_COLLIDERS:
-					PasteCollidersToSelection();
 					break;
 				case HierarchyPanel::Action::DUPLICATE_OBJECTS:
 					DuplicateSelectedObjects();
@@ -6584,33 +6581,6 @@ bool EditorScene::HasSelection() const {
 bool EditorScene::HasSingleSelection() const {
 	return selection_.GetCount() == 1 &&
 	       document_.GetScene().Contains(selection_.GetActiveId());
-}
-
-void EditorScene::PasteCollidersToSelection() {
-	const auto *collider = clipboard_.GetCollider();
-
-	if (!HasSelection() || !collider) {
-		return;
-	}
-
-	try {
-		FinishEdit();
-		std::vector<EditorHistory::ColliderEdit> edits;
-		edits.reserve(selection_.GetCount());
-
-		for (const auto id : selection_.GetIds()) {
-			edits.push_back({id, *collider});
-		}
-
-		if (!document_.GetHistory().SetColliders(edits)) {
-			ShowError("Could not paste all Colliders. Check the selected "
-			          "shapes and Transforms. No colliders were changed.");
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorScene::PasteCollidersToSelection: {}",
-		                          error.what()));
-		ShowError("Could not paste the Colliders. See the log for details.");
-	}
 }
 
 void EditorScene::AssignTextureToSelection(const std::filesystem::path &path,

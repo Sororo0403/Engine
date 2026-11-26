@@ -588,15 +588,6 @@ void ControlsPanel::Draw() {
 	         "saving, duplication and Play. Objects sharing one model keep "
 	         "independent colors. Hierarchy > Options > Component > Color Tint finds "
 	         "objects with the component. During Play it is read-only."},
-	        {"Hierarchy right-click > Paste Colliders",
-	         "Apply the copied local collider shape to every selected object, "
-	         "including hidden objects and objects without models. Missing "
-	         "colliders are added; existing shapes are replaced. All targets "
-	         "must accept the shape or none change. Each target keeps its "
-	         "Transform and other components. Selection, Inspector locks and "
-	         "all clipboards are kept. One Undo/Redo restores the whole edit; "
-	         "identical values add no history. Hierarchy has the same action. "
-	         "Copy a Collider in Inspector first."},
 	        {"Inspector > Add Component > Trigger Actions",
 	         "For contact events, add actions to the same object as a Collider "
 	         "with Is "
