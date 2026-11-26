@@ -46,9 +46,6 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 	if (!SceneAudio::Collect(scene_, camera, frame, error, invalidObject))
 		return false;
 
-	error.clear();
-	if (invalidObject)
-		*invalidObject = 0;
 	SceneObjectId current = 0;
 
 	try {
