@@ -737,14 +737,20 @@ void ControlsPanel::Draw() {
 	         "takes effect at the start. A new target starts from the current "
 	         "view; selecting the same target does not restart the blend. "
 	         "Restart restores the authored Primary Camera."},
+	        {"Inspector > Respawn",
+	         "Fall Axis selects the world coordinate to check. Respawn Above "
+	         "Boundary triggers recovery above Fall Boundary. Clear it to "
+	         "trigger below the boundary. With Use Start Position disabled, "
+	         "edit Respawn Position or right-click it to use the object's "
+	         "current world position."},
 	        {"Trigger Actions > Respawn Character",
 	         "For hazards such as spikes, choose Enter and Respawn Character "
 	         "on a trigger Collider. Select a character with Respawn. It "
 	         "returns "
 	         "to its current respawn point, including a checkpoint set in the "
 	         "same update. Respawn clears velocity, takes priority over Launch "
-	         "Character, and updates the same count as falling below the "
-	         "level."},
+	         "Character, and updates the same count as crossing the configured "
+	         "Fall Boundary."},
 	        {"Trigger Actions > Launch Character",
 	         "For a jump pad, add a trigger Collider and choose Enter and "
 	         "Launch Character. Select the player and set the upward speed. "
