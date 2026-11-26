@@ -7,16 +7,6 @@ SamplerState sampler0 : register(s0);
 Texture2D<float> shadowMap : register(t1);
 SamplerComparisonState shadowSampler : register(s1);
 
-cbuffer ShadowBuffer : register(b5) {
-	row_major float4x4 shadowViewProjection;
-	float shadowStrength;
-	float shadowBias;
-	float shadowNormalBias;
-	uint shadowEnabled;
-	float shadowTexelSize;
-	float3 shadowPadding;
-};
-
 float ShadowVisibility(float3 position, float3 normal) {
 	if (shadowEnabled == 0) {
 		return 1.0f;
