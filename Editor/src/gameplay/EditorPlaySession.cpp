@@ -235,14 +235,6 @@ const CameraSettings &EditorPlaySession::GetCameraSettings() const {
 	return simulation_.GetCameraSettings();
 }
 
-std::span<const TriggerEvent> EditorPlaySession::GetTriggerEvents() const {
-	return simulation_.GetTriggerEvents();
-}
-
-std::span<const TriggerContact> EditorPlaySession::GetTriggerContacts() const {
-	return simulation_.GetTriggerContacts();
-}
-
 std::span<const EditorPlaySession::TriggerRecord>
 EditorPlaySession::GetTriggerHistory() const {
 	return {triggerRecords_.data(), triggerRecordCount_};

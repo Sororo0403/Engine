@@ -141,31 +141,9 @@ SceneObjectId PlayStatePanel::Draw(
 
 			ui.EndDisabled();
 		};
-		const auto contacts = session.GetTriggerContacts();
-		ui.Text(std::format("Active Contacts: {}", contacts.size()));
 		const auto flags = ImGuiTableFlags_RowBg |
 		                   ImGuiTableFlags_BordersInnerV |
 		                   ImGuiTableFlags_ScrollY;
-		if (!contacts.empty() &&
-		    ImGui::BeginTable("TriggerContacts", 2, flags, {0, 120})) {
-			ImGui::TableSetupColumn("First Collider");
-			ImGui::TableSetupColumn("Second Collider");
-			ImGui::TableSetupScrollFreeze(0, 1);
-			ImGui::TableHeadersRow();
-
-			for (std::size_t i = 0; i < contacts.size(); ++i) {
-				ImGui::PushID(static_cast<int>(i));
-				ImGui::TableNextRow();
-				ImGui::TableNextColumn();
-				selectObject(contacts[i].first);
-				ImGui::TableNextColumn();
-				selectObject(contacts[i].second);
-				ImGui::PopID();
-			}
-
-			ImGui::EndTable();
-		}
-
 		const auto records = session.GetTriggerHistory();
 		ui.Text(std::format("Recent Enter / Exit: {}", records.size()));
 

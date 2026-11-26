@@ -1054,7 +1054,7 @@ void ControlsPanel::Draw() {
 	         "supports Undo/Redo, copy/paste and duplication; fitting the "
 	         "shape keeps it. Older scenes load as solid Colliders."},
 	        {"View > Play State > Triggers",
-	         "Inspect active Trigger contacts and the latest 128 Enter/Exit "
+	         "Inspect the latest 128 Trigger Enter/Exit "
 	         "events, including object IDs, simulation frames and game time. "
 	         "Click an object to select it. Start "
 	         "and Restart record initial overlaps at frame 0, while Pause "

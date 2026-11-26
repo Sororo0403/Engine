@@ -258,24 +258,12 @@ class EditorPlaySession {
 	static constexpr std::size_t kMaximumTriggerRecords = 128;
 
 	/// <summary>
-	/// 開始時または最後の正のゲーム時間の更新によるTriggerイベントを取得する
-	/// </summary>
-	/// <returns>Enter・Stay・Exitの一覧。一時停止中は最後の値を保持し、停止時は空になる</returns>
-	std::span<const TriggerEvent> GetTriggerEvents() const;
-
-	/// <summary>
 	/// 最後に成功したシミュレーションの音声要求を取得する。一時停止中は同じrevisionを返す
 	/// </summary>
 	/// <returns>次の成功または停止まで有効な要求。音声側は同じrevisionを再実行しない</returns>
 	SceneAudioActions GetAudioActions() const {
 		return simulation_.GetAudioActions();
 	}
-
-	/// <summary>
-	/// 現在Triggerと重なっている組を取得する
-	/// </summary>
-	/// <returns>ID順の接触一覧。瞬間的な通過の組は含まない</returns>
-	std::span<const TriggerContact> GetTriggerContacts() const;
 
 	/// <summary>
 	/// 最新128件までの進入・退出を、古い順で取得する。Stayは履歴へ追加しない

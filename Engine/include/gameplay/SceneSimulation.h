@@ -371,14 +371,6 @@ class SceneSimulation {
 	}
 
 	/// <summary>
-	/// 再生シーンで現在重なるTriggerの組を取得する
-	/// </summary>
-	/// <returns>少なくとも一方がTriggerである接触の一覧。停止中は空</returns>
-	std::span<const TriggerContact> GetTriggerContacts() const {
-		return triggers_.GetContacts();
-	}
-
-	/// <summary>
 	/// 初期化済みLuaインスタンスの状態を、変更しないJSONとして参照する
 	/// </summary>
 	/// <param name="id">物体ID</param>
