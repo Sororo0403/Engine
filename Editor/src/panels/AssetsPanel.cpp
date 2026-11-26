@@ -156,7 +156,6 @@ void AssetsPanel::RelocatePaths(
 	currentDirectory_ = relocateDirectory(currentDirectory_);
 	relocateSearch(filter_);
 	if (previousView_) {
-		relocateList(previousView_->results);
 		relocateList(previousView_->selection);
 		previousView_->anchor = PathUtils::AfterMove(previousView_->anchor, moves);
 		previousView_->directory = relocateDirectory(previousView_->directory);
@@ -164,11 +163,11 @@ void AssetsPanel::RelocatePaths(
 	}
 }
 
-std::optional<AssetsPanel::ResultView> AssetsPanel::CaptureResults(bool includeFolder) const {
-	if (!includeFolder && filter_.empty() && displayedResults_.empty()) {
+std::optional<AssetsPanel::NavigationView> AssetsPanel::CaptureView(bool includeFolder) const {
+	if (!displayedResults_.empty() || (!includeFolder && filter_.empty())) {
 		return std::nullopt;
 	}
-	return ResultView{filter_, displayedResults_, selectedItems_, currentDirectory_,
+	return NavigationView{filter_, selectedItems_, currentDirectory_,
 	                  selectionAnchor_, type_, searchAllTypes_};
 }
 
@@ -183,7 +182,6 @@ void AssetsPanel::RemoveMissingPaths() {
 		selectionAnchor_.clear();
 	}
 	if (previousView_) {
-		std::erase_if(previousView_->results, IsMissingAsset);
 		std::erase_if(previousView_->selection, IsMissingAsset);
 		if (IsMissingAsset(previousView_->anchor)) {
 			previousView_->anchor.clear();
@@ -446,7 +444,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (!revealPath_.empty()) {
-		auto previous = keepRevealResults_ ? CaptureResults() : std::nullopt;
+		auto previous = keepRevealResults_ ? CaptureView() : std::nullopt;
 		try {
 			bool selected = SelectAsset(revealPath_, assets);
 			if (!selected && !refreshed_ && assets.Refresh()) {
@@ -489,7 +487,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		const auto directory = parent == assets.GetRootDirectory()
 		                           ? std::filesystem::path{}
 		                           : parent.lexically_relative(assets.GetRootDirectory());
-		auto previous = CaptureResults(directory != currentDirectory_);
+		auto previous = CaptureView(directory != currentDirectory_);
 		OpenDirectory(directory);
 		// フォルダはどの種類でも表示される。ファイルがあればその種類を開く。
 		for (const auto &path : resultPaths_) {
@@ -673,9 +671,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (previousView_ && unavailableRevealPath_.empty()) {
-		const auto *label = !previousView_->results.empty() ? "Back to Results"
-		                  : !previousView_->search.empty() ? "Back to Search"
-		                                                   : "Back to Folder";
+		const auto *label = previousView_->search.empty() ? "Back to Folder"
+		                                                 : "Back to Search";
 		if (ui.Button(label)) {
 			if (assets.Refresh()) {
 				refreshed_ = true;
@@ -684,7 +681,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				RestoreDirectory(std::move(previous->directory), assets);
 				filter_ = std::move(previous->search);
 				searchAllTypes_ = previous->allTypes;
-				displayedResults_ = std::move(previous->results);
 				selectedItems_ = std::move(previous->selection);
 				selectionAnchor_ = std::move(previous->anchor);
 				RemoveMissingPaths();
@@ -1122,7 +1118,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	ui.EndChild();
 
 	if (openRequested) {
-		auto previous = CaptureResults();
+		auto previous = CaptureView();
 		OpenDirectory(std::move(nextDirectory));
 		previousView_ = std::move(previous);
 	}

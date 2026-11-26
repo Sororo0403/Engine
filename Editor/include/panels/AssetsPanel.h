@@ -286,9 +286,8 @@ class AssetsPanel {
 	/// </summary>
 	bool ValidateClipboard();
 
-	struct ResultView {
+	struct NavigationView {
 		std::string search;
-		std::vector<std::filesystem::path> results;
 		std::vector<std::filesystem::path> selection;
 		std::filesystem::path directory;
 		std::filesystem::path anchor;
@@ -297,9 +296,9 @@ class AssetsPanel {
 	};
 
 	/// <summary>
-	/// 表示中の検索や操作結果を記録する。必要な場合は通常のフォルダ表示も記録する
+	/// 表示中の検索を記録する。必要な場合は通常のフォルダ表示も記録する
 	/// </summary>
-	std::optional<ResultView> CaptureResults(bool includeFolder = false) const;
+	std::optional<NavigationView> CaptureView(bool includeFolder = false) const;
 
 	/// <summary>
 	/// 新しい表示先を受け付ける前に、古い表示と再試行の予約を取り消す
@@ -311,7 +310,7 @@ class AssetsPanel {
 	bool explorerTookFocus_ = false;
 	std::string filter_;
 	bool searchAllTypes_ = false;
-	std::optional<ResultView> previousView_;
+	std::optional<NavigationView> previousView_;
 	std::filesystem::path revealPath_;
 	bool keepRevealResults_ = false;
 	std::vector<std::filesystem::path> resultPaths_;
