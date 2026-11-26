@@ -51,6 +51,8 @@ class EditorCameraController {
 		float mouseSensitivity = 0.003f;
 		float wheelDistance = 0.5f;
 		float panSensitivity = 0.005f;
+
+		bool operator==(const Settings &other) const = default;
 	};
 
 	/// <summary>
