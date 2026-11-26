@@ -21,9 +21,10 @@ class D3D12Graphics {
 	/// <param name="hwnd">描画先のウィンドウハンドル</param>
 	/// <param name="width">描画領域の幅(ピクセル)</param>
 	/// <param name="height">描画領域の高さ(ピクセル)</param>
+	/// <param name="verticalSync">画面の更新に同期して表示するか</param>
 	/// <returns>true:初期化成功 false:初期化失敗</returns>
 	bool Initialize(HWND hwnd, int width, int height,
-	                bool verticalSync = true);
+	                bool verticalSync);
 
 	/// <summary>
 	/// フレームの記録を開始し、指定した色で画面をクリアする
