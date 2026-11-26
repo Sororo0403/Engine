@@ -789,8 +789,8 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		                                  static_cast<int>(levelLabels.size()));
 		run.minimumLogLevel = static_cast<LogLevel>(levelIndex);
 		ImGui::SetItemTooltip("Filter the displayed log by severity.");
-		const bool changedSearch = ui.InputText("Search Log Page", run.logFilter);
-		ImGui::SetItemTooltip("Filter the current page by text or paste an absolute file path.");
+		const bool changedSearch = ui.InputText("Filter Log", run.logFilter);
+		ImGui::SetItemTooltip("Filter displayed entries by text or absolute file path.");
 		const bool changedFilter = changedLevel || changedSearch;
 		ui.BeginDisabled(log_.empty() || jumpToLatest);
 		if (ui.Button("Latest Log Error")) {
@@ -805,12 +805,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		const auto byLevel = filterByLevel ? FilterLogLevel(matching, run.minimumLogLevel)
 		                                   : std::string{};
 		const auto &displayedLog = filterByLevel ? byLevel : matching;
-		ui.BeginDisabled(displayedLog.empty());
-		if (ui.Button("Copy Displayed Log") && !displayedLog.empty()) {
-			ImGui::SetClipboardText(displayedLog.c_str());
-		}
-		ui.EndDisabled();
-		ImGui::SetItemTooltip("Copy the displayed page or tail with the current filters.");
 
 		if (!logError_.empty()) {
 			ui.Text(logError_);
@@ -825,7 +819,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				const bool wasAtBottom =
 				    ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
 				ImGui::PushTextWrapPos();
-				ui.Text(displayedLog.empty() ? "No matching entries on this log page."
+				ui.Text(displayedLog.empty() ? "No matching log entries."
 				                             : std::string_view(displayedLog));
 				ImGui::PopTextWrapPos();
 				if (jumpToBeginning || (changedFilter && !jumpToLatest)) {
