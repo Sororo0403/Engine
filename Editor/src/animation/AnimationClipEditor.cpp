@@ -57,8 +57,15 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 		if (std::ranges::adjacent_find(track.keys, {}, &AnimationClipKey::seconds) != track.keys.end()) {
 			title += "  (duplicate key times)";
 		}
-		if (ImGui::TreeNodeEx("Track", ImGuiTreeNodeFlags_DefaultOpen, "%s",
-		                     title.c_str())) {
+		const bool trackOpen = ImGui::TreeNodeEx(
+		    "Track", ImGuiTreeNodeFlags_DefaultOpen, "%s", title.c_str());
+		ImGui::SetItemTooltip("Right-click to remove this track.");
+		if (ImGui::BeginPopupContextItem()) {
+			if (ImGui::MenuItem("Remove Track"))
+				removedTrack = i;
+			ImGui::EndPopup();
+		}
+		if (trackOpen) {
 			if (scene && ImGui::BeginCombo("Target", target ? target->name.c_str() : "(None)")) {
 				for (const auto &[id, object] : scene->GetObjects()) {
 					if (!object.CanAnimate(track))
@@ -215,8 +222,6 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 				ImGui::Text("At playhead: %.3f, %.3f, %.3f", sample[0], sample[1], sample[2]);
 			else
 				ImGui::Text("At playhead: %.1f, %.1f", sample[0], sample[1]);
-			if (ImGui::Button("Remove Track"))
-				removedTrack = i;
 			ImGui::TreePop();
 		}
 		ImGui::PopID();
