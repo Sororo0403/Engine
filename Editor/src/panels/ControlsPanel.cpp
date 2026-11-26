@@ -1090,13 +1090,6 @@ void ControlsPanel::Draw() {
 	         "hit area stays the full rectangle; clear Image Raycast Target "
 	         "for a decorative gauge. Lua can read or change it with "
 	         "get_image_fill() and set_image_fill(amount)."},
-	        {"Scene Check > Copy Results",
-	         "Copy the last completed check's issue count and every message "
-	         "as text. Zero issues can be copied too. Before the first check "
-	         "there is nothing to copy. If checking itself fails, copy its "
-	         "failure reason instead of an older result. Copying does not "
-	         "rerun checks or change the scene, selection or Undo history. "
-	         "Run Check Scene again after editing to update the results."},
 	        {"View > Scene Check",
 	         "Check the current editing scene without starting Play. Results "
 	         "list component, follow-camera, start-position and recovery-point "
@@ -1104,11 +1097,9 @@ void ControlsPanel::Draw() {
 	         "Inspector locks. Unlock Inspector to view the selected object. "
 	         "Use F in Scene to frame the selection. Search Issues filters by "
 	         "message, current object name or ID "
-	         "(case-sensitive). Empty the search field to show all results. Copy "
-	         "Results always includes all results. "
-	         "Results describe the last check: use Check "
-	         "Scene "
-	         "after edits. Fix invalid prerequisites before rechecking "
+	         "(case-sensitive). Empty the search field to show all results. "
+	         "Run Check Scene again after edits to update the results. "
+	         "Fix invalid prerequisites before rechecking "
 	         "dependent "
 	         "collision rules. Empty scenes are valid. This checks playback "
 	         "settings plus model/image loading and dependency-file "

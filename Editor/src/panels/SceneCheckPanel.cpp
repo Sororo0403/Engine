@@ -208,39 +208,6 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 	checked_ = true;
 }
 
-std::string SceneCheckPanel::GetReport() const {
-	if (!error_.empty()) {
-		return std::format("Scene Check failed:\n{}\n", error_);
-	}
-
-	if (!checked_) {
-		return {};
-	}
-
-	std::string report;
-	for (std::size_t i = 0; i < issues_.size(); ++i) {
-		const auto &issue = issues_[i];
-		report += std::format("\n{}. {}\n", i + 1, issue.message);
-		if (issue.objectId != 0) {
-			report += std::format("   Object ID: {}\n", issue.objectId);
-		}
-		if (!issue.inputAction.empty()) {
-			report += std::format("   Input action: {}\n", issue.inputAction);
-		}
-		if (!issue.assetPath.empty()) {
-			report += std::format("   Asset: {}\n", PathUtils::ToUtf8(issue.assetPath));
-		}
-		if (!issue.modelPath.empty() && issue.modelPath != issue.assetPath) {
-			report += std::format("   Model: {}\n", PathUtils::ToUtf8(issue.modelPath));
-		}
-		if (issue.destinationObjectId != 0) {
-			report += std::format("   Destination Object ID: {}\n", issue.destinationObjectId);
-		}
-	}
-
-	return std::format("Last Scene Check: {} issue(s)\n", issues_.size()) + report;
-}
-
 bool SceneCheckPanel::MatchesFilter(const SceneValidationIssue &issue,
                                     const Scene &scene,
                                     const std::filesystem::path &searchPath) const {
@@ -319,15 +286,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			error_ = error.what();
 		}
 	}
-
-	ui.BeginDisabled(!checked_ && error_.empty());
-
-	if (ui.Button("Copy Results")) {
-		const auto report = GetReport();
-		ImGui::SetClipboardText(report.c_str());
-	}
-
-	ui.EndDisabled();
 
 	if (!error_.empty()) {
 		ImGui::TextWrapped("%s", error_.c_str());
