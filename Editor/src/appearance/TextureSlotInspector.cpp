@@ -11,6 +11,26 @@
 #include <stdexcept>
 #include <utility>
 
+namespace {
+bool SetMaterialPath(EditorHistory &history, SceneObjectId id,
+                     const MeshRendererComponent &renderer, std::uint32_t slot,
+                     const std::filesystem::path &path) {
+	auto edited = renderer;
+	auto &bindings = edited.materials.slots;
+	const auto index = std::ranges::lower_bound(
+	    bindings, slot, {}, [](const auto &binding) { return binding.first; });
+	if (index != bindings.end() && index->first == slot) {
+		if (path.empty())
+			bindings.erase(index);
+		else
+			index->second = path;
+	} else if (!path.empty()) {
+		bindings.insert(index, {slot, path});
+	}
+	return history.SetMeshRenderer(id, edited);
+}
+} // namespace
+
 bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot,
                                             SceneObject &object, EditorHistory &history,
                                             AssetDatabase &assets) {
@@ -22,19 +42,8 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 	const auto assign = [&](const std::filesystem::path &path) {
 		if (path == assigned)
 			return false;
-		auto edited = *object.meshRenderer;
-		auto &bindings = edited.materials.slots;
-		const auto index = std::ranges::lower_bound(
-		    bindings, slot, {}, [](const auto &binding) { return binding.first; });
-		if (index != bindings.end() && index->first == slot) {
-			if (path.empty())
-				bindings.erase(index);
-			else
-				index->second = path;
-		} else if (!path.empty()) {
-			bindings.insert(index, {slot, path});
-		}
-		const bool assignedMaterial = history.SetMeshRenderer(id, edited);
+		const bool assignedMaterial =
+		    SetMaterialPath(history, id, *object.meshRenderer, slot, path);
 		if (assignedMaterial && materialLoadErrorSlot_ == slotKey)
 			materialLoadErrorSlot_.reset();
 		return assignedMaterial;
@@ -327,11 +336,8 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			};
 			if (const auto clearMaterialSlot =
 			        drawUnused("material", object.meshRenderer->materials.slots)) {
-				auto edited = *object.meshRenderer;
-				std::erase_if(edited.materials.slots, [&](const auto &binding) {
-					return binding.first == *clearMaterialSlot;
-				});
-				changed |= history.SetMeshRenderer(id, edited);
+				changed |= SetMaterialPath(history, id, *object.meshRenderer,
+				                           *clearMaterialSlot, {});
 			}
 
 			if (const auto clearSlot =
