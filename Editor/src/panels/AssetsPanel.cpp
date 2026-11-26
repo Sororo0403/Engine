@@ -99,11 +99,11 @@ void AssetsPanel::ClearNavigationRequests() {
 	revealMessage_.clear();
 }
 
-void AssetsPanel::RequestReveal(const std::filesystem::path &path, bool keepResults) {
+void AssetsPanel::RequestReveal(const std::filesystem::path &path, bool keepSearch) {
 	ClearNavigationRequests();
 	previousView_.reset();
 	revealPath_ = path;
-	keepRevealResults_ = keepResults;
+	keepRevealSearch_ = keepSearch;
 }
 
 void AssetsPanel::RequestSelectResults(std::vector<std::filesystem::path> paths) {
@@ -444,7 +444,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	if (!revealPath_.empty()) {
-		auto previous = keepRevealResults_ ? CaptureView() : std::nullopt;
+		auto previous = keepRevealSearch_ ? CaptureView() : std::nullopt;
 		try {
 			bool selected = SelectAsset(revealPath_, assets);
 			if (!selected && !refreshed_ && assets.Refresh()) {
@@ -455,7 +455,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				revealMessage_.clear();
 				unavailableRevealPath_.clear();
 				previousView_ = std::move(previous);
-				keepRevealResults_ = false;
+				keepRevealSearch_ = false;
 			} else if (assets.GetError().empty()) {
 				revealMessage_ = "Asset is not in the indexed Assets folder.";
 			} else {

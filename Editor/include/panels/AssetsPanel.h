@@ -31,8 +31,8 @@ class AssetsPanel {
 	/// モデル・画像・音声・シーン・ゲーム設定をAssets内で選択し、次の描画時に表示する
 	/// </summary>
 	/// <param name="path">表示するアセットの相対パスまたは絶対パス</param>
-	/// <param name="keepResults">表示中の検索や操作結果へ戻れるようにするか</param>
-	void RequestReveal(const std::filesystem::path &path, bool keepResults = false);
+	/// <param name="keepSearch">表示中の検索に戻れるようにするか</param>
+	void RequestReveal(const std::filesystem::path &path, bool keepSearch = false);
 
 	/// <summary>
 	/// 移動・複製の結果を選択する。複数フォルダにまたがる場合は結果の一覧を表示する
@@ -312,7 +312,7 @@ class AssetsPanel {
 	bool searchAllTypes_ = false;
 	std::optional<NavigationView> previousView_;
 	std::filesystem::path revealPath_;
-	bool keepRevealResults_ = false;
+	bool keepRevealSearch_ = false;
 	std::vector<std::filesystem::path> resultPaths_;
 	std::vector<std::filesystem::path> displayedResults_;
 	std::filesystem::path unavailableRevealPath_;
