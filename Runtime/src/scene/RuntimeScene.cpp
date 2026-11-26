@@ -70,6 +70,10 @@ bool RuntimeScene::Initialize() {
 		reportStartupError("Could not initialize the scene renderer.");
 		return false;
 	}
+	if (!renderer_.SetFallbackAmbient(config_.lighting.ambient)) {
+		reportStartupError("Could not apply the game's ambient lighting.");
+		return false;
+	}
 
 	if (saveMode_ != SaveMode::SESSION_ONLY && !config_.settingsId.empty()) {
 		scriptSettingsPath_ = config_.GetScriptSettingsPath(saveMode_ == SaveMode::EDITOR_TEST);
@@ -238,7 +242,6 @@ bool RuntimeScene::Update(float seconds) {
 	renderer_.SetParticles(std::move(particles));
 	const bool renderReady =
 	       renderer_.SetUIButtonVisuals(simulation_.GetUI().GetVisuals()) &&
-	       renderer_.SetFallbackAmbient(config_.lighting.ambient) &&
 	       renderer_.SetCameraPose(cameraPose) &&
 	       renderer_.SetCameraSettings(simulation_.GetCameraSettings()) &&
 	       renderer_.Update();
