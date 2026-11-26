@@ -53,8 +53,6 @@ SceneObjectId PlayStatePanel::Draw(
 	    std::format("Simulated Time: {:.3f} s", session.GetElapsedSeconds());
 	const auto frames =
 	    std::format("Simulation Frames: {}", session.GetSimulationFrameCount());
-	const auto messages = std::format("Queued Script Messages: {}",
-	                                  session.GetPendingScriptMessages());
 	ui.Text("Scene: " + sceneName);
 	if (!scenePath.empty()) {
 		ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(scenePath).c_str());
@@ -62,7 +60,6 @@ SceneObjectId PlayStatePanel::Draw(
 	ui.Text(status);
 	ui.Text(time);
 	ui.Text(frames);
-	ui.Text(messages);
 
 	auto data = session.GetSharedScriptData();
 	if (data.empty())

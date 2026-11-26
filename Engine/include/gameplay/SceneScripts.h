@@ -149,14 +149,6 @@ class SceneScripts {
 		return prefabs_.GetScenes();
 	}
 
-	/// <summary>
-	/// 次の更新を待つ通知の件数を取得する
-	/// </summary>
-	/// <returns>送信成功後、まだ受信処理していない件数</returns>
-	std::size_t GetPendingMessageCount() const {
-		return mailbox_.GetPendingCount();
-	}
-
   private:
 	struct Instance {
 		ScriptComponent settings;
