@@ -280,38 +280,47 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			ImGui::PopID();
 		}
 
-		// モデルの差し替えで使用されなくなった割り当ても、勝手に破棄しない。
-		std::vector<std::uint32_t> unusedMaterials;
-		for (const auto &[slot, path] : object.meshRenderer->materials.slots) {
-			if (slot >= count)
-				unusedMaterials.push_back(slot);
-		}
-		for (const auto slot : unusedMaterials) {
-			ImGui::PushID(std::to_string(slot).c_str());
-			ui.Text(std::format("Unused Material Slot {}", slot));
-			changed |= DrawMaterialSlot(id, slot, object, history, assets);
-			ImGui::PopID();
-		}
-
-		std::optional<std::uint32_t> clearSlot;
-		for (const auto &[slot, path] : object.meshRenderer->textures.slots) {
-			if (slot < count) {
-				continue;
+		const auto unusedSlot = [count](const auto &binding) {
+			return binding.first >= count;
+		};
+		const bool hasUnused =
+		    std::ranges::any_of(object.meshRenderer->materials.slots, unusedSlot) ||
+		    std::ranges::any_of(object.meshRenderer->textures.slots, unusedSlot);
+		if (hasUnused && ImGui::TreeNode("Unused Assignments")) {
+			// モデルの差し替えで使用されなくなった割り当ても、勝手に破棄しない。
+			std::vector<std::uint32_t> unusedMaterials;
+			for (const auto &[slot, path] : object.meshRenderer->materials.slots) {
+				if (slot >= count)
+					unusedMaterials.push_back(slot);
 			}
-			ImGui::PushID(std::format("unused{}", slot).c_str());
-			ui.Text(std::format("Unused slot {}: {}", slot, PathUtils::ToUtf8(path)));
-			ImGui::SetItemTooltip("Right-click to clear this unused assignment.");
-			if (ImGui::BeginPopupContextItem("UnusedTextureActions")) {
-				if (ui.MenuItem("Clear Assignment")) {
-					clearSlot = slot;
+			for (const auto slot : unusedMaterials) {
+				ImGui::PushID(std::to_string(slot).c_str());
+				ui.Text(std::format("Unused Material Slot {}", slot));
+				changed |= DrawMaterialSlot(id, slot, object, history, assets);
+				ImGui::PopID();
+			}
+
+			std::optional<std::uint32_t> clearSlot;
+			for (const auto &[slot, path] : object.meshRenderer->textures.slots) {
+				if (slot < count) {
+					continue;
 				}
-				ImGui::EndPopup();
-			}
+				ImGui::PushID(std::format("unused{}", slot).c_str());
+				ui.Text(std::format("Unused slot {}: {}", slot, PathUtils::ToUtf8(path)));
+				ImGui::SetItemTooltip("Right-click to clear this unused assignment.");
+				if (ImGui::BeginPopupContextItem("UnusedTextureActions")) {
+					if (ui.MenuItem("Clear Assignment")) {
+						clearSlot = slot;
+					}
+					ImGui::EndPopup();
+				}
 
-			ImGui::PopID();
-		}
-		if (clearSlot) {
-			changed |= history.SetTexturePath(id, *clearSlot, {});
+				ImGui::PopID();
+			}
+			if (clearSlot) {
+				changed |= history.SetTexturePath(id, *clearSlot, {});
+			}
+			ImGui::TreePop();
 		}
 	}
 
