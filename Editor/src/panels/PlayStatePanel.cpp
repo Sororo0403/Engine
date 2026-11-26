@@ -68,12 +68,6 @@ SceneObjectId PlayStatePanel::Draw(
 		}
 	};
 
-	const auto vector = [&ui](const char *label,
-	                          const DirectX::XMFLOAT3 &value) {
-		ui.Text(std::format("{}: {:.3f}, {:.3f}, {:.3f}", label, value.x,
-		                    value.y, value.z));
-	};
-
 	ui.Separator();
 
 	if (const auto character = session.GetCharacterState()) {
@@ -85,7 +79,6 @@ SceneObjectId PlayStatePanel::Draw(
 			select(character->objectId, label);
 		else
 			ui.Text(label);
-		vector("Position", character->position);
 		ui.Text(std::format("Vertical Velocity: {:.3f}",
 		                    character->verticalVelocity));
 		ui.Text(character->grounded ? "Grounded: Yes" : "Grounded: No");

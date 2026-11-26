@@ -1011,7 +1011,7 @@ void ControlsPanel::Draw() {
 	         "the error in Console, right-click Play Scene Again and choose "
 	         "Play Without Test Save."},
 	        {"View > Play State",
-	         "Inspect the live character position, vertical velocity and "
+	         "Inspect the live character's vertical velocity and "
 	         "grounded state. The panel is read-only and can be opened "
 	         "during Play. Pause freezes "
 	         "the values; Step shows the next simulated frame. Stop clears "
