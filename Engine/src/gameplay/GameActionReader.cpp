@@ -43,7 +43,7 @@ std::span<const GameActionState>
 GameActionReader::Read(std::span<const GameActionBinding> bindings,
                        const Keyboard &keyboard, const Mouse *mouse,
                        const Gamepad *gamepad, bool enabled,
-                       bool pointerEnabled, float pressThreshold,
+                       float pressThreshold,
                        float releaseThreshold) {
 	if (!std::ranges::equal(history_, bindings, {}, &History::binding)) {
 		if (!GameActionBinding::IsValid(bindings)) {
@@ -64,7 +64,7 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		states_.swap(nextStates);
 	}
 
-	const bool mouseAllowed = enabled && pointerEnabled && mouse && mouse->IsConnected();
+	const bool mouseAllowed = enabled && mouse && mouse->IsConnected();
 	const bool padConnected = enabled && gamepad && gamepad->IsConnected();
 	constexpr std::size_t axisIndex = 3;
 	const std::array<bool, 4> allowed{true, mouseAllowed, padConnected, padConnected};

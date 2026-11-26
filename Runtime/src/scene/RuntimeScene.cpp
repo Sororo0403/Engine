@@ -149,7 +149,7 @@ bool RuntimeScene::Update(float seconds) {
 	const auto actions = actionReader_.Read(
 	    config_.actions, input_.GetKeyboard(), &input_.GetMouse(),
 	    gamepad,
-	    inputActive, true, config_.input.axisPressThreshold,
+	    inputActive, config_.input.axisPressThreshold,
 	    config_.input.axisReleaseThreshold);
 	const auto revision = simulation_.GetSceneRevision();
 	SceneObjectId invalidObject = 0;

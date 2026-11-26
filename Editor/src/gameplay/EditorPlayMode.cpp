@@ -407,9 +407,10 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	    : std::nullopt;
 	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
-	    actionBindings_, input.GetKeyboard(), &input.GetMouse(),
+	    actionBindings_, input.GetKeyboard(),
+	    viewport_.imageHovered ? &input.GetMouse() : nullptr,
 	    gamepad, actionsEnabled,
-	    viewport_.imageHovered, inputBindings_.axisPressThreshold,
+	    inputBindings_.axisPressThreshold,
 	    inputBindings_.axisReleaseThreshold);
 	const auto *movementCamera =
 	    cameraRelativeMovement_ ? &session_.GetCameraPose() : nullptr;
