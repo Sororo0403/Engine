@@ -18,6 +18,7 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 	const auto found = std::ranges::lower_bound(slots, slot, {}, [](const auto &binding) { return binding.first; });
 	const auto assigned = found != slots.end() && found->first == slot
 	                          ? found->second : std::filesystem::path{};
+	const auto slotKey = std::pair{id, slot};
 	const auto assign = [&](const std::filesystem::path &path) {
 		if (path == assigned)
 			return false;
@@ -33,7 +34,10 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 		} else if (!path.empty()) {
 			bindings.insert(index, {slot, path});
 		}
-		return history.SetMeshRenderer(id, edited);
+		const bool assignedMaterial = history.SetMeshRenderer(id, edited);
+		if (assignedMaterial && materialLoadErrorSlot_ == slotKey)
+			materialLoadErrorSlot_.reset();
+		return assignedMaterial;
 	};
 
 	bool changed = false;
@@ -68,6 +72,7 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 		}
 	}
 	if (create) {
+		materialLoadErrorSlot_.reset();
 		editingMaterial_.clear();
 		materialName_ = "New Material";
 		materialDraft_ = {};
@@ -75,17 +80,15 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 		ImGui::OpenPopup("Material");
 	}
 	if (edit) {
+		materialLoadErrorSlot_.reset();
 		editingMaterial_ = assigned;
 		if (MaterialSerializer::Load(assigned, materialDraft_, materialError_))
 			ImGui::OpenPopup("Material");
 		else
-			ImGui::OpenPopup("Material Load Error");
+			materialLoadErrorSlot_ = slotKey;
 	}
-	if (ImGui::BeginPopupModal("Material Load Error", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+	if (materialLoadErrorSlot_ == slotKey && assigned == editingMaterial_) {
 		ImGui::TextWrapped("%s", materialError_.c_str());
-		if (ImGui::Button("Close"))
-			ImGui::CloseCurrentPopup();
-		ImGui::EndPopup();
 	}
 
 	if (!ImGui::BeginPopupModal("Material", nullptr, ImGuiWindowFlags_AlwaysAutoResize))

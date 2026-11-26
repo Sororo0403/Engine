@@ -3,6 +3,8 @@
 #include "scene/SceneObjectId.h"
 #include "graphics/material/MaterialAsset.h"
 #include <filesystem>
+#include <optional>
+#include <utility>
 class ImGuiSystem;
 class EditorHistory;
 class ModelManager;
@@ -48,4 +50,5 @@ class TextureSlotInspector {
 	std::filesystem::path editingMaterial_;
 	std::string materialName_;
 	std::string materialError_;
+	std::optional<std::pair<SceneObjectId, std::uint32_t>> materialLoadErrorSlot_;
 };
