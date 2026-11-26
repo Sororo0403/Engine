@@ -3901,7 +3901,11 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 		}
 	}
 
-	if (ui_.BeginChild("RecycleSelection", 500.0f, 90.0f)) {
+	const float selectionHeight = (std::min)(
+	    90.0f, ImGui::GetTextLineHeightWithSpacing() *
+	               static_cast<float>((std::max)(std::size_t{1}, pendingAssetPaths_.size())) +
+	               2.0f * ImGui::GetStyle().WindowPadding.y);
+	if (ui_.BeginChild("RecycleSelection", 500.0f, selectionHeight)) {
 		for (const auto &path : pendingAssetPaths_) {
 			ui_.Text(PathUtils::ToUtf8(
 			    path.lexically_relative(assets_.GetRootDirectory())));
