@@ -4869,12 +4869,9 @@ void EditorScene::UpdateDialogs() {
 		return;
 	}
 	case DialogStage::GAME_SETTINGS:
-	case DialogStage::EDIT_PLAY_INPUT:
 	case DialogStage::EDIT_CONSOLE_PLAY_INPUT: {
-		const bool fromPlayError = stage_ == DialogStage::EDIT_PLAY_INPUT;
 		const bool fromConsole = stage_ == DialogStage::EDIT_CONSOLE_PLAY_INPUT;
-		const bool fromPlay = fromPlayError || fromConsole;
-		const auto result = gameSettingsDialog_.Draw(ui_, fromPlay);
+		const auto result = gameSettingsDialog_.Draw(ui_, fromConsole);
 
 		if (result == GameSettingsResult::ACCEPTED) {
 			const auto &settings = gameSettingsDialog_.GetConfig();
@@ -4902,15 +4899,6 @@ void EditorScene::UpdateDialogs() {
 				if (result == GameSettingsResult::ACCEPTED && playFailureReplay_) {
 					const auto retry = *playFailureReplay_;
 					StartPlay(retry.path, retry.camera, true);
-				}
-			} else if (fromPlayError) {
-				if (result == GameSettingsResult::ACCEPTED && errorReplayPath_) {
-					const auto path = *errorReplayPath_;
-					stage_ = DialogStage::IDLE;
-					StartPlay(path, errorReplayCameraOverride_, true);
-				} else {
-					errorOpenRequested_ = true;
-					stage_ = DialogStage::ERROR;
 				}
 			} else {
 				stage_ = DialogStage::IDLE;
@@ -5363,24 +5351,13 @@ void EditorScene::UpdateDialogs() {
 			if (errorReplayPath_ && !playMode_.IsPlaying()) {
 				const bool retry = ui_.Button("Play Scene Again");
 				bool withoutSave = false;
-				bool editInput = false;
-				if (errorTestSave_ || !errorInputAction_.empty()) {
+				if (errorTestSave_) {
 					ImGui::SetItemTooltip("Right-click for retry options.");
 					ImGui::OpenPopupOnItemClick("PlayErrorRetryOptions");
 					if (ImGui::BeginPopup("PlayErrorRetryOptions")) {
-						if (errorTestSave_)
-							withoutSave = ui_.MenuItem("Play Without Test Save");
-						if (!errorInputAction_.empty())
-							editInput = ui_.MenuItem("Edit Input Binding");
+						withoutSave = ui_.MenuItem("Play Without Test Save");
 						ImGui::EndPopup();
 					}
-				}
-				if (editInput) {
-					gameSettingsDialog_.Show(exportConfig_, project_.GetRoot(), errorInputAction_);
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					stage_ = DialogStage::EDIT_PLAY_INPUT;
-					return;
 				}
 				if (retry || withoutSave) {
 					auto path = *errorReplayPath_;
