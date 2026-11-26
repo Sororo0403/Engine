@@ -254,14 +254,13 @@ void ControlsPanel::Draw() {
 	         "selected objects. When objects are excluded, "
 	         "Scene picking disabled only lists them, combined with name/ID, Hidden only, "
 	         "component and sort conditions. Range selection and Select All "
-	         "Visible use that same list. Reveal Active clears filter "
-	         "conditions while preserving exclusions. These "
+	         "Visible use that same list. These "
 	         "workspace flags survive Undo/Redo and Play, but reset on scene "
 	         "New/Open/Reload. They do not affect runtime selection, physics, "
 	         "rendering, scene files or history."},
 	        {"Hierarchy > Options > Hidden only", "List hidden models. Search and range "
 	                                    "selection use this filtered list."},
-	        {"Edit > Reveal Active",
+	        {"Edit > Reveal Active in Hierarchy",
 	         "Scroll to the active object without changing visibility or "
 	         "selection. The command clears the filters if they hide the object."},
 	        {"Ctrl + D / Delete", "Duplicate / delete the selected objects."},
@@ -476,8 +475,7 @@ void ControlsPanel::Draw() {
 	        {"Hierarchy > Options > Component",
 	         "Combine component filters with Search and Hidden only. "
 	         "Ctrl+A and range selection use the filtered list. Existing "
-	         "selections remain selected when filtered out; Reveal Active "
-	         "clears filters to show the active object."},
+	         "selections remain selected when filtered out."},
 	        {"Collider editing",
 	         "Use Add Component > Collider in Inspector to add a collider. "
 	         "Use the Collider header to fit it to a model or remove it."},
