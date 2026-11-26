@@ -385,7 +385,10 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			projectSceneRefreshRequested_ = !projectRoot_.empty();
 		}
 
-		ui.Text(PathUtils::ToUtf8(directory_));
+		const auto listedDirectory = PathUtils::ToUtf8(directory_);
+		if (directoryText_ != listedDirectory) {
+			ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
+		}
 
 		if (!projectRoot_.empty() &&
 		    ImGui::Checkbox("Search Project Scenes", &searchProjectScenes_)) {
