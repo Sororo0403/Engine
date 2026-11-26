@@ -2,10 +2,10 @@
 
 #include "audio/AudioSettings.h"
 #include "graphics/camera/CameraPose.h"
-#include "scene/AudioSourceComponent.h"
 #include "scene/SceneActivity.h"
 #include "scene/SceneHierarchy.h"
 #include "scene/SceneObjectId.h"
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -16,8 +16,9 @@ class Scene;
 /// </summary>
 struct SceneAudioSource {
 	SceneObjectId id = 0;
-	AudioSourceComponent component;
+	std::filesystem::path clipPath;
 	AudioPlaybackSettings playback;
+	bool playOnStart = false;
 };
 
 /// <summary>

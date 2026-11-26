@@ -88,7 +88,8 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 				continue;
 			SceneAudioSource item;
 			item.id = id;
-			item.component = source;
+			item.clipPath = source.clipPath;
+			item.playOnStart = source.playOnStart;
 			item.playback.volume = source.volume;
 			item.playback.loop = source.loop;
 			item.playback.spatial = source.spatial;
@@ -122,7 +123,7 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 
 		for (const auto &source : next.sources) {
 			current = source.id;
-			if (source.component.playOnStart &&
+			if (source.playOnStart &&
 			    ++automatic > AudioSystem::kMaximumVoices)
 				throw std::runtime_error(
 				    "At most 64 Audio Sources may Play on Start at once.");

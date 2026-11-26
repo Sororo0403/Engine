@@ -88,18 +88,18 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			current = source.id;
 			const auto old = entries_.find(source.id);
 			if (!restart && old != entries_.end() &&
-			    old->second.clipPath == source.component.clipPath &&
-			    old->second.loop == source.component.loop &&
-			    old->second.spatial == source.component.spatial) {
+			    old->second.clipPath == source.clipPath &&
+			    old->second.loop == source.playback.loop &&
+			    old->second.spatial == source.playback.spatial) {
 				next.emplace(source.id, old->second);
 				continue;
 			}
 
 			Entry entry;
-			entry.clipPath = source.component.clipPath;
-			entry.loop = source.component.loop;
-			entry.spatial = source.component.spatial;
-			entry.clip = clips_.Load(source.component.clipPath, error);
+			entry.clipPath = source.clipPath;
+			entry.loop = source.playback.loop;
+			entry.spatial = source.playback.spatial;
+			entry.clip = clips_.Load(source.clipPath, error);
 
 			if (!entry.clip) {
 				if (invalidObject)
@@ -109,14 +109,14 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 				return false;
 			}
 
-			if (source.component.spatial && entry.clip.GetChannels() != 1) {
+			if (source.playback.spatial && entry.clip.GetChannels() != 1) {
 				error = "Spatial Audio Source needs a mono WAV clip.";
 				if (invalidObject)
 					*invalidObject = current;
 				return false;
 			}
 
-			entry.pending = source.component.playOnStart;
+			entry.pending = source.playOnStart;
 			next.emplace(source.id, std::move(entry));
 		}
 
