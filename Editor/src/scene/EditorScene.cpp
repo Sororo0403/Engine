@@ -242,21 +242,10 @@ bool EditorScene::Update(float deltaTime) {
 	const auto playSourceObject = canRevealPlayObject ? activePlayObject : SceneObjectId{0};
 	const auto sourceToOpen = playSourceIsEditingScene && !canRevealPlayObject
 	                              ? std::filesystem::path{} : playSource;
-	std::filesystem::path playScriptToEdit;
 	auto playAction = playMode_.DrawUI(ui_, !IsBusy(), exportConfig_,
 	                                   document_.GetFilePath(),
 	                                   project_.GetStartupScene(), sourceToOpen,
-	                                   canRevealPlayObject, &playScriptToEdit);
-	if (!playScriptToEdit.empty() && !IsBusy() && action == EditorAction::NONE) {
-		std::string error;
-		if (scriptEditorDialog_.ShowEdit(playScriptToEdit, error)) {
-			scriptReplayPath_ = playSource.empty() ? editingScenePath : playSource;
-			scriptReplayCameraOverride_ = 0;
-			stage_ = DialogStage::EDIT_PLAY_SCRIPT;
-		} else {
-			ShowError(std::move(error));
-		}
-	}
+	                                   canRevealPlayObject);
 	const bool playShortcutEnabled =
 	    input_.IsActive() && playInputWasActive_ && !exitQueued_ &&
 	    action == EditorAction::NONE && !cameraSettingsRequested_ &&

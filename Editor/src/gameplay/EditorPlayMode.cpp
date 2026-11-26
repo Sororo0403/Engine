@@ -58,8 +58,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
                                               const std::filesystem::path &editingScenePath,
                                               const std::filesystem::path &startupScenePath,
                                               const std::filesystem::path &playSourcePath,
-                                              bool canRevealPlayObject,
-                                              std::filesystem::path *scriptToEdit) {
+                                              bool canRevealPlayObject) {
 	visible_ = false;
 	ready_ = false;
 	viewport_ = {};
@@ -135,11 +134,9 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		if (ui.Button("Options"))
 			ImGui::OpenPopup("GameOptions");
 
-		bool pickScript = false;
 		if (ImGui::BeginPopup("GameOptions")) {
 			ui.BeginDisabled(!canStart);
 
-			pickScript = scriptToEdit && ui.MenuItem("Edit Script...", nullptr, true);
 			if (!playSourcePath.empty()) {
 				if (ui.MenuItem(canRevealPlayObject ? "Stop and Show Source Object"
 				                                  : "Stop and Open Scene", nullptr, true)) {
@@ -153,36 +150,6 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 			}
 
 			ui.EndDisabled();
-			ImGui::EndPopup();
-		}
-		if (pickScript)
-			ImGui::OpenPopup("PlayScriptPicker");
-		if (scriptToEdit && ImGui::BeginPopup("PlayScriptPicker")) {
-			std::set<std::filesystem::path> scripts;
-			for (const auto &[id, object] : session_.GetScene().GetObjects()) {
-				if (object.script && object.script->enabled &&
-				    !object.script->asset.empty() && session_.HasSourceObject(id)) {
-					scripts.insert(PathUtils::ResolveFromExecutable(object.script->asset));
-				}
-			}
-
-			if (scripts.size() == 1) {
-				*scriptToEdit = *scripts.begin();
-				ImGui::CloseCurrentPopup();
-			} else if (scripts.empty()) {
-				ui.Text("This scene has no enabled scripts.");
-			} else {
-				int index = 0;
-				for (const auto &path : scripts) {
-					ImGui::PushID(index++);
-					if (ui.Selectable(PathUtils::ToUtf8(path.filename()).c_str(),
-					                  false)) {
-						*scriptToEdit = path;
-					}
-					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(path).c_str());
-					ImGui::PopID();
-				}
-			}
 			ImGui::EndPopup();
 		}
 	} else {

@@ -53,15 +53,13 @@ class EditorPlayMode {
 	/// <param name="startupScenePath">プロジェクトの起動シーンのパス。未設定の場合は空</param>
 	/// <param name="playSourcePath">停止後に編集できる実行元シーン。なければ空</param>
 	/// <param name="canRevealPlayObject">選択中の物体が実行元シーンに存在するか</param>
-	/// <param name="scriptToEdit">指定時は、再生中にユーザーが選んだスクリプトのパスを返す</param>
 	/// <returns>ユーザーが要求した操作</returns>
 	Action DrawUI(const ImGuiSystem &ui, bool canStart,
 	              const GameConfig &config = GameConfig{},
 	              const std::filesystem::path &editingScenePath = {},
 	              const std::filesystem::path &startupScenePath = {},
 	              const std::filesystem::path &playSourcePath = {},
-	              bool canRevealPlayObject = false,
-	              std::filesystem::path *scriptToEdit = nullptr);
+	              bool canRevealPlayObject = false);
 
 	/// <summary>
 	/// 編集シーンを変更せずに再生を始める
