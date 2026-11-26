@@ -172,14 +172,6 @@ class EditorPlayMode {
 	const EditorPlaySession &GetSession() const;
 
 	/// <summary>
-	/// 状態表示用に、この再生シーンが所有する音声の状態を取得する
-	/// </summary>
-	/// <returns>この再生モードの生存中に有効な音声セッション</returns>
-	const SceneAudioPlayer &GetAudioPlayer() const {
-		return audioPlayer_;
-	}
-
-	/// <summary>
 	/// シミュレーションまたはシーン音声の最後の更新エラーを取得する
 	/// </summary>
 	/// <returns>失敗理由。成功時は空</returns>
