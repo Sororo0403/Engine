@@ -4755,14 +4755,13 @@ void EditorScene::UpdateDialogs() {
 		if (ui_.BeginPopupModal(kTitle)) {
 			ImGui::Checkbox("Override Project Ambient Light", &sceneAmbientOverride_);
 
-			ImGui::BeginDisabled(!sceneAmbientOverride_);
-			float ambient = sceneAmbientOverride_ ? sceneAmbientDraft_
-			                                     : exportConfig_.lighting.ambient;
-			if (ImGui::SliderFloat("Ambient Light", &ambient, 0.0f, 1.0f,
-			                       "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
-				sceneAmbientDraft_ = ambient;
+			if (sceneAmbientOverride_) {
+				ImGui::SliderFloat("Ambient Light", &sceneAmbientDraft_, 0.0f, 1.0f,
+				                   "%.2f", ImGuiSliderFlags_AlwaysClamp);
+			} else {
+				ImGui::SetItemTooltip("Using project ambient light: %.2f",
+				                      exportConfig_.lighting.ambient);
 			}
-			ImGui::EndDisabled();
 
 			ImGui::Separator();
 			ImGui::Checkbox("Distance Fog", &sceneFogDraft_.enabled);
