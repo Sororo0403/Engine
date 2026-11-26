@@ -1011,15 +1011,6 @@ void ControlsPanel::Draw() {
 	         "bounds reject the paste. Object and Transform clipboards are "
 	         "independent and are kept. The collider copy also survives scene "
 	         "changes. These editing actions are unavailable during Play."},
-	        {"Inspector > Collider > Frame Collider",
-	         "Bring the inspected collider's actual collision box into Scene "
-	         "view, including its center offset, rotation and scale. Models "
-	         "may be hidden or absent; a locked Inspector uses its fixed "
-	         "object. The Scene tab opens if necessary. Selection, collider "
-	         "display, object data and Undo history stay unchanged. Invalid "
-	         "colliders disable the action. Bounds outside the camera's "
-	         "clipping range leave the camera unchanged."},
-
 	        {"Game while editing",
 	         "Preview the authored scene from the Primary Camera without "
 	         "running physics. Follow Cameras show their starting poses. "

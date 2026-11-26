@@ -150,7 +150,6 @@ bool EditorScene::Initialize() {
 	document_.New();
 	sceneCheckPanel_.Reset();
 	frameRequest_ = FrameRequest::NONE;
-	frameObject_ = 0;
 	selection_.Clear();
 	ClearPlaySelection();
 
@@ -1461,7 +1460,6 @@ void EditorScene::Finalize() {
 	document_.New();
 	sceneCheckPanel_.Reset();
 	frameRequest_ = FrameRequest::NONE;
-	frameObject_ = 0;
 	selection_.Clear();
 
 	hierarchyPanel_.Clear();
@@ -3173,7 +3171,6 @@ void EditorScene::ExecutePendingAction() {
 			exportDialog_.ForgetUntitledDraft();
 			sceneCheckPanel_.Reset();
 			frameRequest_ = FrameRequest::NONE;
-			frameObject_ = 0;
 			clipboard_.DetachExternalReferences();
 
 			ClearRecovery();
@@ -3947,7 +3944,6 @@ void EditorScene::RestoreRecovery() {
 		sceneCheckPanel_.Reset();
 		clipboard_.DetachExternalReferences();
 		frameRequest_ = FrameRequest::NONE;
-		frameObject_ = 0;
 		gizmo_.Cancel();
 		gizmoEditActive_ = false;
 		RestoreSceneViewAndSelection(*recoverySourceFile_, &snapshot);
@@ -4872,7 +4868,6 @@ void EditorScene::UpdateDialogs() {
 			sceneCheckPanel_.Reset();
 			clipboard_.DetachExternalReferences();
 			frameRequest_ = FrameRequest::NONE;
-			frameObject_ = 0;
 			gizmo_.Cancel();
 			gizmoEditActive_ = false;
 			selection_.Clear();
@@ -5738,7 +5733,6 @@ void EditorScene::StartPlay(const std::filesystem::path &path,
 	consolePanel_.MarkPlayStart();
 	playFailureReplay_.reset();
 	frameRequest_ = FrameRequest::NONE;
-	frameObject_ = 0;
 	FinishEdit();
 	sceneViewPanel_.CancelSelection();
 
@@ -6220,7 +6214,6 @@ bool EditorScene::OpenScene(const std::filesystem::path &path, bool reportError,
 	sceneCheckPanel_.OnSceneOpened(previousPath, document_.GetFilePath());
 	clipboard_.DetachExternalReferences();
 	frameRequest_ = FrameRequest::NONE;
-	frameObject_ = 0;
 	FinishEdit();
 	if (!previousPath.empty() &&
 	    PathUtils::IsSameFile(previousPath, document_.GetFilePath())) {
@@ -6429,20 +6422,6 @@ void EditorScene::ApplyInspectorRequest(
 				ShowError("Could not copy an invalid Transform.");
 			}
 
-			return;
-		}
-
-		if (request.action == InspectorPanel::ObjectAction::FRAME_COLLIDER) {
-			std::array<DirectX::XMFLOAT3, 8> corners;
-			if (!ColliderBounds::GetFrameBounds(document_.GetScene(), request.objectId, corners)) {
-				ShowError("Could not determine the collider frame bounds.");
-				return;
-			}
-
-			frameObject_ = request.objectId;
-			frameRequest_ = FrameRequest::COLLIDER;
-			// ドックの別タブにある場合も、次のフレームでSceneの描画サイズを取得する。
-			ShowSceneView();
 			return;
 		}
 
@@ -6886,34 +6865,16 @@ bool EditorScene::FrameObjects(FrameRequest request,
 	const auto &scene =
 	    runtimeScene ? playMode_.GetSession().GetScene() : document_.GetScene();
 
-	if (request == FrameRequest::COLLIDER) {
-		std::array<DirectX::XMFLOAT3, 8> corners;
-		if (!ColliderBounds::GetFrameBounds(scene, frameObject_, corners)) {
-			return false;
-		}
-
-		if (!cameraController_.FrameBounds(corners, projection)) {
-			Logger::Warning(
-			    "EditorScene: "
-			    "コンポーネントの範囲を現在の描画範囲に収められませんでした。");
-			return false;
-		}
-
-		return true;
-	}
-
 	auto &renderer = runtimeScene ? playSceneRenderer_ : renderer_;
 	const auto &selection = runtimeScene ? playSelection_ : selection_;
 	DirectX::XMFLOAT3 minimum{};
 	DirectX::XMFLOAT3 maximum{};
 	bool found = false;
-	const bool includeHidden = request == FrameRequest::INSPECTED;
-	const bool selectedOnly =
-	    request == FrameRequest::SELECTED || includeHidden;
+	const bool selectedOnly = request == FrameRequest::SELECTED;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if ((!selectedOnly && !SceneActivity::IsActive(scene, id)) ||
-		    (object.IsHidden() && object.HasMesh() && !includeHidden) ||
+		    (object.IsHidden() && object.HasMesh()) ||
 		    (selectedOnly && !selection.Contains(id))) {
 			continue;
 		}
@@ -6925,9 +6886,9 @@ bool EditorScene::FrameObjects(FrameRequest request,
 		    (!object.HasMesh() || !object.meshRenderer || missingModel)
 		        ? ObjectFrameBounds::Get(scene, id, corners, missingModel)
 		        : renderer.GetObjectBounds(id, corners);
-		// 非表示・読み込み不能なモデルも、検証結果や再生状態からはColliderか原点へ寄せられる。
+		// 非アクティブな選択物体はColliderか原点へ寄せられる。
 		if (!boundsReady &&
-		    (includeHidden || !SceneActivity::IsActive(scene, id))) {
+		    !SceneActivity::IsActive(scene, id)) {
 			boundsReady = ObjectFrameBounds::Get(scene, id, corners, true);
 		}
 

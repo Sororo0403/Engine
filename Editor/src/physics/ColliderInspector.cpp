@@ -67,16 +67,12 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	const bool open = ui.CollapsingHeader("Collider");
 	ImGui::SetItemTooltip("Right-click for collider actions.");
 	if (ImGui::BeginPopupContextItem("ColliderActions")) {
-		AxisAlignedBox bounds;
-		const bool hasBounds = ColliderUtils::GetWorldBounds(*object.collider, scene, id, bounds);
 		if (ui.MenuItem("Copy Collider", nullptr, ColliderUtils::IsValid(*object.collider)))
 			request = {Action::COPY, id};
 		if (ui.MenuItem("Paste Collider", nullptr, canPasteCollider))
 			request = {Action::PASTE, id};
 		if (ui.MenuItem("Fit Collider to Model", nullptr, true))
 			request = {Action::FIT_TO_MODEL, id};
-		if (ui.MenuItem("Frame Collider", nullptr, hasBounds))
-			request = {Action::FRAME, id};
 		if (ui.MenuItem("Remove Collider", nullptr, true))
 			changed |= history.SetCollider(id, std::nullopt);
 		ImGui::EndPopup();

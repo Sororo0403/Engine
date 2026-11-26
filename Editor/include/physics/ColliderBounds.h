@@ -3,7 +3,6 @@
 #include "graphics/render/DebugLine.h"
 #include "physics/Collider.h"
 #include "scene/SceneObjectId.h"
-#include <array>
 #include <span>
 #include <vector>
 
@@ -24,16 +23,6 @@ class ColliderBounds {
 	/// <returns>true:成功または対象なし false:線の登録失敗</returns>
 	bool Update(SceneRenderer &renderer, const Scene &scene,
 	            std::span<const SceneObjectId> selected) const;
-
-	/// <summary>
-	/// 祖先の変形を含む衝突形状の8頂点を取得する
-	/// </summary>
-	/// <param name="scene">表示するシーン</param>
-	/// <param name="id">Colliderを持つ物体ID</param>
-	/// <param name="corners">成功時だけ置き換える8頂点</param>
-	/// <returns>true:成功 false:物体・形状・親子関係が無効</returns>
-	static bool GetFrameBounds(const Scene &scene, SceneObjectId id,
-	                           std::array<DirectX::XMFLOAT3, 8> &corners);
 
   private:
 	/// <summary>

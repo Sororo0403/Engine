@@ -219,8 +219,6 @@ class EditorScene final : public IScene {
 		NONE,
 		SELECTED,
 		ALL,
-		COLLIDER,
-		INSPECTED,
 	};
 
 	/// <summary>
@@ -916,7 +914,6 @@ class EditorScene final : public IScene {
 	std::filesystem::path assetRenameFailurePath_;
 	std::string assetRenameName_, assetRenameError_;
 	FrameRequest frameRequest_ = FrameRequest::NONE;
-	SceneObjectId frameObject_ = 0;
 	bool hierarchySelectionScope_ = false;
 
 	HierarchyPanel hierarchyPanel_;

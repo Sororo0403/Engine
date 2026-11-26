@@ -574,9 +574,6 @@ bool InspectorPanel::Draw(
 	} else if (colliderRequest.action ==
 	           ColliderInspector::Action::FIT_TO_MODEL) {
 		colliderFitRequest_ = colliderRequest.objectId;
-	} else if (colliderRequest.action == ColliderInspector::Action::FRAME) {
-		objectRequest_ = {ObjectAction::FRAME_COLLIDER,
-		                  colliderRequest.objectId};
 	}
 
 	changed |=

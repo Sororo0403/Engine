@@ -3,7 +3,6 @@
 #include "graphics/render/DebugLine.h"
 #include "math/MathUtils.h"
 #include "math/TransformUtils.h"
-#include "physics/ColliderUtils.h"
 #include "scene/Scene.h"
 #include "scene/SceneHierarchy.h"
 #include "scene/SceneRenderer.h"
@@ -11,34 +10,6 @@
 #include <numbers>
 
 #include <array>
-
-namespace {
-/// <summary>
-/// 有効なボックスを、最小・最大座標の組み合わせによる8頂点へ変換する
-/// </summary>
-/// <param name="box">変換するワールド座標のボックス</param>
-/// <param name="corners">成功時に置き換える頂点</param>
-/// <returns>true:成功 false:座標や大きさが無効</returns>
-bool GetCorners(const AxisAlignedBox &box,
-                std::array<DirectX::XMFLOAT3, 8> &corners) {
-	if (!MathUtils::IsFinite(box.minimum) ||
-	    !MathUtils::IsFinite(box.maximum) || box.minimum.x >= box.maximum.x ||
-	    box.minimum.y >= box.maximum.y || box.minimum.z >= box.maximum.z) {
-		return false;
-	}
-
-	std::array<DirectX::XMFLOAT3, 8> result;
-
-	for (unsigned int i = 0; i < 8; ++i) {
-		result[i] = {(i & 1) ? box.maximum.x : box.minimum.x,
-		             (i & 2) ? box.maximum.y : box.minimum.y,
-		             (i & 4) ? box.maximum.z : box.minimum.z};
-	}
-
-	corners = result;
-	return true;
-}
-} // namespace
 
 bool ColliderBounds::Update(SceneRenderer &renderer, const Scene &scene,
                             std::span<const SceneObjectId> selected) const {
@@ -48,16 +19,6 @@ bool ColliderBounds::Update(SceneRenderer &renderer, const Scene &scene,
 		}
 	}
 	return true;
-}
-
-bool ColliderBounds::GetFrameBounds(const Scene &scene, SceneObjectId id,
-                                    std::array<DirectX::XMFLOAT3, 8> &corners) {
-	const auto *object = scene.FindObject(id);
-	AxisAlignedBox bounds;
-	return object && object->collider &&
-	       ColliderUtils::GetWorldBounds(*object->collider, scene, id,
-	                                     bounds) &&
-	       GetCorners(bounds, corners);
 }
 
 bool ColliderBounds::Update(SceneRenderer &renderer, const Scene &scene,

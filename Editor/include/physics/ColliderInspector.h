@@ -18,7 +18,6 @@ class ColliderInspector {
 	enum class Action {
 		NONE,
 		FIT_TO_MODEL,
-		FRAME,
 		COPY,
 		PASTE
 	};
