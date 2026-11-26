@@ -14,7 +14,7 @@
 #endif
 #include <Windows.h>
 #include <algorithm>
-#include <array>
+#include <iterator>
 #include <exception>
 #include <format>
 #include <imgui.h>
@@ -549,40 +549,30 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ImGui::SetItemTooltip("%s", directoryLabel.c_str());
 	}
 
-	const auto typeLabel = [](AssetType type) {
-		switch (type) {
-		case AssetType::ANIMATION_CLIP:
-			return "Animation Clips";
-		case AssetType::SCRIPT:
-			return "Scripts";
-		case AssetType::MODEL:
-			return "Models";
-		case AssetType::TEXTURE:
-			return "Textures";
-		case AssetType::AUDIO:
-			return "Audio";
-		case AssetType::SCENE:
-			return "Scenes";
-		case AssetType::PREFAB:
-			return "Prefabs";
-		case AssetType::MATERIAL:
-			return "Materials";
-		case AssetType::GAME_SETTINGS:
-			return "Game Settings";
-		}
-
-		return "";
+	struct AssetGroup {
+		AssetType type;
+		const char *label;
+		const std::vector<std::filesystem::path> &paths;
 	};
+	const AssetGroup filesByType[]{
+	    {AssetType::MODEL, "Models", assets.GetModels()},
+	    {AssetType::TEXTURE, "Textures", assets.GetTextures()},
+	    {AssetType::AUDIO, "Audio", assets.GetAudioClips()},
+	    {AssetType::SCENE, "Scenes", assets.GetScenes()},
+	    {AssetType::PREFAB, "Prefabs", assets.GetPrefabs()},
+	    {AssetType::GAME_SETTINGS, "Game Settings", assets.GetGameConfigurations()},
+	    {AssetType::SCRIPT, "Scripts", assets.GetScripts()},
+	    {AssetType::ANIMATION_CLIP, "Animation Clips", assets.GetAnimationClips()},
+	    {AssetType::MATERIAL, "Materials", assets.GetMaterials()}};
+	const auto activeGroup = std::ranges::find(filesByType, type_, &AssetGroup::type);
 
 	const float filterWidth = ImGui::GetContentRegionAvail().x;
 	ImGui::SetNextItemWidth(filterWidth * .42f);
-	if (ImGui::BeginCombo("##AssetType", typeLabel(type_))) {
-		for (const auto type :
-		     {AssetType::MODEL, AssetType::TEXTURE, AssetType::AUDIO,
-		      AssetType::SCENE, AssetType::PREFAB, AssetType::GAME_SETTINGS,
-		      AssetType::SCRIPT, AssetType::ANIMATION_CLIP, AssetType::MATERIAL}) {
-			if (ui.Selectable(typeLabel(type), type_ == type)) {
-				SetAssetType(type);
+	if (ImGui::BeginCombo("##AssetType",
+	                      activeGroup == std::end(filesByType) ? "" : activeGroup->label)) {
+		for (const auto &group : filesByType) {
+			if (ui.Selectable(group.label, type_ == group.type)) {
+				SetAssetType(group.type);
 			}
 		}
 
@@ -617,16 +607,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	const bool mixedTypes = absoluteSearch ||
 	                        (!filter_.empty() && searchAllTypes_);
-	const std::array filesByType{
-	    std::pair{AssetType::MODEL, &assets.GetModels()},
-	    std::pair{AssetType::TEXTURE, &assets.GetTextures()},
-	    std::pair{AssetType::MATERIAL, &assets.GetMaterials()},
-	    std::pair{AssetType::AUDIO, &assets.GetAudioClips()},
-	    std::pair{AssetType::SCENE, &assets.GetScenes()},
-	    std::pair{AssetType::PREFAB, &assets.GetPrefabs()},
-	    std::pair{AssetType::SCRIPT, &assets.GetScripts()},
-	    std::pair{AssetType::ANIMATION_CLIP, &assets.GetAnimationClips()},
-	    std::pair{AssetType::GAME_SETTINGS, &assets.GetGameConfigurations()}};
 	const auto visiblePath = [&](const std::filesystem::path &path) {
 		const auto relative = path.lexically_relative(assets.GetRootDirectory());
 		if (filter_.empty()) {
@@ -652,14 +632,14 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	std::vector<std::pair<AssetType, const std::filesystem::path *>> visibleFiles;
-	for (const auto &[type, paths] : filesByType) {
-		if (!mixedTypes && type != type_) {
+	for (const auto &group : filesByType) {
+		if (!mixedTypes && group.type != type_) {
 			continue;
 		}
-		for (const auto &path : *paths) {
+		for (const auto &path : group.paths) {
 			if (visiblePath(path)) {
 				visible.push_back(path);
-				visibleFiles.emplace_back(type, &path);
+				visibleFiles.emplace_back(group.type, &path);
 			}
 		}
 	}
