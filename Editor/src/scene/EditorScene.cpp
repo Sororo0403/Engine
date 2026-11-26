@@ -1696,15 +1696,16 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		ui_.Separator();
 
+		const bool hasSelection = HasSelection();
 		const bool objectEnabled =
 		    enabled && !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
-		    !ImGui::IsMouseDown(ImGuiMouseButton_Middle) && HasSelection();
+		    !ImGui::IsMouseDown(ImGuiMouseButton_Middle) && hasSelection;
 
 		if (ui_.MenuItem("Select All", "Ctrl+A", enabled)) {
 			action = EditorAction::SELECT_ALL;
 		}
 
-		if (ui_.MenuItem("Deselect All", "Esc", enabled && HasSelection())) {
+		if (hasSelection && ui_.MenuItem("Deselect All", "Esc", enabled)) {
 			action = EditorAction::DESELECT_ALL;
 		}
 
@@ -1723,28 +1724,30 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::SHOW_ALL_MODELS;
 		}
 
-		ui_.Separator();
+		const bool hasCopiedObjects = clipboard_.HasObjects();
+		if (hasSelection || hasCopiedObjects)
+			ui_.Separator();
 
-		if (ui_.MenuItem("Copy", "Ctrl+C", objectEnabled)) {
+		if (hasSelection && ui_.MenuItem("Copy", "Ctrl+C", objectEnabled)) {
 			action = EditorAction::COPY_OBJECTS;
 		}
 
-		if (ui_.MenuItem("Cut", "Ctrl+X", objectEnabled)) {
+		if (hasSelection && ui_.MenuItem("Cut", "Ctrl+X", objectEnabled)) {
 			action = EditorAction::CUT_OBJECTS;
 		}
 
-		if (ui_.MenuItem("Paste", "Ctrl+V",
-		                 enabled && clipboard_.HasObjects())) {
+		if (hasCopiedObjects && ui_.MenuItem("Paste", "Ctrl+V", enabled)) {
 			action = EditorAction::PASTE_OBJECTS;
 		}
 
-		ui_.Separator();
+		if (hasSelection)
+			ui_.Separator();
 
-		if (ui_.MenuItem("Duplicate", "Ctrl+D", objectEnabled)) {
+		if (hasSelection && ui_.MenuItem("Duplicate", "Ctrl+D", objectEnabled)) {
 			action = EditorAction::DUPLICATE_OBJECTS;
 		}
 
-		if (ui_.MenuItem("Delete", "Delete", objectEnabled)) {
+		if (hasSelection && ui_.MenuItem("Delete", "Delete", objectEnabled)) {
 			action = EditorAction::DELETE_OBJECTS;
 		}
 
