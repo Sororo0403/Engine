@@ -1409,17 +1409,19 @@ GameExporter::ReadPackageMetadata(const std::filesystem::path &directory) {
 	if (!directory.is_absolute()) {
 		return {};
 	}
-	std::ifstream input(directory / L"game.json", std::ios::binary);
-	if (!input) {
+	std::ifstream input(directory / L"game.json", std::ios::binary | std::ios::ate);
+	const auto size = static_cast<std::streamoff>(input.tellg());
+	constexpr std::streamoff maxMetadataFileSize = 64 * 1024;
+	if (size <= 0 || size >= maxMetadataFileSize) {
 		return {};
 	}
 
-	std::string text(64 * 1024, '\0');
-	input.read(text.data(), static_cast<std::streamsize>(text.size()));
-	if (!input.eof() || input.bad()) {
+	std::string text(static_cast<std::size_t>(size), '\0');
+	input.seekg(0);
+	if (!input.read(text.data(), static_cast<std::streamsize>(size)) ||
+	    input.peek() != std::char_traits<char>::eof() || input.bad()) {
 		return {};
 	}
-	text.resize(static_cast<std::size_t>(input.gcount()));
 	const auto data = nlohmann::json::parse(text, nullptr, false);
 	PackageMetadata metadata;
 	if (const auto id = data.find("exportId"); id != data.end() && id->is_string()) {
