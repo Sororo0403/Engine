@@ -727,12 +727,13 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			if (logTruncated_) {
 				ui.Text("Showing the end of the game log.");
 			}
-			if (ui.BeginChild("GameLog", 570.0f, 210.0f)) {
+			if (displayedLog.empty()) {
+				ui.Text("No matching log entries.");
+			} else if (ui.BeginChild("GameLog", 570.0f, 210.0f)) {
 				const bool wasAtBottom =
 				    ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
 				ImGui::PushTextWrapPos();
-				ui.Text(displayedLog.empty() ? "No matching log entries."
-				                             : std::string_view(displayedLog));
+				ui.Text(displayedLog);
 				ImGui::PopTextWrapPos();
 				if (jumpToBeginning || (changedLevel && !jumpToLatest)) {
 					ImGui::SetScrollY(0.0f);
@@ -741,7 +742,8 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 					ImGui::SetScrollHereY(1.0f);
 				}
 			}
-			ui.EndChild();
+			if (!displayedLog.empty())
+				ui.EndChild();
 		}
 	}
 
