@@ -878,9 +878,7 @@ bool EditorScene::Update(float deltaTime) {
 			}
 		}
 
-		const auto &clipEdit = checkedRequest.clipEditPath.empty()
-		                           ? assetsPanel_.GetAnimationClipEditRequest()
-		                           : checkedRequest.clipEditPath;
+		const auto &clipEdit = assetsPanel_.GetAnimationClipEditRequest();
 		if ((assetsPanel_.IsAnimationClipCreateRequested() || !clipEdit.empty()) &&
 		    !IsBusy() && action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
