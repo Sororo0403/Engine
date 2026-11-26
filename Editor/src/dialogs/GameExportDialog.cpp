@@ -273,7 +273,8 @@ void GameExportDialog::SetCheckResult(std::string message,
 	if (!issues.empty() && continueFromIssue && selectedIssue_ &&
 	    *selectedIssue_ < checkIssues_.size()) {
 		const auto &previous = checkIssues_[*selectedIssue_];
-		const auto searchPath = PathUtils::FromPathSearch(issueFilter_);
+		const auto searchPath = issueFilter_.empty()
+		    ? std::filesystem::path{} : PathUtils::FromPathSearch(issueFilter_);
 		const auto sameIssue = std::ranges::find_if(issues, [&](const GameExportIssue &issue) {
 			return issue.objectId == previous.objectId &&
 			       issue.scenePath == previous.scenePath &&
@@ -284,7 +285,7 @@ void GameExportDialog::SetCheckResult(std::string message,
 			       issue.transitionScenePath == previous.transitionScenePath &&
 			       issue.transitionObjectId == previous.transitionObjectId &&
 			       issue.message == previous.message &&
-			       MatchesIssue(issue, issueFilter_, searchPath);
+			       (issueFilter_.empty() || MatchesIssue(issue, issueFilter_, searchPath));
 		});
 		if (sameIssue != issues.end()) {
 			issueToScrollTo_ = static_cast<std::size_t>(sameIssue - issues.begin());
