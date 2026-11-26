@@ -288,7 +288,9 @@ bool RenderWorld::UpdateDebugLines() {
 		return false;
 	}
 
-	impl_->debugLinesUpdated_ = false;
+	if (impl_->debugLinesUpdated_) {
+		return true;
+	}
 
 	if (!impl_->debugLineBatch_.Update(impl_->graphics_.GetDevice(),
 	                                   impl_->debugLines_)) {
