@@ -3853,18 +3853,24 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 		}
 	}
 
-	const float selectionHeight = (std::min)(
-	    90.0f, ImGui::GetTextLineHeightWithSpacing() *
-	               static_cast<float>((std::max)(std::size_t{1}, pendingAssetPaths_.size())) +
-	               2.0f * ImGui::GetStyle().WindowPadding.y);
-	if (ui_.BeginChild("RecycleSelection", 500.0f, selectionHeight)) {
-		for (const auto &path : pendingAssetPaths_) {
-			ui_.Text(PathUtils::ToUtf8(
-			    path.lexically_relative(assets_.GetRootDirectory())));
+	const auto assetLabel = [&](const std::filesystem::path &path) {
+		return PathUtils::ToUtf8(path.lexically_relative(assets_.GetRootDirectory()));
+	};
+	if (pendingAssetPaths_.size() == 1) {
+		ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 500.0f);
+		ui_.Text(assetLabel(pendingAssetPaths_.front()));
+		ImGui::PopTextWrapPos();
+	} else if (!pendingAssetPaths_.empty()) {
+		const float selectionHeight = (std::min)(
+		    90.0f, ImGui::GetTextLineHeightWithSpacing() *
+		               static_cast<float>(pendingAssetPaths_.size()) +
+		               2.0f * ImGui::GetStyle().WindowPadding.y);
+		if (ui_.BeginChild("RecycleSelection", 500.0f, selectionHeight)) {
+			for (const auto &path : pendingAssetPaths_)
+				ui_.Text(assetLabel(path));
 		}
+		ui_.EndChild();
 	}
-
-	ui_.EndChild();
 
 	std::optional<AssetUsage::Reference> destination;
 	std::filesystem::path sourceToReveal;
