@@ -2140,11 +2140,6 @@ void EditorScene::DrawCameraSettings() {
 	    ImGui::DragFloat("Scene Far Clip", &projection.farClip, 1.0f, 0.002f,
 	                     100000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 
-	if (ImGui::Button("Reset Scene Projection")) {
-		projection = CameraSettings{};
-		projectionChanged = true;
-	}
-
 	if (projectionChanged && projection.IsValid()) {
 		sceneProjection_ = projection;
 	}

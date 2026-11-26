@@ -1364,8 +1364,8 @@ void ControlsPanel::Draw() {
 	         "Near/Far Clip, including the observation view during Play. "
 	         "Increase Far Clip to see and frame larger stages or drafts. "
 	         "Near Clip must be positive and below Far Clip. Invalid changes "
-	         "keep the previous projection. Reset Scene Projection restores "
-	         "only this lens. These Editor settings are saved across sessions "
+	         "keep the previous projection. These Editor settings are saved "
+	         "across sessions "
 	         "and do not change Camera components, Game rendering, game "
 	         "output, "
 	         "scene data or Undo history."},
