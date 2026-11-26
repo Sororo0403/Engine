@@ -864,11 +864,14 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 					throw std::runtime_error("Keep the original file extension.");
 				}
 
+				const auto sourceStem = from.stem();
+				const auto targetStem = to.stem();
+				const bool fromJson = PathUtils::HasExtension(from, ".json");
 				for (const auto suffix : kAssetTypeSuffixes) {
-					if (suffix == ".material" && !MaterialSerializer::IsPath(from))
+					if (suffix == ".material" && !fromJson)
 						continue;
-					if (PathUtils::HasExtension(from.stem(), suffix) &&
-					    !PathUtils::HasExtension(to.stem(), suffix)) {
+					if (PathUtils::HasExtension(sourceStem, suffix) &&
+					    !PathUtils::HasExtension(targetStem, suffix)) {
 						throw std::runtime_error("Keep the original file type suffix.");
 					}
 				}
