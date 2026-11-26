@@ -139,10 +139,13 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::EndCombo();
 		}
 	};
+	const auto drawStickCombo = [](const char *label, GameInputBindings::MoveStick &stick) {
+		int selection = static_cast<int>(stick);
+		if (ImGui::Combo(label, &selection, "None\0Left Stick\0Right Stick\0"))
+			stick = static_cast<GameInputBindings::MoveStick>(selection);
+	};
 	if (gamepadEnabled_) {
-		int stick = static_cast<int>(input_.moveStick);
-		if (ImGui::Combo("Gamepad Move Stick", &stick, "None\0Left Stick\0Right Stick\0"))
-			input_.moveStick = static_cast<GameInputBindings::MoveStick>(stick);
+		drawStickCombo("Gamepad Move Stick", input_.moveStick);
 		ImGui::Checkbox("Also Move with D-Pad", &input_.dpadMovement);
 		if (ui.CollapsingHeader("Gamepad Sensitivity")) {
 			ImGui::SliderFloat("Left Stick Dead Zone", &input_.leftStickDeadZone, 0, .99f);
@@ -156,9 +159,7 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	if (ImGui::CollapsingHeader("Camera Input")) {
 		if (gamepadEnabled_) {
-			int cameraStick = static_cast<int>(input_.camera.stick);
-			if (ImGui::Combo("Orbit Stick", &cameraStick, "None\0Left Stick\0Right Stick\0"))
-				input_.camera.stick = static_cast<GameInputBindings::MoveStick>(cameraStick);
+			drawStickCombo("Orbit Stick", input_.camera.stick);
 			drawButtonCombo("Gamepad Camera Reset", input_.camera.padReset, GameActionBinding::kGamepadOptions);
 		}
 		ImGui::Checkbox("Mouse Wheel Zoom", &input_.camera.wheelZoom);
