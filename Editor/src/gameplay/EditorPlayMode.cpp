@@ -137,15 +137,15 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		if (ui.Button("Play")) {
 			action = Action::PLAY;
 		}
-		ImGui::SetItemTooltip(
-		    "%s", editingScenePath.empty() ? "Untitled Scene"
-		                                  : PathUtils::ToUtf8(editingScenePath).c_str());
-
+		const auto sourceLabel = editingScenePath.empty() ? std::string{"Untitled Scene"}
+		                                                  : PathUtils::ToUtf8(editingScenePath);
 		const bool canLoadTestSave = !config.settingsId.empty();
 		if (canLoadTestSave || !startupScenePath.empty()) {
-			ui.SameLine();
-			if (ui.Button("Options"))
+			ImGui::SetItemTooltip("%s\nRight-click for play options.", sourceLabel.c_str());
+			if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
 				ImGui::OpenPopup("GameOptions");
+		} else {
+			ImGui::SetItemTooltip("%s", sourceLabel.c_str());
 		}
 		if (ImGui::BeginPopup("GameOptions")) {
 			if (canLoadTestSave) {
