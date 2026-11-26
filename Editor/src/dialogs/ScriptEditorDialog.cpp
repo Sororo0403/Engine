@@ -55,12 +55,12 @@ int ScriptEditorDialog::NavigateCode(ImGuiInputTextCallbackData *data) {
 		return 0;
 	}
 
-	auto &line = editor.pendingLine_;
+	const int line = std::exchange(editor.pendingLine_, 0);
 	if (line <= 0) {
 		return 0;
 	}
 	std::size_t start = 0;
-	for (; line > 1; --line) {
+	for (int currentLine = 1; currentLine < line; ++currentLine) {
 		const auto newline = code.find_first_of("\r\n", start);
 		if (newline == std::string_view::npos)
 			break;
@@ -71,7 +71,6 @@ int ScriptEditorDialog::NavigateCode(ImGuiInputTextCallbackData *data) {
 	}
 	data->CursorPos = data->SelectionStart =
 	    data->SelectionEnd = static_cast<int>(start);
-	line = 0;
 	return 0;
 }
 
