@@ -470,19 +470,20 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			resetScroll = true;
 		};
 		if (lastPage != 0) {
-			ui.BeginDisabled(issuePage_ == 0);
-			if (ui.Button("Previous Issues")) {
-				goToPage(issuePage_ - 1);
+			const auto currentPage = issuePage_;
+			if (currentPage > 0) {
+				if (ui.Button("Previous Issues")) {
+					goToPage(currentPage - 1);
+				}
+				ui.SameLine();
 			}
-			ui.EndDisabled();
-			ui.SameLine();
 			ui.Text(std::format("Page {} / {}", issuePage_ + 1, lastPage + 1));
-			ui.SameLine();
-			ui.BeginDisabled(issuePage_ == lastPage);
-			if (ui.Button("Next Issues")) {
-				goToPage(issuePage_ + 1);
+			if (currentPage < lastPage) {
+				ui.SameLine();
+				if (ui.Button("Next Issues")) {
+					goToPage(currentPage + 1);
+				}
 			}
-			ui.EndDisabled();
 		}
 		if (resetScroll) {
 			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
