@@ -101,7 +101,6 @@ void AssetsPanel::ClearNavigationRequests() {
 
 void AssetsPanel::RequestReveal(const std::filesystem::path &path) {
 	ClearNavigationRequests();
-	previousView_.reset();
 	revealPath_ = path;
 }
 
@@ -117,7 +116,6 @@ bool AssetsPanel::RevealIndexedAsset(const std::filesystem::path &path,
 		return false;
 	}
 	ClearNavigationRequests();
-	previousView_.reset();
 	focusRequested_ = true;
 	return true;
 }
@@ -154,20 +152,6 @@ void AssetsPanel::RelocatePaths(
 	unavailableRevealPath_ = PathUtils::AfterMove(unavailableRevealPath_, moves);
 	currentDirectory_ = relocateDirectory(currentDirectory_);
 	relocateSearch(filter_);
-	if (previousView_) {
-		relocateList(previousView_->selection);
-		previousView_->anchor = PathUtils::AfterMove(previousView_->anchor, moves);
-		previousView_->directory = relocateDirectory(previousView_->directory);
-		relocateSearch(previousView_->search);
-	}
-}
-
-std::optional<AssetsPanel::NavigationView> AssetsPanel::CaptureView() const {
-	if (!displayedResults_.empty() || filter_.empty()) {
-		return std::nullopt;
-	}
-	return NavigationView{filter_, selectedItems_, currentDirectory_,
-	                  selectionAnchor_, type_, searchAllTypes_};
 }
 
 void AssetsPanel::RemoveMissingPaths() {
@@ -179,12 +163,6 @@ void AssetsPanel::RemoveMissingPaths() {
 	}
 	if (IsMissingAsset(selectionAnchor_)) {
 		selectionAnchor_.clear();
-	}
-	if (previousView_) {
-		std::erase_if(previousView_->selection, IsMissingAsset);
-		if (IsMissingAsset(previousView_->anchor)) {
-			previousView_->anchor.clear();
-		}
 	}
 	ValidateClipboard();
 }
@@ -202,7 +180,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 
 	type_ = type;
 	displayedResults_.clear();
-	previousView_.reset();
 	selectedPath_.clear();
 	selectedItems_.clear();
 	selectionAnchor_.clear();
@@ -236,7 +213,6 @@ void AssetsPanel::OpenDirectory(std::filesystem::path directory) {
 	selectedItems_.clear();
 	selectionAnchor_.clear();
 	filter_.clear();
-	previousView_.reset();
 	unavailableRevealPath_.clear();
 	revealMessage_.clear();
 	scrollToSelected_ = false;
@@ -477,7 +453,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		const auto directory = parent == assets.GetRootDirectory()
 		                           ? std::filesystem::path{}
 		                           : parent.lexically_relative(assets.GetRootDirectory());
-		auto previous = CaptureView();
 		OpenDirectory(directory);
 		// フォルダはどの種類でも表示される。ファイルがあればその種類を開く。
 		for (const auto &path : resultPaths_) {
@@ -491,7 +466,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 		selectionAnchor_ = selectedItems_.front();
 		scrollToSelected_ = true;
-		previousView_ = std::move(previous);
 	}
 
 	if (directoryOpenRequested_ && assets.GetError().empty()) {
@@ -649,7 +623,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 	if (searchChanged || scopeChanged) {
 		displayedResults_.clear();
-		previousView_.reset();
 		unavailableRevealPath_.clear();
 		scrollToTop_ = true;
 		// 検索で隠れたアセットを誤って操作しないよう選択を解除する
@@ -658,19 +631,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		selectionAnchor_.clear();
 		scrollToSelected_ = false;
 		revealMessage_.clear();
-	}
-
-	if (previousView_ && unavailableRevealPath_.empty() && ui.Button("Back to Search")) {
-		auto previous = std::exchange(previousView_, std::nullopt);
-		SetAssetType(previous->type);
-		RestoreDirectory(std::move(previous->directory), assets);
-		filter_ = std::move(previous->search);
-		searchAllTypes_ = previous->allTypes;
-		selectedItems_ = std::move(previous->selection);
-		selectionAnchor_ = std::move(previous->anchor);
-		RemoveMissingPaths();
-		scrollToSelected_ = !selectedItems_.empty();
-		scrollToTop_ = !scrollToSelected_;
 	}
 
 	if (!displayedResults_.empty()) {
@@ -1083,9 +1043,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	ui.EndChild();
 
 	if (openRequested) {
-		auto previous = CaptureView();
 		OpenDirectory(std::move(nextDirectory));
-		previousView_ = std::move(previous);
 	}
 
 	const auto &io = ImGui::GetIO();
@@ -1258,7 +1216,6 @@ void AssetsPanel::Clear() {
 	meshReplacementPath_.clear();
 	currentDirectory_.clear();
 	filter_.clear();
-	previousView_.reset();
 	revealPath_.clear();
 	resultPaths_.clear();
 	displayedResults_.clear();

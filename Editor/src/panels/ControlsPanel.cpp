@@ -178,7 +178,7 @@ void ControlsPanel::Draw() {
 	        {"Assets folders / Up / Root",
 	         "Open a folder or return to its parent or the Assets root. Search "
 	         "finds files and folders across Assets. Double-click a folder "
-	         "result to open it, then use Back to Search to return. "
+	         "result to open it. "
 	         "Enable All Asset Types to search "
 	         "models, textures, scenes and other files together."},
 	        {"Click / Ctrl + click",

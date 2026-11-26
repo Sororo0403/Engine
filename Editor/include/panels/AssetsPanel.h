@@ -271,20 +271,6 @@ class AssetsPanel {
 	/// </summary>
 	bool ValidateClipboard();
 
-	struct NavigationView {
-		std::string search;
-		std::vector<std::filesystem::path> selection;
-		std::filesystem::path directory;
-		std::filesystem::path anchor;
-		AssetType type = AssetType::MODEL;
-		bool allTypes = false;
-	};
-
-	/// <summary>
-	/// 表示中の検索を記録する
-	/// </summary>
-	std::optional<NavigationView> CaptureView() const;
-
 	/// <summary>
 	/// 新しい表示先を受け付ける前に、古い表示と再試行の予約を取り消す
 	/// </summary>
@@ -295,7 +281,6 @@ class AssetsPanel {
 	bool explorerTookFocus_ = false;
 	std::string filter_;
 	bool searchAllTypes_ = false;
-	std::optional<NavigationView> previousView_;
 	std::filesystem::path revealPath_;
 	std::vector<std::filesystem::path> resultPaths_;
 	std::vector<std::filesystem::path> displayedResults_;
