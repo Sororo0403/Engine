@@ -197,9 +197,11 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 		first = last + 1;
 	}
 
-	if (matchingCount != 0) {
-		ImGui::SameLine();
-		if (ui.Button("Copy Filtered Logs")) {
+	ui.Text(std::format("Matching: {} / {} recent messages", matchingCount,
+	                    entries_.size()));
+	ImGui::SetItemTooltip("Right-click to copy matching messages.");
+	if (ImGui::BeginPopupContextItem("FilteredLogActions")) {
+		if (ui.MenuItem("Copy Filtered Logs", nullptr, matchingCount != 0)) {
 			std::string text;
 			for (const auto &row : rows) {
 				for (auto current = row.first; current != row.last + 1; ++current) {
@@ -217,11 +219,8 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 			ImGui::SetClipboardText(text.c_str());
 		}
 
-		ImGui::SetItemTooltip("Copy all matching recent messages, including rows "
-		                      "outside the scroll area.");
+		ImGui::EndPopup();
 	}
-	ui.Text(std::format("Matching: {} / {} recent messages", matchingCount,
-	                    entries_.size()));
 	const auto content = ui.GetContentSize();
 	const bool drawMessages = ui.BeginChild("ConsoleMessages", 0.0f,
 	                                        (std::max)(1.0f, content.y * 0.6f));
