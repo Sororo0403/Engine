@@ -113,18 +113,20 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 	if (ImGui::Checkbox("Unlit", &unlit))
 		data.shadingMode = unlit ? MaterialData::ShadingMode::UNLIT : MaterialData::ShadingMode::LIT;
 
-	const auto materialDirectory = creating
-	    ? PathUtils::ResolveFromExecutable(assets.GetRootDirectory())
-	    : PathUtils::ResolveFromExecutable(editingMaterial_).parent_path();
+	const auto materialDirectory = [&] {
+		return creating ? PathUtils::ResolveFromExecutable(assets.GetRootDirectory())
+		                : PathUtils::ResolveFromExecutable(editingMaterial_).parent_path();
+	};
 	const auto &texture = materialDraft_.baseColorTexture;
 	const auto &textures = assets.GetTextures();
 	const auto textureLabel = texture.empty() ? "White" : PathUtils::ToUtf8(texture);
 	if ((!texture.empty() || !textures.empty()) &&
 	    ImGui::BeginCombo("Base Color Texture", textureLabel.c_str())) {
+		const auto directory = materialDirectory();
 		if (ImGui::Selectable("White", texture.empty()))
 			materialDraft_.baseColorTexture.clear();
 		for (const auto &path : textures) {
-			const auto relative = PathUtils::ResolveFromExecutable(path).lexically_relative(materialDirectory);
+			const auto relative = PathUtils::ResolveFromExecutable(path).lexically_relative(directory);
 			if (relative.empty()) {
 				continue;
 			}
@@ -144,7 +146,7 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 					name += L".material.json";
 				if (materialName_.empty() || !PathUtils::IsValidFileName(name))
 					throw std::invalid_argument("Enter a valid material name.");
-				path = materialDirectory / name;
+				path = materialDirectory() / name;
 			}
 			if (MaterialSerializer::Save(path, materialDraft_, materialError_, !creating)) {
 				if (creating) {
