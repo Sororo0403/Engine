@@ -239,9 +239,10 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	if (showActions)
 		ImGui::EndChild();
-	ui.BeginDisabled(actions_.size() >= GameActionBinding::kMaximumCount);
-
-	if (ui.Button("Add Action")) {
+	if (actions_.size() >= GameActionBinding::kMaximumCount) {
+		ImGui::TextDisabled("Maximum of %zu named actions reached.",
+		                    GameActionBinding::kMaximumCount);
+	} else if (ui.Button("Add Action")) {
 		for (std::size_t suffix = 1;; ++suffix) {
 			const auto name = "action" + std::to_string(suffix);
 
@@ -253,7 +254,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		}
 	}
 
-	ui.EndDisabled();
 	ImGui::EndChild();
 	ui.EndDisabled();
 
