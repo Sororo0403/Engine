@@ -166,7 +166,7 @@ bool SceneDocument::Save() {
 	return SaveAs(filePath_);
 }
 
-bool SceneDocument::SaveCopy(const std::filesystem::path &filePath, bool overwrite) {
+bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
 	try {
 		const auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
 		// 書き込み用の一時ファイルも、現在の保存先と別のファイルであることを確認する
@@ -189,7 +189,7 @@ bool SceneDocument::SaveCopy(const std::filesystem::path &filePath, bool overwri
 		const auto &root =
 		    projectRoot_.empty() ? fileProjectRoot_ : projectRoot_;
 
-		if (!SceneSerializer::Save(scene_, resolvedPath, root, nullptr, overwrite, &error_)) {
+		if (!SceneSerializer::Save(scene_, resolvedPath, root, nullptr, false, &error_)) {
 			error_ = std::format("Could not save a scene copy to {}.\n{}",
 			                     PathUtils::ToUtf8(resolvedPath), error_);
 			return false;

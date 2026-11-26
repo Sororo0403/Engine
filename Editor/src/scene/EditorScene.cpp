@@ -4164,8 +4164,7 @@ void EditorScene::UpdateDialogs() {
 				StartAction(EditorAction::RELOAD_SCENE);
 			}
 		} else if (result == FileDialogResult::ACCEPTED) {
-			if (document_.SaveCopy(fileDialog_.GetSelectedPath(),
-			                       false)) {
+			if (document_.SaveCopy(fileDialog_.GetSelectedPath())) {
 				const auto &copy = fileDialog_.GetSelectedPath();
 				recentScenes_.Add(copy);
 				SaveEditorSession(false, copy);
