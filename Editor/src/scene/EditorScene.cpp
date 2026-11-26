@@ -1682,10 +1682,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		if (hasSelection)
 			ui_.Separator();
 
-		if (hasSelection && ui_.MenuItem("Duplicate", "Ctrl+D", objectEnabled)) {
-			action = EditorAction::DUPLICATE_OBJECTS;
-		}
-
 		if (hasSelection && ui_.MenuItem("Delete", "Delete", objectEnabled)) {
 			action = EditorAction::DELETE_OBJECTS;
 		}
