@@ -80,11 +80,7 @@ bool RuntimeScene::Initialize() {
 		scriptSettingsPath_ = config_.GetScriptSettingsPath(saveMode_ == SaveMode::EDITOR_TEST);
 		if (scriptSettingsPath_.empty()) {
 			Logger::Warning("Game script settings directory is unavailable.");
-		} else if (config_.LoadScriptSettings(scriptSettingsPath_, savedScriptSettings_, error)) {
-			const auto *label = saveMode_ == SaveMode::EDITOR_TEST ? "Editor test save file: "
-			                                                     : "Game save file: ";
-			Logger::Info(label + PathUtils::ToUtf8(scriptSettingsPath_), scriptSettingsPath_);
-		} else {
+		} else if (!config_.LoadScriptSettings(scriptSettingsPath_, savedScriptSettings_, error)) {
 			// 読めなかったデータを初期値で上書きしない。
 			Logger::Warning(error + " Game progress will not be saved during this run.", scriptSettingsPath_);
 			scriptSettingsPath_.clear();
