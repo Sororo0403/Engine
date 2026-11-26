@@ -433,11 +433,7 @@ bool EditorScene::Update(float deltaTime) {
 			}
 		}
 
-		const auto *performanceTarget = sceneViewPanel_.GetRenderTexture();
-		performancePanel_.Draw(
-		    ui_,
-		    performanceTarget ? performanceTarget->GetWidth() : 0,
-		    performanceTarget ? performanceTarget->GetHeight() : 0);
+		performancePanel_.Draw(ui_);
 
 		if (windowFocusRequest_) {
 			ui_.FocusWindow(windowFocusRequest_);
@@ -628,11 +624,7 @@ bool EditorScene::Update(float deltaTime) {
 		return false;
 	}
 
-	const auto *performanceTarget = sceneViewPanel_.GetRenderTexture();
-	performancePanel_.Draw(
-	    ui_,
-	    performanceTarget ? performanceTarget->GetWidth() : 0,
-	    performanceTarget ? performanceTarget->GetHeight() : 0);
+	performancePanel_.Draw(ui_);
 
 	if (!gizmoEditActive_ && !ImGui::IsAnyItemActive()) {
 		history.CommitEdit();

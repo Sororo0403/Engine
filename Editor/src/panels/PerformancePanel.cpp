@@ -27,7 +27,7 @@ void PerformancePanel::Record(float deltaTime) {
 	timing_.AddSample(deltaTime);
 }
 
-void PerformancePanel::Draw(const ImGuiSystem &ui, int width, int height) {
+void PerformancePanel::Draw(const ImGuiSystem &ui) {
 	if (!open_) {
 		return;
 	}
@@ -79,13 +79,5 @@ void PerformancePanel::Draw(const ImGuiSystem &ui, int width, int height) {
 	ImGui::TextWrapped("Application frame interval includes UI, waits and "
 	                   "presentation. Long intervals can include loading, "
 	                   "pauses or stalls. Graph display is capped at 250 ms.");
-	ImGui::Separator();
-
-	if (width > 0 && height > 0) {
-		ui.Text(std::format("Scene target: {} x {}", width, height));
-	} else {
-		ui.Text("Scene target: not displayed");
-	}
-
 	ImGui::End();
 }

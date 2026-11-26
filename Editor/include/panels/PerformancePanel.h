@@ -26,12 +26,10 @@ class PerformancePanel {
 	void Record(float deltaTime);
 
 	/// <summary>
-	/// パネルが開いている場合に計測値とシーンの描画サイズを表示する
+	/// パネルが開いている場合にフレーム間隔の計測値を表示する
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
-	/// <param name="width">Scene描画先の幅。非表示の場合は0</param>
-	/// <param name="height">Scene描画先の高さ。非表示の場合は0</param>
-	void Draw(const ImGuiSystem &ui, int width, int height);
+	void Draw(const ImGuiSystem &ui);
 
   private:
 	FrameTimingHistory timing_;
