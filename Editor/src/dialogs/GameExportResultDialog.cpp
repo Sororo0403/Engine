@@ -319,7 +319,6 @@ void GameExportResultDialog::RefreshLog() {
 			*run.logStart = 0;
 		run.earlierLogPages.clear();
 		run.logPageOffset = 0;
-		run.beforeErrorJump.reset();
 		run.lastMatch.reset();
 		logError_ = "Game log hasn't been created yet.";
 		return;
@@ -336,7 +335,6 @@ void GameExportResultDialog::RefreshLog() {
 		*run.logStart = 0;
 		run.earlierLogPages.clear();
 		run.logPageOffset = 0;
-		run.beforeErrorJump.reset();
 		run.lastMatch.reset();
 	}
 	const auto firstIncluded = run.sinceLaunchOnly && run.logStart
@@ -574,12 +572,6 @@ bool GameExportResultDialog::FindLogMatch(MatchSearch direction) {
 void GameExportResultDialog::OpenLogAtOffset(std::uintmax_t offset) {
 	auto &run = runs_.at(directory_);
 	error_.clear();
-	if (!run.beforeErrorJump) {
-		run.beforeErrorJump = LogPosition{run.earlierLogPages, run.logPageOffset,
-		                                 run.showLogBeginning, run.followLog,
-		                                 run.minimumLogLevel, run.sinceLaunchOnly,
-		                                 run.logScrollY, run.logFilter};
-	}
 	if (!run.showLogBeginning || run.logPageOffset != offset) {
 		run.earlierLogPages.clear();
 		if (offset != 0)
@@ -677,7 +669,6 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	run.showLogBeginning = false;
 	run.earlierLogPages.clear();
 	run.logPageOffset = 0;
-	run.beforeErrorJump.reset();
 	run.lastMatch.reset();
 	if (run.showLog)
 		RefreshLog();
@@ -713,12 +704,8 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 	RefreshLog();
 	// 表示範囲に関わらず、異常終了の原因は今回の実行から探す。
 	const bool previousRange = run.sinceLaunchOnly;
-	const bool hadPreviousPosition = run.beforeErrorJump.has_value();
 	run.sinceLaunchOnly = run.logStart.has_value();
 	if (run.sinceLaunchOnly && OpenLogAtError(ErrorSearch::CRASH_CAUSE, false)) {
-		if (!hadPreviousPosition && run.beforeErrorJump) {
-			run.beforeErrorJump->sinceLaunchOnly = previousRange;
-		}
 		run.crashError = LeadingLogError(log_);
 		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
 		const auto lineEnd = run.crashError.find_first_of("\r\n");
@@ -963,10 +950,8 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		if (run.launchFailed) {
 			ui.Text("Previous game log. The latest attempt did not start.");
 		}
-		std::optional<float> restoreScroll;
 		if (run.logStart &&
 		    ImGui::Checkbox("Since Run Game", &run.sinceLaunchOnly)) {
-			run.beforeErrorJump.reset();
 			run.lastMatch.reset();
 			run.earlierLogPages.clear();
 			run.logPageOffset = 0;
@@ -1063,26 +1048,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		}
 		ImGui::SetItemTooltip("Find the latest error across the selected log range.");
 		ui.EndDisabled();
-		if (run.beforeErrorJump) {
-			ui.SameLine();
-			if (ui.Button("Back to Log Position")) {
-				auto previous = std::move(*run.beforeErrorJump);
-				run.beforeErrorJump.reset();
-				run.lastMatch.reset();
-				run.earlierLogPages = std::move(previous.earlierPages);
-				run.logPageOffset = previous.offset;
-				run.showLogBeginning = previous.paged;
-				run.followLog = previous.follow;
-				run.minimumLogLevel = previous.minimumLogLevel;
-				run.sinceLaunchOnly = previous.sinceLaunchOnly;
-				run.logFilter = std::move(previous.filter);
-				RefreshLog();
-				restoreScroll = previous.scrollY;
-				jumpToBeginning = false;
-				jumpToLatest = false;
-			}
-			ImGui::SetItemTooltip("Return to the log position and filters from before the jump.");
-		}
 		const auto filtered = run.logFilter.empty() ? std::string{}
 		                                           : FilterLogEntries(log_, run.logFilter);
 		const auto &matching = run.logFilter.empty() ? log_ : filtered;
@@ -1111,16 +1076,13 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				ui.Text("Showing the end of the game log.");
 			}
 			if (ui.BeginChild("GameLog", 570.0f, 210.0f)) {
-				run.logScrollY = ImGui::GetScrollY();
 				const bool wasAtBottom =
 				    ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
 				ImGui::PushTextWrapPos();
 				ui.Text(displayedLog.empty() ? "No matching entries on this log page."
 				                             : std::string_view(displayedLog));
 				ImGui::PopTextWrapPos();
-				if (restoreScroll) {
-					ImGui::SetScrollY(*restoreScroll);
-				} else if (jumpToBeginning || (changedFilter && !jumpToLatest)) {
+				if (jumpToBeginning || (changedFilter && !jumpToLatest)) {
 					ImGui::SetScrollY(0.0f);
 				} else if (!run.showLogBeginning &&
 				    (jumpToLatest || (refreshedLog && run.followLog && wasAtBottom))) {

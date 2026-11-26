@@ -92,17 +92,6 @@ class GameExportResultDialog {
 	                            const std::filesystem::path &otherExport = {});
 
   private:
-	struct LogPosition {
-		std::vector<std::uintmax_t> earlierPages;
-		std::uintmax_t offset;
-		bool paged;
-		bool follow;
-		LogLevel minimumLogLevel;
-		bool sinceLaunchOnly;
-		float scrollY;
-		std::string filter;
-	};
-
 	struct GameRun {
 		struct LogMatch {
 			std::string query;
@@ -126,9 +115,7 @@ class GameExportResultDialog {
 		std::string launchedPackageId;
 		std::optional<std::uintmax_t> logStart;
 		std::vector<std::uintmax_t> earlierLogPages;
-		std::optional<LogPosition> beforeErrorJump;
 		std::uintmax_t logPageOffset = 0;
-		float logScrollY = 0.0f;
 		std::string logFilter;
 		std::optional<LogMatch> lastMatch;
 		bool sinceLaunchOnly = false;
