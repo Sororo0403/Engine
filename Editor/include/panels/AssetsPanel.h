@@ -111,12 +111,6 @@ class AssetsPanel {
 	const std::filesystem::path &GetMeshReplacementRequest() const;
 
 	/// <summary>
-	/// このフレームに共有する画像の再読み込みを要求したパスを取得する
-	/// </summary>
-	/// <returns>画像の相対パス。要求なしは空。次のDraw・種類切り替え・Clearまで有効</returns>
-	const std::filesystem::path &GetTextureReloadRequest() const;
-
-	/// <summary>
 	/// このフレームに選択物体へ割り当てることを要求した画像を取得する
 	/// </summary>
 	/// <returns>画像の相対パス。要求なしは空。次のDrawまたはClearまで有効</returns>
@@ -279,7 +273,6 @@ class AssetsPanel {
 	std::filesystem::path prefabAppendPath_;
 	std::filesystem::path modelReloadPath_;
 	std::filesystem::path meshReplacementPath_;
-	std::filesystem::path textureReloadPath_;
 	/// <summary>
 	/// コピー・切り取り元を検査し、欠損時は貼り付けを保留する
 	/// </summary>

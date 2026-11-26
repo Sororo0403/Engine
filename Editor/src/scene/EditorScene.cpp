@@ -639,9 +639,7 @@ bool EditorScene::Update(float deltaTime) {
 	                                      : checkedRequest.modelReloadPath;
 	const auto requestedMeshReplacement =
 	    assetsPanel_.GetMeshReplacementRequest();
-	const auto &requestedTextureReload = checkedRequest.textureReloadPath.empty()
-	                                        ? assetsPanel_.GetTextureReloadRequest()
-	                                        : checkedRequest.textureReloadPath;
+	const auto &requestedTextureReload = checkedRequest.textureReloadPath;
 	const bool textureAssignment = !requestedTexture.empty();
 
 	const auto historyRequest =

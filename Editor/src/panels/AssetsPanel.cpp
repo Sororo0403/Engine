@@ -215,7 +215,6 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	renamePath_.clear();
 	moveRequest_ = {};
 	meshReplacementPath_.clear();
-	textureReloadPath_.clear();
 	textureSelectionPath_.clear();
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
@@ -374,7 +373,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	moveRequest_ = {};
 	pasteRequest_ = {};
 	meshReplacementPath_.clear();
-	textureReloadPath_.clear();
 	textureSelectionPath_.clear();
 	textureImportRequested_ = false;
 	audioImportRequested_ = false;
@@ -1039,12 +1037,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 					sceneAppendPath_ = assetPath;
 				}
 
-				if (assetType == AssetType::TEXTURE &&
-				    selectedItems_.size() == 1 &&
-				    ui.MenuItem("Reload Texture", nullptr, canEditAssets)) {
-					textureReloadPath_ = assetPath;
-				}
-
 				if (assetType == AssetType::MODEL &&
 				    ui.MenuItem("Replace Mesh of Selection", nullptr,
 				                canEditAssets && canReplaceMesh)) {
@@ -1274,7 +1266,6 @@ void AssetsPanel::Clear() {
 	prefabAppendPath_.clear();
 	modelReloadPath_.clear();
 	meshReplacementPath_.clear();
-	textureReloadPath_.clear();
 	currentDirectory_.clear();
 	filter_.clear();
 	previousView_.reset();
@@ -1351,10 +1342,6 @@ const std::filesystem::path &AssetsPanel::GetModelReloadRequest() const {
 
 const std::filesystem::path &AssetsPanel::GetMeshReplacementRequest() const {
 	return meshReplacementPath_;
-}
-
-const std::filesystem::path &AssetsPanel::GetTextureReloadRequest() const {
-	return textureReloadPath_;
 }
 
 const std::filesystem::path &AssetsPanel::GetSceneOpenRequest() const {
