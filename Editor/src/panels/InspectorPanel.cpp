@@ -454,9 +454,9 @@ bool InspectorPanel::Draw(
 		meshOpen = ui.CollapsingHeader("Mesh");
 		ImGui::SetItemTooltip("Right-click for mesh actions.");
 		if (ImGui::BeginPopupContextItem("MeshActions")) {
-			if (ui.MenuItem("Clear Mesh Reference", nullptr, !object->mesh->modelPath.empty()))
+			if (!object->mesh->modelPath.empty() && ui.MenuItem("Clear Mesh Reference"))
 				modelRequest_ = {inspectedObjectId, {}};
-			if (ui.MenuItem("Remove Mesh", nullptr, true))
+			if (ui.MenuItem("Remove Mesh"))
 				objectRequest_ = {ObjectAction::REMOVE_MESH, inspectedObjectId};
 			ImGui::EndPopup();
 		}
