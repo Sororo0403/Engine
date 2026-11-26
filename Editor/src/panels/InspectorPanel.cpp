@@ -1070,8 +1070,7 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 		ui.EndDisabled();
 
 		const auto &renderer = *object->meshRenderer;
-		if (renderer.uvScale[0] != 1.0f || renderer.uvScale[1] != 1.0f ||
-		    renderer.uvOffset[0] != 0.0f || renderer.uvOffset[1] != 0.0f) {
+		if (renderer.HasUvTransform()) {
 			ui.Text(std::format("UV Tiling: {:.3f}, {:.3f}",
 			                    renderer.uvScale[0], renderer.uvScale[1]));
 			ui.Text(std::format("UV Offset: {:.3f}, {:.3f}",

@@ -13,10 +13,16 @@ struct MeshRendererComponent {
 	TextureBindings textures;
 
 	// 全画像スロットへ適用するUVの倍率と移動量。負の倍率は反転、0は同じ座標の参照に使える
-	std::array<float, 2> uvScale{1.0f, 1.0f};
-	std::array<float, 2> uvOffset{0.0f, 0.0f};
+	static constexpr std::array<float, 2> kDefaultUvScale{1.0f, 1.0f};
+	static constexpr std::array<float, 2> kDefaultUvOffset{0.0f, 0.0f};
+	std::array<float, 2> uvScale = kDefaultUvScale;
+	std::array<float, 2> uvOffset = kDefaultUvOffset;
 	bool receiveFog = true;
 	MaterialSlotBindings materials;
+
+	bool HasUvTransform() const {
+		return uvScale != kDefaultUvScale || uvOffset != kDefaultUvOffset;
+	}
 
 	/// <summary>
 	/// 画像スロットとUVの設定を検証する。Meshが未設定でも保持できる

@@ -196,13 +196,11 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	const bool uvOpen = ImGui::TreeNode("UV");
 	ImGui::SetItemTooltip("Right-click to reset, copy or paste UV settings.");
 	if (ImGui::BeginPopupContextItem()) {
-		if (ui.MenuItem("Reset UV", nullptr, true)) {
-			const auto before = object.meshRenderer;
+		if (object.meshRenderer->HasUvTransform() && ui.MenuItem("Reset UV")) {
 			auto reset = *object.meshRenderer;
-			reset.uvScale = {1.0f, 1.0f};
-			reset.uvOffset = {0.0f, 0.0f};
-			changed |=
-			    history.SetMeshRenderer(id, reset) && object.meshRenderer != before;
+			reset.uvScale = MeshRendererComponent::kDefaultUvScale;
+			reset.uvOffset = MeshRendererComponent::kDefaultUvOffset;
+			changed |= history.SetMeshRenderer(id, reset);
 		}
 
 		if (ui.MenuItem("Copy UV", nullptr, object.meshRenderer->IsValid())) {
