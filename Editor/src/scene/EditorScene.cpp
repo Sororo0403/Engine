@@ -4133,7 +4133,8 @@ void EditorScene::DrawAssetRename() {
 			}
 
 			const auto target = pendingRenamePath_.parent_path() / name;
-			close = RelocateAssets({{pendingRenamePath_, target}}, assetRenameError_,
+			close = name == pendingRenamePath_.filename() ||
+			        RelocateAssets({{pendingRenamePath_, target}}, assetRenameError_,
 			                       assetRenameFailurePath_);
 		} catch (const std::exception &error) {
 			assetRenameError_ = error.what();
