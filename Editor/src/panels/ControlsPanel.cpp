@@ -90,8 +90,7 @@ void ControlsPanel::Draw() {
 	        {"F / Shift + F", "Frame selected objects / all objects. Hidden "
 	                          "models are excluded."},
 	        {"View > Performance",
-	         "Inspect recent frame intervals, FPS and scene target size. Pause "
-	         "timing to freeze samples."},
+	         "Inspect recent frame intervals, FPS and scene target size."},
 	        {"View > Object Markers",
 	         "Show small origin boxes for objects without models. Camera "
 	         "markers are cyan, Collider markers green and Empty markers "

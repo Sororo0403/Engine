@@ -37,7 +37,6 @@ class PerformancePanel {
 	FrameTimingHistory timing_;
 	bool open_ = false;
 	bool focusRequested_ = false;
-	bool paused_ = false;
 	bool firstUpdate_ = true;
 
 	static constexpr double kMaximumGraphMilliseconds = 250.0;

@@ -15,7 +15,6 @@ void PerformancePanel::Reset() {
 	timing_.Clear();
 	open_ = false;
 	focusRequested_ = false;
-	paused_ = false;
 	firstUpdate_ = true;
 }
 
@@ -25,9 +24,7 @@ void PerformancePanel::Record(float deltaTime) {
 		return;
 	}
 
-	if (!paused_) {
-		timing_.AddSample(deltaTime);
-	}
+	timing_.AddSample(deltaTime);
 }
 
 void PerformancePanel::Draw(const ImGuiSystem &ui, int width, int height) {
@@ -47,8 +44,6 @@ void PerformancePanel::Draw(const ImGuiSystem &ui, int width, int height) {
 		ImGui::End();
 		return;
 	}
-
-	ui.Checkbox("Pause timing", paused_);
 
 	const auto summary = timing_.GetSummary();
 	ui.Text(std::format("Samples: {} / {} ({:.2f} s)", summary.sampleCount,
@@ -80,8 +75,7 @@ void PerformancePanel::Draw(const ImGuiSystem &ui, int width, int height) {
 		ui.Text(std::format("Intervals >= 1 s: {} (included in statistics)",
 		                    summary.longIntervalCount));
 	} else {
-		ui.Text(paused_ ? "Timing is paused. Resume to record frames."
-		                : "Waiting for frame samples...");
+		ui.Text("Waiting for frame samples...");
 	}
 
 	ImGui::TextWrapped("Application frame interval includes UI, waits and "
