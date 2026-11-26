@@ -14,9 +14,6 @@ bool EditorCameraController::SetSettings(const Settings &settings) {
 	if (navigating_ || panning_ || orbiting_ ||
 	    !std::isfinite(settings.moveSpeed) || settings.moveSpeed <= 0.0f ||
 	    settings.moveSpeed > kMaximumMoveSpeed ||
-	    !std::isfinite(settings.fastMultiplier) ||
-	    settings.fastMultiplier < 1.0f ||
-	    settings.fastMultiplier > kMaximumFastMultiplier ||
 	    !std::isfinite(settings.mouseSensitivity) ||
 	    settings.mouseSensitivity <= 0.0f ||
 	    settings.mouseSensitivity > kMaximumMouseSensitivity ||
@@ -265,7 +262,7 @@ void EditorCameraController::Update(const InputSystem &input,
 	}
 
 	const float multiplier =
-	    keyboard.IsDown(Key::SHIFT) ? settings_.fastMultiplier : 1.0f;
+	    keyboard.IsDown(Key::SHIFT) ? kFastMultiplier : 1.0f;
 
 	// 処理落ちや停止からの復帰で大きく移動しないよう制限する
 	const float time = std::min(deltaTime, 0.1f);

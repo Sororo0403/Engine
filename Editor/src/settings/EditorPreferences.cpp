@@ -613,8 +613,6 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 		if (json.contains("camera")) {
 			const auto &settings = json.at("camera");
 			loaded.camera.moveSpeed = settings.at("moveSpeed").get<float>();
-			loaded.camera.fastMultiplier =
-			    settings.at("fastMultiplier").get<float>();
 			loaded.camera.mouseSensitivity =
 			    settings.at("mouseSensitivity").get<float>();
 
@@ -1166,7 +1164,8 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		    {"sceneProjection", ProjectionJson(sceneProjection)},
 		    {"camera",
 		     {{"moveSpeed", camera.moveSpeed},
-		      {"fastMultiplier", camera.fastMultiplier},
+		      // 旧Editorはこのキーを必須として読み込む。
+		      {"fastMultiplier", EditorCameraController::kFastMultiplier},
 		      {"mouseSensitivity", camera.mouseSensitivity},
 		      {"wheelDistance", camera.wheelDistance},
 		      {"panSensitivity", camera.panSensitivity}}},
@@ -1224,7 +1223,6 @@ bool EditorPreferences::operator==(const EditorPreferences &other) const {
 	       snap.rotationDegrees == other.snap.rotationDegrees &&
 	       snap.scaleRatio == other.snap.scaleRatio &&
 	       camera.moveSpeed == other.camera.moveSpeed &&
-	       camera.fastMultiplier == other.camera.fastMultiplier &&
 	       camera.mouseSensitivity == other.camera.mouseSensitivity &&
 	       camera.wheelDistance == other.camera.wheelDistance &&
 	       camera.panSensitivity == other.camera.panSensitivity;

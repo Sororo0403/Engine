@@ -44,11 +44,10 @@ class EditorCameraController {
 	bool SetViewState(const ViewState &state);
 
 	/// <summary>
-	/// カメラの移動速度・加速倍率とマウス操作の設定
+	/// カメラの移動速度とマウス操作の設定
 	/// </summary>
 	struct Settings {
 		float moveSpeed = 3.0f;
-		float fastMultiplier = 4.0f;
 		float mouseSensitivity = 0.003f;
 		float wheelDistance = 0.5f;
 		float panSensitivity = 0.005f;
@@ -57,9 +56,11 @@ class EditorCameraController {
 	/// <summary>
 	/// 有効な操作設定を反映する。カメラ操作中は変更しない
 	/// </summary>
-	/// <param name="settings">有限で正の設定。加速倍率は1以上</param>
+	/// <param name="settings">有限で正の設定</param>
 	/// <returns>true:成功 false:操作中、または値が指定範囲外</returns>
 	bool SetSettings(const Settings &settings);
+
+	static constexpr float kFastMultiplier = 4.0f;
 
 	/// <summary>
 	/// 現在の操作設定を取得する
@@ -128,7 +129,6 @@ class EditorCameraController {
 	Settings settings_;
 	static constexpr float kPitchLimit = DirectX::XM_PIDIV2;
 	static constexpr float kMaximumMoveSpeed = 10000.0f;
-	static constexpr float kMaximumFastMultiplier = 100.0f;
 	static constexpr float kMaximumMouseSensitivity = 1.0f;
 	static constexpr float kMaximumWheelDistance = 10000.0f;
 	static constexpr float kMaximumWheelDelta = 10.0f;

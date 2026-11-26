@@ -2159,8 +2159,6 @@ void EditorScene::DrawCameraSettings() {
 	auto settings = cameraController_.GetSettings();
 	bool changed = ImGui::DragFloat("Move speed", &settings.moveSpeed, 0.1f,
 	                                0.01f, 10000.0f, "%.2f");
-	changed |= ImGui::DragFloat("Shift multiplier", &settings.fastMultiplier,
-	                            0.1f, 1.0f, 100.0f, "%.2f");
 	changed |= ImGui::DragFloat("Mouse sensitivity", &settings.mouseSensitivity,
 	                            0.0001f, 0.00001f, 1.0f, "%.5f");
 	changed |= ImGui::DragFloat("Wheel distance", &settings.wheelDistance,

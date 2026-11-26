@@ -1414,7 +1414,8 @@ void ControlsPanel::Draw() {
 	    {
 
 	        {"View > Camera Settings",
-	         "Adjust movement speed, acceleration and mouse sensitivity. "
+	         "Adjust movement speed and mouse sensitivity. Shift moves at four "
+	         "times the configured speed. "
 	         "Scene Projection controls the Scene view's vertical FOV and "
 	         "Near/Far Clip, including the observation view during Play. "
 	         "Increase Far Clip to see and frame larger stages or drafts. "
