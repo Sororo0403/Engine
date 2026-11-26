@@ -7,11 +7,6 @@
 
 namespace ShellUtils {
 /// <summary>
-/// 起動するアプリへ指定する初期表示。実際の表示方法は起動先が決める
-/// </summary>
-enum class WindowVisibility { NORMAL, HIDDEN };
-
-/// <summary>
 /// 起動した実行ファイルの終了を待たずに確認する。破棄しても起動先は終了しない
 /// </summary>
 class ExecutableProcess {
@@ -26,7 +21,6 @@ class ExecutableProcess {
 	/// </summary>
 	/// <param name="arguments">Windowsに渡すコマンドライン引数。実行ファイルのパスは含めない</param>
 	bool Start(const std::filesystem::path &path, std::string &error,
-	           WindowVisibility visibility = WindowVisibility::NORMAL,
 	           const std::wstring &arguments = {});
 
 	/// <summary>

@@ -645,7 +645,6 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	std::error_code status;
 	const auto size = std::filesystem::file_size(directory_ / kGameLogPath, status);
 	run.launchFailed = !run.process.Start(directory_ / L"Game.exe", launchError,
-	                                      ShellUtils::WindowVisibility::NORMAL,
 	                                      freshStart ? L"--editor-launch-fresh" : L"--editor-launch");
 	if (run.launchFailed) {
 		run.launchFailurePath = directory_ / L"Game.exe";
