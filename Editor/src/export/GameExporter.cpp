@@ -133,7 +133,7 @@ void CheckAnimationBindings(AnimationClipComponent player, const fs::path &path,
 /// Runtimeの確認情報を厳密に読み、構成と対応形式を照合する。不正な場合は再ビルドの案内を含む例外
 /// </summary>
 /// <param name="directory">正規化済みのRuntime取得元</param>
-bool ValidateRuntimeBuild(const fs::path &directory, bool &requiresDebugLineShaders) {
+bool RuntimeRequiresDebugLineShaders(const fs::path &directory) {
 	std::ifstream file(directory / L"Runtime.build.json", std::ios::binary);
 
 	if (!file) {
@@ -172,11 +172,8 @@ bool ValidateRuntimeBuild(const fs::path &directory, bool &requiresDebugLineShad
 			    "Runtime versions do not match the Editor." + mismatch +
 			    "\nRebuild Release x64 Runtime before exporting.");
 		}
-		const auto support = build.find("supportsFreshStart");
 		const auto debugLines = build.find("requiresDebugLineShaders");
-		requiresDebugLineShaders = debugLines == build.end() ||
-		                           !debugLines->is_boolean() || debugLines->get<bool>();
-		return support != build.end() && support->is_boolean() && support->get<bool>();
+		return debugLines == build.end() || !debugLines->is_boolean() || debugLines->get<bool>();
 	} catch (const nlohmann::json::exception &) {
 		throw std::runtime_error(
 		    "Runtime build information is invalid. Rebuild Release Runtime "
@@ -727,7 +724,6 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			       (!path.has_root_path() || path.is_absolute());
 		};
 		fs::path runtimeRoot;
-		bool supportsFreshStart = false;
 		bool requiresDebugLineShaders = true;
 		fs::path runtimeLocation;
 		try {
@@ -743,7 +739,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				    "Runtime before exporting.");
 			}
 			runtimeLocation = runtimeRoot / L"Runtime.build.json";
-			supportsFreshStart = ValidateRuntimeBuild(runtimeRoot, requiresDebugLineShaders);
+			requiresDebugLineShaders = RuntimeRequiresDebugLineShaders(runtimeRoot);
 			runtimeLocation = runtimeRoot;
 			const auto checkRuntimeFile = [&](const fs::path &path) {
 				std::error_code status;
@@ -1244,7 +1240,8 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		                            exportId.Data4[4], exportId.Data4[5], exportId.Data4[6], exportId.Data4[7]);
 		auto configJson = nlohmann::json::parse(configText);
 		configJson["exportId"] = packageId;
-		configJson["supportsFreshStart"] = supportsFreshStart;
+		// 現行の形式バージョンに対応する Runtime はセーブなしの試遊に対応している。
+		configJson["supportsFreshStart"] = true;
 		configText = configJson.dump(2) + '\n';
 
 		GameExporter::CheckSummary result;
