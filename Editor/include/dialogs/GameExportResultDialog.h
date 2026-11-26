@@ -120,7 +120,6 @@ class GameExportResultDialog {
 		std::optional<LogMatch> lastMatch;
 		bool sinceLaunchOnly = false;
 		bool showLog = false;
-		bool followLog = true;
 		LogLevel minimumLogLevel = LogLevel::LOG_INFO;
 		bool showLogBeginning = false;
 		bool launchFailed = false;

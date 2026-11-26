@@ -578,7 +578,6 @@ void GameExportResultDialog::OpenLogAtOffset(std::uintmax_t offset) {
 			run.earlierLogPages.push_back(0);
 		run.logPageOffset = offset;
 	}
-	run.followLog = false;
 	run.showLogBeginning = true;
 	run.logFilter.clear();
 	RefreshLog();
@@ -966,12 +965,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			jumpToBeginning = run.showLogBeginning;
 			jumpToLatest = !run.showLogBeginning;
 		}
-		ui.BeginDisabled(run.showLogBeginning);
-		if (ui.Checkbox("Follow Log", run.followLog) && run.followLog) {
-			jumpToLatest = true;
-		}
-		ui.EndDisabled();
-		ImGui::SetItemTooltip("Follow new messages while the log is at the bottom.");
 		if (run.process.IsTracking() &&
 		    std::chrono::steady_clock::now() >= nextLogRefresh_) {
 			const auto previous = std::move(log_);
@@ -1085,7 +1078,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				if (jumpToBeginning || (changedFilter && !jumpToLatest)) {
 					ImGui::SetScrollY(0.0f);
 				} else if (!run.showLogBeginning &&
-				    (jumpToLatest || (refreshedLog && run.followLog && wasAtBottom))) {
+				    (jumpToLatest || (refreshedLog && wasAtBottom))) {
 					ImGui::SetScrollHereY(1.0f);
 				}
 			}
