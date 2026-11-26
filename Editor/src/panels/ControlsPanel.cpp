@@ -1112,7 +1112,7 @@ void ControlsPanel::Draw() {
 	         "view without a Primary Camera. Dialogs disable these actions. "
 	         "Simulation, editing selection, Inspector locks, scene data and "
 	         "history are unchanged."},
-	        {"Inspector > Camera > Play From This Camera",
+	        {"Inspector > Right-click Camera > Play From This Camera",
 	         "Test the displayed Camera without changing the editing Primary "
 	         "flags, history or files. The selected Camera becomes Primary "
 	         "only in the Play snapshot; Follow Camera behavior and its lens "

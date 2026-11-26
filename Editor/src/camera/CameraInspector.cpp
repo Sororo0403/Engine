@@ -18,9 +18,12 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	bool changed = false;
 
 	const bool open = ui.CollapsingHeader("Camera");
-	ImGui::SetItemTooltip("Right-click to remove Camera.");
+	ImGui::SetItemTooltip("Right-click for camera actions.");
 	bool remove = false;
 	if (ImGui::BeginPopupContextItem("CameraActions")) {
+		if (object.camera->IsValid() && ui.MenuItem("Play From This Camera")) {
+			request = {Action::PLAY_FROM_CAMERA, id};
+		}
 		remove = ui.MenuItem("Remove Camera");
 		ImGui::EndPopup();
 	}
@@ -67,14 +70,6 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		if (ui.Button("Align to Scene View")) {
 			request = {Action::ALIGN_VIEW, id};
 		}
-
-		ui.BeginDisabled(!object.camera->IsValid());
-
-		if (ui.Button("Play From This Camera")) {
-			request = {Action::PLAY_FROM_CAMERA, id};
-		}
-
-		ui.EndDisabled();
 
 	}
 
