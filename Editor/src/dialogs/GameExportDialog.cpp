@@ -650,13 +650,11 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 					}
 					ImGui::SetItemTooltip("%s", assetPath.c_str());
 				}
-				if (!issue.locationPath.empty()) {
+				if (!issue.locationPath.empty() && issue.locationPath != issue.assetPath) {
 					const auto path = PathUtils::ToUtf8(issue.locationPath);
-					if (ui.Button("Show Location in Explorer")) {
-						selectedIssue_ = i;
-						ShellUtils::RevealLocationInExplorer(issue.locationPath, error_);
+					if (issue.message.find(path) == std::string::npos) {
+						ImGui::TextWrapped("Location: %s", path.c_str());
 					}
-					ImGui::SetItemTooltip("%s", path.c_str());
 				}
 				ImGui::PopID();
 				ImGui::Spacing();
