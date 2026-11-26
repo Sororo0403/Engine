@@ -84,10 +84,8 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		value.asset = std::move(path);
 		changed |= history.SetScript(id, value);
 	}
-	ImGui::BeginDisabled(value.asset.empty());
-	if (ui.Button("Edit Script"))
+	if (!value.asset.empty() && ui.Button("Edit Script"))
 		edit_ = value.asset;
-	ImGui::EndDisabled();
 	ImGui::InputTextMultiline("Initial State", &draft_, {0, 100});
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("JSON object used at Play / Restart. Apply to record "
