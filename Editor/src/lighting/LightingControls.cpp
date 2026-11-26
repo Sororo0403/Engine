@@ -8,7 +8,9 @@
 void LightingControls::DrawShadows(ShadowSettings &shadows) {
 	ImGui::SeparatorText("Directional Shadows");
 	ImGui::Checkbox("Enable Shadows", &shadows.enabled);
-	ImGui::BeginDisabled(!shadows.enabled);
+	if (!shadows.enabled) {
+		return;
+	}
 	const auto resolution = std::to_string(shadows.resolution);
 
 	if (ImGui::BeginCombo("Shadow Resolution", resolution.c_str())) {
@@ -29,5 +31,4 @@ void LightingControls::DrawShadows(ShadowSettings &shadows) {
 	                 .02f, "%.5f", ImGuiSliderFlags_AlwaysClamp);
 	ImGui::DragFloat("Shadow Normal Bias", &shadows.normalBias, .001f,
 	                 0, 1, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-	ImGui::EndDisabled();
 }
