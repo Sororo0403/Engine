@@ -41,7 +41,9 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 		                   outsideCount, lastKeyTime);
 	}
 	playhead = std::clamp(playhead, 0.f, timeline.duration);
-	ImGui::SliderFloat("Playhead", &playhead, 0.f, timeline.duration, "%.3f s");
+	if (!timeline.tracks.empty()) {
+		ImGui::SliderFloat("Playhead", &playhead, 0.f, timeline.duration, "%.3f s");
+	}
 
 	std::optional<std::size_t> removedTrack;
 	for (std::size_t i = 0; i < timeline.tracks.size(); ++i) {
