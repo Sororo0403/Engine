@@ -15,15 +15,12 @@ bool TransformAnimationInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	if (!object.transformAnimation)
 		return false;
 	const bool open = ui.CollapsingHeader("Transform Animation");
-	ImGui::SetItemTooltip("Right-click for transform animation actions.");
+	ImGui::SetItemTooltip("Right-click to remove Transform Animation.");
 	if (ImGui::BeginPopupContextItem("TransformAnimationActions")) {
-		const bool reset = ui.MenuItem("Reset Transform Animation");
 		const bool remove = ui.MenuItem("Remove Transform Animation");
 		ImGui::EndPopup();
 		if (remove)
 			return history.SetTransformAnimation(id, std::nullopt);
-		if (reset)
-			return history.SetTransformAnimation(id, TransformAnimationComponent{});
 	}
 	if (!open)
 		return false;

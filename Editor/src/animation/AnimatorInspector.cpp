@@ -14,15 +14,12 @@ bool AnimatorInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	if (!object.animator)
 		return false;
 	const bool open = ui.CollapsingHeader("Animator");
-	ImGui::SetItemTooltip("Right-click for animator actions.");
+	ImGui::SetItemTooltip("Right-click to remove Animator.");
 	if (ImGui::BeginPopupContextItem("AnimatorActions")) {
-		const bool reset = ui.MenuItem("Reset Animator");
 		const bool remove = ui.MenuItem("Remove Animator");
 		ImGui::EndPopup();
 		if (remove)
 			return history.SetAnimator(id, std::nullopt);
-		if (reset)
-			return history.SetAnimator(id, AnimatorComponent{});
 	}
 	if (!open)
 		return false;
