@@ -1268,13 +1268,9 @@ void ControlsPanel::Draw() {
 	         "guards. Jump remains vertical. Apply and Cancel keep scene data "
 	         "and history unchanged."},
 	        {"File > Game Settings > Lighting",
-	         "Set the directional light's travel direction, color, intensity "
-	         "and ambient brightness. Direction must be finite and nonzero. "
-	         "Color and ambient use 0-1; intensity uses 0-16. Reset Lighting "
-	         "restores defaults. Apply updates Scene and Game previews; Cancel "
-	         "keeps applied values. Play and Restart retain the lighting from "
-	         "Play start. Settings are retained across Editor sessions and "
-	         "included in saved configurations, recovery and exported games."},
+	         "Set Default Ambient Light for scenes that use the project value. "
+	         "Use a Directional Light component for the direction, color and "
+	         "intensity of a scene's directional light."},
 	        {"File > Game Settings",
 	         "Set the game title, render size and five gameplay keys before "
 	         "Play or export. Choose distinct letters, digits, Space or arrow "

@@ -1722,7 +1722,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		}
 
 		if (ui_.MenuItem("Open Existing Game Export...", nullptr, enabled)) {
-			pendingOpenPath_.clear();
 			action = EditorAction::OPEN_GAME_EXPORT;
 		}
 		if (exportResultInterrupted_) {
