@@ -104,7 +104,6 @@ bool RuntimeScene::Initialize() {
 		reportStartupError(error);
 		return false;
 	}
-	Logger::Info("Startup scene ready: " + PathUtils::ToUtf8(config_.scenePath), config_.scenePath);
 	return true;
 }
 
