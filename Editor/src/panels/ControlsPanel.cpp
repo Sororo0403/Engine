@@ -800,8 +800,7 @@ void ControlsPanel::Draw() {
 	        {"Inspector > Prefab Instance",
 	         "Refresh from Prefab keeps individual edits and local additions "
 	         "or deletions, and inherits source fields you have not changed. "
-	         "Arrays are overridden as one value. Refresh All Prefab Instances "
-	         "updates matching placements in one Undo operation. Revert Prefab "
+	         "Arrays are overridden as one value. Revert Prefab "
 	         "Overrides restores source fields, deleted members and hierarchy, "
 	         "and removes local additions. The root Transform and parent are "
 	         "always retained. Save to Prefab Asset saves non-placement values "

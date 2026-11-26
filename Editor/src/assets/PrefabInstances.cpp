@@ -609,8 +609,7 @@ PrefabInstances::Instantiate(const std::filesystem::path &asset,
 }
 
 bool PrefabInstances::Refresh(EditorHistory &history, SceneObjectId member,
-                              std::string &error, bool revert,
-                              bool allInstances) {
+                              std::string &error, bool revert) {
 	try {
 		error.clear();
 		const auto root = GetRoot(history.GetScene(), member);
@@ -620,7 +619,7 @@ bool PrefabInstances::Refresh(EditorHistory &history, SceneObjectId member,
 			    "Select a linked Prefab and finish the current edit first.");
 		}
 
-		if (!RefreshGroup(history, root, revert, allInstances)) {
+		if (!RefreshGroup(history, root, revert, false)) {
 			throw std::runtime_error(
 			    "Could not record the Prefab update. The scene was kept.");
 		}

@@ -39,11 +39,9 @@ class PrefabInstances {
 	/// <param name="member">更新する根または子</param>
 	/// <param name="error">失敗理由</param>
 	/// <param name="revert">true:根のTransform以外の個別編集を取り消す</param>
-	/// <param name="allInstances">true:同じアセットの全配置を1操作で更新する</param>
 	/// <returns>true:成功または同値 false:設定・素材・階層が無効。失敗時は全物体と履歴を保持する</returns>
 	static bool Refresh(EditorHistory &history, SceneObjectId member,
-	                    std::string &error, bool revert = false,
-	                    bool allInstances = false);
+	                    std::string &error, bool revert = false);
 
 	/// <summary>
 	/// 現在の階層をアセットへ保存し、同じアセットの配置を更新する。外部変更がある場合は保存しない

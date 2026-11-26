@@ -34,10 +34,6 @@ PrefabInspector::Request PrefabInspector::Draw(const ImGuiSystem &ui,
 		request.action = Action::REFRESH;
 	}
 
-	if (ui.Button("Refresh All Prefab Instances")) {
-		request.action = Action::REFRESH_ALL;
-	}
-
 	if (ui.Button("Revert Prefab Overrides")) {
 		request.action = Action::REVERT;
 	}

@@ -15,7 +15,6 @@ class PrefabInspector {
 	enum class Action {
 		NONE,
 		REFRESH,
-		REFRESH_ALL,
 		REVERT,
 		SAVE_ASSET,
 		UNPACK,
