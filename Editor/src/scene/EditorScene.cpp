@@ -2046,17 +2046,11 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		ImGui::MenuItem("Object Markers", nullptr, &showObjectMarkers_,
 		                !IsBusy());
 
-		if (ui_.BeginMenu("Colliders")) {
-			const auto item = [&](const char *label,
-			                      ColliderBounds::Mode mode) {
-				if (ImGui::MenuItem(label, nullptr, colliderDisplay_ == mode,
-				                    !IsBusy())) {
-					colliderDisplay_ = mode;
-				}
-			};
-			item("None", ColliderBounds::Mode::NONE);
-			item("Selected", ColliderBounds::Mode::SELECTED);
-			ui_.EndMenu();
+		bool showSelectedColliders = colliderDisplay_ == ColliderBounds::Mode::SELECTED;
+		if (ImGui::MenuItem("Selected Colliders", nullptr, &showSelectedColliders,
+		                    !IsBusy())) {
+			colliderDisplay_ = showSelectedColliders ? ColliderBounds::Mode::SELECTED
+			                                        : ColliderBounds::Mode::NONE;
 		}
 
 		ui_.Separator();

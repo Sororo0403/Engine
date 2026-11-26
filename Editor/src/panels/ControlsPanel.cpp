@@ -542,7 +542,7 @@ void ControlsPanel::Draw() {
 	        {"Right-click a component heading",
 	         "Open component actions such as Remove or Reset, where available. "
 	         "The actions are also available while the component is collapsed."},
-	        {"View > Colliders",
+	        {"View > Selected Colliders",
 	         "Show collider outlines for selected objects or turn them off. "
 	         "Selected objects can be hidden or have no model. "
 	         "The outlines match world-axis collision boxes and never appear "
