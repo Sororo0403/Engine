@@ -97,10 +97,9 @@ void ValidateFolderTree(const fs::path &folder) {
 /// ファイル形式を保ったまま、同じフォルダで空いている複製名を探す
 /// </summary>
 fs::path DuplicateDestination(const fs::path &source, bool folder,
-                              const fs::path &directory,
+                              const fs::path &parent,
                               const AssetUsage::Paths &reserved,
                               std::wstring_view nameSuffix = L" Copy") {
-	const auto parent = directory.empty() ? source.parent_path() : directory;
 	const auto available = [&](const fs::path &path) {
 		return !fs::exists(fs::symlink_status(path)) &&
 		       std::ranges::none_of(reserved, [&](const auto &other) {
@@ -108,7 +107,7 @@ fs::path DuplicateDestination(const fs::path &source, bool folder,
 		       });
 	};
 
-	if (!directory.empty() && available(parent / source.filename())) {
+	if (available(parent / source.filename())) {
 		return parent / source.filename();
 	}
 
@@ -645,21 +644,18 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 		}
 
 		const auto root = fs::canonical(assetRoot);
-		fs::path directory;
 		Paths originals, copies;
 
-		if (!destination.empty()) {
-			if (!destination.is_absolute() ||
-			    destination.native().find(L'\0') != std::wstring::npos) {
-				throw std::runtime_error("Choose a destination folder inside Assets.");
-			}
+		if (!destination.is_absolute() ||
+		    destination.native().find(L'\0') != std::wstring::npos) {
+			throw std::runtime_error("Choose a destination folder inside Assets.");
+		}
 
-			directory = fs::canonical(destination);
-			if (!fs::is_directory(directory) ||
-			    PathUtils::RelativeInside(root, destination.lexically_normal()) !=
-			        PathUtils::RelativeInside(root, directory)) {
-				throw std::runtime_error("Choose an ordinary destination folder.");
-			}
+		const auto directory = fs::canonical(destination);
+		if (!fs::is_directory(directory) ||
+		    PathUtils::RelativeInside(root, destination.lexically_normal()) !=
+		        PathUtils::RelativeInside(root, directory)) {
+			throw std::runtime_error("Choose an ordinary destination folder.");
 		}
 
 		for (const auto &source : sources) {
@@ -677,7 +673,7 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 
 		for (const auto &source : originals) {
 			const bool folder = fs::is_directory(source);
-			if (folder && !directory.empty() && RelativeWithin(source, directory)) {
+			if (folder && RelativeWithin(source, directory)) {
 				throw std::runtime_error("Choose a destination outside the source folder.");
 			}
 
