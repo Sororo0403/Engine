@@ -55,10 +55,9 @@ SceneObjectId PlayStatePanel::Draw(
 	}
 	ui.Text(status);
 
-	auto data = session.GetSharedScriptData();
-	if (data.empty())
-		data = "{}";
-	if (ImGui::CollapsingHeader("Shared Script Data")) {
+	const auto data = session.GetSharedScriptData();
+	if (!data.empty() && data != "{}" &&
+	    ImGui::CollapsingHeader("Shared Script Data")) {
 		ImGui::TextWrapped("%.*s", static_cast<int>(data.size()), data.data());
 	}
 
