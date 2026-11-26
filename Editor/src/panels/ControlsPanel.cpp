@@ -1346,7 +1346,7 @@ void ControlsPanel::Draw() {
 	         "to include their edits."},
 	        {"Export Result > Source Scenes",
 	         "Open a scene from the current project's export in the Editor. "
-	         "Use File > Return to Export Result to see its logs."},
+	         "Use File > Open Existing Game Export to see its logs."},
 	        {"File > Save Copy", "Save a separate scene file and keep the "
 	                             "active file and saved state."},
 	        {"Ctrl + Z", "Undo the last edit."},

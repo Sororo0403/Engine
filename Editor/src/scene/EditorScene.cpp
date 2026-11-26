@@ -1669,11 +1669,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		if (ui_.MenuItem("Open Existing Game Export...", nullptr, enabled)) {
 			action = EditorAction::OPEN_GAME_EXPORT;
 		}
-		if (exportResultInterrupted_) {
-			if (ui_.MenuItem("Return to Export Result", nullptr, enabled)) {
-				action = EditorAction::RETURN_TO_EXPORT_RESULT;
-			}
-		}
 
 		if (!current.empty() && ui_.MenuItem("Reload Scene...", nullptr, enabled)) {
 			action = EditorAction::RELOAD_SCENE;
@@ -2309,12 +2304,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		stage_ = DialogStage::SELECT_GAME_EXPORT;
 		return;
 	}
-	case EditorAction::RETURN_TO_EXPORT_RESULT:
-		if (std::exchange(exportResultInterrupted_, false)) {
-			exportResultDialog_.Reopen();
-			stage_ = DialogStage::EXPORT_RESULT;
-		}
-		return;
 
 	case EditorAction::RENAME_OBJECT:
 		if (HasSingleSelection()) {
@@ -2702,7 +2691,6 @@ void EditorScene::WriteGameExport() {
 	preferences_.RememberExportSceneSources(project_.GetRoot(), directory, sceneSources,
 	                                       packageId);
 	exportDialog_.CompleteExport();
-	exportResultInterrupted_ = false;
 	preferences_.gameExportDrafts.erase(project_.GetRoot());
 	if (canSavePreferences_) {
 		preferences_.Save();
@@ -2877,7 +2865,6 @@ bool EditorScene::OpenGameExport(std::filesystem::path directory) {
 		preferences_.Save();
 	}
 	exportResultDialog_.Show(std::move(directory), true);
-	exportResultInterrupted_ = false;
 	exportResultDialog_.SetSceneSources(root, std::move(sceneSources), packageId);
 	stage_ = DialogStage::EXPORT_RESULT;
 	return true;
@@ -3104,7 +3091,6 @@ void EditorScene::ExecutePendingAction() {
 			stage_ = DialogStage::EXPORT_RESULT;
 			return;
 		}
-		exportResultInterrupted_ = true;
 		SaveEditorSession();
 		if (document_.GetScene().Contains(object)) {
 			RevealReferenceObject(object);
@@ -4749,7 +4735,6 @@ void EditorScene::UpdateDialogs() {
 					pendingOpenPath_ = source;
 					StartAction(EditorAction::OPEN_EXPORTED_SOURCE_SCENE, object);
 				} else {
-					exportResultInterrupted_ = true;
 					if (document_.GetScene().Contains(object)) {
 						RevealReferenceObject(object);
 					}
@@ -5781,7 +5766,6 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 
 		document_.SetProjectRoot(candidate.GetRoot());
 		project_ = std::move(candidate);
-		exportResultInterrupted_ = false;
 		exportCheckInterrupted_ = false;
 		const bool copiedExportDraft = preferences_.CopyProjectExportDraft(
 		    previousProjectRoot, project_.GetRoot());

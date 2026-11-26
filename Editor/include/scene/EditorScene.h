@@ -146,7 +146,6 @@ class EditorScene final : public IScene {
 		WRITE_GAME_EXPORT,
 		OPEN_GAME_EXPORT,
 		OPEN_EXPORTED_SOURCE_SCENE,
-		RETURN_TO_EXPORT_RESULT,
 		GAME_SETTINGS,
 		SCENE_SETTINGS,
 		ASSETS_FOLDER,
@@ -953,7 +952,6 @@ class EditorScene final : public IScene {
 	AnimationClipEditor animationClipEditor_;
 	GameExportDialog exportDialog_;
 	GameExportResultDialog exportResultDialog_;
-	bool exportResultInterrupted_ = false;
 	bool exportCheckInterrupted_ = false;
 	GameSettingsDialog gameSettingsDialog_;
 	float sceneAmbientDraft_ = 0.0f;
