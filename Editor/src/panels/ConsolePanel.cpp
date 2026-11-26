@@ -149,19 +149,24 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	ImGui::SetItemTooltip("Search message text or paste a source file path.");
 	auto searchPath = PathUtils::FromPathSearch(filter_);
 	Logger::ReadEntries(revision_, entries_);
-	const auto latestPlayError = Logger::GetLatestPlayError();
-	const auto playFailure = Logger::GetPlayFailure();
+	std::optional<LogEntry> retainedError;
+	const auto findError = [&](std::uint64_t id) -> const LogEntry * {
+		const auto found = std::ranges::find(entries_, id, &LogEntry::id);
+		if (found != entries_.end()) {
+			return &*found;
+		}
+		if (!retainedError || retainedError->id != id) {
+			retainedError = Logger::GetLatestPlayError();
+			if (!retainedError || retainedError->id != id) {
+				retainedError = Logger::GetPlayFailure();
+			}
+		}
+		return retainedError && retainedError->id == id ? &*retainedError : nullptr;
+	};
 	const LogEntry *jumpError = nullptr;
 	const auto requested = std::exchange(requestedPlayErrorId_, 0);
 	if (requested != 0) {
-		const auto found = std::ranges::find(entries_, requested, &LogEntry::id);
-		if (found != entries_.end()) {
-			jumpError = &*found;
-		} else if (latestPlayError && latestPlayError->id == requested) {
-			jumpError = &*latestPlayError;
-		} else if (playFailure && playFailure->id == requested) {
-			jumpError = &*playFailure;
-		}
+		jumpError = findError(requested);
 		if (!jumpError) {
 			selectedId_ = 0;
 			ui.Text("That play error is no longer in Console.");
@@ -307,17 +312,7 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 	ui.EndChild();
 
-	const auto found =
-	    std::find_if(entries_.begin(), entries_.end(), [&](const auto &entry) {
-		    return entry.id == selectedId_;
-	    });
-
-	const LogEntry *selected = found != entries_.end() ? &*found : nullptr;
-	if (!selected && latestPlayError && latestPlayError->id == selectedId_) {
-		selected = &*latestPlayError;
-	} else if (!selected && playFailure && playFailure->id == selectedId_) {
-		selected = &*playFailure;
-	}
+	const LogEntry *selected = selectedId_ == 0 ? nullptr : findError(selectedId_);
 	if (!selected || !MatchesFilter(*selected, searchPath)) {
 		selectedId_ = 0;
 		selected = nullptr;
@@ -387,7 +382,7 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 			ui.Text(std::format("[{}] {}", selected->timestamp,
 			                    LevelName(selected->level)));
-			if (found == entries_.end()) {
+			if (retainedError && selected == &*retainedError) {
 				ui.Text("Play error (outside recent messages)");
 			}
 			if (!selected->sourcePath.empty()) {
