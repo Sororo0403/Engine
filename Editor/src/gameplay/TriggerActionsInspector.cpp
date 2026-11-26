@@ -580,17 +580,19 @@ bool TriggerActionsInspector::Draw(
 				if (!action.scenePath.empty() && ImGui::IsItemHovered())
 					ImGui::SetTooltip(
 					    "%s", PathUtils::ToUtf8(action.scenePath).c_str());
-				ui.SameLine();
-				ui.BeginDisabled(action.scenePath.empty());
-				if (ui.Button("Open Scene")) {
-					sceneOpenRequest = action.scenePath;
-					sceneOpenObject = 0;
+				if (!action.scenePath.empty()) {
+					ui.SameLine();
+					if (ui.Button("Open Scene")) {
+						sceneOpenRequest = action.scenePath;
+						sceneOpenObject = 0;
+					}
+					ImGui::SetItemTooltip("Right-click to show the scene in Explorer.");
+					if (ImGui::BeginPopupContextItem("DestinationSceneActions")) {
+						if (ui.MenuItem("Show Scene in Explorer"))
+							sceneLocationRequest = action.scenePath;
+						ImGui::EndPopup();
+					}
 				}
-				ui.SameLine();
-				if (ui.Button("Show Scene in Explorer")) {
-					sceneLocationRequest = action.scenePath;
-				}
-				ui.EndDisabled();
 				auto tag = action.arrivalTag;
 				if (ImGui::InputText("Arrival Tag", &tag,
 				                     ImGuiInputTextFlags_EnterReturnsTrue) &&
@@ -598,8 +600,7 @@ bool TriggerActionsInspector::Draw(
 					action.arrivalTag = std::move(tag);
 					changed = true;
 				}
-				ui.BeginDisabled(action.scenePath.empty());
-				if (ui.Button("Choose Arrival Tag")) {
+				if (!action.scenePath.empty() && ui.Button("Choose Arrival Tag")) {
 					arrivalTags_.clear();
 					arrivalTagSearch_.clear();
 					Scene destination;
@@ -622,7 +623,6 @@ bool TriggerActionsInspector::Draw(
 					}
 					ImGui::OpenPopup("Arrival Tags");
 				}
-				ui.EndDisabled();
 				ImGui::SetItemTooltip("List tags used by exactly one active object in the saved scene.");
 				ImGui::SetNextWindowSizeConstraints(
 				    {0.0f, 0.0f}, {FLT_MAX, 14.0f * ImGui::GetTextLineHeightWithSpacing()});
@@ -679,25 +679,25 @@ bool TriggerActionsInspector::Draw(
 					}
 					ImGui::EndPopup();
 				}
-				ui.BeginDisabled(action.scenePath.empty());
-				if (ui.Button("Check Destination")) {
-					Scene destination;
-					std::string message;
-					SceneObjectId invalidObject = 0;
-					if (!SceneSerializer::Load(destination, action.scenePath)) {
-						message = "Could not read the destination scene.";
-					} else if (SceneSimulation::ValidateArrival(
-					               destination, action.arrivalTag, message, {}, &invalidObject)) {
-						message = action.arrivalTag.empty()
-						              ? "Destination is valid with its saved placement."
-						              : "Tagged arrival is valid.";
+				if (!action.scenePath.empty()) {
+					if (ui.Button("Check Destination")) {
+						Scene destination;
+						std::string message;
+						SceneObjectId invalidObject = 0;
+						if (!SceneSerializer::Load(destination, action.scenePath)) {
+							message = "Could not read the destination scene.";
+						} else if (SceneSimulation::ValidateArrival(
+						               destination, action.arrivalTag, message, {}, &invalidObject)) {
+							message = action.arrivalTag.empty()
+							              ? "Destination is valid with its saved placement."
+							              : "Tagged arrival is valid.";
+						}
+						arrivalCheck_ = ArrivalCheck{id, i, action.scenePath,
+						                             action.arrivalTag, std::move(message), invalidObject};
 					}
-					arrivalCheck_ = ArrivalCheck{id, i, action.scenePath,
-					                             action.arrivalTag, std::move(message), invalidObject};
+					ImGui::SetItemTooltip(
+					    "Check the saved scene and arrival placement without running it.");
 				}
-				ui.EndDisabled();
-				ImGui::SetItemTooltip(
-				    "Check the saved scene and arrival placement without running it.");
 				if (arrivalCheck_ && arrivalCheck_->objectId == id &&
 				    arrivalCheck_->actionIndex == i &&
 				    arrivalCheck_->path == action.scenePath &&
