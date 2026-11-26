@@ -71,7 +71,7 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			request = {Action::COPY, id};
 		if (canPasteCollider && ui.MenuItem("Paste Collider"))
 			request = {Action::PASTE, id};
-		if (ui.MenuItem("Fit Collider to Model", nullptr, true))
+		if (object.HasMesh() && ui.MenuItem("Fit Collider to Model"))
 			request = {Action::FIT_TO_MODEL, id};
 		if (ui.MenuItem("Remove Collider", nullptr, true))
 			changed |= history.SetCollider(id, std::nullopt);
