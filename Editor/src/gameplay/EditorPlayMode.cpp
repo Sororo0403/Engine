@@ -230,8 +230,8 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		failedModelFile->clear();
 	}
 
-	if (config.width < 1 || config.width > 8192 || config.height < 1 ||
-	    config.height > 8192) {
+	if (!GameConfig::IsValidWindowDimension(config.width) ||
+	    !GameConfig::IsValidWindowDimension(config.height)) {
 		error = "Game resolution must be between 1 and 8192 pixels.";
 		return false;
 	}
