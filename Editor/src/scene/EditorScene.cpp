@@ -2510,7 +2510,7 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		if (!document_.GetFilePath().empty()) {
 			sceneReloadDialog_.Show(
 			    PathUtils::ToUtf8(document_.GetFilePath()),
-			    document_.IsModified());
+			    document_.IsModified(), document_.GetHistory().GetStateCount() > 1);
 			stage_ = DialogStage::CONFIRM_RELOAD;
 		}
 
@@ -5100,7 +5100,8 @@ void EditorScene::UpdateDialogs() {
 			if (sceneSaveConflict_ && pendingAction_ != EditorAction::NONE) {
 				if (ui_.Button("Reload Scene and Continue...")) {
 					sceneReloadDialog_.Show(
-					    PathUtils::ToUtf8(document_.GetFilePath()), document_.IsModified(), true);
+					    PathUtils::ToUtf8(document_.GetFilePath()), document_.IsModified(),
+					    document_.GetHistory().GetStateCount() > 1, true);
 					ui_.CloseCurrentPopup();
 					ui_.EndPopup();
 					stage_ = DialogStage::CONFIRM_CONFLICT_RELOAD;

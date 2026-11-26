@@ -5,9 +5,11 @@
 #include <imgui.h>
 #include <utility>
 
-void SceneReloadDialog::Show(std::string name, bool modified, bool continuePending) {
+void SceneReloadDialog::Show(std::string name, bool modified, bool hasHistory,
+                             bool continuePending) {
 	name_ = std::move(name);
 	modified_ = modified;
+	hasHistory_ = hasHistory;
 	continuePending_ = continuePending;
 	openRequested_ = true;
 }
@@ -34,7 +36,8 @@ SceneReloadResult SceneReloadDialog::Draw(const ImGuiSystem &ui) {
 	ui.Text("Reload the scene from disk:");
 	ImGui::TextWrapped("%s", name_.c_str());
 	ui.Separator();
-	ImGui::TextWrapped("Reload clears undo history.");
+	if (hasHistory_)
+		ImGui::TextWrapped("Reload clears undo history.");
 	SceneReloadResult result = SceneReloadResult::NONE;
 
 	if (modified_) {
