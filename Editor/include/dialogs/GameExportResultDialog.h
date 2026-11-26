@@ -143,7 +143,6 @@ class GameExportResultDialog {
 	std::string requestedInputAction_;
 	std::map<std::filesystem::path, GameRun> runs_;
 	std::string error_;
-	std::string packageSettings_;
 	std::string packageSettingsError_;
 	bool supportsFreshStart_ = false;
 	std::string log_, logError_;

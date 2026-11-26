@@ -286,13 +286,9 @@ void GameExportResultDialog::ReloadGameSettings(GameConfig &config) {
 	if (!config.Load(path, packageSettingsError_)) {
 		packageSettingsError_ = std::format("Could not load {}: {}",
 		                                    PathUtils::ToUtf8(path), packageSettingsError_);
-		packageSettings_.clear();
 		return;
 	}
 
-	packageSettings_ = std::format("Game window: {} ({} × {})\nStartup scene: {}",
-	                               config.title, config.width, config.height,
-	                               PathUtils::ToUtf8(config.scenePath));
 	supportsFreshStart_ = !config.settingsId.empty() && GameExporter::SupportsFreshStart(directory_);
 }
 
@@ -607,9 +603,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	}
 
 	ImGui::TextWrapped("%s", PathUtils::ToUtf8(directory_).c_str());
-	if (!packageSettings_.empty()) {
-		ImGui::TextWrapped("%s", packageSettings_.c_str());
-	}
 
 	auto &run = runs_.at(directory_);
 	bool jumpToBeginning = false;
