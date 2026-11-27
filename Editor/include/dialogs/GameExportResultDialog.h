@@ -30,14 +30,13 @@ class GameExportResultDialog {
 	/// 成功した出力先を保持し、完了画面の表示を予約する
 	/// </summary>
 	/// <param name="directory">出力済みパッケージの絶対パス</param>
-	/// <param name="reopening">前回の出力として開くか</param>
 	/// <param name="projectRoot">編集元プロジェクト</param>
 	/// <param name="sources">配布先と編集元のシーンの対応</param>
 	/// <param name="package">配布パッケージの識別子と対応機能</param>
 	void Show(std::filesystem::path directory,
 	          const std::filesystem::path &projectRoot,
 	          std::vector<GameExporter::SceneSource> sources,
-	          GameExporter::PackageMetadata package, bool reopening = false);
+	          GameExporter::PackageMetadata package);
 
 	/// <summary>
 	/// 素材の移動後に、元のシーンを開くためのパスを更新する
@@ -131,6 +130,5 @@ class GameExportResultDialog {
 	std::optional<LogLevel> filteredLogLevel_;
 	std::chrono::steady_clock::time_point nextLogRefresh_;
 	bool opening_ = false;
-	bool reopening_ = false;
 	bool logTruncated_ = false;
 };

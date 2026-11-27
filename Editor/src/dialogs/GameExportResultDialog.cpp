@@ -197,7 +197,7 @@ std::string_view LeadingLogError(std::string_view log) {
 void GameExportResultDialog::Show(std::filesystem::path directory,
                                   const std::filesystem::path &projectRoot,
                                   std::vector<GameExporter::SceneSource> sources,
-                                  GameExporter::PackageMetadata package, bool reopening) {
+                                  GameExporter::PackageMetadata package) {
 	directory_ = std::move(directory);
 	auto run = runs_.try_emplace(directory_).first;
 	if (run->second.sourcePackageId != package.id &&
@@ -209,7 +209,6 @@ void GameExportResultDialog::Show(std::filesystem::path directory,
 	run->second.sourceProjectRoot = projectRoot;
 	run->second.sceneSources = std::move(sources);
 	run->second.sourcePackageId = std::move(package.id);
-	reopening_ = reopening;
 	error_.clear();
 	GameConfig config;
 	ReloadGameSettings(config, package.supportsFreshStart);
@@ -524,8 +523,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 
 GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
                                                      const std::filesystem::path &projectRoot) {
-	const char *title = reopening_ ? "Game Export###GameExportResultDialog"
-	                              : "Game Exported###GameExportResultDialog";
+	constexpr auto title = "Game Export###GameExportResultDialog";
 
 	if (opening_) {
 		ui.OpenPopup(title);

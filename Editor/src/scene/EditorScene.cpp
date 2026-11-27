@@ -2588,7 +2588,7 @@ bool EditorScene::OpenGameExport(std::filesystem::path directory) {
 	if (historyChanged && canSavePreferences_) {
 		preferences_.Save();
 	}
-	exportResultDialog_.Show(std::move(directory), root, std::move(sceneSources), std::move(package), true);
+	exportResultDialog_.Show(std::move(directory), root, std::move(sceneSources), std::move(package));
 	stage_ = DialogStage::EXPORT_RESULT;
 	return true;
 }
