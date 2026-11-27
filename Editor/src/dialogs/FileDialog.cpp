@@ -16,45 +16,8 @@
 #include <system_error>
 #include <utility>
 #include <wrl/client.h>
-#include <wrl/implements.h>
 
 namespace {
-constexpr DWORD editorPickerControl = 101;
-constexpr HRESULT openEditorPicker = HRESULT_FROM_WIN32(ERROR_RETRY);
-
-class EditorPickerEvents final
-    : public Microsoft::WRL::RuntimeClass<
-          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
-          IFileDialogEvents, IFileDialogControlEvents> {
-  public:
-	explicit EditorPickerEvents(IFileDialog &dialog) : dialog_(dialog) {}
-
-	HRESULT STDMETHODCALLTYPE OnFileOk(IFileDialog *) override { return S_OK; }
-	HRESULT STDMETHODCALLTYPE OnFolderChanging(IFileDialog *, IShellItem *) override { return S_OK; }
-	HRESULT STDMETHODCALLTYPE OnFolderChange(IFileDialog *) override { return S_OK; }
-	HRESULT STDMETHODCALLTYPE OnSelectionChange(IFileDialog *) override { return S_OK; }
-	HRESULT STDMETHODCALLTYPE OnShareViolation(IFileDialog *, IShellItem *,
-	                                           FDE_SHAREVIOLATION_RESPONSE *response) override {
-		*response = FDESVR_DEFAULT;
-		return S_OK;
-	}
-	HRESULT STDMETHODCALLTYPE OnTypeChange(IFileDialog *) override { return S_OK; }
-	HRESULT STDMETHODCALLTYPE OnOverwrite(IFileDialog *, IShellItem *,
-	                                      FDE_OVERWRITE_RESPONSE *response) override {
-		*response = FDEOR_DEFAULT;
-		return S_OK;
-	}
-	HRESULT STDMETHODCALLTYPE OnItemSelected(IFileDialogCustomize *, DWORD, DWORD) override { return S_OK; }
-	HRESULT STDMETHODCALLTYPE OnButtonClicked(IFileDialogCustomize *, DWORD control) override {
-		return control == editorPickerControl ? dialog_.Close(openEditorPicker) : S_OK;
-	}
-	HRESULT STDMETHODCALLTYPE OnCheckButtonToggled(IFileDialogCustomize *, DWORD, BOOL) override { return S_OK; }
-	HRESULT STDMETHODCALLTYPE OnControlActivating(IFileDialogCustomize *, DWORD) override { return S_OK; }
-
-  private:
-	IFileDialog &dialog_;
-};
-
 void CheckDialogResult(HRESULT result) {
 	if (FAILED(result)) {
 		throw std::runtime_error(std::format(
@@ -92,11 +55,6 @@ void FileDialog::Show(FileDialogMode mode,
 	offerPreviousProjectSession_ = false;
 	restorePreviousProjectSession_ = false;
 	entries_.clear();
-	projectScenes_.clear();
-	projectRoot_.clear();
-	searchProjectScenes_ = false;
-	projectSceneRefreshRequested_ = false;
-	projectSceneRefreshError_.clear();
 	error_.clear();
 	fileName_.clear();
 	directoryText_.clear();
@@ -153,11 +111,10 @@ void FileDialog::RetrySelection(std::string error,
                                 std::filesystem::path failedLocation) {
 	const bool selectingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
 	const auto folder = selectingFolder ? selectedPath_ : selectedPath_.parent_path();
-	const bool changedDirectory = !searchProjectScenes_ && !folder.empty() &&
+	const bool changedDirectory = !folder.empty() &&
 	                              folder != directory_ && ChangeDirectory(folder);
 	if (!selectingFolder && !selectedPath_.empty()) {
-		fileName_ = PathUtils::ToUtf8(searchProjectScenes_ ? selectedPath_
-		                                                 : selectedPath_.filename());
+		fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
 	}
 	selectedPath_.clear();
 	if (!changedDirectory)
@@ -219,8 +176,7 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 		}
 
 		ComPtr<IFileDialogCustomize> controls;
-		const bool canSearchProjectScenes = !projectRoot_.empty();
-		if (canSearchProjectScenes || offerPreviousProjectSession_) {
+		if (offerPreviousProjectSession_) {
 			CheckDialogResult(dialog.As(&controls));
 		}
 		if (offerPreviousProjectSession_) {
@@ -229,35 +185,15 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 			    restorePreviousProjectSession_));
 		}
 
-		DWORD eventCookie = 0;
-		if (canSearchProjectScenes) {
-			CheckDialogResult(controls->AddPushButton(
-			    editorPickerControl, L"Search project scenes..."));
-			const auto events = Microsoft::WRL::Make<EditorPickerEvents>(*dialog.Get());
-			if (!events) {
-				throw std::bad_alloc();
-			}
-			CheckDialogResult(dialog->Advise(events.Get(), &eventCookie));
-		}
 		const auto shown = dialog->Show(GetActiveWindow());
-		if (canSearchProjectScenes) {
-			CheckDialogResult(dialog->Unadvise(eventCookie));
-		}
 		if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
 			return FileDialogResult::CANCELLED;
 		}
-		if (shown != openEditorPicker) {
-			CheckDialogResult(shown);
-		}
+		CheckDialogResult(shown);
 		if (offerPreviousProjectSession_) {
 			BOOL restore = FALSE;
 			CheckDialogResult(controls->GetCheckButtonState(restoreSessionControl, &restore));
 			restorePreviousProjectSession_ = restore != FALSE;
-		}
-		if (shown == openEditorPicker) {
-			searchProjectScenes_ = true;
-			fileName_.clear();
-			return FileDialogResult::NONE;
 		}
 
 		ComPtr<IShellItem> item;
@@ -296,10 +232,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 	const auto refreshVisibleList = [&] {
 		if (destinationExists_)
 			return;
-		if (searchProjectScenes_)
-			projectSceneRefreshRequested_ = true;
-		else
-			Refresh(false);
+		Refresh(false);
 	};
 
 	const auto openRequest = std::exchange(openRequest_, OpenRequest::NONE);
@@ -345,38 +278,35 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::TextWrapped("%s", error_.c_str());
 		}
 	} else {
-		bool folderSubmitted = false;
-		if (!searchProjectScenes_) {
-			folderSubmitted = ImGui::InputText(
-			    "Folder", &directoryText_, ImGuiInputTextFlags_EnterReturnsTrue);
-			if (filter_ == FileDialogFilter::PROJECT) {
-				ImGui::SetItemTooltip("Paste the project folder or the full path to project.json.");
-			} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
-				ImGui::SetItemTooltip("Paste the export folder or the full path to Game.exe or game.json.");
-			} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
-				ImGui::SetItemTooltip("Press Enter to show this folder.");
-			}
+		const bool folderSubmitted = ImGui::InputText(
+		    "Folder", &directoryText_, ImGuiInputTextFlags_EnterReturnsTrue);
+		if (filter_ == FileDialogFilter::PROJECT) {
+			ImGui::SetItemTooltip("Paste the project folder or the full path to project.json.");
+		} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
+			ImGui::SetItemTooltip("Paste the export folder or the full path to Game.exe or game.json.");
+		} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
+			ImGui::SetItemTooltip("Press Enter to show this folder.");
+		}
 
-			const bool choosingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
-			const bool goClicked = choosingFolder && ui.Button("Go");
-			if (goClicked || (folderSubmitted && !choosingFolder)) {
-				try {
-					ChangeDirectory(ReadFolderInput());
-				} catch (const std::exception &error) {
-					error_ = error.what();
-				}
+		const bool choosingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
+		const bool goClicked = choosingFolder && ui.Button("Go");
+		if (goClicked || (folderSubmitted && !choosingFolder)) {
+			try {
+				ChangeDirectory(ReadFolderInput());
+			} catch (const std::exception &error) {
+				error_ = error.what();
 			}
+		}
 
-			if (choosingFolder) {
-				ui.SameLine();
+		if (choosingFolder) {
+			ui.SameLine();
+		}
+		const auto parent = directory_.parent_path();
+		if (!parent.empty() && parent != directory_) {
+			if (ui.Button("Up")) {
+				ChangeDirectory(parent);
 			}
-			const auto parent = directory_.parent_path();
-			if (!parent.empty() && parent != directory_) {
-				if (ui.Button("Up")) {
-					ChangeDirectory(parent);
-				}
-				ui.SameLine();
-			}
+			ui.SameLine();
 		}
 
 		if (ui.Button("Browse in Windows...")) {
@@ -393,22 +323,13 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 
 		if (ui.Button("Refresh")) {
 			Refresh();
-			projectSceneRefreshRequested_ = searchProjectScenes_;
 		}
 
-		if (!searchProjectScenes_) {
-			const auto listedDirectory = PathUtils::ToUtf8(directory_);
-			if (directoryText_ != listedDirectory)
-				ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
-		}
+		const auto listedDirectory = PathUtils::ToUtf8(directory_);
+		if (directoryText_ != listedDirectory)
+			ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
 
 		const bool choosingProject = filter_ == FileDialogFilter::PROJECT;
-		if (searchProjectScenes_ && !projectSceneRefreshError_.empty()) {
-			ImGui::TextWrapped("%s\n%s", projectScenes_.empty()
-			                                  ? "Could not load the project scene list."
-			                                  : "Could not refresh project scenes. Showing the previous list.",
-			                   projectSceneRefreshError_.c_str());
-		}
 		const bool searchFolders = choosingProject || filter_ == FileDialogFilter::GAME_EXPORT;
 		bool folderSearchSubmitted = false;
 		if (searchFolders) {
@@ -433,14 +354,9 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			bool matchingEntry = false;
 			const Entry *searchMatch = nullptr;
 			bool multipleMatches = false;
-			const auto &entries = searchProjectScenes_ ? projectScenes_ : entries_;
-			for (std::size_t i = 0; i < entries.size(); ++i) {
-				const Entry &entry = entries[i];
-				auto displayPath = entry.path.filename();
-				if (searchProjectScenes_) {
-					const auto relative = entry.path.lexically_relative(projectRoot_);
-					displayPath = relative.empty() ? entry.path : relative;
-				}
+			for (std::size_t i = 0; i < entries_.size(); ++i) {
+				const Entry &entry = entries_[i];
+				const auto displayPath = entry.path.filename();
 				if (searchFolders || !entry.directory) {
 					const auto native = displayPath.generic_wstring();
 					if (!search_.empty() &&
@@ -467,11 +383,9 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 
 				ui.PushID(static_cast<int>(i));
 
-				const auto fileInput =
-				    searchProjectScenes_ ? PathUtils::ToUtf8(entry.path) : name;
 				const bool selected = entry.openableFolder
 				    ? directoryText_ == PathUtils::ToUtf8(entry.path)
-				    : !entry.directory && fileName_ == fileInput;
+				    : !entry.directory && fileName_ == name;
 
 				const bool clicked = ui.Selectable(label.c_str(), selected);
 				if (entry.openableFolder) {
@@ -497,7 +411,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 					} else {
 						if (!selected)
 							error_.clear();
-						fileName_ = fileInput;
+						fileName_ = name;
 					}
 				}
 
@@ -625,8 +539,6 @@ void FileDialog::Refresh(bool clearError) {
 	if (clearError) {
 		error_.clear();
 	}
-	if (searchProjectScenes_)
-		return;
 
 	try {
 		std::error_code error;
@@ -687,32 +599,6 @@ void FileDialog::Refresh(bool clearError) {
 	}
 }
 
-void FileDialog::SetProjectSceneSearch(const std::filesystem::path &root,
-                                       bool searchProject) {
-	projectRoot_ = root;
-	searchProjectScenes_ = searchProject && !projectRoot_.empty();
-	if (searchProjectScenes_ && !fileName_.empty()) {
-		fileName_ = PathUtils::ToUtf8(directory_ / PathUtils::FromUtf8(fileName_));
-	}
-}
-
-void FileDialog::UpdateProjectScenes(std::span<const std::filesystem::path> paths) {
-	projectSceneRefreshError_.clear();
-	projectScenes_.clear();
-	projectScenes_.reserve(paths.size());
-	for (const auto &path : paths) {
-		projectScenes_.push_back({PathUtils::ResolveFromExecutable(path), false});
-	}
-}
-
-void FileDialog::SetProjectSceneRefreshError(std::string error) {
-	projectSceneRefreshError_ = std::move(error);
-}
-
-bool FileDialog::TakeProjectSceneRefreshRequest() {
-	return std::exchange(projectSceneRefreshRequested_, false);
-}
-
 bool FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 	try {
 		if (!path.is_absolute()) {
@@ -732,7 +618,6 @@ bool FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 
 		directory_.swap(next);
 		directoryText_.swap(text);
-		searchProjectScenes_ = false;
 
 		if (mode_ == FileDialogMode::OPEN) {
 			fileName_.clear();

@@ -1217,8 +1217,7 @@ void ControlsPanel::Draw() {
 	        {"Windows file picker",
 	         "Open, Save As, and folder selection use Windows dialogs. "
 	         "Save Copy and Reload also uses a Windows dialog to choose a new file. "
-	         "Use Search project scenes to filter the project scene "
-	         "list in Editor. Overwrite confirmation names the chosen destination."},
+	         "Search or browse project scenes in Assets. Overwrite confirmation names the chosen destination."},
 	        {"File > Open Recent", "Open a recently used scene, with a save "
 	                               "prompt for unsaved changes. Use Reload Scene "
 	                               "to reopen the active scene from disk."},

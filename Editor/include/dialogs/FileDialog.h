@@ -2,7 +2,6 @@
 
 #include <filesystem>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,26 +56,6 @@ class FileDialog {
 	/// <param name="filter">取り込めるファイルの種類</param>
 	void ShowImportSource(const std::filesystem::path &source,
 	                      FileDialogFilter filter);
-
-	/// <summary>
-	/// 開くダイアログで検索できるプロジェクトと初期検索範囲を設定する
-	/// </summary>
-	void SetProjectSceneSearch(const std::filesystem::path &root, bool searchProject);
-
-	/// <summary>
-	/// 検索範囲と入力内容を保ったまま、プロジェクトのシーン一覧を差し替える
-	/// </summary>
-	void UpdateProjectScenes(std::span<const std::filesystem::path> paths);
-
-	/// <summary>
-	/// 前回の一覧を保持し、プロジェクトのシーン一覧を更新できなかった理由を表示する
-	/// </summary>
-	void SetProjectSceneRefreshError(std::string error);
-
-	/// <summary>
-	/// プロジェクトのシーン一覧の更新要求を取得し、消費する
-	/// </summary>
-	bool TakeProjectSceneRefreshRequest();
 
 	/// <summary>
 	/// 選択したファイルやフォルダを使えなかったとき、同じ場所から選び直す
@@ -177,17 +156,12 @@ class FileDialog {
 	std::string search_;
 	std::string fileName_;
 	std::string error_;
-	std::string projectSceneRefreshError_;
 	std::string title_;
 
 	std::vector<Entry> entries_;
-	std::vector<Entry> projectScenes_;
-	std::filesystem::path projectRoot_;
 
 	enum class OpenRequest { NONE, WINDOWS, EDITOR };
 	OpenRequest openRequest_ = OpenRequest::NONE;
 	bool destinationExists_ = false;
 	bool overwriteConfirmed_ = false;
-	bool searchProjectScenes_ = false;
-	bool projectSceneRefreshRequested_ = false;
 };

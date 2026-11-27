@@ -335,17 +335,7 @@ class EditorScene final : public IScene {
 	/// <summary>
 	/// 現在の起動シーンに近いフォルダで起動シーンの選択画面を開く
 	/// </summary>
-	void BrowseStartupScene(bool repairing = false);
-
-	/// <summary>
-	/// プロジェクトのシーン選択を初期化し、一覧の読み込み結果を表示する
-	/// </summary>
-	void InitializeScenePicker(FileDialog &dialog, bool searchProject);
-
-	/// <summary>
-	/// プロジェクトのシーン一覧を読み直し、失敗時は前回の一覧を残す
-	/// </summary>
-	void RefreshScenePicker(FileDialog &dialog);
+	void BrowseStartupScene();
 
 	/// <summary>
 	/// 保存を開始する。保存先がない場合は選択ダイアログを開く

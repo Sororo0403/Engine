@@ -2178,9 +2178,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		                                                       : document_.GetFilePath()),
 		                      FileDialogFilter::SCENE,
 		                      locating ? "Locate Last Edited Scene###FileDialog" : "");
-		if (!project_.GetRoot().empty()) {
-			InitializeScenePicker(openSceneDialog_, locating);
-		}
 		stage_ = DialogStage::OPEN_FILE;
 		return;
 	}
@@ -2499,24 +2496,7 @@ void EditorScene::RevealGameExportObject(SceneObjectId object) {
 	stage_ = DialogStage::EXPORT_GAME;
 }
 
-void EditorScene::InitializeScenePicker(FileDialog &dialog, bool searchProject) {
-	const auto &root = project_.GetRoot();
-	if (root.empty())
-		return;
-
-	dialog.SetProjectSceneSearch(root, searchProject);
-}
-
-void EditorScene::RefreshScenePicker(FileDialog &dialog) {
-	std::string error;
-	const bool refreshed = assets_.RefreshProjectScenes(error);
-	dialog.UpdateProjectScenes(assets_.GetSceneTargets());
-	if (!refreshed) {
-		dialog.SetProjectSceneRefreshError(std::move(error));
-	}
-}
-
-void EditorScene::BrowseStartupScene(bool repairing) {
+void EditorScene::BrowseStartupScene() {
 	const auto startup = project_.GetStartupScene();
 	auto initialPath = GetSceneDialogDirectory(startup);
 	std::error_code error;
@@ -2528,7 +2508,6 @@ void EditorScene::BrowseStartupScene(bool repairing) {
 
 	fileDialog_.Show(FileDialogMode::OPEN, initialPath, FileDialogFilter::SCENE,
 	                 "Choose Startup Scene###FileDialog");
-	InitializeScenePicker(fileDialog_, repairing);
 }
 
 bool EditorScene::SetStartupScene(const std::filesystem::path &path,
@@ -3753,14 +3732,6 @@ void EditorScene::DrawAssetRename() {
 }
 
 void EditorScene::UpdateDialogs() {
-	const auto drawScenePicker = [&](FileDialog &dialog) {
-		const auto result = dialog.Draw(ui_);
-		if (result == FileDialogResult::NONE && dialog.TakeProjectSceneRefreshRequest()) {
-			RefreshScenePicker(dialog);
-		}
-		return result;
-	};
-
 	switch (stage_) {
 	case DialogStage::IDLE:
 		return;
@@ -3841,7 +3812,7 @@ void EditorScene::UpdateDialogs() {
 	}
 
 	case DialogStage::OPEN_FILE: {
-		const auto result = drawScenePicker(openSceneDialog_);
+		const auto result = openSceneDialog_.Draw(ui_);
 
 		if (result == FileDialogResult::CANCELLED) {
 			locatedScenePreviousPath_.clear();
@@ -4249,7 +4220,7 @@ void EditorScene::UpdateDialogs() {
 	case DialogStage::SELECT_EXPORT_STARTUP_SCENE: {
 		const bool fromExport = stage_ == DialogStage::SELECT_EXPORT_STARTUP_SCENE;
 		const bool fromFailure = stage_ == DialogStage::SELECT_FAILED_STARTUP_SCENE;
-		const auto result = drawScenePicker(fileDialog_);
+		const auto result = fileDialog_.Draw(ui_);
 		if (result == FileDialogResult::NONE) {
 			return;
 		}
@@ -4483,7 +4454,7 @@ void EditorScene::UpdateDialogs() {
 				                                     : "Choose Startup Scene and Open...")) {
 					ui_.CloseCurrentPopup();
 					ui_.EndPopup();
-					BrowseStartupScene(true);
+					BrowseStartupScene();
 					stage_ = DialogStage::SELECT_FAILED_STARTUP_SCENE;
 					return;
 				}
