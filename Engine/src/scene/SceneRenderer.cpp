@@ -439,22 +439,16 @@ bool SceneRenderer::SynchronizeObjects() {
 
 		for (std::size_t slot = 0;
 		     slot < world_->GetMaterialCount(renderObject.handle); ++slot) {
-			const auto found = std::find_if(
-			    object.meshRenderer->textures.slots.begin(),
-			    object.meshRenderer->textures.slots.end(),
-			    [slot](const auto &binding) { return binding.first == slot; });
-			const auto &bindings = object.meshRenderer->materials.slots;
-			const auto binding = std::ranges::find_if(
-			    bindings, [slot](const auto &entry) { return entry.first == slot; });
-			const auto *shared = binding == bindings.end() ? nullptr : loadShared(binding->second);
-			const bool hasTextureOverride = found != object.meshRenderer->textures.slots.end();
+			const auto *overridePath = object.meshRenderer->textures.FindPath(slot);
+			const auto *materialPath = object.meshRenderer->materials.FindPath(slot);
+			const auto *shared = materialPath ? loadShared(*materialPath) : nullptr;
 			MaterialHandle material;
-			if (hasTextureOverride) {
-				material = loadMaterial(found->second);
+			if (overridePath) {
+				material = loadMaterial(*overridePath);
 			} else if (shared) {
 				const auto texture = shared->baseColorTexture.empty()
 				    ? std::filesystem::path{}
-				    : (binding->second.parent_path() / shared->baseColorTexture).lexically_normal();
+				    : (materialPath->parent_path() / shared->baseColorTexture).lexically_normal();
 				material = loadMaterial(texture);
 			}
 
@@ -467,7 +461,7 @@ bool SceneRenderer::SynchronizeObjects() {
 			if (shared && material) {
 				data.baseColor = shared->data.baseColor;
 				data.shadingMode = shared->data.shadingMode;
-			} else if (hasTextureOverride && material) {
+			} else if (overridePath && material) {
 				data.baseColor = {1, 1, 1, 1};
 				data.shadingMode = MaterialData::ShadingMode::LIT;
 			}

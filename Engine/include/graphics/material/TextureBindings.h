@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 
 #include <cstdint>
 #include <filesystem>
@@ -14,6 +15,7 @@ struct MaterialSlotBindings {
 
 	// 空のパスは解除として扱い、スロット番号の昇順を保つ。
 	void SetPath(std::uint32_t slot, const std::filesystem::path &path);
+	const std::filesystem::path *FindPath(std::size_t slot) const;
 
 	/// <summary>
 	/// 全割り当ての参照パスを検証する。ファイルの実在確認は読み込み時に行う

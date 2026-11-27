@@ -17,6 +17,12 @@ void MaterialSlotBindings::SetPath(std::uint32_t slot, const std::filesystem::pa
 	}
 }
 
+const std::filesystem::path *MaterialSlotBindings::FindPath(std::size_t slot) const {
+	const auto index = std::ranges::lower_bound(
+	    slots, slot, {}, [](const auto &binding) { return binding.first; });
+	return index != slots.end() && index->first == slot ? &index->second : nullptr;
+}
+
 bool MaterialSlotBindings::IsValid(bool materialAssets) const {
 	std::optional<std::uint32_t> previous;
 
