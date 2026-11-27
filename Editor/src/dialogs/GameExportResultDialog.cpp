@@ -92,42 +92,6 @@ std::filesystem::path ResolveLogScene(const std::filesystem::path &directory,
 }
 
 /// <summary>
-/// 遷移エラーから配布フォルダ内のシーンファイルを特定する
-/// </summary>
-std::filesystem::path FindFailedDestination(const std::filesystem::path &directory,
-                                            std::string_view diagnostic) {
-	constexpr std::string_view detailPrefix = "Destination scene: ";
-	const auto heading = LogLevelPrefix(diagnostic.substr(0, diagnostic.find_first_of("\r\n")));
-	std::string_view scenePath;
-	if (heading.starts_with(kDestinationLoadError)) {
-		scenePath = heading.substr(kDestinationLoadError.size());
-	} else {
-		auto detail = TakeLastDiagnosticDetail(diagnostic);
-		if (detail.starts_with(kSourceObjectPrefix)) {
-			detail = TakeLastDiagnosticDetail(diagnostic);
-		}
-		if (detail.starts_with(detailPrefix)) {
-			scenePath = detail.substr(detailPrefix.size());
-		}
-	}
-	return ResolveLogScene(directory, scenePath);
-}
-
-/// <summary>
-/// 実行中のエラーから配布フォルダ内のシーンファイルを特定する
-/// </summary>
-std::filesystem::path FindFailedRunningScene(const std::filesystem::path &directory,
-                                             std::string_view diagnostic) {
-	constexpr std::string_view prefix = "Running scene: ";
-	auto detail = TakeLastDiagnosticDetail(diagnostic);
-	if (detail.starts_with(kSourceObjectPrefix)) {
-		detail = TakeLastDiagnosticDetail(diagnostic);
-	}
-	return detail.starts_with(prefix) ? ResolveLogScene(directory, detail.substr(prefix.size()))
-	                                  : std::filesystem::path{};
-}
-
-/// <summary>
 /// ログ項目の見出しから重要度を取得する
 /// </summary>
 std::optional<LogLevel> ParseLogLevel(std::string_view line) {
@@ -511,21 +475,36 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 			}
 		}
 		auto diagnostic = std::string_view(crashError);
-		const auto detail = TakeLastDiagnosticDetail(diagnostic);
-		const bool hasInputAction = detail.starts_with(kInputActionPrefix);
-		const auto sceneDiagnostic =
-		    hasInputAction ? diagnostic : std::string_view(crashError);
-		run.destinationFailurePath = FindFailedDestination(directory_, sceneDiagnostic);
-		if (run.launchFailurePath.empty() && run.destinationFailurePath.empty()) {
-			run.runningSceneFailurePath = FindFailedRunningScene(directory_, sceneDiagnostic);
+		auto detail = TakeLastDiagnosticDetail(diagnostic);
+		if (detail.starts_with(kInputActionPrefix)) {
+			detail = TakeLastDiagnosticDetail(diagnostic);
 		}
+		const auto objectDetail = detail;
+		if (detail.starts_with(kSourceObjectPrefix)) {
+			detail = TakeLastDiagnosticDetail(diagnostic);
+		}
+
+		constexpr std::string_view destinationPrefix = "Destination scene: ";
+		constexpr std::string_view runningPrefix = "Running scene: ";
+		if (heading.starts_with(kDestinationLoadError)) {
+			run.destinationFailurePath =
+			    ResolveLogScene(directory_, heading.substr(kDestinationLoadError.size()));
+		} else if (detail.starts_with(destinationPrefix)) {
+			run.destinationFailurePath =
+			    ResolveLogScene(directory_, detail.substr(destinationPrefix.size()));
+		}
+		if (run.launchFailurePath.empty() && run.destinationFailurePath.empty() &&
+		    detail.starts_with(runningPrefix)) {
+			run.runningSceneFailurePath =
+			    ResolveLogScene(directory_, detail.substr(runningPrefix.size()));
+		}
+
 		const bool hasObjectDetails =
 		    run.destinationFailurePath.empty() && run.runningSceneFailurePath.empty()
 		        ? heading.starts_with(kStartupPrepareError)
 		        : !heading.starts_with(kDestinationLoadError);
 		if (hasObjectDetails) {
-			run.failedSourceObject = ReadSourceObjectId(
-			    hasInputAction ? TakeLastDiagnosticDetail(diagnostic) : detail);
+			run.failedSourceObject = ReadSourceObjectId(objectDetail);
 		}
 		jumpToBeginning = true;
 		return true;
