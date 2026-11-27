@@ -1,6 +1,7 @@
 #include "scene/SceneDocument.h"
 
 #include "core/Logger.h"
+#include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
 #include "scene/SceneLighting.h"
 #include "scene/SceneSerializer.h"
@@ -170,8 +171,7 @@ bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
 	try {
 		const auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
 		// 書き込み用の一時ファイルも、現在の保存先と別のファイルであることを確認する
-		auto temporaryPath = resolvedPath;
-		temporaryPath += ".tmp";
+		const auto temporaryPath = FileUtils::AtomicWriteTemporaryPath(resolvedPath);
 
 		if (resolvedPath.native().find(L'\0') != std::wstring::npos ||
 		    (!filePath_.empty() &&
@@ -214,8 +214,7 @@ bool SceneDocument::SaveAs(const std::filesystem::path &filePath, bool overwrite
 			return false;
 		}
 
-		auto temporaryPath = resolvedPath;
-		temporaryPath += ".tmp";
+		const auto temporaryPath = FileUtils::AtomicWriteTemporaryPath(resolvedPath);
 
 		if (!filePath_.empty() &&
 		    PathUtils::IsSameFile(temporaryPath, filePath_)) {

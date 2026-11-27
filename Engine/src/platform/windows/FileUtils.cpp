@@ -113,6 +113,12 @@ class StagedFile {
 };
 } // namespace
 
+std::filesystem::path FileUtils::AtomicWriteTemporaryPath(std::filesystem::path path) {
+	path += L".tmp";
+	return path;
+}
+
+
 bool FileUtils::WriteBytesAtomically(const std::filesystem::path &path,
                                      std::span<const std::byte> bytes,
                                      std::string &error, bool overwrite) {
@@ -131,8 +137,7 @@ bool FileUtils::WriteBytesAtomically(const std::filesystem::path &path,
 			throw std::invalid_argument("Choose a valid save destination.");
 		}
 
-		temporary = target;
-		temporary += L".tmp";
+		temporary = AtomicWriteTemporaryPath(target);
 		const auto nameBytes = target.native().size() * sizeof(wchar_t);
 		const auto renameSize =
 		    offsetof(FILE_RENAME_INFO, FileName) + nameBytes + sizeof(wchar_t);

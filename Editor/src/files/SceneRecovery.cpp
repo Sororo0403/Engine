@@ -220,8 +220,7 @@ bool SceneRecovery::Record(const Scene &scene,
 			throw std::runtime_error("Invalid original scene path.");
 		}
 
-		auto temporary = impl_->path;
-		temporary += L".tmp";
+		const auto temporary = FileUtils::AtomicWriteTemporaryPath(impl_->path);
 
 		if (!sourceFile.empty() &&
 		    (PathUtils::IsSameFile(sourceFile, impl_->path) ||

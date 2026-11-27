@@ -7,6 +7,9 @@
 #include <string_view>
 
 namespace FileUtils {
+/// アトミック保存で使う一時ファイルのパスを取得する。
+std::filesystem::path AtomicWriteTemporaryPath(std::filesystem::path path);
+
 /// <summary>
 /// 新規に作成した一時ファイルへ書き込み、完了後にハンドルで保存先へ置き換える
 /// </summary>
