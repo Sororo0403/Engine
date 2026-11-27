@@ -711,12 +711,9 @@ bool EditorScene::Update(float deltaTime) {
 			AppendPrefab(requestedPrefab);
 		}
 
-		const auto &inspectorScene = inspectorPanel_.GetSceneOpenRequest();
 		const auto &requestedScene = !checkedRequest.scenePath.empty()
 		                                 ? checkedRequest.scenePath
-		                                 : inspectorScene.empty()
-		                                       ? assetsPanel_.GetSceneOpenRequest()
-		                                       : inspectorScene;
+		                                 : assetsPanel_.GetSceneOpenRequest();
 		if (!requestedScene.empty() && !IsBusy() &&
 		    action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {

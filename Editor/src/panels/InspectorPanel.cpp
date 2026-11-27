@@ -194,7 +194,6 @@ void InspectorPanel::Clear() {
 	scriptInspector_.ResetRequest();
 	colliderFitRequest_ = 0;
 	assetRevealPath_.clear();
-	sceneOpenRequest_.clear();
 	sceneLocationRequest_.clear();
 	triggerActionsInspector_ = {};
 	slotModelPath_.clear();
@@ -234,7 +233,6 @@ bool InspectorPanel::Draw(
 	colliderFitRequest_ = 0;
 	modelRequest_ = {};
 	assetRevealPath_.clear();
-	sceneOpenRequest_.clear();
 	sceneLocationRequest_.clear();
 	visibilityRequest_ = {};
 
@@ -804,7 +802,7 @@ bool InspectorPanel::Draw(
 
 	changed |= triggerActionsInspector_.Draw(
 	    ui, scene, inspectedObjectId, *object, history,
-	    sceneOpenRequest_, sceneLocationRequest_,
+	    sceneLocationRequest_,
 	    assets ? std::span<const std::filesystem::path>(assets->GetSceneTargets())
 	           : std::span<const std::filesystem::path>{},
 	    inputBindings);

@@ -103,13 +103,6 @@ class InspectorPanel {
 	const std::filesystem::path &GetAssetRevealPath() const;
 
 	/// <summary>
-	/// このフレームに遷移先として開くよう指定されたシーンを取得する
-	/// </summary>
-	const std::filesystem::path &GetSceneOpenRequest() const {
-		return sceneOpenRequest_;
-	}
-
-	/// <summary>
 	/// 遷移先の場所を表示する要求を取得する
 	/// </summary>
 	const std::filesystem::path &GetSceneLocationRequest() const {
@@ -217,7 +210,6 @@ class InspectorPanel {
 	ModelRequest modelRequest_;
 	VisibilityRequest visibilityRequest_;
 	std::filesystem::path assetRevealPath_;
-	std::filesystem::path sceneOpenRequest_;
 	std::filesystem::path sceneLocationRequest_;
 	TriggerActionsInspector triggerActionsInspector_;
 	ObjectRequest objectRequest_;

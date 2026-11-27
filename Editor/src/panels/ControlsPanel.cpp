@@ -1289,7 +1289,7 @@ void ControlsPanel::Draw() {
 	         "Position snapping uses world-origin intervals. The default "
 	         "spacing is 1 and the default height is 0."},
 	        {"Load Scene > Arrival Tag",
-	         "Right-click Destination Scene to open it or show it in Explorer. "
+	         "Right-click Destination Scene to show it in Explorer. "
 	         "Set a unique tag on an active marker in the destination scene. "
 	         "Type that tag in Arrival Tag and press Enter. The destination "
 	         "must have an active Character Controller. Preferred Input Target "

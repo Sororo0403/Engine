@@ -165,7 +165,6 @@ const char *ContactLabel(TriggerAction::Contact contact) {
 bool TriggerActionsInspector::Draw(
     const ImGuiSystem &ui, const Scene &scene, SceneObjectId id,
     SceneObject &object, EditorHistory &history,
-    std::filesystem::path &sceneOpenRequest,
     std::filesystem::path &sceneLocationRequest,
     std::span<const std::filesystem::path> scenes,
     std::span<const GameActionBinding> inputBindings) {
@@ -583,9 +582,6 @@ bool TriggerActionsInspector::Draw(
 						ImGui::SetItemTooltip("%s\nDrop a scene asset or right-click for actions.",
 						                      PathUtils::ToUtf8(action.scenePath).c_str());
 						if (ImGui::BeginPopupContextItem("DestinationSceneActions")) {
-							if (ui.MenuItem("Open Scene")) {
-								sceneOpenRequest = action.scenePath;
-							}
 							if (ui.MenuItem("Show Scene in Explorer")) {
 								sceneLocationRequest = action.scenePath;
 							}
