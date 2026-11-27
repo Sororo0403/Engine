@@ -242,10 +242,18 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			bool openAsset = false;
 			if (canSelectObject) {
 				ImGui::SetItemTooltip("Right-click for asset actions.");
-				ImGui::OpenPopupOnItemClick("SceneIssueObjectOptions");
-				if (ImGui::BeginPopup("SceneIssueObjectOptions")) {
-					revealAsset = ui.MenuItem("Show in Explorer");
-					ImGui::SetItemTooltip("%s", path.c_str());
+			} else if ((script || sceneFile) && assetExists()) {
+				openAsset = ui.Button(openLabel);
+				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
+			} else {
+				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.\n%s",
+				                      path.c_str());
+			}
+			ImGui::OpenPopupOnItemClick("SceneIssueAssetOptions");
+			if (ImGui::BeginPopup("SceneIssueAssetOptions")) {
+				revealAsset = ui.MenuItem("Show in Explorer");
+				ImGui::SetItemTooltip("%s", path.c_str());
+				if (canSelectObject) {
 					const bool fileExists = assetExists();
 					if (fileExists && (script || sceneFile))
 						openAsset = ui.MenuItem(openLabel);
@@ -277,24 +285,8 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 						requested = {};
 						requested.reloadPath = modelDependency ? issue.modelPath : issue.assetPath;
 					}
-					ImGui::EndPopup();
 				}
-			} else {
-				const bool canOpenAsset = (script || sceneFile) && assetExists();
-				if (canOpenAsset) {
-					openAsset = ui.Button(openLabel);
-					ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
-				} else {
-					ImGui::SetItemTooltip("Right-click to show the asset in Explorer.\n%s",
-					                      path.c_str());
-				}
-				ImGui::OpenPopupOnItemClick("SceneIssueAssetOptions");
-				if (ImGui::BeginPopup("SceneIssueAssetOptions")) {
-					revealAsset = ui.MenuItem("Show in Explorer");
-					if (canOpenAsset)
-						ImGui::SetItemTooltip("%s", path.c_str());
-					ImGui::EndPopup();
-				}
+				ImGui::EndPopup();
 			}
 			if (revealAsset) {
 				lastIssue_ = i;
