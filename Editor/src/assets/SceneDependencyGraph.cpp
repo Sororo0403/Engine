@@ -31,16 +31,15 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 	if (!resolve || !load)
 		throw std::invalid_argument(
 		    "Scene dependency readers must be provided.");
-	std::vector<Entry> entries{
-	    {source, scene.GetObjects(), false, 0, scene.GetLighting(),
-	     scene.UsesLegacyDirectionalLight(), scene.GetFog()}};
+	std::vector<Entry> entries;
+	entries.push_back({source, scene.GetObjects(), false, 0, scene.GetLighting(),
+	                   scene.UsesLegacyDirectionalLight(), scene.GetFog()});
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {
-		auto objects = entries[i].objects;
 		std::vector<std::pair<std::filesystem::path, SceneObjectId>> targets;
 		const auto report = [&](SceneObjectId id, const auto &path,
 		                        const std::exception &error) {
-			auto message = DescribeDependencyError(entries[i].source, objects.at(id),
+			auto message = DescribeDependencyError(entries[i].source, entries[i].objects.at(id),
 			                                       id, path, error);
 			if (!reportIssue) {
 				throw std::runtime_error(message);
@@ -48,7 +47,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			reportIssue(std::move(message), entries[i], id, path);
 		};
 
-		for (auto &[id, object] : objects) {
+		for (auto &[id, object] : entries[i].objects) {
 			const auto addTarget = [&](std::filesystem::path &path) {
 				try {
 					path = resolve(path);
@@ -115,7 +114,6 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			                   target.GetLighting(), target.UsesLegacyDirectionalLight(),
 			                   target.GetFog(), {{i, referringId}}});
 		}
-		entries[i].objects = std::move(objects);
 	}
 
 	return entries;
