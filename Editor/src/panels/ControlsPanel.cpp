@@ -204,18 +204,15 @@ void ControlsPanel::Draw() {
 	         "Search combines with the filters under Options, including "
 	         "during Play. Range selection and Select All Visible use the "
 	         "filtered list. Filtering keeps the current selection."},
-	        {"Inspector > Mesh Renderer > Material Asset",
-	         "Assign a shared material to a model slot. New Material in the list saves "
-	         "an asset in the Assets folder and assigns it to the slot. "
-	         "Save Shared Material updates every slot using the asset. "
-	         "Texture Override replaces the base color image for this slot."},
 	        {"Inspector > Mesh Renderer > Texture Slots",
-	         "Each slot used by a mesh shows the source material name and "
-	         "mesh count. Assignments keep their slot numbers after reload "
-	         "or mesh replacement. Right-click an entry under Unused "
-	         "Assignments to clear it. No image is assigned "
-	         "automatically. White remains the default until an image is "
-	         "explicitly selected."},
+	         "Material Asset assigns a shared material. Choose New Material "
+	         "to create and assign one, or Model Default to use the model "
+	         "material. Save Shared Material updates every slot using the asset. "
+	         "Texture Override replaces the base color texture. Choose Inherit "
+	         "Texture to clear the override, or right-click an assigned texture "
+	         "to show it in Assets. Slot numbers survive model replacement. "
+	         "Right-click entries under Unused Assignments to clear them. "
+	         "Assignments support Undo/Redo, scene saving and game export."},
 	        {"Inspector > Mesh Renderer > UV",
 	         "UV Tiling repeats or mirrors the image; UV Offset moves its "
 	         "sampling position. Values apply to all texture slots of this "
@@ -398,11 +395,7 @@ void ControlsPanel::Draw() {
 	         "Images must be at most 256 MiB with each dimension at most 16384 "
 	         "pixels. Animated images use their first frame for textures."},
 	        {"Assets > Asset Type > Textures",
-	         "Browse PNG, JPEG, BMP, TIFF and GIF images by folder or search. "
-	         "Assign an image to a model slot with Texture Override in the "
-	         "Mesh Renderer Inspector. Choose Inherit Texture to remove the "
-	         "override. To clear an unused slot, expand Unused Assignments "
-	         "and choose Clear Assignment from the slot's context menu."},
+	         "Browse PNG, JPEG, BMP, TIFF and GIF images by folder or search."},
 
 	        {"Assets > Add to Scene",
 	         "Place the selected model at the world origin."},
@@ -464,14 +457,6 @@ void ControlsPanel::Draw() {
 	         "Hierarchy component filters find Mesh and Mesh Renderer "
 	         "separately."},
 
-	        {"Mesh Renderer > Texture Slots",
-	         "Assign a material asset or choose Model Default to use the model's "
-	         "material. Texture Override replaces its base color texture. "
-	         "Choose Inherit Texture to clear the override, or right-click the "
-	         "assigned texture to show it in Assets. Assignments are saved in "
-	         "the scene, support Undo/Redo and are included in game export. "
-	         "Changing models retains unused assignments, which can be cleared "
-	         "individually under Unused Assignments."},
 	        {"Scene / Settings save failures",
 	         "A save uses a newly created file and replaces the destination "
 	         "after writing finishes. An existing staging file is never "
