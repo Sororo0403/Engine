@@ -317,7 +317,8 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	Request request;
 	if (drawDetails) {
 		if (selected) {
-			const auto &sourcePath = selected->id == retryPlayLogId && !retryScript.empty()
+			const bool canRetry = retryPlayLogId != 0 && selected->id == retryPlayLogId;
+			const auto &sourcePath = canRetry && !retryScript.empty()
 			                             ? retryScript : selected->sourcePath;
 			const bool isLua = PathUtils::HasExtension(selected->sourcePath, ".lua");
 			const bool hasLuaDiagnostic = isLua && selected->level == LogLevel::LOG_ERROR;
@@ -335,7 +336,7 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 				                      PathUtils::ToUtf8(sourcePath).c_str());
 			}
 
-			if (!stopPlayToEdit && selected->id == retryPlayLogId) {
+			if (canRetry) {
 				if (failedScene) {
 					if (ui.Button(failedScene->empty() ? "Select Failed Object" : "Open Failed Scene")) {
 						request.logId = selected->id;
