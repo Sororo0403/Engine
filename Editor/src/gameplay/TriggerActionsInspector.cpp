@@ -674,11 +674,16 @@ void TriggerActionsInspector::DrawReadOnly(const ImGuiSystem &ui,
 	for (std::size_t i = 0; i < object.triggerActions->actions.size(); ++i) {
 		const auto &action = object.triggerActions->actions[i];
 		ui.Text(std::format(
-		    "Action {}: {} / {} / {} / Once: {}", i + 1,
+		    "Action {}: {} / {} / {}{}", i + 1,
 		    EventLabel(action.event), TargetLabel(scene, action.target),
-		    OperationLabel(action.operation), action.once ? "Yes" : "No"));
-		if (action.UsesContact())
-			ui.Text(std::format("Contact: {}", ContactLabel(action.contact)));
+		    OperationLabel(action.operation), action.once ? " / Once" : ""));
+		if (action.UsesContact()) {
+			if (action.contactTag.empty())
+				ui.Text(std::format("Contact: {}", ContactLabel(action.contact)));
+			else
+				ui.Text(std::format("Contact: {} / Tag: {}",
+				                    ContactLabel(action.contact), action.contactTag));
+		}
 		if (action.cameraBlendSeconds > 0)
 			ui.Text(std::format("Blend: {:.3f} s", action.cameraBlendSeconds));
 		if (action.delaySeconds > 0)
@@ -688,8 +693,6 @@ void TriggerActionsInspector::DrawReadOnly(const ImGuiSystem &ui,
 			ui.Text("Input: " + (action.inputAction.empty()
 			                         ? "Default Interact"
 			                         : action.inputAction));
-		if (!action.contactTag.empty())
-			ui.Text(std::format("Contact Tag: {}", action.contactTag));
 		if (action.operation == TriggerAction::Operation::SEND_SCRIPT_MESSAGE)
 			ui.Text("Message: " + action.messageName);
 		if (action.operation == TriggerAction::Operation::LOAD_SCENE)
