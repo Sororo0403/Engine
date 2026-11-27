@@ -816,35 +816,20 @@ bool EditorScene::Update(float deltaTime) {
 			}
 		}
 
-		if (assetsPanel_.IsTextureImportRequested() && !IsBusy() &&
+		const bool importTexture = assetsPanel_.IsTextureImportRequested();
+		if ((importTexture || assetsPanel_.IsAudioImportRequested()) && !IsBusy() &&
 		    action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
 			try {
 				FinishEdit();
-				textureImportDialog_.Show(assets_,
-				                          assetsPanel_.GetOpenDirectory());
-				stage_ = DialogStage::IMPORT_TEXTURE;
+				mediaImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory(),
+				                        !importTexture);
+				stage_ = DialogStage::IMPORT_MEDIA;
 			} catch (const std::exception &error) {
-				Logger::Error(std::format("EditorScene::ImportTexture: {}",
-				                          error.what()));
-				ShowError(
-				    "Could not open image import. See the log for details.");
-			}
-		}
-
-		if (assetsPanel_.IsAudioImportRequested() && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			try {
-				FinishEdit();
-				audioImportDialog_.Show(assets_,
-				                        assetsPanel_.GetOpenDirectory());
-				stage_ = DialogStage::IMPORT_AUDIO;
-			} catch (const std::exception &error) {
-				Logger::Error(
-				    std::format("EditorScene::ImportAudio: {}", error.what()));
-				ShowError(
-				    "Could not open audio import. See the log for details.");
+				Logger::Error(std::format("EditorScene::ImportMedia: {}", error.what()));
+				ShowError(importTexture
+				              ? "Could not open image import. See the log for details."
+				              : "Could not open audio import. See the log for details.");
 			}
 		}
 
@@ -4129,30 +4114,15 @@ void EditorScene::UpdateDialogs() {
 		return;
 	}
 
-	case DialogStage::IMPORT_TEXTURE: {
-		const auto result = textureImportDialog_.Draw(ui_);
+	case DialogStage::IMPORT_MEDIA: {
+		const auto result = mediaImportDialog_.Draw(ui_);
 
-		if (result == TextureImportResult::ACCEPTED) {
+		if (result == MediaImportResult::ACCEPTED) {
 			stage_ = DialogStage::IDLE;
 
 			assets_.Refresh();
-			assetsPanel_.RequestReveal(textureImportDialog_.GetImportedPath());
-		} else if (result == TextureImportResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		}
-
-		return;
-	}
-
-	case DialogStage::IMPORT_AUDIO: {
-		const auto result = audioImportDialog_.Draw(ui_);
-
-		if (result == AudioImportResult::ACCEPTED) {
-			stage_ = DialogStage::IDLE;
-
-			assets_.Refresh();
-			assetsPanel_.RequestReveal(audioImportDialog_.GetImportedPath());
-		} else if (result == AudioImportResult::CANCELLED) {
+			assetsPanel_.RequestReveal(mediaImportDialog_.GetImportedPath());
+		} else if (result == MediaImportResult::CANCELLED) {
 			stage_ = DialogStage::IDLE;
 		}
 

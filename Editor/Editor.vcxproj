@@ -383,8 +383,6 @@ exit /b 0</Command>
     <ClCompile Include="src\assets\ImageValidation.cpp" />
     <ClInclude Include="include\assets\TextureImporter.h" />
     <ClCompile Include="src\assets\TextureImporter.cpp" />
-    <ClInclude Include="include\dialogs\TextureImportDialog.h" />
-    <ClCompile Include="src\dialogs\TextureImportDialog.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\assets\AssetFolders.h" />
@@ -425,8 +423,8 @@ exit /b 0</Command>
   <ItemGroup>
     <ClInclude Include="include\assets\AudioImporter.h" />
     <ClCompile Include="src\assets\AudioImporter.cpp" />
-    <ClInclude Include="include\dialogs\AudioImportDialog.h" />
-    <ClCompile Include="src\dialogs\AudioImportDialog.cpp" />
+    <ClInclude Include="include\dialogs\MediaImportDialog.h" />
+    <ClCompile Include="src\dialogs\MediaImportDialog.cpp" />
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>

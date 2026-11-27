@@ -649,8 +649,6 @@
     <ClCompile Include="src\assets\ImageValidation.cpp"><Filter>src\assets</Filter></ClCompile>
     <ClInclude Include="include\assets\TextureImporter.h"><Filter>include\assets</Filter></ClInclude>
     <ClCompile Include="src\assets\TextureImporter.cpp"><Filter>src\assets</Filter></ClCompile>
-    <ClInclude Include="include\dialogs\TextureImportDialog.h"><Filter>include\dialogs</Filter></ClInclude>
-    <ClCompile Include="src\dialogs\TextureImportDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\assets\AssetFolders.h"><Filter>include\assets</Filter></ClInclude>
@@ -699,8 +697,8 @@
   <ItemGroup>
     <ClInclude Include="include\assets\AudioImporter.h"><Filter>include\assets</Filter></ClInclude>
     <ClCompile Include="src\assets\AudioImporter.cpp"><Filter>src\assets</Filter></ClCompile>
-    <ClInclude Include="include\dialogs\AudioImportDialog.h"><Filter>include\dialogs</Filter></ClInclude>
-    <ClCompile Include="src\dialogs\AudioImportDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
+    <ClInclude Include="include\dialogs\MediaImportDialog.h"><Filter>include\dialogs</Filter></ClInclude>
+    <ClCompile Include="src\dialogs\MediaImportDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>

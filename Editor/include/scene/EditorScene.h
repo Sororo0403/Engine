@@ -4,7 +4,7 @@
 #include "assets/AssetSources.h"
 #include "assets/AssetUsage.h"
 #include "camera/EditorCameraController.h"
-#include "dialogs/AudioImportDialog.h"
+#include "dialogs/MediaImportDialog.h"
 #include "dialogs/FileDialog.h"
 #include "dialogs/GameExportDialog.h"
 #include "dialogs/GameExportResultDialog.h"
@@ -17,7 +17,6 @@
 #include "dialogs/SceneReloadDialog.h"
 #include "dialogs/ScriptEditorDialog.h"
 #include "animation/AnimationClipEditor.h"
-#include "dialogs/TextureImportDialog.h"
 #include "files/SceneRecovery.h"
 #include "gameplay/EditorPlayMode.h"
 #include "gizmo/TransformGizmo.h"
@@ -207,8 +206,7 @@ class EditorScene final : public IScene {
 		SAVE_FILE_AFTER_ERROR,
 		SAVE_COPY_AND_RELOAD,
 		SAVE_CONFLICT_COPY_AND_RELOAD,
-		IMPORT_TEXTURE,
-		IMPORT_AUDIO,
+		IMPORT_MEDIA,
 		IMPORT_MODEL,
 		IMPORT_SCENE,
 		CREATE_PREFAB,
@@ -809,8 +807,7 @@ class EditorScene final : public IScene {
 	FileDialog fileDialog_;
 	FileDialog openSceneDialog_;
 	FileDialog projectDialog_;
-	TextureImportDialog textureImportDialog_;
-	AudioImportDialog audioImportDialog_;
+	MediaImportDialog mediaImportDialog_;
 	ModelImportDialog modelImportDialog_;
 	SceneImportDialog sceneImportDialog_;
 	PrefabCreateDialog prefabCreateDialog_;

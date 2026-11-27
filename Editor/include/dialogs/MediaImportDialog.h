@@ -1,40 +1,40 @@
 #pragma once
 
-#include "assets/TextureImporter.h"
 #include "dialogs/FileDialog.h"
 #include <vector>
 class AssetDatabase;
 class ImGuiSystem;
 
-enum class TextureImportResult { NONE, CANCELLED, ACCEPTED };
+enum class MediaImportResult { NONE, CANCELLED, ACCEPTED };
 
 /// <summary>
-/// 外部画像の選択と、Assets内の取り込み先・ファイル名の指定を行う
+/// 外部の画像・WAV音声の選択と、Assets内の取り込み先・ファイル名の指定を行う
 /// </summary>
-class TextureImportDialog {
+class MediaImportDialog {
   public:
 	/// <summary>
 	/// 現在のAssetsフォルダを初期値として、取り込み画面の表示を予約する
 	/// </summary>
 	/// <param name="assets">検索先と既存フォルダの一覧</param>
 	/// <param name="folder">検索先を基準にした初期フォルダ。空は検索先自身</param>
-	void Show(const AssetDatabase &assets, const std::filesystem::path &folder);
+	void Show(const AssetDatabase &assets, const std::filesystem::path &folder, bool audio);
 
 	/// <summary>
-	/// 画像選択と取り込みを表示する。失敗時は画面と入力値を保持する
+	/// 画像・WAV音声選択と取り込みを表示する。失敗時は画面と入力値を保持する
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <returns>入力中・取消・取り込み完了</returns>
-	TextureImportResult Draw(const ImGuiSystem &ui);
+	MediaImportResult Draw(const ImGuiSystem &ui);
 
 	/// <summary>
-	/// 最後に取り込んだ画像の参照を取得する
+	/// 最後に取り込んだ素材の参照を取得する
 	/// </summary>
-	/// <returns>ACCEPTED後に使用できるScene用の画像パス。検索先が絶対指定なら絶対参照</returns>
+	/// <returns>ACCEPTED後に使用できるScene用の素材パス。検索先が絶対指定なら絶対参照</returns>
 	const std::filesystem::path &GetImportedPath() const;
 
   private:
-	TextureImportOptions options_;
+	bool audio_ = false;
+	std::filesystem::path source_, assetRoot_, folder_;
 	FileDialog picker_;
 	std::vector<std::filesystem::path> folders_;
 	std::filesystem::path imported_;
