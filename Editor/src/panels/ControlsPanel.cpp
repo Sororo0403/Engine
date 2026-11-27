@@ -358,8 +358,8 @@ void ControlsPanel::Draw() {
 	         "and use local relative references. Existing folders are never "
 	         "overwritten. Failure removes only newly created output and keeps "
 	         "the dialog open; cleanup failures report the remaining location. "
-	         "Success reveals the copied model in Assets. Add to Scene places "
-	         "it afterward; assign images using Mesh Renderer texture slots. "
+	         "Success reveals the copied model in Assets. Choose Add to Scene "
+		         "to place it at the world origin. Assign images in Mesh Renderer. "
 	         "Import does not edit the scene or its Undo history and is "
 	         "blocked "
 	         "during Play, modal operations and Scene gestures."},
@@ -387,9 +387,7 @@ void ControlsPanel::Draw() {
 	        {"Assets > Asset Type > Textures",
 	         "Browse PNG, JPEG, BMP, TIFF and GIF images by folder or search."},
 
-	        {"Assets > Add to Scene",
-	         "Place the selected model at the world origin."},
-	        {"Drag Assets into Scene",
+		        {"Drag Assets into Scene",
 	         "Place a model against the nearest Collider surface and "
 	         "select it. "
 	         "Placement uses the world-axis bounds of active Colliders, "
@@ -743,8 +741,8 @@ void ControlsPanel::Draw() {
 	         "root or cleared first. Models, textures and WAVs remain shared "
 	         "file references relative to the Prefab, so keep their folders "
 	         "together. Existing assets are not overwritten. Choose Prefabs "
-	         "in Asset Type, select an asset and Add Prefab, or drag it onto "
-	         "Scene to fit the group to a surface or grid. Placement remaps "
+	         "in Asset Type and select Add Prefab to place the selected asset. "
+		         "Placement remaps "
 	         "internal references, validates resources and creates one "
 	         "Undo/Redo "
 	         "operation. New placements retain their source asset and original "
