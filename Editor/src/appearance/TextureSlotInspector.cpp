@@ -216,13 +216,12 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		                           : ModelHandle{};
 		const auto count = models.GetMaterialCount(model);
 		for (std::size_t slot = 0; slot < count; ++slot) {
-			const auto meshes = models.GetMaterialMeshCount(model, slot);
-			if (meshes == 0)
+			if (models.GetMaterialMeshCount(model, slot) == 0)
 				continue;
 			ImGui::PushID(static_cast<int>(slot));
 			const auto materialName = models.GetMaterialName(model, slot);
-			ui.Text(std::format("Material: {} | Meshes: {}",
-			                    materialName.empty() ? "Unnamed" : materialName, meshes));
+			ui.Text(std::format("Material: {}",
+			                    materialName.empty() ? "Unnamed" : materialName));
 			changed |= DrawMaterialSlot(id, static_cast<std::uint32_t>(slot),
 			                            object, history, assets);
 			const auto *overridePath = object.meshRenderer->textures.FindPath(slot);
