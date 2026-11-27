@@ -41,6 +41,7 @@ class TransformGizmo {
 	/// <param name="space">物体のローカル座標、またはワールド座標</param>
 	/// <returns>true:設定成功 false:ドラッグ中、または値が無効</returns>
 	bool SetSpace(Space space);
+	void ToggleSpace();
 
 	/// <summary>
 	/// 単一物体の移動・回転用に保持している座標系の設定を取得する

@@ -2146,9 +2146,7 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		gizmo_.SetOperation(TransformGizmo::Operation::SCALE);
 		return;
 	case EditorAction::GIZMO_SPACE:
-		gizmo_.SetSpace(gizmo_.GetSpace() == TransformGizmo::Space::LOCAL
-		                    ? TransformGizmo::Space::WORLD
-		                    : TransformGizmo::Space::LOCAL);
+		gizmo_.ToggleSpace();
 		return;
 	case EditorAction::SELECT_ALL: {
 		if (hierarchySelectionScope_) {

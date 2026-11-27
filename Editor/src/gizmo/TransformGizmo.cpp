@@ -31,6 +31,10 @@ TransformGizmo::Space TransformGizmo::GetSpace() const {
 	return space_;
 }
 
+void TransformGizmo::ToggleSpace() {
+	SetSpace(space_ == Space::WORLD ? Space::LOCAL : Space::WORLD);
+}
+
 bool TransformGizmo::SetPivotMode(SelectionPivot::Mode mode) {
 	if (using_ || (mode != SelectionPivot::Mode::CENTER &&
 	               mode != SelectionPivot::Mode::ACTIVE)) {
@@ -122,9 +126,8 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 	                              : "Scale (R). Uses local axes.");
 	if (selectionMode == SelectionMode::SINGLE && operation_ != Operation::SCALE) {
 		ImGui::SameLine();
-		const bool world = space_ == Space::WORLD;
-		if (ImGui::Button(world ? "World###GizmoSpace" : "Local###GizmoSpace")) {
-			SetSpace(world ? Space::LOCAL : Space::WORLD);
+		if (ImGui::Button(space_ == Space::WORLD ? "World###GizmoSpace" : "Local###GizmoSpace")) {
+			ToggleSpace();
 		}
 		ImGui::SetItemTooltip("Toggle Local / World (X)");
 	}
