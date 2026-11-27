@@ -100,7 +100,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 			action = Action::STOP;
 		const auto sourceLabel = runningScene.empty() ? std::string{"Untitled Scene"}
 		                                              : PathUtils::ToUtf8(runningScene);
-		if (playSourcePath.empty()) {
+		if (playSourcePath.empty() || !canRevealPlayObject) {
 			ImGui::SetItemTooltip("%s", sourceLabel.c_str());
 		} else {
 			ImGui::SetItemTooltip("%s\nRight-click for source scene options.", sourceLabel.c_str());
@@ -124,12 +124,11 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		if (ui.Button("Restart"))
 			action = Action::RESTART;
 		if (ImGui::BeginPopup("RunningGameOptions")) {
-			if (playSourcePath.empty()) {
+			if (playSourcePath.empty() || !canRevealPlayObject) {
 				ImGui::CloseCurrentPopup();
 			} else {
-				if (ui.MenuItem(canRevealPlayObject ? "Stop and Show Source Object"
-				                                  : "Stop and Open Scene", nullptr, canStart)) {
-					action = Action::STOP_AND_OPEN_SCENE;
+				if (ui.MenuItem("Stop and Show Source Object", nullptr, canStart)) {
+					action = Action::STOP_AND_SHOW_SOURCE_OBJECT;
 				}
 				ImGui::SetItemTooltip("%s",
 				                      PathUtils::ToUtf8(playSourcePath).c_str());

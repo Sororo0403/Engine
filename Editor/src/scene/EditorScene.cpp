@@ -239,11 +239,9 @@ bool EditorScene::Update(float deltaTime) {
 	    playSession.HasSourceObject(activePlayObject) &&
 	    (!playSourceIsEditingScene || document_.GetScene().Contains(activePlayObject));
 	const auto playSourceObject = canRevealPlayObject ? activePlayObject : SceneObjectId{0};
-	const auto sourceToOpen = playSourceIsEditingScene && !canRevealPlayObject
-	                              ? std::filesystem::path{} : playSource;
 	auto playAction = playMode_.DrawUI(ui_, !IsBusy(), exportConfig_,
 	                                   document_.GetFilePath(),
-	                                   project_.GetStartupScene(), sourceToOpen,
+	                                   project_.GetStartupScene(), playSource,
 	                                   canRevealPlayObject);
 	const bool playShortcutEnabled =
 	    input_.IsActive() && playInputWasActive_ && !exitQueued_ &&
@@ -281,8 +279,8 @@ bool EditorScene::Update(float deltaTime) {
 		playMode_.Stop();
 	}
 
-	if (playAction == EditorPlayMode::Action::STOP_AND_OPEN_SCENE && !IsBusy()) {
-		if (!sourceToOpen.empty()) {
+	if (playAction == EditorPlayMode::Action::STOP_AND_SHOW_SOURCE_OBJECT && !IsBusy()) {
+		if (canRevealPlayObject && !playSource.empty()) {
 			if (!playSourceIsEditingScene) {
 				pendingOpenPath_ = playSource;
 				StartAction(EditorAction::OPEN_PLAY_SOURCE, playSourceObject);

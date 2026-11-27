@@ -941,7 +941,7 @@ void ControlsPanel::Draw() {
 	        {"Game > Play / Stop",
 	         "Run the current scene, including empty scenes. Stop returns to "
 	         "editing and keeps your changes and Undo history. Right-click Stop "
-	         "to open the source scene or show its source object when available."},
+	         "to show the selected object in its source scene when available."},
 	        {"Game > Right-click Play > Play Startup Scene",
 	         "Run the project's startup scene while keeping the current scene "
 	         "open for editing after Stop. If the startup scene is already "
