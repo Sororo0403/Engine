@@ -457,9 +457,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 			std::string text;
 
 			if (entry.prefab) {
-				SceneObjectId prefabRoot = 0;
-				if (!PrefabSerializer::Validate(loaded, prefabRoot, problem) ||
-				    !PrefabSerializer::Serialize(loaded, prefabRoot,
+				if (!PrefabSerializer::Serialize(loaded, std::nullopt,
 				                                 destination / relative, text,
 				                                 problem, entry.nextSourceId))
 					throw std::runtime_error(problem);

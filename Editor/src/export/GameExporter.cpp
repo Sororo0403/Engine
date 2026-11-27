@@ -1224,10 +1224,8 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				SceneAssetReferences::Rewrite(snapshot, [&](const auto &path) {
 					return path.is_absolute() ? path : destination / path;
 				});
-				SceneObjectId root = 0;
-				if (!PrefabSerializer::Validate(snapshot, root, problem) ||
-				    !PrefabSerializer::Serialize(
-				        snapshot, root, destination / scenePaths[i], text,
+				if (!PrefabSerializer::Serialize(
+				        snapshot, std::nullopt, destination / scenePaths[i], text,
 				        problem, entry.nextSourceId))
 					throw std::runtime_error(problem);
 			} else {
