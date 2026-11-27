@@ -431,12 +431,10 @@ void ControlsPanel::Draw() {
 	         "a point in front of the camera. The model bounds stay outside "
 	         "the surface; its rotation stays unchanged. Undo removes the "
 	         "new object and Redo restores its placement."},
-	        {"Drag into Inspector Model",
-	         "Replace the active object's model while keeping its transform."},
-	        {"Click Inspector Model", "Find and select that model in Assets "
-	                                  "without changing the scene."},
-	        {"Inspector > Remove Model",
-	         "Remove the model reference while keeping the object."},
+	        {"Inspector > Mesh",
+	         "Drop a model from Assets onto the Mesh field to assign it. "
+	         "Click the assigned model to reveal it in Assets. Right-click "
+	         "the Mesh heading to clear the reference or remove the component."},
 	    });
 
 	DrawSection(
@@ -475,11 +473,10 @@ void ControlsPanel::Draw() {
 	         "Use the Collider header to fit it to a model or remove it."},
 	        {"Mesh and Mesh Renderer components",
 	         "Mesh stores the model's geometry reference. Mesh Renderer stores "
-	         "visibility and texture slot assignments. Add or remove them "
+	         "visibility, materials and texture overrides. Add or remove them "
 	         "independently from Inspector. Removing Mesh Renderer keeps the "
 	         "Mesh reference; removing Mesh keeps the renderer settings. Both "
-	         "components and an assigned Mesh are needed to draw. Clear Mesh "
-	         "Reference keeps the Mesh component. Asset placement creates "
+	         "components and an assigned model are needed to draw. Asset placement creates "
 	         "both. "
 	         "Component changes, visibility and texture assignments support "
 	         "Undo/Redo. Older scenes are converted on load. Objects with Mesh "
