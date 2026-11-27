@@ -68,9 +68,8 @@ SceneObjectId PlayStatePanel::Draw(
 		}
 	};
 
-	ui.Separator();
-
 	if (const auto character = session.GetCharacterState()) {
+		ui.Separator();
 		const auto *object = session.GetScene().FindObject(character->objectId);
 		const auto label = std::format("Character: {} (ID {})",
 		    object && !object->name.empty() ? object->name : "Object",
@@ -82,8 +81,6 @@ SceneObjectId PlayStatePanel::Draw(
 		ui.Text(std::format("Vertical Velocity: {:.3f}",
 		                    character->verticalVelocity));
 		ui.Text(character->grounded ? "Grounded: Yes" : "Grounded: No");
-	} else {
-		ui.Text("Character: None");
 	}
 
 	ui.Separator();
