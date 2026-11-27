@@ -598,14 +598,16 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	std::filesystem::path executableDirectory;
 	const auto visiblePath = [&](const std::filesystem::path &path) {
 		if (absoluteSearch) {
-			auto absolute = path.lexically_normal();
+			std::filesystem::path absolute;
 			if (path.is_relative()) {
 				if (executableDirectory.empty()) {
 					executableDirectory = PathUtils::ResolveFromExecutable(L".");
 				}
-				absolute = (executableDirectory / path).lexically_normal();
+				absolute = executableDirectory / path;
+			} else {
+				absolute = path;
 			}
-			const auto text = absolute.generic_wstring();
+			const auto text = absolute.lexically_normal().generic_wstring();
 			return CompareStringOrdinal(text.c_str(), -1, search.c_str(), -1,
 			                            TRUE) == CSTR_EQUAL;
 		}
