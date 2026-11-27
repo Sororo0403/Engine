@@ -22,16 +22,19 @@ namespace {
 /// <summary>
 /// 未設定や不在も含め、参照先を名前とIDで識別する
 /// </summary>
-/// <param name="scene">名前を取得するシーン</param>
+/// <param name="object">参照先。見つからなければnullptr</param>
 /// <param name="id">参照先。0は未設定</param>
 /// <returns>表示用の文字列</returns>
-std::string TargetLabel(const Scene &scene, SceneObjectId id) {
+std::string TargetLabel(const SceneObject *object, SceneObjectId id) {
 	if (id == 0) {
 		return "None";
 	}
 
-	const auto *object = scene.FindObject(id);
 	return std::format("{} (ID {})", object ? object->name : "Missing", id);
+}
+
+std::string TargetLabel(const Scene &scene, SceneObjectId id) {
+	return TargetLabel(scene.FindObject(id), id);
 }
 
 /// <summary>
@@ -372,8 +375,8 @@ bool TriggerActionsInspector::Draw(
 							continue;
 						}
 
-						if (action.operation ==
-						        TriggerAction::Operation::SET_CHECKPOINT &&
+						if ((action.operation == TriggerAction::Operation::SET_CHECKPOINT ||
+						     action.operation == TriggerAction::Operation::RESPAWN_CHARACTER) &&
 						    (!candidate.character || !candidate.respawn))
 							continue;
 						if (action.operation ==
@@ -390,10 +393,6 @@ bool TriggerActionsInspector::Draw(
 						        TriggerAction::Operation::LAUNCH_CHARACTER &&
 						    !candidate.character)
 							continue;
-						if (action.operation ==
-						        TriggerAction::Operation::RESPAWN_CHARACTER &&
-						    (!candidate.character || !candidate.respawn))
-							continue;
 						if (action.IsAnimatorOperation() && !candidate.animator)
 							continue;
 						if (action.operation ==
@@ -405,7 +404,7 @@ bool TriggerActionsInspector::Draw(
 						        TriggerAction::Operation::EMIT_PARTICLES &&
 						    !candidate.particleEmitter)
 							continue;
-						const auto label = TargetLabel(scene, targetId);
+						const auto label = TargetLabel(&candidate, targetId);
 						if (ImGui::Selectable(label.c_str(),
 						                      action.target == targetId) &&
 						    action.target != targetId) {
@@ -504,8 +503,7 @@ bool TriggerActionsInspector::Draw(
 
 					for (const auto &[targetId, candidate] :
 					     scene.GetObjects()) {
-						(void)candidate;
-						const auto label = TargetLabel(scene, targetId);
+						const auto label = TargetLabel(&candidate, targetId);
 						if (ImGui::Selectable(label.c_str(),
 						                      action.destination == targetId) &&
 						    action.destination != targetId) {
