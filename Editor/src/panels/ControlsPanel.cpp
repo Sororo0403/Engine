@@ -879,9 +879,8 @@ void ControlsPanel::Draw() {
 	         "grounding, respawn or Follow Camera obstacle avoidance. "
 	         "Both collision masks must permit the other layer. A Character "
 	         "Controller itself needs a non-trigger Collider; put extra "
-	         "detection volumes on other objects or children. Geometry "
-	         "selection includes Trigger shapes; dropping ignores Trigger "
-	         "supports. The flag "
+	         "detection volumes on other objects or children. Scene selection "
+	         "and asset placement can use Trigger shapes. The flag "
 	         "supports Undo/Redo, copy/paste and duplication; fitting the "
 	         "shape keeps it. Older scenes load as solid Colliders."},
 	        {"Inspector > Collider > Collision Layer / Collides With",
