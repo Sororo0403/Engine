@@ -186,13 +186,7 @@ bool TriggerActionsInspector::Draw(
 	ImGui::PushID(scope.c_str());
 	ImGui::PushID("TriggerActionsInspector");
 	auto edited = *object.triggerActions;
-	std::set<std::string_view> tags;
-
-	for (const auto &[objectId, candidate] : scene.GetObjects()) {
-		(void)objectId;
-		if (!candidate.tag.empty())
-			tags.insert(candidate.tag);
-	}
+	std::optional<std::set<std::string_view>> tags;
 
 	bool changed = false;
 	std::optional<std::size_t> remove;
@@ -335,7 +329,15 @@ bool TriggerActionsInspector::Draw(
 					action.contactTag.clear();
 					changed = true;
 				}
-				for (const auto tag : tags) {
+				if (!tags) {
+					tags.emplace();
+					for (const auto &[objectId, candidate] : scene.GetObjects()) {
+						(void)objectId;
+						if (!candidate.tag.empty())
+							tags->insert(candidate.tag);
+					}
+				}
+				for (const auto tag : *tags) {
 					ImGui::PushID(tag.data(), tag.data() + tag.size());
 					const auto position = ImGui::GetCursorScreenPos();
 
@@ -651,9 +653,10 @@ bool TriggerActionsInspector::Draw(
 		changed = true;
 	}
 
-	ui.BeginDisabled(edited.actions.size() >=
-	                 TriggerActionsComponent::kMaximumActions);
-	if (ImGui::Button("Add Action")) {
+	if (edited.actions.size() >= TriggerActionsComponent::kMaximumActions) {
+		ImGui::TextDisabled("Maximum of %zu actions reached.",
+		                    static_cast<std::size_t>(TriggerActionsComponent::kMaximumActions));
+	} else if (ImGui::Button("Add Action")) {
 		auto &action = edited.actions.emplace_back();
 		if (object.animationClip)
 			action.event = TriggerAction::Event::ANIMATION_CLIP_FINISHED;
@@ -662,7 +665,6 @@ bool TriggerActionsInspector::Draw(
 		changed = true;
 	}
 
-	ui.EndDisabled();
 	ImGui::PopID();
 	ImGui::PopID();
 
