@@ -25,15 +25,14 @@ std::string DescribeDependencyError(const std::filesystem::path &source,
 } // namespace
 
 std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
-    const Scene &scene, const std::filesystem::path &source,
+    Entry startup,
     const Resolve &resolve, const Load &load, const LoadPrefab &loadPrefab,
     const ReportIssue &reportIssue) {
 	if (!resolve || !load)
 		throw std::invalid_argument(
 		    "Scene dependency readers must be provided.");
 	std::vector<Entry> entries;
-	entries.push_back({source, scene.GetObjects(), false, 0, scene.GetLighting(),
-	                   scene.UsesLegacyDirectionalLight(), scene.GetFog()});
+	entries.push_back(std::move(startup));
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {
 		std::vector<std::pair<std::filesystem::path, SceneObjectId>> targets;
