@@ -37,7 +37,8 @@ class PrefabInspector {
 	/// <param name="scene">表示するシーン</param>
 	/// <param name="member">表示中の物体</param>
 	/// <param name="editable">編集操作を許可するか</param>
+	/// <param name="soleSelection">Hierarchyで単独選択中の物体。未選択または複数選択では0</param>
 	/// <returns>処理する要求。リンクなし、または操作なしの場合はNONE</returns>
 	Request Draw(const ImGuiSystem &ui, const Scene &scene,
-	             SceneObjectId member, bool editable = true) const;
+	             SceneObjectId member, bool editable, SceneObjectId soleSelection = 0) const;
 };

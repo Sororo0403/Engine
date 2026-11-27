@@ -796,7 +796,8 @@ void ControlsPanel::Draw() {
 	         "and their ordinary resource dependencies."},
 	        {"Inspector > Prefab Instance",
 	         "Right-click the header to reveal the asset, revert, or unpack. "
-	         "When inspecting a child, the same menu can select the root. "
+	         "Use Select Prefab Root when the root is outside the selection "
+	         "or when several objects are selected. "
 	         "Refresh from Prefab keeps individual edits and local additions "
 	         "or deletions, and inherits source fields you have not changed. "
 	         "Arrays are overridden as one value. Revert Prefab "

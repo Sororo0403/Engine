@@ -9,7 +9,7 @@
 PrefabInspector::Request PrefabInspector::Draw(const ImGuiSystem &ui,
                                                const Scene &scene,
                                                SceneObjectId member,
-                                               bool editable) const {
+                                               bool editable, SceneObjectId soleSelection) const {
 	const auto root = PrefabInstances::GetRoot(scene, member);
 
 	if (!root) {
@@ -21,7 +21,7 @@ PrefabInspector::Request PrefabInspector::Draw(const ImGuiSystem &ui,
 	if (editable) {
 		ImGui::SetItemTooltip("Right-click for more Prefab actions.");
 		if (ImGui::BeginPopupContextItem("PrefabInstanceActions")) {
-			if (member != root && ui.MenuItem("Select Prefab Root")) {
+			if (soleSelection != root && ui.MenuItem("Select Prefab Root")) {
 				request.action = Action::SELECT_ROOT;
 			}
 			if (ui.MenuItem("Reveal Prefab Asset")) {

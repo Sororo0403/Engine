@@ -223,7 +223,7 @@ SceneObjectId InspectorPanel::GetColliderFitRequest() const {
 }
 
 bool InspectorPanel::Draw(
-    const ImGuiSystem &ui, Scene &scene, SceneObjectId selectedObjectId,
+    const ImGuiSystem &ui, Scene &scene, SceneObjectId selectedObjectId, bool singleSelection,
     EditorHistory &history, bool canPasteTransform, ModelManager *models,
     AssetDatabase *assets, bool canPasteCollider,
     bool canPasteUv,
@@ -447,7 +447,8 @@ bool InspectorPanel::Draw(
 		}
 	}
 
-	prefabRequest_ = PrefabInspector{}.Draw(ui, scene, inspectedObjectId);
+	prefabRequest_ = PrefabInspector{}.Draw(
+	    ui, scene, inspectedObjectId, true, singleSelection ? selectedObjectId : 0);
 	changed |=
 	    RigidBodyInspector{}.Draw(ui, inspectedObjectId, *object, history);
 	changed |= UIInspector{}.Draw(

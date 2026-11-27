@@ -517,7 +517,7 @@ bool EditorScene::Update(float deltaTime) {
 	ui_.BeginDisabled(gizmo_.IsUsing() || gizmoEditActive_ ||
 	                  sceneViewPanel_.IsSelecting());
 	inspectorPanel_.Draw(
-	    ui_, scene, selection_.GetActiveId(), history,
+	    ui_, scene, selection_.GetActiveId(), HasSingleSelection(), history,
 	    clipboard_.GetTransform() != nullptr, &models_, &assets_,
 	    clipboard_.GetCollider() != nullptr,
 	    clipboard_.GetTextureUVs() != nullptr, exportConfig_.actions);

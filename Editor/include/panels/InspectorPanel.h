@@ -154,6 +154,7 @@ class InspectorPanel {
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <param name="scene">編集対象のシーン</param>
 	/// <param name="selectedObjectId">追従先の選択物体ID。未選択は0。固定中は固定先を編集する</param>
+	/// <param name="singleSelection">選択中の物体が一つだけか</param>
 	/// <param name="history">編集内容を記録する履歴</param>
 	/// <param name="canPasteTransform">貼り付けるTransformを保持しているか</param>
 	/// <param name="models">材質スロットを表示する場合のモデル管理</param>
@@ -163,7 +164,7 @@ class InspectorPanel {
 	/// <param name="inputBindings">ゲーム設定の名前付き操作</param>
 	/// <returns>true:物体を編集した false:シーンへの変更なし</returns>
 	bool Draw(const ImGuiSystem &ui, Scene &scene,
-	          SceneObjectId selectedObjectId, EditorHistory &history,
+	          SceneObjectId selectedObjectId, bool singleSelection, EditorHistory &history,
 	          bool canPasteTransform = false, ModelManager *models = nullptr,
 	          AssetDatabase *assets = nullptr,
 	          bool canPasteCollider = false,
