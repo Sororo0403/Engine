@@ -172,9 +172,10 @@ void ControlsPanel::Draw() {
 	         "always search all types."},
 	        {"Click / Ctrl + click",
 	         "Select one object / toggle an object in the selection."},
-	        {"Drag in Scene", "Select models inside the rectangle."},
-	        {"Ctrl + drag in Scene",
-	         "Add models inside the rectangle to the selection."},
+	        {"Drag / Ctrl + drag in Scene",
+	         "Select objects inside the rectangle. Hold Ctrl to add to the "
+	         "selection. With Object Markers enabled, the rectangle can also "
+	         "select objects by their markers."},
 	        {"Shift + click",
 	         "Select a range in Hierarchy. Search results limit the range."},
 	        {"Up / Down / Home / End",
@@ -185,8 +186,9 @@ void ControlsPanel::Draw() {
 	         "existing selection."},
 	        {"Ctrl + Shift + click",
 	         "Add a Hierarchy range to the current selection."},
-	        {"Ctrl + A", "Select visible Hierarchy items, or all models when "
-	                     "Scene is focused."},
+	        {"Ctrl + A", "Select items in the filtered Hierarchy or objects "
+	                     "with an assigned mesh and visible Mesh Renderer "
+	                     "in the Scene selection scope."},
 	        {"Esc", "Clear selection, or cancel a selection rectangle."},
 	        {"Inspector > Lock Inspector",
 	         "Keep showing and editing one object while selection changes. F2 "
