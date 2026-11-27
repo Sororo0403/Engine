@@ -466,7 +466,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 	PreservePrimary(result, affected);
 	Document(result);
-	scene.ReplaceObjects(result.GetObjects());
+	scene.AdoptValidatedObjects(result);
 }
 
 /// <summary>
@@ -690,11 +690,9 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 			                         "Refresh or unpack the instance first.");
 		}
 
-		Scene aligned;
-		aligned.ReplaceObjects(disk.GetObjects());
-		Align(aligned, link.source,
-		      base.FindObject(link.source)->transform.translation);
-		if (aligned.GetObjects() != base.GetObjects()) {
+		const auto diskRootTransform = disk.FindObject(link.source)->transform;
+		Align(disk, link.source, base.FindObject(link.source)->transform.translation);
+		if (disk.GetObjects() != base.GetObjects()) {
 			throw std::runtime_error(
 			    "The Prefab asset changed outside this instance. Refresh "
 			    "before saving to the asset.");
@@ -754,7 +752,7 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 			SceneObjectReferences::Remap(object, inverse);
 
 			if (id == root) {
-				object.transform = disk.FindObject(link.source)->transform;
+				object.transform = diskRootTransform;
 			}
 
 			if (object.respawn) {
