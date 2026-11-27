@@ -201,20 +201,16 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		}
 
 		edited = *object.collider;
-		const auto maskLabel = edited.filter.mask == CollisionFilter::kAllLayers
-		                           ? std::string{"Everything"}
-		                       : edited.filter.mask == 0
-		                           ? std::string{"Nothing"}
-		                           : std::string{"Custom"};
-		if (ImGui::BeginCombo("Collides With", maskLabel.c_str())) {
-			if (ImGui::Selectable("Everything",
-			                      edited.filter.mask ==
-			                          CollisionFilter::kAllLayers)) {
+		const auto mask = edited.filter.mask;
+		const char *maskLabel = mask == CollisionFilter::kAllLayers ? "Everything"
+		                         : mask == 0 ? "Nothing" : "Custom";
+		if (ImGui::BeginCombo("Collides With", maskLabel)) {
+			if (mask != CollisionFilter::kAllLayers && ImGui::Selectable("Everything")) {
 				edited.filter.mask = CollisionFilter::kAllLayers;
 				changed |= history.SetCollider(id, edited);
 			}
 
-			if (ImGui::Selectable("Nothing", edited.filter.mask == 0)) {
+			if (mask != 0 && ImGui::Selectable("Nothing")) {
 				edited.filter.mask = 0;
 				changed |= history.SetCollider(id, edited);
 			}
