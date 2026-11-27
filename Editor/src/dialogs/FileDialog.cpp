@@ -275,10 +275,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 
 		if (ui.Button("Back")) {
 			destinationExists_ = false;
-			if (PathUtils::FromPathInput(fileName_).is_absolute()) {
-				ChangeDirectory(selectedPath_.parent_path());
-				fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
-			}
 		}
 		if (!error_.empty()) {
 			ImGui::TextWrapped("%s", error_.c_str());
@@ -414,10 +410,6 @@ bool FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 		directory_.swap(next);
 		directoryText_.swap(text);
 
-		if (mode_ == FileDialogMode::OPEN) {
-			fileName_.clear();
-		}
-
 		error_.clear();
 		return true;
 	} catch (const std::exception &error) {
@@ -512,13 +504,13 @@ bool FileDialog::AcceptSelection() {
 		}
 
 		if (IsSaveMode(mode_) && exists) {
+			if (PathUtils::FromPathInput(fileName_).is_absolute()) {
+				ChangeDirectory(selectedPath_.parent_path());
+				fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
+			}
 			if (mode_ == FileDialogMode::SAVE) {
 				destinationExists_ = true;
 			} else {
-				if (PathUtils::FromPathInput(fileName_).is_absolute()) {
-					ChangeDirectory(selectedPath_.parent_path());
-					fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
-				}
 				error_ = "Choose a new filename. This file already exists:\n" +
 				         PathUtils::ToUtf8(selectedPath_);
 			}
