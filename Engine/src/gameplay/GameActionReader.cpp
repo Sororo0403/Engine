@@ -105,11 +105,10 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 					cancelled = cancelled || h.held[i];
 				} else if (!raw[i]) {
 					h.blocked[i] = false;
-				} else if (!h.blocked[i]) {
-					down = true;
 				}
 
 				h.held[i] = allowed[i] && raw[i] && !h.blocked[i];
+				down = down || h.held[i];
 
 				if (allowed[i] && !h.blocked[i]) {
 					const float strengthForDevice =
