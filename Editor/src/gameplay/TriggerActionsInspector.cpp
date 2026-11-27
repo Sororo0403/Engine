@@ -271,9 +271,10 @@ bool TriggerActionsInspector::Draw(
 
 			const bool interact =
 			    action.event == TriggerAction::Event::INTERACT;
+			const bool inputPressed = action.event == TriggerAction::Event::INPUT_PRESSED;
+			const bool showInputField = !action.inputAction.empty() || !inputBindings.empty();
 			const char *defaultInput = interact ? "Default Interact" : "None";
-			if ((interact ||
-			     action.event == TriggerAction::Event::INPUT_PRESSED) &&
+			if ((interact || inputPressed) && showInputField &&
 			    ImGui::BeginCombo("Input", action.inputAction.empty()
 			                                   ? defaultInput
 			                                   : action.inputAction.c_str())) {
@@ -301,6 +302,8 @@ bool TriggerActionsInspector::Draw(
 
 				ImGui::EndCombo();
 			}
+			if (inputPressed && !showInputField)
+				ImGui::TextDisabled("Add a named input action in Game Settings.");
 			if (action.UsesContact() &&
 			    ImGui::BeginCombo("Contact", ContactLabel(action.contact))) {
 				for (const auto contact :
