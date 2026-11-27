@@ -117,12 +117,6 @@ class FileDialog {
 	std::filesystem::path ReadFilePath() const;
 
 	/// <summary>
-	/// Folder欄の絶対パスを確認する。ファイル・フォルダの選択と新規フォルダ作成に共通の基準を使う
-	/// </summary>
-	/// <returns>存在するフォルダの正規パス。無効な指定は例外</returns>
-	std::filesystem::path ReadDirectory() const;
-
-	/// <summary>
 	/// フォルダ欄を読み取る。プロジェクトと配布版では指定されたファイルの親も受け付ける
 	/// </summary>
 	std::filesystem::path ReadFolderInput() const;

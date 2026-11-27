@@ -41,6 +41,23 @@ bool MatchesFileFilter(const std::filesystem::path &path, FileDialogFilter filte
 		return PathUtils::HasExtension(path, ".json");
 	}
 }
+
+std::filesystem::path RequireExistingDirectory(const std::filesystem::path &directory) {
+
+	if (!directory.is_absolute() ||
+	    directory.native().find(L'\0') != std::wstring::npos) {
+		throw std::invalid_argument("Enter an absolute folder path.");
+	}
+
+	const auto resolved = std::filesystem::canonical(directory);
+
+	if (!std::filesystem::is_directory(resolved)) {
+		throw std::invalid_argument("Choose an existing folder.");
+	}
+
+	return resolved;
+}
+
 } // namespace
 
 void FileDialog::Show(FileDialogMode mode,
@@ -463,7 +480,7 @@ bool FileDialog::AcceptSelection() {
 		error_.clear();
 
 		if (mode_ == FileDialogMode::SELECT_DIRECTORY) {
-			auto selected = ReadDirectory();
+			auto selected = RequireExistingDirectory(ReadFolderInput());
 			selectedPath_.swap(selected);
 			return true;
 		}
@@ -473,10 +490,7 @@ bool FileDialog::AcceptSelection() {
 			// 親フォルダが消えている場合も、入力されたパスをエラー画面で確認できるようにする。
 			failedProject_ = path;
 		}
-		const auto folder = std::filesystem::canonical(path.parent_path());
-		if (!std::filesystem::is_directory(folder)) {
-			throw std::invalid_argument("Choose an existing folder.");
-		}
+		const auto folder = RequireExistingDirectory(path.parent_path());
 		auto candidate = folder / path.filename();
 
 		std::error_code error;
@@ -522,23 +536,6 @@ bool FileDialog::AcceptSelection() {
 		error_ = error.what();
 		return false;
 	}
-}
-
-std::filesystem::path FileDialog::ReadDirectory() const {
-	const auto directory = ReadFolderInput();
-
-	if (!directory.is_absolute() ||
-	    directory.native().find(L'\0') != std::wstring::npos) {
-		throw std::invalid_argument("Enter an absolute folder path.");
-	}
-
-	const auto resolved = std::filesystem::canonical(directory);
-
-	if (!std::filesystem::is_directory(resolved)) {
-		throw std::invalid_argument("Choose an existing folder.");
-	}
-
-	return resolved;
 }
 
 std::filesystem::path FileDialog::ReadFolderInput() const {
