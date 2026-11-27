@@ -583,7 +583,7 @@ class EditorScene final : public IScene {
 	/// 読み込みを確認してから、物体のモデル参照だけを変更する
 	/// </summary>
 	/// <param name="objectId">変更する物体のID</param>
-	/// <param name="modelPath">変更先のモデル。空の場合は参照を解除する</param>
+	/// <param name="modelPath">割り当てるモデルのパス</param>
 	/// <returns>true:成功 false:物体がない、読み込みまたは変更に失敗</returns>
 	bool AssignModel(SceneObjectId objectId,
 	                 const std::filesystem::path &modelPath);

@@ -483,8 +483,6 @@ bool InspectorPanel::Draw(
 					mesh.preload = !mesh.preload;
 					changed |= history.SetMesh(inspectedObjectId, std::move(mesh));
 				}
-				if (ui.MenuItem("Clear Mesh Reference"))
-					modelRequest_ = {inspectedObjectId, {}};
 			}
 			if (ui.MenuItem("Remove Mesh"))
 				objectRequest_ = {ObjectAction::REMOVE_MESH, inspectedObjectId};

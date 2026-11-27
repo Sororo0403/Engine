@@ -450,7 +450,7 @@ class EditorHistory {
 	/// モデル参照を差し替え、その変更を1操作として履歴に記録する
 	/// </summary>
 	/// <param name="objectId">対象物体のID</param>
-	/// <param name="modelPath">変更先のモデル。空の場合は参照を解除する</param>
+	/// <param name="modelPath">割り当てるモデルのパス</param>
 	/// <returns>true:変更成功、または変更なし false:物体が存在しない</returns>
 	bool SetModelPath(SceneObjectId objectId, std::filesystem::path modelPath);
 

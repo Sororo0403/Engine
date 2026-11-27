@@ -5370,7 +5370,7 @@ bool EditorScene::AssignModel(SceneObjectId objectId,
 	try {
 		FinishEdit();
 
-		if (!modelPath.empty() && !models_.Load(modelPath)) {
+		if (modelPath.empty() || !models_.Load(modelPath)) {
 			ShowError("Could not load the model. The current model was kept.");
 			return false;
 		}
