@@ -481,20 +481,19 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 bool RefreshGroup(EditorHistory &history, SceneObjectId root, bool revert,
                   bool all, const IdMap &adopt = {}) {
 	const auto path = history.GetScene().FindObject(root)->prefabLink->asset;
-	std::vector<SceneObjectId> roots;
+	std::map<SceneObjectId, Scene> latest;
+	latest.try_emplace(root);
 
-	for (const auto &[id, object] : history.GetScene().GetObjects()) {
-		if (object.prefabLink && object.prefabLink->root == id &&
-		    (id == root ||
-		     (all && PathUtils::IsSameFile(object.prefabLink->asset, path)))) {
-			roots.push_back(id);
+	if (all) {
+		for (const auto &[id, object] : history.GetScene().GetObjects()) {
+			if (id != root && object.prefabLink && object.prefabLink->root == id &&
+			    PathUtils::IsSameFile(object.prefabLink->asset, path)) {
+				latest.try_emplace(id);
+			}
 		}
 	}
 
-	std::map<SceneObjectId, std::map<SceneObjectId, SceneObject>> latest;
-
-	for (const auto id : roots) {
-		Scene source;
+	for (auto &[id, source] : latest) {
 		std::string error;
 		if (!PrefabAsset::Load(
 		        history.GetScene().FindObject(id)->prefabLink->asset, source,
@@ -502,14 +501,11 @@ bool RefreshGroup(EditorHistory &history, SceneObjectId root, bool revert,
 			throw std::runtime_error(error);
 		}
 		ValidateResources(source);
-		latest.emplace(id, source.GetObjects());
 	}
 
 	return history.ApplySceneChanges(
 	    [&](Scene &candidate) {
-		    for (const auto id : roots) {
-			    Scene source;
-			    source.ReplaceObjects(latest.at(id));
+		    for (const auto &[id, source] : latest) {
 			    RefreshOne(candidate, id, source, revert,
 			               id == root ? adopt : IdMap{});
 		    }
