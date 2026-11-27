@@ -120,7 +120,7 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 
 	ImGui::SetItemTooltip(multiple ? "Scale (R). Drag the center to scale uniformly."
 	                              : "Scale (R). Uses local axes.");
-	if (!multiple && operation_ != Operation::SCALE) {
+	if (selectionMode == SelectionMode::SINGLE && operation_ != Operation::SCALE) {
 		ImGui::SameLine();
 		const bool world = space_ == Space::WORLD;
 		if (ImGui::Button(world ? "World###GizmoSpace" : "Local###GizmoSpace")) {

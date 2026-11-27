@@ -13,6 +13,7 @@ class TransformGizmo {
 	/// ギズモの選択対象。複数選択ではワールド座標での移動・回転・均等拡縮を使用する
 	/// </summary>
 	enum class SelectionMode {
+		NONE,
 		SINGLE,
 		MULTIPLE,
 	};

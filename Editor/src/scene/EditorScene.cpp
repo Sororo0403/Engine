@@ -559,7 +559,9 @@ bool EditorScene::Update(float deltaTime) {
 	                       !wasBusy && !gizmo_.IsUsing() && !gizmoEditActive_ &&
 	                           !sceneViewPanel_.IsSelecting());
 
-	const auto toolbarMode = selection_.GetCount() > 1
+	const auto selectionCount = selection_.GetCount();
+	const auto toolbarMode = selectionCount == 0 ? TransformGizmo::SelectionMode::NONE
+	                         : selectionCount > 1
 	                             ? TransformGizmo::SelectionMode::MULTIPLE
 	                             : TransformGizmo::SelectionMode::SINGLE;
 	const bool sceneViewReady =
