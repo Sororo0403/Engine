@@ -234,20 +234,9 @@ bool EditorScene::Update(float deltaTime) {
 	                        : playMode_.IsPlaying() && !playUsesEditingScene_
 	                            ? playInitialScenePath_
 	                            : std::filesystem::path{};
-	const auto &editingScenePath = document_.GetFilePath();
-	const bool playSourceIsEditingScene =
-	    !playSource.empty() && !editingScenePath.empty() &&
-	    PathUtils::IsSameFile(editingScenePath, playSource);
-	const auto activePlayObject = playSelection_.GetActiveId();
-	const bool canRevealPlayObject =
-	    playSelectionActive_ && playSession.GetScene().Contains(activePlayObject) &&
-	    playSession.HasSourceObject(activePlayObject) &&
-	    (!playSourceIsEditingScene || document_.GetScene().Contains(activePlayObject));
-	const auto playSourceObject = canRevealPlayObject ? activePlayObject : SceneObjectId{0};
 	auto playAction = playMode_.DrawUI(ui_, !IsBusy(), exportConfig_,
 	                                   document_.GetFilePath(),
-	                                   project_.GetStartupScene(), playSource,
-	                                   canRevealPlayObject);
+	                                   project_.GetStartupScene(), playSource);
 	const bool playShortcutEnabled =
 	    input_.IsActive() && playInputWasActive_ && !exitQueued_ &&
 	    action == EditorAction::NONE && !cameraSettingsRequested_ &&
@@ -282,20 +271,6 @@ bool EditorScene::Update(float deltaTime) {
 
 	if (playAction == EditorPlayMode::Action::STOP) {
 		playMode_.Stop();
-	}
-
-	if (playAction == EditorPlayMode::Action::STOP_AND_SHOW_SOURCE_OBJECT && !IsBusy()) {
-		if (canRevealPlayObject && !playSource.empty()) {
-			if (!playSourceIsEditingScene) {
-				pendingOpenPath_ = playSource;
-				StartAction(EditorAction::OPEN_PLAY_SOURCE, playSourceObject);
-			} else {
-				playMode_.Stop();
-				if (playSourceObject != 0) {
-					RevealReferenceObject(playSourceObject);
-				}
-			}
-		}
 	}
 
 	if (playAction == EditorPlayMode::Action::RENDER_ERROR) {

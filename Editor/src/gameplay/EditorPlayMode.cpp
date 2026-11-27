@@ -59,8 +59,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
                                               const GameConfig &config,
                                               const std::filesystem::path &editingScenePath,
                                               const std::filesystem::path &startupScenePath,
-                                              const std::filesystem::path &playSourcePath,
-                                              bool canRevealPlayObject) {
+                                              const std::filesystem::path &playSourcePath) {
 	visible_ = false;
 	ready_ = false;
 	viewport_ = {};
@@ -100,12 +99,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 			action = Action::STOP;
 		const auto sourceLabel = runningScene.empty() ? std::string{"Untitled Scene"}
 		                                              : PathUtils::ToUtf8(runningScene);
-		if (playSourcePath.empty() || !canRevealPlayObject) {
-			ImGui::SetItemTooltip("%s", sourceLabel.c_str());
-		} else {
-			ImGui::SetItemTooltip("%s\nRight-click for source scene options.", sourceLabel.c_str());
-			ImGui::OpenPopupOnItemClick("RunningGameOptions");
-		}
+		ImGui::SetItemTooltip("%s", sourceLabel.c_str());
 		ImGui::SameLine();
 		if (ui.Button(session_.IsPaused() ? "Resume" : "Pause"))
 			action = Action::TOGGLE_PAUSE;
@@ -123,19 +117,6 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		ImGui::SameLine();
 		if (ui.Button("Restart"))
 			action = Action::RESTART;
-		if (ImGui::BeginPopup("RunningGameOptions")) {
-			if (playSourcePath.empty() || !canRevealPlayObject) {
-				ImGui::CloseCurrentPopup();
-			} else {
-				if (ui.MenuItem("Stop and Show Source Object", nullptr, canStart)) {
-					action = Action::STOP_AND_SHOW_SOURCE_OBJECT;
-				}
-				ImGui::SetItemTooltip("%s",
-				                      PathUtils::ToUtf8(playSourcePath).c_str());
-			}
-
-			ImGui::EndPopup();
-		}
 	} else {
 		ui.BeginDisabled(!canStart);
 
