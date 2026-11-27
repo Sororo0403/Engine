@@ -26,7 +26,7 @@
 #include <type_traits>
 
 namespace {
-constexpr std::string_view kAssetTypeSuffixes[]{".scene", ".prefab", ".settings", ".clip", ".material"};
+constexpr std::string_view kAssetTypeSuffixes[]{".scene", ".prefab", ".clip", ".material"};
 namespace fs = std::filesystem;
 enum class Source { SCENE, PREFAB, MODEL, MATERIAL };
 using DocumentVisitor = std::function<void(
