@@ -868,9 +868,6 @@ bool EditorScene::Update(float deltaTime) {
 				case HierarchyPanel::Action::CREATE_EMPTY:
 					CreateObject(SceneObject{});
 					break;
-				case HierarchyPanel::Action::CREATE_BOX:
-					CreateObject(PrimitiveObjects::CreateBox());
-					break;
 				case HierarchyPanel::Action::DELETE_OBJECTS:
 					DeleteSelectedObjects();
 					break;

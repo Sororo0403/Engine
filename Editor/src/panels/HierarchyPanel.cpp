@@ -80,10 +80,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			result.action = Action::CREATE_EMPTY;
 		ImGui::SetItemTooltip("Create Empty");
 		ui.SameLine();
-		if (ui.Button("+ Box"))
-			result.action = Action::CREATE_BOX;
-		ImGui::SetItemTooltip("Create Box");
-		ui.SameLine();
 	}
 
 	const bool filtersActive = filter_.hiddenOnly || pickingDisabledOnly_ ||

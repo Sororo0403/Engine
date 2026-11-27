@@ -446,8 +446,7 @@ void ControlsPanel::Draw() {
 	         "Add a normal object at the world origin and reveal it in "
 	         "Hierarchy. Box uses the built-in two-unit model with a matching "
 	         "Collider. Scale it into floors, walls or platforms. Creation "
-	         "supports Undo/Redo and scene saving. Hierarchy has the same "
-	         "creation controls."},
+	         "supports Undo/Redo and scene saving. Use + Empty in Hierarchy to add an empty object."},
 	        {"Collider editing",
 	         "Use Add Component > Collider in Inspector to add a collider. "
 	         "Use the Collider header to fit it to a model or remove it."},
