@@ -1590,13 +1590,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::PASTE_OBJECTS;
 		}
 
-		if (hasSelection)
-			ui_.Separator();
-
-		if (hasSelection && ui_.MenuItem("Delete", "Delete", objectEnabled)) {
-			action = EditorAction::DELETE_OBJECTS;
-		}
-
 		ui_.EndMenu();
 	}
 
