@@ -448,8 +448,8 @@ void ControlsPanel::Draw() {
 	        {"View > Selected Colliders",
 	         "Show collider outlines for selected objects or turn them off. "
 	         "Selected objects can be hidden or have no model. "
-	         "The outlines match world-axis collision boxes and never appear "
-	         "in Game. This display setting is saved with Editor preferences."},
+	         "Scene draws the transformed box, sphere or capsule outline. "
+	         "This display setting is saved with Editor preferences."},
 	        {"Create > Camera from Scene View",
 	         "Create a fixed Camera at the current Scene view position and "
 	         "orientation, vertical FOV and clipping distances. It is "
@@ -907,8 +907,8 @@ void ControlsPanel::Draw() {
 	         "Copy the local Center, Size and collision filter onto the "
 	         "inspected object. Add Component > Paste Collider adds a "
 	         "missing component. The target's Transform, other components, "
-	         "selection and Inspector lock stay unchanged; target rotation and "
-	         "scale still determine the world collision box. Paste supports "
+	         "selection and Inspector lock stay unchanged. The target's "
+	         "Transform determines the resulting world-space shape. Paste supports "
 	         "one Undo/Redo; identical values add no history. Invalid target "
 	         "bounds reject the paste. Object and Transform clipboards are "
 	         "independent and are kept. The collider copy also survives scene "
