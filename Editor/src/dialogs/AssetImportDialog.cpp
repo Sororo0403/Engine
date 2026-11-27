@@ -15,11 +15,6 @@ void AssetImportDialog::Show(const AssetDatabase &assets,
 	source_.clear();
 	assetRoot_ = assets.GetRootDirectory();
 	folder_ = folder;
-	folders_ = {{}};
-
-	for (const auto &directory : assets.GetDirectories()) {
-		folders_.push_back(directory.lexically_relative(assetRoot_));
-	}
 
 	imported_.clear();
 	name_.clear();
@@ -76,20 +71,9 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 		}
 	}
 
-	const auto preview = folder_.empty()
-	                         ? std::string("Root")
-	                         : PathUtils::ToUtf8(folder_);
-	if (ImGui::BeginCombo("Import Folder", preview.c_str())) {
-		for (const auto &folder : folders_) {
-			const auto label = folder.empty() ? std::string("Root")
-			                                  : PathUtils::ToUtf8(folder);
-			if (ui.Selectable(label.c_str(), folder == folder_)) {
-				folder_ = folder;
-			}
-		}
-
-		ImGui::EndCombo();
-	}
+	const auto destination = folder_.empty() ? std::string("Assets root")
+	                                         : PathUtils::ToUtf8(folder_);
+	ImGui::TextWrapped("Import Folder: %s", destination.c_str());
 
 	ui.InputText(model ? "Model Folder Name" : audio ? "Audio Name" : "Image Name", name_);
 	ui.EndDisabled();

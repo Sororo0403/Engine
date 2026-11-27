@@ -1,7 +1,6 @@
 #pragma once
 
 #include "dialogs/FileDialog.h"
-#include <vector>
 class AssetDatabase;
 class ImGuiSystem;
 class ModelManager;
@@ -11,15 +10,15 @@ enum class AssetImportKind { MODEL, TEXTURE, AUDIO };
 enum class AssetImportResult { NONE, CANCELLED, ACCEPTED };
 
 /// <summary>
-/// 外部のモデル・画像・WAV音声の選択と、Assets内の取り込み先・ファイル名の指定を行う
+/// 外部のモデル・画像・WAV音声を、開いている Assets フォルダへ取り込む
 /// </summary>
 class AssetImportDialog {
   public:
 	/// <summary>
-	/// 現在のAssetsフォルダを初期値として、取り込み画面の表示を予約する
+	/// 現在の Assets フォルダを取り込み先として、取り込み画面の表示を予約する
 	/// </summary>
-	/// <param name="assets">検索先と既存フォルダの一覧</param>
-	/// <param name="folder">検索先を基準にした初期フォルダ。空は検索先自身</param>
+	/// <param name="assets">素材の検索先</param>
+	/// <param name="folder">検索先を基準にした取り込み先。空は検索先自身</param>
 	void Show(const AssetDatabase &assets, const std::filesystem::path &folder, AssetImportKind kind);
 
 	/// <summary>
@@ -39,7 +38,6 @@ class AssetImportDialog {
 	AssetImportKind kind_ = AssetImportKind::MODEL;
 	std::filesystem::path source_, sourceRoot_, assetRoot_, folder_;
 	FileDialog picker_;
-	std::vector<std::filesystem::path> folders_;
 	std::filesystem::path imported_;
 	std::string name_, error_;
 	bool opening_ = false, selecting_ = false;

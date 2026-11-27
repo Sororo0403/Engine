@@ -333,8 +333,8 @@ void ControlsPanel::Draw() {
 	         "editing. Empty scenes still play. Invalid scene JSON keeps the "
 	         "current scene unchanged. Export still requires asset files."},
 	        {"Assets > Add Asset > Import Model",
-	         "Choose a GLB, glTF or OBJ model, an Assets destination and a new "
-	         "model folder name. Import copies the model and referenced "
+	         "Open the destination in Assets, then choose a GLB, glTF or OBJ "
+	         "model and a new model folder name. Import copies the model and referenced "
 	         "buffers, "
 	         "images and OBJ material files, keeping relative paths. Source "
 	         "Folder starts at the folder containing the model. Choose a "
@@ -350,7 +350,7 @@ void ControlsPanel::Draw() {
 	         "during Play, modal operations and Scene gestures."},
 
 	        {"Assets > Add Asset > Import Audio",
-	         "Choose a WAV, a destination folder and an Audio Name ending in "
+	         "Open the destination in Assets, then choose a WAV and an Audio Name ending in "
 	         ".wav. Import validates the full file and copies its original "
 	         "bytes without changing the source or overwriting an existing "
 	         "asset. Mono and stereo PCM or float32 WAV files are supported. "
@@ -358,9 +358,8 @@ void ControlsPanel::Draw() {
 	         "the Audio Source Inspector or drag it onto its clip field. "
 	         "Importing alone does not modify the scene or its Undo history."},
 	        {"Assets > Add Asset > Import Texture",
-	         "Choose an external PNG, JPEG, BMP, TIFF or GIF image, an "
-	         "existing "
-	         "Assets folder and a new image name. Import validates and copies "
+	         "Open the destination in Assets, then choose an external PNG, JPEG, "
+	         "BMP, TIFF or GIF image and a new image name. Import validates and copies "
 	         "the image, refreshes Assets and reveals the result. The source "
 	         "and existing files are never overwritten. A failed import keeps "
 	         "the dialog open. Cancel creates no asset. The image is not "
