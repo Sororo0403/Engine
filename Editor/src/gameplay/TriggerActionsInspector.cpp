@@ -622,16 +622,21 @@ bool TriggerActionsInspector::Draw(
 				}
 			}
 
-			float delay = action.delaySeconds;
-			if (ImGui::InputFloat("Delay (s)", &delay, 0, 0, "%.3f",
-			                      ImGuiInputTextFlags_EnterReturnsTrue) &&
-			    std::isfinite(delay) && delay >= 0 &&
-			    delay <= TriggerAction::kMaximumDelaySeconds &&
-			    delay != action.delaySeconds) {
-				action.delaySeconds = delay;
-				changed = true;
+			const auto timingFlags = action.delaySeconds > 0 || action.once
+			    ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
+			if (ImGui::TreeNodeEx("Timing", timingFlags)) {
+				float delay = action.delaySeconds;
+				if (ImGui::InputFloat("Delay (s)", &delay, 0, 0, "%.3f",
+				                      ImGuiInputTextFlags_EnterReturnsTrue) &&
+				    std::isfinite(delay) && delay >= 0 &&
+				    delay <= TriggerAction::kMaximumDelaySeconds &&
+				    delay != action.delaySeconds) {
+					action.delaySeconds = delay;
+					changed = true;
+				}
+				changed |= ImGui::Checkbox("Once per Scene", &action.once);
+				ImGui::TreePop();
 			}
-			changed |= ImGui::Checkbox("Once per Scene", &action.once);
 		}
 
 		ImGui::PopID();

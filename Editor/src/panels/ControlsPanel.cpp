@@ -721,6 +721,8 @@ void ControlsPanel::Draw() {
 	         "Tag "
 	         "adds a case-sensitive match to the selected source type. Assign "
 	         "a tag to an object in the scene first, then choose it here."},
+	        {"Trigger Actions > Timing",
+	         "Expand Timing to set a delay or enable Once per Scene for an action."},
 	        {"Trigger Actions > Set Camera",
 	         "Choose a Camera target to switch the Game view on Enter, Exit "
 	         "or Interact. Enter and Exit use any eligible Collider, including "
