@@ -17,9 +17,8 @@ void GameSettingsDialog::Show(const GameConfig &config,
 	source_.clear();
 	lastSavedPath_.clear();
 	destination_ = directory / L"Game.settings.json";
-	saving_ = false;
 	opening_ = true;
-	selecting_ = false;
+	fileSelection_ = FileSelection::NONE;
 }
 
 void GameSettingsDialog::Reopen(std::string error) {
@@ -41,13 +40,12 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		return GameSettingsResult::NONE;
 	}
 
-	ui.BeginDisabled(selecting_);
+	ui.BeginDisabled(fileSelection_ != FileSelection::NONE);
 
 	if (ui.Button("Load Game Configuration")) {
-		saving_ = false;
 		picker_.Show(FileDialogMode::OPEN, source_,
 		             FileDialogFilter::GAME_CONFIG);
-		selecting_ = true;
+		fileSelection_ = FileSelection::LOAD;
 	}
 
 	ui.SameLine();
@@ -268,8 +266,7 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			                 ? std::filesystem::path(L"Game.settings.json")
 			                 : destination_,
 			             FileDialogFilter::GAME_CONFIG);
-			selecting_ = true;
-			saving_ = true;
+			fileSelection_ = FileSelection::SAVE;
 		}
 	}
 
@@ -279,7 +276,7 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	GameSettingsResult result = GameSettingsResult::NONE;
 
-	ui.BeginDisabled(selecting_);
+	ui.BeginDisabled(fileSelection_ != FileSelection::NONE);
 	const auto hasKey = [](const auto &keys, const auto &key) {
 		return std::ranges::find(keys, key) != keys.end();
 	};
@@ -318,7 +315,7 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 	ui.SameLine();
 	const bool cancel =
 	    ui.Button("Cancel") ||
-	    (!selecting_ && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
+	    (fileSelection_ == FileSelection::NONE && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
 	ui.EndDisabled();
 
 	if (cancel) {
@@ -330,24 +327,27 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	ImGui::SetItemDefaultFocus();
 
-	if (selecting_) {
+	if (fileSelection_ != FileSelection::NONE) {
 		const auto selected = picker_.Draw(ui);
-		selecting_ = selected == FileDialogResult::NONE;
-
-		if (selected == FileDialogResult::ACCEPTED) {
+		if (selected == FileDialogResult::CANCELLED) {
+			fileSelection_ = FileSelection::NONE;
+		} else if (selected == FileDialogResult::ACCEPTED) {
 			const auto path = picker_.GetSelectedPath();
-			if (saving_) {
+			bool success;
+			if (fileSelection_ == FileSelection::SAVE) {
 				destination_ = path;
-				selecting_ = !draft_.Save(destination_, error_, picker_.IsOverwriteConfirmed());
-				if (!selecting_)
+				success = draft_.Save(destination_, error_, picker_.IsOverwriteConfirmed());
+				if (success)
 					lastSavedPath_ = destination_;
 			} else {
-				selecting_ = !LoadConfiguration(path);
-				if (!selecting_)
+				success = LoadConfiguration(path);
+				if (success)
 					source_ = path;
 			}
 
-			if (selecting_) {
+			if (success) {
+				fileSelection_ = FileSelection::NONE;
+			} else {
 				picker_.RetrySelection(std::move(error_), path);
 				error_.clear();
 			}

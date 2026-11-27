@@ -71,6 +71,6 @@ class GameSettingsDialog {
 	std::filesystem::path lastSavedPath_;
 	std::string error_;
 	bool opening_ = false;
-	bool selecting_ = false;
-	bool saving_ = false;
+	enum class FileSelection { NONE, LOAD, SAVE };
+	FileSelection fileSelection_ = FileSelection::NONE;
 };
