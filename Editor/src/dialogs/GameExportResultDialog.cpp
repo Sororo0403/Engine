@@ -654,16 +654,11 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	ui.EndDisabled();
 
 	ui.SameLine();
-	const auto *logButton = run.showLog ? "Hide Game Log###ToggleGameLog"
-	                                  : "View Game Log###ToggleGameLog";
-	if (ui.Button(logButton)) {
-		run.showLog = !run.showLog;
-		if (run.showLog) {
-			run.logErrorOffset.reset();
-			RefreshLog();
-			jumpToBeginning = false;
-			jumpToLatest = true;
-		}
+	if (ui.Checkbox("Game Log", run.showLog) && run.showLog) {
+		run.logErrorOffset.reset();
+		RefreshLog();
+		jumpToBeginning = false;
+		jumpToLatest = true;
 	}
 	ui.SameLine();
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
