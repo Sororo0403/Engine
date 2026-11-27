@@ -21,6 +21,7 @@
 #include <imgui.h>
 #include <imgui_stdlib.h>
 #include <iterator>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -614,15 +615,15 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		                         static_cast<int>(text.size()), search.c_str(),
 		                         static_cast<int>(search.size()), TRUE) >= 0;
 	};
-	std::vector<std::filesystem::path> visible;
+	std::vector<const std::filesystem::path *> visibleEntries;
 
 	for (const auto &directory : directories) {
 		if (visiblePath(directory)) {
-			visible.push_back(directory);
+			visibleEntries.push_back(&directory);
 		}
 	}
 
-	const auto visibleFolderCount = visible.size();
+	const auto visibleFolderCount = visibleEntries.size();
 	std::vector<std::pair<AssetType, const std::filesystem::path *>> visibleFiles;
 	for (const auto &group : filesByType) {
 		if (!mixedTypes && group.type != type_) {
@@ -630,11 +631,14 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 		for (const auto &path : group.paths) {
 			if (visiblePath(path)) {
-				visible.push_back(path);
+				visibleEntries.push_back(&path);
 				visibleFiles.emplace_back(group.type, &path);
 			}
 		}
 	}
+
+	auto visible = visibleEntries | std::views::transform(
+	    [](const auto *path) -> const auto & { return *path; });
 
 	const auto isSelected = [&](const std::filesystem::path &path) {
 		return std::ranges::find(selectedItems_, path) != selectedItems_.end();
@@ -771,7 +775,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			scrollToTop_ = false;
 		}
 
-		for (const auto &directory : std::span{visible}.first(visibleFolderCount)) {
+		for (const auto &directory : visible | std::views::take(visibleFolderCount)) {
 			const auto relative =
 			    directory.lexically_relative(assets.GetRootDirectory());
 
@@ -903,7 +907,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	                                     ImGuiPopupFlags_AnyPopupLevel) &&
 	    !io.KeyShift && !io.KeyAlt && !io.KeySuper) {
 		if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_A, false)) {
-			selectedItems_ = visible;
+			selectedItems_.assign(visible.begin(), visible.end());
 			selectionAnchor_ = visible.empty() ? std::filesystem::path{} : visible.front();
 			syncSingle();
 		} else if (!io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
