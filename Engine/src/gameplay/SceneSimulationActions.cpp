@@ -228,17 +228,19 @@ bool SceneSimulation::ApplyTriggerActions(
 		QueueActionSignals(frameEvents_, signals);
 	}
 
-	const bool namedPressed =
-	    std::ranges::any_of(namedInputs, &GameActionState::pressed);
+	std::array<std::string_view, GameActionBinding::kMaximumCount> pressedNames;
+	std::size_t pressedCount = 0;
+	for (const auto &input : namedInputs) {
+		if (input.pressed)
+			pressedNames[pressedCount++] = input.name;
+	}
+	const auto pressedActions = std::span{pressedNames}.first(pressedCount);
 	const auto isPressed = [&](std::string_view name) {
-		return std::ranges::any_of(
-		    namedInputs, [&](const GameActionState &input) {
-			    return input.pressed && input.name == name;
-		    });
+		return std::ranges::find(pressedActions, name) != pressedActions.end();
 	};
 
 	if (!gamePaused_ && character_ != 0 &&
-	    (interactPressed || (namedPressed && !uiConsumesInput))) {
+	    (interactPressed || (!pressedActions.empty() && !uiConsumesInput))) {
 		// 通過経路ではなく現在の接触を使い、床や他の物体の重なりからは操作しない。
 		for (const auto &contact : triggers_.GetContacts()) {
 			const auto receiver = contact.first == character_ ? contact.second
@@ -264,7 +266,7 @@ bool SceneSimulation::ApplyTriggerActions(
 		signals.push_back({button, TriggerAction::Event::BUTTON_CLICK});
 	if (const auto button = ui_.GetFocusEntered())
 		signals.push_back({button, TriggerAction::Event::BUTTON_FOCUS});
-	if (namedPressed) {
+	if (!pressedActions.empty()) {
 		for (const auto &[id, object] : scene_.GetObjects()) {
 			if (!object.triggerActions || !SceneActivity::IsActive(scene_, id))
 				continue;
