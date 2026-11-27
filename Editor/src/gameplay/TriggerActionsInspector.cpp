@@ -680,10 +680,12 @@ void TriggerActionsInspector::DrawReadOnly(const ImGuiSystem &ui,
 
 	for (std::size_t i = 0; i < object.triggerActions->actions.size(); ++i) {
 		const auto &action = object.triggerActions->actions[i];
-		ui.Text(std::format(
-		    "Action {}: {} / {} / {}{}", i + 1,
-		    EventLabel(action.event), TargetLabel(scene, action.target),
-		    OperationLabel(action.operation), action.once ? " / Once" : ""));
+		auto summary = std::format("Action {}: {}", i + 1, EventLabel(action.event));
+		if (action.UsesTarget())
+			summary += " / " + TargetLabel(scene, action.target);
+		summary += std::format(" / {}{}", OperationLabel(action.operation),
+		                       action.once ? " / Once" : "");
+		ui.Text(summary);
 		if (action.UsesContact()) {
 			if (action.contactTag.empty())
 				ui.Text(std::format("Contact: {}", ContactLabel(action.contact)));
