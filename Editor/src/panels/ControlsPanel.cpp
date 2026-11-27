@@ -316,18 +316,13 @@ void ControlsPanel::Draw() {
 	         "Delete asks for confirmation. "
 	         "Active Editor sessions are excluded. A confirmed save or discard "
 	         "clears that scene's record; an unexpected shutdown retains it."},
-	        {"Assets > Scenes: drag into Scene",
-	         "Place a saved object's group on the nearest Collider face or the "
-	         "ground. Without a surface, place it along the view ray. The "
-	         "group "
-	         "uses its combined Collider and visible model bounds; camera-only "
-	         "groups use object origins. Relative placement, rotations and "
-	         "scales "
-	         "are kept. Respawn positions move with the group, and each Fall "
-	         "Boundary shifts along its configured Fall Axis. "
-	         "All objects form one Undo / Redo operation. Failed placement "
-	         "adds "
-	         "nothing; the source file is kept unchanged."},
+	        {"Drag scenes and prefabs into Scene",
+		         "Drop a saved scene or prefab as a group. Placement follows the "
+		         "same surface rules as model drops. It uses combined Collider and "
+		         "visible model bounds, or object origins when no bounds are available. "
+		         "Relative transforms are preserved. Respawn positions move with the "
+		         "group, and each Fall Boundary shifts along its configured Fall Axis. "
+		         "The group is added in one Undo / Redo operation."},
 	        {"Assets > Asset Type > Scenes",
 	         "Browse and search *.scene.json files without loading their "
 	         "contents. "
