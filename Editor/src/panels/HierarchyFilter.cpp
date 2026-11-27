@@ -6,14 +6,11 @@
 
 bool HierarchyFilter::Matches(SceneObjectId id,
                               const SceneObject &object) const {
-	if (id == 0) {
+	if (id == 0 || (hiddenOnly && !object.IsHidden())) {
 		return false;
 	}
 
-	const std::string_view name =
-	    object.name.empty() ? std::string_view{"Object"} : object.name;
-
-	bool matchesText = name.find(text) != std::string_view::npos;
+	bool matchesText = true;
 	const auto trim = [](std::string_view value) {
 		constexpr std::string_view spaces = " \t\r\n";
 		const auto first = value.find_first_not_of(spaces);
@@ -39,9 +36,13 @@ bool HierarchyFilter::Matches(SceneObjectId id,
 			matchesText = parsed.ec == std::errc{} && parsed.ptr == end &&
 			              requested != 0 && requested == id;
 		}
+	} else if (!text.empty()) {
+		const std::string_view name =
+		    object.name.empty() ? std::string_view{"Object"} : object.name;
+		matchesText = name.find(text) != std::string_view::npos;
 	}
 
-	if ((hiddenOnly && !object.IsHidden()) || !matchesText) {
+	if (!matchesText) {
 		return false;
 	}
 
