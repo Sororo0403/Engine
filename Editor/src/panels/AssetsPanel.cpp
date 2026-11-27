@@ -822,27 +822,20 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 			const bool selected =
 			    ui.Selectable(label.c_str(), isSelected(assetPath));
+			auto *openRequest = assetType == AssetType::SCRIPT ? &scriptEditPath_
+			                  : assetType == AssetType::ANIMATION_CLIP ? &clipEditPath_
+			                  : assetType == AssetType::SCENE ? &sceneOpenPath_
+			                                                 : nullptr;
 			// 通常の選択確定はボタンを離した時。ダブルクリックの押下は別に受け取る。
-			const bool doubleClicked =
-			    canEditAssets &&
-			    (assetType == AssetType::SCRIPT ||
-			     assetType == AssetType::ANIMATION_CLIP ||
-			     assetType == AssetType::SCENE) &&
+			const bool doubleClicked = canEditAssets && openRequest &&
 			    ImGui::IsItemHovered() &&
 			    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
 			    !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift;
 			if (selected || doubleClicked) {
 				selectRow(assetPath, !doubleClicked);
-
-				if (doubleClicked) {
-					if (assetType == AssetType::SCRIPT) {
-						scriptEditPath_ = assetPath;
-					} else if (assetType == AssetType::ANIMATION_CLIP) {
-						clipEditPath_ = assetPath;
-					} else {
-						sceneOpenPath_ = assetPath;
-					}
-				}
+			}
+			if (doubleClicked) {
+				*openRequest = assetPath;
 			}
 
 			if (ImGui::BeginPopupContextItem()) {
