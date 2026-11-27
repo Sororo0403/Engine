@@ -264,16 +264,17 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		}
 
 		const auto sceneFile = PackageFile(sourceRoot, config.scenePath);
-		auto document = Json::parse(ReadScene(sceneFile));
-		ResolveReferences(document, sourceRoot);
+		const auto loadScene = [&](const fs::path &path, Scene &scene,
+		                           const char *errorMessage) {
+			auto document = Json::parse(ReadScene(path));
+			ResolveReferences(document, sourceRoot);
+			if (!SceneSerializer::Deserialize(scene, document.dump()))
+				throw std::runtime_error(errorMessage);
+			SceneLighting::MigrateLegacyDirectionalLight(scene, config.lighting);
+		};
 		Scene candidate;
-
-		if (!SceneSerializer::Deserialize(candidate, document.dump())) {
-			throw std::runtime_error(
-			    "Could not read the exported scene. See Console for details.");
-		}
-
-		SceneLighting::MigrateLegacyDirectionalLight(candidate, config.lighting);
+		loadScene(sceneFile, candidate,
+		          "Could not read the exported scene. See Console for details.");
 
 		const auto root = AssetFolders::Resolve(options.assetRoot, {});
 		const auto destination =
@@ -317,12 +318,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		    candidate, sceneFile,
 		    [&](const auto &path) { return PackageFile(sourceRoot, path); },
 		    [&](const auto &path, Scene &loaded) {
-			    auto document = Json::parse(ReadScene(path));
-			    ResolveReferences(document, sourceRoot);
-			    if (!SceneSerializer::Deserialize(loaded, document.dump()))
-				    throw std::runtime_error(
-				        "Could not read an imported destination scene.");
-			    SceneLighting::MigrateLegacyDirectionalLight(loaded, config.lighting);
+			    loadScene(path, loaded, "Could not read an imported destination scene.");
 		    },
 		    [&](const auto &path, Scene &loaded, SceneObjectId &counter) {
 			    auto document = Json::parse(ReadScene(path));
