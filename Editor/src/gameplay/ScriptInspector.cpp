@@ -93,9 +93,11 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	if (ImGui::TreeNode("Initial State")) {
 		if (ImGui::InputTextMultiline("##InitialStateJson", &draft_, {0, 100}))
 			initialStateError_.clear();
-		ImGui::SetItemTooltip("JSON object used at Play / Restart. Apply to record "
-		                      "one undo step. Right-click to reload saved values.");
-		if (draft_ != initial_ && ImGui::BeginPopupContextItem("InitialStateActions")) {
+		const bool hasInitialStateChanges = draft_ != initial_;
+		ImGui::SetItemTooltip(hasInitialStateChanges
+		    ? "Apply to record one undo step, or right-click to reload saved values."
+		    : "JSON object used at Play / Restart.");
+		if (hasInitialStateChanges && ImGui::BeginPopupContextItem("InitialStateActions")) {
 			if (ui.MenuItem("Reload Initial State")) {
 				initial_ = object.script->initialState;
 				draft_ = initial_;

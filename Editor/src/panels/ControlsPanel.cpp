@@ -1297,7 +1297,7 @@ void ControlsPanel::Draw() {
 	         "per-object values in state, a JSON object of finite numbers, "
 	         "booleans, strings and nested tables. Expand Initial State to "
 	         "edit the JSON. Apply Initial State records one scene undo step. "
-	         "Right-click the JSON field to reload saved values. "
+	         "While the JSON has unapplied changes, right-click the field to reload saved values. "
 	         "Input exposes moveX, moveZ, jumpPressed and "
 	         "interactPressed. self:get_position()/set_position(x,y,z) use "
 	         "world coordinates; get_local_position/set_local_position, "
