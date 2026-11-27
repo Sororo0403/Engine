@@ -26,8 +26,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	// 検索で隠れた物体は残し、削除済みの物体だけ取り除く
 	result.selectionChanged = selection.RemoveMissing(scene);
-	if (scenePickingDisabled_.empty())
-		pickingDisabledOnly_ = false;
 
 	// Sceneビューや複製など、Hierarchy以外で変わった選択も基準へ反映する
 	const SceneObjectId activeId = selection.GetActiveId();
@@ -55,10 +53,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	const bool focusWindow = revealRequested_;
 
 	if (focusWindow) {
-		if (!MatchesFilters(filter_.Prepare(), scrollToId_, *scrollObject)) {
+		if (!filter_.Prepare().Matches(scrollToId_, *scrollObject))
 			filter_.Clear();
-			pickingDisabledOnly_ = false;
-		}
 		ImGui::SetNextWindowCollapsed(false);
 		ImGui::SetNextWindowFocus();
 	}
@@ -83,7 +79,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		ui.SameLine();
 	}
 
-	const bool filtersActive = filter_.hiddenOnly || pickingDisabledOnly_ ||
+	const bool filtersActive = filter_.hiddenOnly ||
 	                           filter_.component != HierarchyFilter::Component::ALL;
 	if (ui.Button(filtersActive ? "Options*###HierarchyOptionsButton"
 	                            : "Options###HierarchyOptionsButton"))
@@ -99,8 +95,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	if (ImGui::BeginPopup("HierarchyOptions")) {
 		ImGui::Checkbox("Hidden only", &filter_.hiddenOnly);
-		if (!scenePickingDisabled_.empty())
-			ImGui::Checkbox("Scene picking disabled only", &pickingDisabledOnly_);
 		using Component = HierarchyFilter::Component;
 		struct ComponentOption {
 			Component component;
@@ -440,7 +434,6 @@ void HierarchyPanel::OnSceneReloaded(const Scene &scene, SceneObjectId activeId)
 void HierarchyPanel::Clear() {
 	filter_.Clear();
 	collapsed_.clear();
-	pickingDisabledOnly_ = false;
 	scenePickingDisabled_.clear();
 	rangeAnchorId_ = 0;
 	lastActiveId_ = 0;
@@ -482,14 +475,6 @@ bool HierarchyPanel::IsScenePickingDisabled(SceneObjectId id) const {
 	return std::ranges::find(scenePickingDisabled_, id) != scenePickingDisabled_.end();
 }
 
-bool HierarchyPanel::MatchesFilters(const HierarchyFilter::Prepared &filter,
-                                    SceneObjectId id,
-                                    const SceneObject &object) const {
-	return filter.Matches(id, object) &&
-	       (!pickingDisabledOnly_ ||
-	        IsScenePickingDisabled(id));
-}
-
 std::vector<SceneObjectId>
 HierarchyPanel::GetVisibleIds(const Scene &scene,
                               std::set<SceneObjectId> *hasChildren,
@@ -506,7 +491,7 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 	if (IsFiltered()) {
 		const auto filter = filter_.Prepare();
 		for (const auto &[id, object] : scene.GetObjects()) {
-			if (MatchesFilters(filter, id, object)) {
+			if (filter.Matches(id, object)) {
 				ids.push_back(id);
 			}
 		}
@@ -572,8 +557,7 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 
 bool HierarchyPanel::IsFiltered() const {
 	return !filter_.text.empty() || filter_.hiddenOnly ||
-	       filter_.component != HierarchyFilter::Component::ALL ||
-	       pickingDisabledOnly_;
+	       filter_.component != HierarchyFilter::Component::ALL;
 }
 
 bool HierarchyPanel::SelectAllVisible(const Scene &scene,

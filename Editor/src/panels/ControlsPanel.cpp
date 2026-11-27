@@ -227,9 +227,7 @@ void ControlsPanel::Draw() {
 	         "Picking passes through excluded models and markers. The list "
 	         "shows No Scene Pick; Hierarchy selection and editing remain "
 	         "available for deliberate changes. Enable Scene Picking restores "
-	         "selected objects. When objects are excluded, "
-	         "Scene picking disabled only lists them and combines with "
-	         "the other filters. These "
+	         "selected objects. These "
 	         "workspace flags survive Undo/Redo and Play, but reset on scene "
 	         "New/Open/Reload. They do not affect runtime selection, physics, "
 	         "rendering, scene files or history."},

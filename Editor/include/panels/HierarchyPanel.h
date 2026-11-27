@@ -149,8 +149,6 @@ class HierarchyPanel {
 	/// <param name="object">一覧に表示する物体</param>
 	/// <returns>true:全ての条件に一致 false:条件外</returns>
 	bool IsScenePickingDisabled(SceneObjectId id) const;
-	bool MatchesFilters(const HierarchyFilter::Prepared &filter, SceneObjectId id,
-	                    const SceneObject &object) const;
 
 	/// <summary>
 	/// 一覧が絞り込み中か確認する。絞り込み中は一致した項目だけを平坦に表示する
@@ -165,5 +163,4 @@ class HierarchyPanel {
 	SceneObjectId lastActiveId_ = 0;
 	SceneObjectId scrollToId_ = 0;
 	bool revealRequested_ = false;
-	bool pickingDisabledOnly_ = false;
 };
