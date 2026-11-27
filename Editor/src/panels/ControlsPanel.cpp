@@ -289,19 +289,7 @@ void ControlsPanel::Draw() {
 	         "list refreshes when you return to Editor. After other external "
 	         "changes, right-click Explorer and choose Refresh Assets. For moves and renames "
 	         "that need to update existing references, use the Assets panel."},
-	        {"Game Settings > Configuration File > Load Game Configuration",
-	         "Open a saved configuration or an exported game.json as a draft. "
-	         "Apply adopts its display, input, physics, lighting and script "
-	         "save settings. The active scene and fallback camera are kept. "
-	         "Malformed files show an error before applying values. "
-	         "Files named *.settings.json are listed in Assets."},
-	        {"Game Settings > Configuration File > Save Game Configuration",
-	         "Save the valid draft to a game configuration JSON without "
-	         "exporting "
-	         "a game. Existing destinations require overwrite confirmation. "
-	         "Saving does not Apply the draft to Editor; Cancel still keeps "
-	         "the earlier settings and leaves an explicitly saved file in "
-	         "place."},
+
 	        {"File > Recover Scene",
 	         "Choose an unsaved scene recorded by an ended Editor session. "
 	         "A stable unsaved scene is recorded every 30 seconds with its "
@@ -403,6 +391,13 @@ void ControlsPanel::Draw() {
 	DrawSection(
 	    "Game authoring and playback",
 	    {
+	        {"Game Settings > Configuration File",
+	         "Load a saved configuration or an exported game.json into the draft. "
+	         "Apply adopts the draft while keeping the active scene and fallback camera. "
+	         "Save Game Configuration writes the valid draft to JSON. Existing "
+	         "files require overwrite confirmation. Cancel leaves the editor settings "
+	         "as they were and keeps any file you explicitly saved. "
+	         "Assets lists files named *.settings.json."},
 	        {"Inspector > Add Component",
 	         "Add Collider, Character Controller, Camera, Follow Camera or "
 	         "Respawn. Changes support Undo and scene saving."},
