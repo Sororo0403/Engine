@@ -337,31 +337,27 @@ bool AudioSystem::SetSpatialState(const AudioListenerPose &listener,
                                   std::span<const AudioEmitterChange> changes) {
 	if (!listener.IsValid() || changes.size() > kMaximumVoices)
 		return false;
-	std::array<Impl::Voice *, kMaximumVoices> voices{};
+	std::array<const AudioEmitterSettings *, kMaximumVoices> emitters{};
 
-	for (std::size_t i = 0; i < changes.size(); ++i) {
-		voices[i] = impl_->Find(changes[i].handle);
-		if (!voices[i] || !voices[i]->settings.spatial)
+	for (const auto &change : changes) {
+		const auto *voice = impl_->Find(change.handle);
+		if (!voice || !voice->settings.spatial || emitters[change.handle.index_])
 			return false;
-		for (std::size_t j = 0; j < i; ++j)
-			if (voices[j] == voices[i])
-				return false;
+		emitters[change.handle.index_] = &change.emitter;
 	}
 
-	for (const auto &slot : impl_->slots) {
+	for (std::size_t i = 0; i < impl_->slots.size(); ++i) {
+		const auto &slot = impl_->slots[i];
 		if (!slot.voice || !slot.voice->settings.spatial)
 			continue;
-		const AudioEmitterSettings *emitter = &slot.voice->settings.emitter;
-		for (std::size_t i = 0; i < changes.size(); ++i)
-			if (voices[i] == slot.voice.get())
-				emitter = &changes[i].emitter;
-		if (!SpatialAudio::CanCalculate(listener, *emitter))
+		const auto &emitter = emitters[i] ? *emitters[i] : slot.voice->settings.emitter;
+		if (!SpatialAudio::CanCalculate(listener, emitter))
 			return false;
 	}
 
 	impl_->listener = listener;
-	for (std::size_t i = 0; i < changes.size(); ++i)
-		voices[i]->settings.emitter = changes[i].emitter;
+	for (const auto &change : changes)
+		impl_->slots[change.handle.index_].voice->settings.emitter = change.emitter;
 	return true;
 }
 
