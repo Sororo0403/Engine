@@ -792,9 +792,6 @@ class EditorHistory {
 	bool HasPendingChanges() const;
 
   private:
-	// 整列後の端に許容するワールド座標の誤差
-	static constexpr double kColliderAlignmentTolerance = 0.0001;
-
 	Scene &scene_;
 
 	std::vector<Entry> entries_;
