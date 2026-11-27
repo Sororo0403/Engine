@@ -318,13 +318,16 @@ bool SceneSimulation::ApplyTriggerActions(
 		     (!object->collider || !object->collider->isTrigger)))
 			continue;
 		const auto &actions = object->triggerActions->actions;
+		const auto firstAction = signal.actionIndex.value_or(0);
+		if (firstAction >= actions.size())
+			continue;
+		const auto endAction = signal.actionIndex ? firstAction + 1 : actions.size();
 
-		for (std::size_t i = 0; i < actions.size(); ++i) {
+		for (std::size_t i = firstAction; i < endAction; ++i) {
 			const auto &action = actions[i];
 			const auto key = std::pair{signal.receiver, i};
 
-			if ((signal.actionIndex && *signal.actionIndex != i) ||
-			    action.event != signal.event ||
+			if (action.event != signal.event ||
 			    (!signal.delayElapsed && action.once && fired.contains(key)) ||
 			    (!signal.actionIndex &&
 			     !MatchesContact(action, scene_.FindObject(signal.other)))) {
