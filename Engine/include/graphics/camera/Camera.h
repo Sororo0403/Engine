@@ -44,12 +44,6 @@ class Camera {
 	const DirectX::XMFLOAT4X4 &GetProjectionMatrix() const;
 
 	/// <summary>
-	/// カメラの位置と注視点を同じ量だけ移動する
-	/// </summary>
-	/// <param name="offset">ワールド座標での移動量</param>
-	void Translate(const DirectX::XMFLOAT3 &offset);
-
-	/// <summary>
 	/// カメラの位置・注視点・上方向を設定する
 	/// </summary>
 	/// <param name="pose">設定する姿勢</param>
