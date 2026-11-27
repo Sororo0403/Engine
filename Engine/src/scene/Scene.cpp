@@ -123,8 +123,8 @@ void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
 	}
 
 	// 全IDと親子関係の確認が終わってから、保持している物体を置き換える
-	objects_.swap(candidate.objects_);
-	nextObjectId_ = nextId;
+	candidate.nextObjectId_ = nextId;
+	AdoptValidatedObjects(candidate);
 }
 
 bool Scene::RestoreObject(SceneObjectId id, const SceneObject &object) {
@@ -206,6 +206,11 @@ void Scene::Swap(Scene &other) noexcept {
 
 void Scene::AdoptValidated(Scene &candidate) noexcept {
 	Swap(candidate);
+	PreserveIssuedIds(candidate);
+}
+
+void Scene::AdoptValidatedObjects(Scene &candidate) noexcept {
+	objects_.swap(candidate.objects_);
 	PreserveIssuedIds(candidate);
 }
 

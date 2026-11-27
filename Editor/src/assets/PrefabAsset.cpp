@@ -69,7 +69,7 @@ bool PrefabAsset::Capture(const Scene &source, SceneObjectId root,
 		}
 
 		Validate(candidate);
-		result.ReplaceObjects(candidate.GetObjects());
+		result.AdoptValidatedObjects(candidate);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {

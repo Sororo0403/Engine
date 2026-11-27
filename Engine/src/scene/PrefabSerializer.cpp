@@ -149,7 +149,7 @@ bool PrefabSerializer::Deserialize(std::string_view text,
 			counter = document.at("nextSourceId").get<SceneObjectId>();
 		}
 
-		result.ReplaceObjects(candidate.GetObjects());
+		result.AdoptValidatedObjects(candidate);
 
 		if (nextSourceId) {
 			*nextSourceId = counter;
