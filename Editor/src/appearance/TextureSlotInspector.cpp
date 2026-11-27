@@ -173,17 +173,20 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	ImGui::PushID(std::to_string(id).c_str());
 	ImGui::PushID("TextureSlots");
 
-	const auto editRenderer = [&](const auto &draw) {
-		auto edited = *object.meshRenderer;
-		const bool valueChanged = draw(edited);
+	const auto editUv = [&](const char *label, auto member) {
+		auto value = (*object.meshRenderer).*member;
+		const bool valueChanged = ImGui::DragFloat2(label, value.data(), .01f);
 		const bool begin =
 		    !ImGui::IsItemActivated() || history.BeginMeshRenderer(id);
 
-		if (begin && valueChanged && edited.IsValid() &&
-		    edited != *object.meshRenderer &&
-		    (history.IsEditing() || history.BeginMeshRenderer(id))) {
-			object.meshRenderer = std::move(edited);
-			changed = true;
+		if (begin && valueChanged && value != ((*object.meshRenderer).*member)) {
+			auto edited = *object.meshRenderer;
+			edited.*member = value;
+			if (edited.IsValid() &&
+			    (history.IsEditing() || history.BeginMeshRenderer(id))) {
+				object.meshRenderer = std::move(edited);
+				changed = true;
+			}
 		}
 
 		if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive()) {
@@ -213,12 +216,8 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		ImGui::EndPopup();
 	}
 	if (uvOpen) {
-		editRenderer([](auto &renderer) {
-			return ImGui::DragFloat2("UV Tiling", renderer.uvScale.data(), .01f);
-		});
-		editRenderer([](auto &renderer) {
-			return ImGui::DragFloat2("UV Offset", renderer.uvOffset.data(), .01f);
-		});
+		editUv("UV Tiling", &MeshRendererComponent::uvScale);
+		editUv("UV Offset", &MeshRendererComponent::uvOffset);
 		ImGui::TreePop();
 	}
 
