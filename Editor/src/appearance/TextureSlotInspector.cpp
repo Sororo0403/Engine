@@ -121,7 +121,7 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 				continue;
 			}
 			const auto name = PathUtils::ToUtf8(path);
-			if (ImGui::Selectable(name.c_str(), relative == texture))
+			if (ImGui::Selectable(name.c_str(), relative == texture) && relative != texture)
 				materialDraft_.baseColorTexture = relative;
 		}
 		ImGui::EndCombo();
@@ -256,7 +256,8 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 				for (const auto &path : textures) {
 					const auto name = PathUtils::ToUtf8(path);
 
-					if (ui.Selectable(name.c_str(), overridePath && *overridePath == path)) {
+					const bool selected = overridePath && *overridePath == path;
+					if (ui.Selectable(name.c_str(), selected) && !selected) {
 						newOverride = path;
 					}
 				}
