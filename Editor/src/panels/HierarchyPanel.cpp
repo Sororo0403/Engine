@@ -3,7 +3,6 @@
 
 #include "graphics/ui/ImGuiSystem.h"
 #include "scene/Scene.h"
-#include "scene/SceneHierarchy.h"
 #include "selection/EditorSelection.h"
 
 #include <imgui.h>
@@ -573,33 +572,37 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 	if (IsFiltered())
 		return ids;
 
-	std::vector<SceneObjectId> order;
-
-	if (!SceneHierarchy::GetEvaluationOrder(scene, order))
-		return ids;
-
 	std::map<SceneObjectId, std::vector<SceneObjectId>> children;
 
 	for (const auto id : ids)
 		children[scene.FindObject(id)->GetParentId()].push_back(id);
 
-	std::vector<SceneObjectId> stack(children[0].rbegin(), children[0].rend());
+	std::vector<std::pair<SceneObjectId, bool>> stack;
+	const auto &roots = children[0];
+	for (auto root = roots.rbegin(); root != roots.rend(); ++root)
+		stack.emplace_back(*root, true);
+
 	std::vector<SceneObjectId> result;
+	std::size_t visited = 0;
 
 	while (!stack.empty()) {
-		const auto id = stack.back();
+		const auto [id, visible] = stack.back();
 		stack.pop_back();
-		result.push_back(id);
-
-		if (collapsed_.contains(id))
-			continue;
+		++visited;
+		if (visible)
+			result.push_back(id);
 
 		if (const auto found = children.find(id); found != children.end()) {
 			const auto &descendants = found->second;
-			stack.insert(stack.end(), descendants.rbegin(), descendants.rend());
+			const bool childrenVisible = visible && !collapsed_.contains(id);
+			for (auto child = descendants.rbegin(); child != descendants.rend(); ++child)
+				stack.emplace_back(*child, childrenVisible);
 		}
 	}
 
+	// 各物体は親を一つだけ持つため、ルートから届かない項目は親の欠損か循環を示す。
+	if (visited != ids.size())
+		return ids;
 	return result;
 }
 
