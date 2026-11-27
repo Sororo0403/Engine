@@ -901,6 +901,19 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			}
 		}
 
+		std::map<std::pair<fs::path, std::optional<bool>>, decltype(graph.begin())> destinations;
+		const auto findDestination = [&](const fs::path &path, std::optional<bool> prefab) {
+			auto [cached, inserted] = destinations.try_emplace({path, prefab}, graph.end());
+			if (inserted) {
+				cached->second = std::ranges::find_if(graph, [&](const auto &target) {
+					return (!prefab || target.prefab == *prefab) &&
+					       !target.source.empty() &&
+					       PathUtils::IsSameFile(target.source, path);
+				});
+			}
+			return cached->second;
+		};
+
 		// アセット参照を出力先へ書き換える前に、遷移先の到着地点を検証する。
 		struct ArrivalCheck {
 			std::string error;
@@ -919,12 +932,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 					        TriggerAction::Operation::LOAD_SCENE ||
 					    action.scenePath.empty() || action.arrivalTag.empty())
 						continue;
-					const auto found =
-					    std::ranges::find_if(graph, [&](const auto &target) {
-						    return !target.prefab && !target.source.empty() &&
-						           PathUtils::IsSameFile(target.source,
-						                                 action.scenePath);
-					    });
+					const auto found = findDestination(action.scenePath, false);
 					if (found == graph.end()) {
 						// 読み込めなかった遷移先は依存関係の検査で報告済み。
 						if (incompleteGraph)
@@ -1034,12 +1042,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 						        TriggerAction::Operation::LOAD_SCENE ||
 						    action.scenePath.empty())
 							continue;
-						const auto found = std::ranges::find_if(
-						    graph, [&](const auto &target) {
-							    return !target.source.empty() &&
-							           PathUtils::IsSameFile(target.source,
-							                                 action.scenePath);
-						    });
+						const auto found = findDestination(action.scenePath, std::nullopt);
 						if (found == graph.end())
 							throw std::runtime_error("Destination scene is not "
 							                         "in the export graph.");
@@ -1054,15 +1057,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 
 							if (path.empty())
 								continue;
-							const auto found = std::ranges::find_if(
-							    graph, [&](const auto &target) {
-								    return target.prefab ==
-								               PrefabSerializer::IsPrefabPath(
-								                   path) &&
-								           !target.source.empty() &&
-								           PathUtils::IsSameFile(target.source,
-								                                 path);
-							    });
+							const auto found = findDestination(path, PrefabSerializer::IsPrefabPath(path));
 							if (found == graph.end())
 								throw std::runtime_error(
 								    "Script Scene or Prefab is not in the "
