@@ -89,8 +89,7 @@ void RewriteReferences(Scene &scene, const std::filesystem::path &base,
 } // namespace
 
 bool PrefabSerializer::IsPrefabPath(const std::filesystem::path &path) {
-	return PathUtils::HasExtension(path, ".json") &&
-	       PathUtils::HasExtension(path.stem(), ".prefab");
+	return PathUtils::HasTypedJsonExtension(path, ".prefab");
 }
 
 bool PrefabSerializer::Load(const std::filesystem::path &path, Scene &result,

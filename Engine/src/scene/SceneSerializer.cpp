@@ -201,8 +201,7 @@ TextureBindings ReadBindings(const Json &bindings, int version, bool materialAss
 		if (version <= 10) {
 			if (path.empty() ||
 			    path.native().find(L'\0') != std::wstring::npos ||
-			    !PathUtils::HasExtension(path, ".json") ||
-			    !PathUtils::HasExtension(path.stem(), ".material")) {
+			    !PathUtils::HasTypedJsonExtension(path, ".material")) {
 				throw std::runtime_error("旧材質の参照先が無効です。");
 			}
 
@@ -411,8 +410,7 @@ void ValidatePrefabLinks(const Scene &scene) {
 			continue;
 		}
 
-		if (!PathUtils::HasExtension(link.asset, ".json") ||
-		    !PathUtils::HasExtension(link.asset.stem(), ".prefab") ||
+		if (!PathUtils::HasTypedJsonExtension(link.asset, ".prefab") ||
 		    (link.asset.has_root_path() && !link.asset.is_absolute())) {
 			throw std::runtime_error("Prefab asset path is invalid.");
 		}

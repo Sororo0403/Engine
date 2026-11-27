@@ -340,8 +340,7 @@ bool ValidClipAsset(const AnimationClipComponent &clip) {
 } // namespace
 
 bool AnimationClipAsset::IsPath(const std::filesystem::path &path) {
-	return PathUtils::HasExtension(path, ".json") &&
-	       PathUtils::HasExtension(path.stem(), ".clip");
+	return PathUtils::HasTypedJsonExtension(path, ".clip");
 }
 
 bool AnimationClipAsset::Load(const std::filesystem::path &path,

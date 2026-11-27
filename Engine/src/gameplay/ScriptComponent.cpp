@@ -29,8 +29,7 @@ bool ScriptComponent::IsValid() const {
 		    name.find('\0') != std::string::npos || !names.insert(name).second)
 			return false;
 		if (!path.empty() &&
-		    (!PathUtils::HasExtension(path, ".json") ||
-		     !PathUtils::HasExtension(path.stem(), ".prefab") ||
+		    (!PathUtils::HasTypedJsonExtension(path, ".prefab") ||
 		     path.native().find(L'\0') != std::wstring::npos ||
 		     (path.has_root_path() && !path.is_absolute())))
 			return false;

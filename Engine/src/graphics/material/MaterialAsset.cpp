@@ -18,8 +18,7 @@ bool MaterialAsset::IsValid() const {
 
 bool MaterialSerializer::IsPath(const std::filesystem::path &path) {
 	return (!path.has_root_path() || path.is_absolute()) &&
-	       PathUtils::HasExtension(path, ".json") &&
-	       PathUtils::HasExtension(path.stem(), ".material");
+	       PathUtils::HasTypedJsonExtension(path, ".material");
 }
 
 bool MaterialSerializer::Serialize(const MaterialAsset &asset,
