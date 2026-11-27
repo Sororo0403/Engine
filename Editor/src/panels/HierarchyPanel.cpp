@@ -46,7 +46,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	lastActiveId_ = activeId;
 
-	if (!scene.Contains(scrollToId_)) {
+	const auto *scrollObject = scene.FindObject(scrollToId_);
+	if (!scrollObject) {
 		scrollToId_ = 0;
 		revealRequested_ = false;
 	}
@@ -54,7 +55,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	const bool focusWindow = revealRequested_;
 
 	if (focusWindow) {
-		if (!MatchesFilters(scrollToId_, *scene.FindObject(scrollToId_))) {
+		if (!MatchesFilters(scrollToId_, *scrollObject)) {
 			filter_.Clear();
 			pickingDisabledOnly_ = false;
 		}
@@ -160,8 +161,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		ImGui::EndPopup();
 	}
 	// 外部から選ばれた子を表示するときは、祖先の折りたたみを解除する。
-	if (scrollToId_ != 0) {
-		auto parent = scene.FindObject(scrollToId_)->GetParentId();
+	if (scrollObject) {
+		auto parent = scrollObject->GetParentId();
 		for (std::size_t count = 0;
 		     parent != 0 && count < scene.GetObjects().size(); ++count) {
 			collapsed_.erase(parent);
