@@ -127,6 +127,8 @@ class GameExportResultDialog {
 	std::string packageSettingsError_;
 	bool supportsFreshStart_ = false;
 	std::string log_, logError_;
+	std::string filteredLog_;
+	std::optional<LogLevel> filteredLogLevel_;
 	std::chrono::steady_clock::time_point nextLogRefresh_;
 	bool opening_ = false;
 	bool reopening_ = false;

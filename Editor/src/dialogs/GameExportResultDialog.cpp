@@ -244,6 +244,8 @@ void GameExportResultDialog::RefreshLog() {
 	auto &run = runs_.at(directory_);
 	nextLogRefresh_ = std::chrono::steady_clock::now() + kLogRefreshInterval;
 	log_.clear();
+	filteredLogLevel_.reset();
+	filteredLog_.clear();
 	logError_.clear();
 	logTruncated_ = false;
 	const auto path = directory_ / kGameLogPath;
@@ -704,9 +706,11 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 			run.minimumLogLevel = static_cast<LogLevel>(levelIndex);
 			ImGui::SetItemTooltip("Filter the displayed log by severity.");
 			const bool filterByLevel = run.minimumLogLevel != LogLevel::LOG_INFO;
-			const auto byLevel = filterByLevel ? FilterLogLevel(log_, run.minimumLogLevel)
-			                                   : std::string{};
-			const auto &displayedLog = filterByLevel ? byLevel : log_;
+			if (filterByLevel && filteredLogLevel_ != run.minimumLogLevel) {
+				filteredLog_ = FilterLogLevel(log_, run.minimumLogLevel);
+				filteredLogLevel_ = run.minimumLogLevel;
+			}
+			const auto &displayedLog = filterByLevel ? filteredLog_ : log_;
 
 			if (logTruncated_) {
 				ui.Text("Showing the end of the game log.");
