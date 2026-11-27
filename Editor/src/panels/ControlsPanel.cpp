@@ -289,13 +289,13 @@ void ControlsPanel::Draw() {
 	         "list refreshes when you return to Editor. After other external "
 	         "changes, right-click Explorer and choose Refresh Assets. For moves and renames "
 	         "that need to update existing references, use the Assets panel."},
-	        {"Game Settings > Load Game Configuration",
+	        {"Game Settings > Configuration File > Load Game Configuration",
 	         "Open a saved configuration or an exported game.json as a draft. "
 	         "Apply adopts its display, input, physics, lighting and script "
 	         "save settings. The active scene and fallback camera are kept. "
 	         "Malformed files show an error before applying values. "
 	         "Files named *.settings.json are listed in Assets."},
-	        {"Game Settings > Save Game Configuration",
+	        {"Game Settings > Configuration File > Save Game Configuration",
 	         "Save the valid draft to a game configuration JSON without "
 	         "exporting "
 	         "a game. Existing destinations require overwrite confirmation. "

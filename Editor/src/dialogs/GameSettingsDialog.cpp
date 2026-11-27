@@ -42,14 +42,18 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	ui.BeginDisabled(fileSelection_ != FileSelection::NONE);
 
-	if (ui.Button("Load Game Configuration")) {
-		picker_.Show(FileDialogMode::OPEN, source_,
-		             FileDialogFilter::GAME_CONFIG);
-		fileSelection_ = FileSelection::LOAD;
+	bool saveConfiguration = false;
+	if (ui.Button("Configuration File"))
+		ImGui::OpenPopup("GameConfigurationFile");
+	if (ImGui::BeginPopup("GameConfigurationFile")) {
+		if (ui.MenuItem("Load Game Configuration")) {
+			picker_.Show(FileDialogMode::OPEN, source_,
+			             FileDialogFilter::GAME_CONFIG);
+			fileSelection_ = FileSelection::LOAD;
+		}
+		saveConfiguration = ui.MenuItem("Save Game Configuration");
+		ImGui::EndPopup();
 	}
-
-	ui.SameLine();
-	const bool saveConfiguration = ui.Button("Save Game Configuration");
 
 	ImGui::BeginChild(
 	    "GameSettingsFields",
