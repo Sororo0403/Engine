@@ -127,15 +127,13 @@ bool PrefabSerializer::Deserialize(std::string_view text,
 			throw std::runtime_error("Unsupported Prefab format.");
 		}
 		Scene candidate;
-		if (!SceneSerializer::Deserialize(candidate,
-		                                  document.at("scene").dump()) ||
-		    ValidateHierarchy(candidate) !=
-		        document.at("root").get<SceneObjectId>()) {
-			throw std::runtime_error(
-			    "The Prefab root or object settings are invalid.");
+		if (!SceneSerializer::Deserialize(candidate, document.at("scene").dump())) {
+			throw std::runtime_error("The Prefab object settings are invalid.");
 		}
 		RewriteReferences(candidate, source.parent_path(), false);
-		ValidateHierarchy(candidate);
+		if (ValidateHierarchy(candidate) != document.at("root").get<SceneObjectId>()) {
+			throw std::runtime_error("The Prefab root does not match its hierarchy.");
+		}
 		const auto minimum = candidate.GetObjects().rbegin()->first + 1;
 		SceneObjectId counter = minimum;
 
