@@ -66,7 +66,6 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 		}
 
 		initialScene_ = std::move(snapshot);
-		initialSceneRevision_ = simulation_.GetSceneRevision();
 		initialFallback_ = fallbackPose;
 		initialScriptData_ = std::move(initialScriptData);
 		clock_.Start();
@@ -104,7 +103,6 @@ bool EditorPlaySession::Restart(std::string &error,
 		return false;
 	}
 
-	initialSceneRevision_ = simulation_.GetSceneRevision();
 	const bool paused = clock_.IsPaused();
 	clock_.Start(paused);
 
@@ -119,7 +117,6 @@ bool EditorPlaySession::Restart(std::string &error,
 void EditorPlaySession::Stop() {
 	simulation_.Stop();
 	initialScene_.reset();
-	initialSceneRevision_ = 0;
 	initialFallback_ = {};
 	initialScriptData_.clear();
 	clock_.Stop();

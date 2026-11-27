@@ -190,15 +190,6 @@ class EditorPlaySession {
 	}
 
 	/// <summary>
-	/// Play開始時の編集シーンと同じ物体IDの集合を使用しているか確認する
-	/// </summary>
-	/// <returns>true:開始シーンを再生中 false:停止中または遷移後</returns>
-	bool IsInitialScene() const {
-		return IsPlaying() &&
-		       simulation_.GetSceneRevision() == initialSceneRevision_;
-	}
-
-	/// <summary>
 	/// 一時停止状態を取得する
 	/// </summary>
 	/// <returns>true:再生中かつ一時停止 false:通常再生または停止中</returns>
@@ -301,5 +292,4 @@ class EditorPlaySession {
 	std::string initialScriptData_ = "{}";
 	PlaybackClock clock_;
 	bool firstFrame_ = false;
-	std::uint64_t initialSceneRevision_ = 0;
 };
