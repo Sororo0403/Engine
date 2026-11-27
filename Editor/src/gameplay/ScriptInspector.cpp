@@ -62,7 +62,8 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	const auto preview = value.asset.empty()
 	                         ? std::string("None")
 	                         : PathUtils::ToUtf8(value.asset.filename());
-	if (ImGui::BeginCombo("Script Asset", preview.c_str())) {
+	const bool showScriptField = !value.asset.empty() || !scripts.empty();
+	if (showScriptField && ImGui::BeginCombo("Script Asset", preview.c_str())) {
 		if (ui.Selectable("None", value.asset.empty()) && !value.asset.empty()) {
 			value.asset.clear();
 			changed |= history.SetScript(id, value);
@@ -80,10 +81,12 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		ImGui::EndCombo();
 	}
 
-	if (auto path = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCRIPT);
-	    !path.empty() && path != value.asset) {
-		value.asset = std::move(path);
-		changed |= history.SetScript(id, value);
+	if (showScriptField) {
+		if (auto path = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCRIPT);
+		    !path.empty() && path != value.asset) {
+			value.asset = std::move(path);
+			changed |= history.SetScript(id, value);
+		}
 	}
 	if (!value.asset.empty() && ui.Button("Edit Script"))
 		edit_ = value.asset;

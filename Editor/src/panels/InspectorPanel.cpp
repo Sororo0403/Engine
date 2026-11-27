@@ -600,7 +600,9 @@ bool InspectorPanel::Draw(
 			}
 		};
 
-		if (ImGui::BeginCombo("Animation Clip", label.c_str())) {
+		const bool showClipField = !player.asset.empty() ||
+		                           (assets && !assets->GetAnimationClips().empty());
+		if (showClipField && ImGui::BeginCombo("Animation Clip", label.c_str())) {
 			if (ImGui::Selectable("None", player.asset.empty()))
 				selectClip({});
 			if (assets)
@@ -612,9 +614,11 @@ bool InspectorPanel::Draw(
 				}
 			ImGui::EndCombo();
 		}
-		if (const auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::ANIMATION_CLIP);
-		    !dropped.empty())
-			selectClip(dropped);
+		if (showClipField) {
+			if (const auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::ANIMATION_CLIP);
+			    !dropped.empty())
+				selectClip(dropped);
+		}
 
 		ImGui::Checkbox("Play on Start##AnimationPlayer", &player.playOnStart);
 		ImGui::SameLine();
