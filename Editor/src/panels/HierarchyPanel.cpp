@@ -173,14 +173,14 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		}
 	}
 
-	std::set<SceneObjectId> hasChildren;
-	std::vector<RowState> rows;
-	const auto visibleIds = GetVisibleIds(scene, &hasChildren, &rows);
-	const auto &objects = scene.GetObjects();
-
 	const bool drawObjects = ui.BeginChild("HierarchyObjects", 0.0f, 0.0f);
 
 	if (drawObjects) {
+		std::set<SceneObjectId> hasChildren;
+		std::vector<RowState> rows;
+		const auto visibleIds = GetVisibleIds(scene, &hasChildren, &rows);
+		const auto &objects = scene.GetObjects();
+
 		const auto acceptParent = [&](SceneObjectId parent) {
 			if (!editable || !ImGui::BeginDragDropTarget())
 				return;
