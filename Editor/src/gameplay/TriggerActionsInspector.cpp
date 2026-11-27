@@ -520,7 +520,8 @@ bool TriggerActionsInspector::Draw(
 				    action.scenePath.empty()
 				        ? "None"
 				        : PathUtils::ToUtf8(action.scenePath.filename());
-				if (ImGui::BeginCombo("Destination Scene", label.c_str())) {
+				const bool showSceneField = !action.scenePath.empty() || !scenes.empty();
+				if (showSceneField && ImGui::BeginCombo("Destination Scene", label.c_str())) {
 					if (ImGui::IsWindowAppearing()) {
 						sceneSearch_.clear();
 						if (!scenes.empty())
@@ -570,7 +571,7 @@ bool TriggerActionsInspector::Draw(
 					}
 
 					ImGui::EndCombo();
-				} else {
+				} else if (showSceneField) {
 					if (const auto path = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCENE);
 					    !path.empty() && path != action.scenePath) {
 						action.scenePath = path;
@@ -589,6 +590,8 @@ bool TriggerActionsInspector::Draw(
 						}
 					}
 				}
+				if (!showSceneField)
+					ImGui::TextDisabled("Save a scene in Assets to select a destination.");
 				auto tag = action.arrivalTag;
 				if (ImGui::InputText("Arrival Tag", &tag,
 				                     ImGuiInputTextFlags_EnterReturnsTrue) &&
