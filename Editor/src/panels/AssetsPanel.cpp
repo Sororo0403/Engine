@@ -148,6 +148,12 @@ void AssetsPanel::RemoveMissingPaths() {
 	}
 }
 
+void AssetsPanel::ClearSelection() {
+	selectedPath_.clear();
+	selectedItems_.clear();
+	selectionAnchor_.clear();
+}
+
 void AssetsPanel::ResetRequests() {
 	sceneOpenPath_.clear();
 	prefabAppendPath_.clear();
@@ -169,9 +175,7 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	}
 
 	type_ = type;
-	selectedPath_.clear();
-	selectedItems_.clear();
-	selectionAnchor_.clear();
+	ClearSelection();
 	ResetRequests();
 	revealMessage_.clear();
 	scrollToSelected_ = false;
@@ -180,9 +184,7 @@ void AssetsPanel::SetAssetType(AssetType type) {
 
 void AssetsPanel::OpenDirectory(std::filesystem::path directory) {
 	currentDirectory_.swap(directory);
-	selectedPath_.clear();
-	selectedItems_.clear();
-	selectionAnchor_.clear();
+	ClearSelection();
 	filter_.clear();
 	unavailableRevealPath_.clear();
 	revealMessage_.clear();
@@ -589,9 +591,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		unavailableRevealPath_.clear();
 		scrollToTop_ = true;
 		// 検索で隠れたアセットを誤って操作しないよう選択を解除する
-		selectedPath_.clear();
-		selectedItems_.clear();
-		selectionAnchor_.clear();
+		ClearSelection();
 		scrollToSelected_ = false;
 		revealMessage_.clear();
 	}
@@ -971,9 +971,7 @@ void AssetsPanel::Clear() {
 	directoryOpenRequested_ = false;
 	requestedDirectory_.clear();
 	type_ = AssetType::MODEL;
-	selectedPath_.clear();
-	selectedItems_.clear();
-	selectionAnchor_.clear();
+	ClearSelection();
 	currentDirectory_.clear();
 	filter_.clear();
 	revealPath_.clear();
