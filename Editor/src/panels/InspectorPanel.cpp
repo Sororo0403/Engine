@@ -304,10 +304,13 @@ bool InspectorPanel::Draw(
 		}
 
 		const bool editedValue = ui.InputText(label.c_str(), edited);
-
 		if (ApplyNameEdit(history, inspectedObjectId, edited, editedValue,
 		                  object->name)) {
 			changed = true;
+		}
+		if (ImGui::BeginItemTooltip()) {
+			ui.Text(std::format("ID: {}", inspectedObjectId));
+			ImGui::EndTooltip();
 		}
 	}
 
@@ -346,7 +349,6 @@ bool InspectorPanel::Draw(
 
 	if (object->active && !SceneActivity::IsActive(scene, inspectedObjectId))
 		ui.Text("Inactive in Hierarchy");
-	ui.Text(std::format("ID: {}", inspectedObjectId));
 	ui.Separator();
 
 	const bool transformExpanded =
@@ -1012,12 +1014,15 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	}
 
 	ui.Text(std::format("Name: {}", object->name));
+	if (ImGui::BeginItemTooltip()) {
+		ui.Text(std::format("ID: {}", selectedObjectId));
+		ImGui::EndTooltip();
+	}
 	if (!object->tag.empty())
 		ui.Text(std::format("Tag: {}", object->tag));
 	ui.Text(object->active ? "Active: Yes" : "Active: No");
 	if (object->active && !SceneActivity::IsActive(scene, selectedObjectId))
 		ui.Text("Inactive in Hierarchy");
-	ui.Text(std::format("ID: {}", selectedObjectId));
 
 	std::optional<Transform> copied;
 

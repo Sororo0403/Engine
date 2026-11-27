@@ -201,7 +201,8 @@ void ControlsPanel::Draw() {
 	         "Selecting the object reveals it in Hierarchy and unlocks Inspector."},
 	        {"Hierarchy > Search",
 	         "Search names by case-sensitive substring, use tag:Enemy for "
-	         "an exact tag, or enter id:42 for an exact object ID. The ID "
+	         "an exact tag, or enter id:42 for an exact object ID. Hover over "
+	         "Name in Inspector to see the ID. The ID "
 	         "prefix ignores letter case and surrounding whitespace. "
 	         "Search combines with the filters under Options, including "
 	         "during Play. Range selection and Select All Visible use the "
