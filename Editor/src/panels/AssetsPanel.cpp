@@ -759,7 +759,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	} else if (!assets.GetError().empty()) {
 		ImGui::TextWrapped("Showing the last successful listing.");
 		ImGui::TextWrapped("%s", assets.GetError().c_str());
-		refreshRequested |= ui.Button("Retry Refresh");
+		ImGui::TextWrapped("Right-click Explorer and choose Refresh Assets to retry.");
 	}
 
 	if (clipboardHasMissingItems_) {
