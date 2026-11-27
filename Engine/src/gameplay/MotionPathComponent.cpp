@@ -2,6 +2,16 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+double DurationOfValidPath(const MotionPathComponent &path) {
+	using Mode = MotionPathComponent::Mode;
+	const auto segments = path.mode == Mode::LOOP ? path.points.size()
+	                                              : path.points.size() - 1;
+	return (double(path.segmentSeconds) + path.waypointWaitSeconds) * double(segments) *
+	       (path.mode == Mode::PING_PONG ? 2.0 : 1.0);
+}
+} // namespace
+
 bool MotionPathComponent::IsValid() const {
 	if (points.size() < 2 || points.size() > kMaximumPoints ||
 	    points.front() != std::array<float, 3>{0, 0, 0} ||
@@ -24,10 +34,7 @@ bool MotionPathComponent::IsValid() const {
 double MotionPathComponent::GetDuration() const {
 	if (!IsValid())
 		return 0;
-	const auto segments =
-	    mode == Mode::LOOP ? points.size() : points.size() - 1;
-	return (double(segmentSeconds) + waypointWaitSeconds) * double(segments) *
-	       (mode == Mode::PING_PONG ? 2.0 : 1.0);
+	return DurationOfValidPath(*this);
 }
 
 double MotionPathComponent::GetTimeToBoundary(double seconds,
@@ -53,7 +60,7 @@ bool MotionPathComponent::Sample(double seconds,
                                  DirectX::XMFLOAT3 &offset) const {
 	if (!IsValid() || !std::isfinite(seconds) || seconds < 0)
 		return false;
-	const double duration = GetDuration();
+	const double duration = DurationOfValidPath(*this);
 	double time = mode == Mode::ONCE ? (std::min)(seconds, duration)
 	                                 : std::fmod(seconds, duration);
 	const auto last = points.size() - 1;
