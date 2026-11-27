@@ -123,10 +123,8 @@ void ControlsPanel::Draw() {
 	    "Selection and objects",
 	    {
 	        {"Hierarchy tree",
-	         "Use arrows to fold or unfold child objects. Name sorting applies "
-	         "to siblings. Search and component filters show only matching "
-	         "objects as a flat list; range selection uses the displayed "
-	         "rows."},
+	         "Use arrows to fold or unfold child objects. Filtering shows "
+	         "matching objects in a flat list."},
 	        {"Hierarchy drag and drop",
 	         "Drop an object or the selection onto another object to change "
 	         "its "
@@ -200,17 +198,12 @@ void ControlsPanel::Draw() {
 	         "This action appears only for an existing object tied to the "
 	         "error."},
 	        {"Hierarchy > Search",
-	         "Search names by case-sensitive substring. Enter id:42 to find "
-	         "one exact object ID from a Play error or Inspector. "
-	         "The ID prefix ignores letter case and surrounding whitespace. "
-	         "Hidden only and component filters still apply. "
-	         "Invalid or missing IDs show no matches. "
-	         "Filtering never changes the scene or current selection. "
-	         "Use Scene Check for "
-	         "missing asset files or invalid Character Controller setup. "
-	         "Filters combine with name/ID and Hidden only, "
-	         "sorting, range selection and Select All Visible, including "
-	         "Play."},
+	         "Search names by case-sensitive substring, use tag:Enemy for "
+	         "an exact tag, or enter id:42 for an exact object ID. The ID "
+	         "prefix ignores letter case and surrounding whitespace. "
+	         "Search combines with the filters under Options, including "
+	         "during Play. Range selection and Select All Visible use the "
+	         "filtered list. Filtering keeps the current selection."},
 	        {"Inspector > Mesh Renderer > Material Asset",
 	         "Assign a shared material to a model slot. New Material saves "
 	         "an asset in the Assets folder and assigns it to the slot. "
@@ -243,9 +236,8 @@ void ControlsPanel::Draw() {
 	         "shows No Scene Pick; Hierarchy selection and editing remain "
 	         "available for deliberate changes. Enable Scene Picking restores "
 	         "selected objects. When objects are excluded, "
-	         "Scene picking disabled only lists them, combined with name/ID, Hidden only, "
-	         "component and sort conditions. Range selection and Select All "
-	         "Visible use that same list. These "
+	         "Scene picking disabled only lists them and combines with "
+	         "the other filters. These "
 	         "workspace flags survive Undo/Redo and Play, but reset on scene "
 	         "New/Open/Reload. They do not affect runtime selection, physics, "
 	         "rendering, scene files or history."},
@@ -456,10 +448,6 @@ void ControlsPanel::Draw() {
 	         "Collider. Scale it into floors, walls or platforms. Creation "
 	         "supports Undo/Redo and scene saving. Hierarchy has the same "
 	         "creation controls."},
-	        {"Hierarchy > Options > Component",
-	         "Combine component filters with Search and Hidden only. "
-	         "Ctrl+A and range selection use the filtered list. Existing "
-	         "selections remain selected when filtered out."},
 	        {"Collider editing",
 	         "Use Add Component > Collider in Inspector to add a collider. "
 	         "Use the Collider header to fit it to a model or remove it."},
