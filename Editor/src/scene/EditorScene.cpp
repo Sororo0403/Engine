@@ -598,12 +598,10 @@ bool EditorScene::Update(float deltaTime) {
 
 		switch (prefabRequest.action) {
 		case PrefabInspector::Action::REFRESH:
-			success =
-			    PrefabInstances::Refresh(history, prefabRequest.root, error);
-			break;
 		case PrefabInspector::Action::REVERT:
-			success = PrefabInstances::Refresh(history, prefabRequest.root,
-			                                   error, true);
+			success = PrefabInstances::Refresh(
+			    history, prefabRequest.root, error,
+			    prefabRequest.action == PrefabInspector::Action::REVERT);
 			break;
 		case PrefabInspector::Action::SAVE_ASSET:
 			success = PrefabInstances::SaveToAsset(history, prefabRequest.root,
