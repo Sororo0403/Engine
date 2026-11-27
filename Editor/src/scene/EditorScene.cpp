@@ -1570,10 +1570,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::SELECT_ALL;
 		}
 
-		if (hasSelection && ui_.MenuItem("Deselect All", "Esc", enabled)) {
-			action = EditorAction::DESELECT_ALL;
-		}
-
 		if (HasSelection() &&
 		    ui_.MenuItem("Reveal Active in Hierarchy", nullptr, objectEnabled)) {
 			action = EditorAction::REVEAL_ACTIVE;
