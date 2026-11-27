@@ -72,8 +72,6 @@ SceneObjectId PlayStatePanel::Draw(
 			select(character->objectId, label);
 		else
 			ui.Text(label);
-		ui.Text(std::format("Vertical Velocity: {:.3f}",
-		                    character->verticalVelocity));
 		ui.Text(character->grounded ? "Grounded: Yes" : "Grounded: No");
 	}
 

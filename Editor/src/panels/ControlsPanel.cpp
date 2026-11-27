@@ -958,8 +958,7 @@ void ControlsPanel::Draw() {
 	         "after fixing the save. To skip it for one run, right-click that button and choose "
 	         "Play Without Test Save."},
 	        {"View > Play State",
-	         "Inspect the live character's vertical velocity and "
-	         "grounded state. The panel is read-only and can be opened "
+	         "Inspect whether the live character is grounded. The panel is read-only and can be opened "
 	         "during Play. Pause freezes "
 	         "the values; Step shows the next simulated frame. Stop hides "
 	         "the panel until the next Play. "
