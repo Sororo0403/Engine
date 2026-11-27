@@ -33,6 +33,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 		    "Scene dependency readers must be provided.");
 	std::vector<Entry> entries;
 	entries.push_back(std::move(startup));
+	std::map<std::filesystem::path, std::size_t> loadedTargets;
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {
 		std::vector<std::pair<std::filesystem::path, SceneObjectId>> targets;
@@ -79,12 +80,19 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 		}
 
 		for (const auto &[path, referringId] : targets) {
+			const auto cached = loadedTargets.find(path);
+			if (cached != loadedTargets.end()) {
+				entries[cached->second].references.push_back({i, referringId});
+				continue;
+			}
+
 			const auto existing = std::ranges::find_if(entries, [&](const auto &entry) {
 				    return !entry.source.empty() &&
 				           PathUtils::IsSameFile(entry.source, path);
 			    });
 			if (existing != entries.end()) {
 				existing->references.push_back({i, referringId});
+				loadedTargets.emplace(path, static_cast<std::size_t>(existing - entries.begin()));
 				continue;
 			}
 			if (entries.size() >= kMaximumScenes)
@@ -109,6 +117,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 				report(referringId, path, error);
 				continue;
 			}
+			loadedTargets.emplace(path, entries.size());
 			entries.push_back({path, std::move(target).TakeObjects(), prefab, counter,
 			                   target.GetLighting(), target.UsesLegacyDirectionalLight(),
 			                   target.GetFog(), {{i, referringId}}});
