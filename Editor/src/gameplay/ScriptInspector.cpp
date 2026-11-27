@@ -202,7 +202,10 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		                               : PathUtils::ToUtf8(path.filename());
 		const auto label = "Prefab: " + name;
 
-		if (ImGui::BeginCombo(label.c_str(), prefabPreview.c_str())) {
+		const bool showPrefabPicker = !path.empty() || !prefabs.empty();
+		if (!showPrefabPicker) {
+			ui.Text(label);
+		} else if (ImGui::BeginCombo(label.c_str(), prefabPreview.c_str())) {
 			if (ui.Selectable("None", path.empty()) && !path.empty()) {
 				path.clear();
 				changed |= history.SetScript(id, value);
@@ -220,11 +223,12 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			ImGui::EndCombo();
 		}
 
-		if (auto droppedPrefab =
-		        AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::PREFAB);
-		    !droppedPrefab.empty() && droppedPrefab != path) {
-			value.prefabs[i].second = std::move(droppedPrefab);
-			changed |= history.SetScript(id, value);
+		if (showPrefabPicker) {
+			if (auto droppedPrefab = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::PREFAB);
+			    !droppedPrefab.empty() && droppedPrefab != path) {
+				path = std::move(droppedPrefab);
+				changed |= history.SetScript(id, value);
+			}
 		}
 		ImGui::SetItemTooltip("Right-click to remove this prefab reference.");
 		if (ImGui::BeginPopupContextItem("PrefabReferenceActions")) {
@@ -256,7 +260,10 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		                              : PathUtils::ToUtf8(path.filename());
 		const auto label = "Scene: " + name;
 
-		if (ImGui::BeginCombo(label.c_str(), scenePreview.c_str())) {
+		const bool showScenePicker = !path.empty() || !scenes.empty();
+		if (!showScenePicker) {
+			ui.Text(label);
+		} else if (ImGui::BeginCombo(label.c_str(), scenePreview.c_str())) {
 			if (ui.Selectable("None", path.empty()) && !path.empty()) {
 				path.clear();
 				changed |= history.SetScript(id, value);
@@ -274,11 +281,12 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			ImGui::EndCombo();
 		}
 
-		if (auto droppedScene =
-		        AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCENE);
-		    !droppedScene.empty() && droppedScene != path) {
-			value.scenes[i].second = std::move(droppedScene);
-			changed |= history.SetScript(id, value);
+		if (showScenePicker) {
+			if (auto droppedScene = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCENE);
+			    !droppedScene.empty() && droppedScene != path) {
+				path = std::move(droppedScene);
+				changed |= history.SetScript(id, value);
+			}
 		}
 		ImGui::SetItemTooltip("Right-click to remove this scene slot.");
 		if (ImGui::BeginPopupContextItem("SceneSlotActions")) {
