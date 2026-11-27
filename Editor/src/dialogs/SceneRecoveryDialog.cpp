@@ -123,11 +123,18 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 					error_.clear();
 				}
 
-				ImGui::SetItemTooltip("%s",
+				ImGui::SetItemTooltip("%s\nRight-click to show the recovery file in Explorer.",
 				                      PathUtils::ToUtf8(entry.sourceFile.empty()
 				                                            ? entry.path
 				                                            : entry.sourceFile)
 				                          .c_str());
+				if (ImGui::BeginPopupContextItem()) {
+					if (ui.MenuItem("Show Recovery File in Explorer")) {
+						selected_ = i;
+						ShellUtils::RevealLocationInExplorer(entry.path, error_);
+					}
+					ImGui::EndPopup();
+				}
 			}
 		}
 
@@ -149,10 +156,6 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 					                   "Some models and images may be missing after restoration.");
 				}
 			}
-			if (ui.Button("Show Recovery File")) {
-				ShellUtils::RevealLocationInExplorer(entry.path, error_);
-			}
-			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(entry.path).c_str());
 			if (!entry.error.empty()) {
 				ImGui::TextWrapped("%s", entry.error.c_str());
 			} else if (!canRestore) {
