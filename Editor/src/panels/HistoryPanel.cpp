@@ -68,7 +68,7 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 			}
 
 			const auto label =
-			    std::format("{}: {}{}###HistoryState{}", i, state->description,
+			    std::format("{}{}###HistoryState{}", state->description,
 			                state->saved ? " [Saved]" : "", i);
 
 			if (ui.Selectable(label.c_str(), state->current) &&
