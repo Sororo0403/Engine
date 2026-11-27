@@ -231,7 +231,7 @@ void ControlsPanel::Draw() {
 	         "workspace flags survive Undo/Redo and Play, but reset on scene "
 	         "New/Open/Reload. They do not affect runtime selection, physics, "
 	         "rendering, scene files or history."},
-	        {"Hierarchy > Options > Hidden only", "List hidden models. Search and range "
+	        {"Hierarchy > Options > Hidden only", "List hidden objects. Search and range "
 	                                    "selection use this filtered list."},
 	        {"Edit > Reveal Active in Hierarchy",
 	         "Scroll to the active object without changing visibility or "

@@ -143,11 +143,8 @@ class HierarchyPanel {
 	                             bool disabled);
 
 	/// <summary>
-	/// 検索・コンポーネント・表示状態と、Scene選択除外の絞り込みをまとめて判定する
+	/// 指定した物体がSceneビューの選択対象から除外されているか確認する
 	/// </summary>
-	/// <param name="id">判定する物体ID</param>
-	/// <param name="object">一覧に表示する物体</param>
-	/// <returns>true:全ての条件に一致 false:条件外</returns>
 	bool IsScenePickingDisabled(SceneObjectId id) const;
 
 	/// <summary>
