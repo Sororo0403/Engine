@@ -187,10 +187,10 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 			    !SceneActivity::IsActive(scene, id))
 				continue;
 			const auto &settings = *scene.FindObject(id)->motionPath;
-			if (!settings.IsValid())
+			const auto duration = settings.GetDuration();
+			if (duration == 0)
 				return false;
 			auto state = found->second;
-			const auto duration = settings.GetDuration();
 			const bool reverse = state.playback == Playback::REVERSE;
 			const double nextTime = state.seconds + (reverse ? -step : step);
 
