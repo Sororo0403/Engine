@@ -1255,8 +1255,7 @@ void ControlsPanel::Draw() {
 	         "one scene. Missing or invalid scene data is reported instead of "
 	         "opening a partial scene. Restart returns to the Play-start "
 	         "snapshot, and Stop leaves the editing document unchanged. "
-	         "Scene changes reset selection and audio. Carrying "
-	         "runtime Transforms back is available only in the initial scene. "
+	         "Scene changes reset selection and audio. "
 	         "Game output includes every configured reachable scene and its "
 	         "assets, including inactive references and cycles, up to 256 "
 	         "scenes. Imported games retain the same links."},
