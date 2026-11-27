@@ -2,6 +2,7 @@
 #include "animation/AnimationClipAsset.h"
 #include "assets/PrefabAsset.h"
 #include "core/Logger.h"
+#include "graphics/material/MaterialAsset.h"
 #include "platform/windows/PathUtils.h"
 
 #include <exception>
@@ -31,6 +32,8 @@ const char *PayloadType(AssetDragDrop::Kind kind) {
 		return "EDITOR_GAME_SETTINGS";
 	case AssetDragDrop::Kind::ANIMATION_CLIP:
 		return "EDITOR_ANIMATION_CLIP";
+	case AssetDragDrop::Kind::MATERIAL:
+		return "EDITOR_MATERIAL_PATH";
 	case AssetDragDrop::Kind::FOLDER:
 		return "EDITOR_ASSET_FOLDER";
 	}
@@ -66,6 +69,8 @@ bool Matches(const std::filesystem::path &path, AssetDragDrop::Kind kind) {
 		       PathUtils::HasExtension(path.stem(), ".settings");
 	case AssetDragDrop::Kind::ANIMATION_CLIP:
 		return AnimationClipAsset::IsPath(path);
+	case AssetDragDrop::Kind::MATERIAL:
+		return MaterialSerializer::IsPath(path);
 	case AssetDragDrop::Kind::FOLDER:
 		return path.is_absolute();
 	}
@@ -129,7 +134,8 @@ std::filesystem::path AssetDragDrop::AcceptAssetTarget() {
 	if (payload) {
 		for (const auto kind : {Kind::TEXTURE, Kind::SCRIPT, Kind::MODEL,
 		                        Kind::SCENE, Kind::AUDIO, Kind::PREFAB,
-		                        Kind::GAME_SETTINGS, Kind::ANIMATION_CLIP, Kind::FOLDER}) {
+		                        Kind::GAME_SETTINGS, Kind::ANIMATION_CLIP, Kind::MATERIAL,
+		                        Kind::FOLDER}) {
 			if (payload->IsDataType(PayloadType(kind))) {
 				return AcceptTarget(kind);
 			}

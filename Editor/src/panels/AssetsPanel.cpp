@@ -881,6 +881,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			        : assetType == AssetType::PREFAB ? AssetDragDrop::Kind::PREFAB
 			        : assetType == AssetType::SCENE  ? AssetDragDrop::Kind::SCENE
 			        : assetType == AssetType::ANIMATION_CLIP ? AssetDragDrop::Kind::ANIMATION_CLIP
+			                                    : assetType == AssetType::MATERIAL ? AssetDragDrop::Kind::MATERIAL
 			                                    : AssetDragDrop::Kind::GAME_SETTINGS)) {
 				selectContext(assetPath);
 			}
