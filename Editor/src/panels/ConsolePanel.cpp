@@ -12,24 +12,6 @@
 
 namespace {
 /// <summary>
-/// クリップボードの文字列終端になるNULを表記へ変換し、メッセージを追加する
-/// </summary>
-/// <param name="text">追加先の文字列</param>
-/// <param name="message">追加するUTF-8メッセージ</param>
-void AppendClipboardMessage(std::string &text, std::string_view message) {
-	std::size_t start = 0;
-
-	for (auto end = message.find('\0'); end != std::string_view::npos;
-	     end = message.find('\0', start)) {
-		text.append(message.substr(start, end - start));
-		text += "\\0";
-		start = end + 1;
-	}
-
-	text.append(message.substr(start));
-}
-
-/// <summary>
 /// ログの重要度を表示名へ変換する
 /// </summary>
 /// <param name="level">重要度</param>
@@ -191,27 +173,9 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 	ui.Text(std::format("Matching: {} / {} recent messages", matchingCount,
 	                    entries_.size()));
-	ImGui::SetItemTooltip("Right-click for log actions.");
+	ImGui::SetItemTooltip("Right-click to clear recent messages.");
 	bool clearConsole = false;
-	if (ImGui::BeginPopupContextItem("FilteredLogActions")) {
-		if (ui.MenuItem("Copy Filtered Logs", nullptr, matchingCount != 0)) {
-			std::string text;
-			for (const auto &row : rows) {
-				for (auto current = row.first; current != row.last + 1; ++current) {
-					const auto &entry = *current;
-					text += std::format("[{}] {}: ", entry.timestamp,
-					                    LevelName(entry.level));
-					AppendClipboardMessage(text, entry.message);
-					if (!entry.sourcePath.empty()) {
-						text += "\nSource: ";
-						AppendClipboardMessage(text, PathUtils::ToUtf8(entry.sourcePath));
-					}
-					text += '\n';
-				}
-			}
-			ImGui::SetClipboardText(text.c_str());
-		}
-
+	if (ImGui::BeginPopupContextItem("ConsoleLogActions")) {
 		clearConsole = ui.MenuItem("Clear Console", nullptr, !entries_.empty());
 		ImGui::SetItemTooltip("Clear recent messages. File output is kept.");
 		ImGui::EndPopup();
