@@ -89,7 +89,7 @@ bool IsProjectScenePath(const std::filesystem::path &path) {
 }
 
 /// <summary>
-/// Sceneとブックマークに共通する投影設定を読み、数値型と範囲を検証する
+/// Sceneビューの投影設定を読み、数値型と範囲を検証する
 /// </summary>
 /// <param name="json">縦視野角とNear／Far Clipを持つJSONオブジェクト</param>
 /// <returns>有効な投影設定。形式や値が無効な場合は例外</returns>
@@ -605,9 +605,7 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 			loaded.sceneProjection = ReadProjection(json.at("sceneProjection"));
 		}
 
-		EditorCameraController cameraValidator;
-
-		if (!cameraValidator.SetSettings(loaded.camera)) {
+		if (!loaded.camera.IsValid()) {
 			throw std::runtime_error("Editor設定のカメラ操作設定が無効です。");
 		}
 
@@ -963,11 +961,10 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 	try {
 		TransformGizmo validator;
-		EditorCameraController cameraValidator;
 		if (!validator.SetSnapSettings(snap) ||
 		    !validator.SetOperation(operation) || !validator.SetSpace(space) ||
 		    !validator.SetPivotMode(pivotMode) ||
-		    !cameraValidator.SetSettings(camera) ||
+		    !camera.IsValid() ||
 		    !sceneProjection.IsValid() ||
 		    !grid.IsValid() || !gameExport.IsValid() ||
 		    (!lastProject.empty() &&

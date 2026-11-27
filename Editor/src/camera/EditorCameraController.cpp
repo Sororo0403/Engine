@@ -10,19 +10,19 @@
 #include <cmath>
 #include <limits>
 
+bool EditorCameraController::Settings::IsValid() const {
+	return std::isfinite(moveSpeed) && moveSpeed > 0.0f &&
+	       moveSpeed <= kMaximumMoveSpeed &&
+	       std::isfinite(mouseSensitivity) && mouseSensitivity > 0.0f &&
+	       mouseSensitivity <= kMaximumMouseSensitivity &&
+	       std::isfinite(wheelDistance) && wheelDistance > 0.0f &&
+	       wheelDistance <= kMaximumWheelDistance &&
+	       std::isfinite(panSensitivity) && panSensitivity > 0.0f &&
+	       panSensitivity <= kMaximumPanSensitivity;
+}
+
 bool EditorCameraController::SetSettings(const Settings &settings) {
-	if (navigating_ || panning_ || orbiting_ ||
-	    !std::isfinite(settings.moveSpeed) || settings.moveSpeed <= 0.0f ||
-	    settings.moveSpeed > kMaximumMoveSpeed ||
-	    !std::isfinite(settings.mouseSensitivity) ||
-	    settings.mouseSensitivity <= 0.0f ||
-	    settings.mouseSensitivity > kMaximumMouseSensitivity ||
-	    !std::isfinite(settings.wheelDistance) ||
-	    settings.wheelDistance <= 0.0f ||
-	    settings.wheelDistance > kMaximumWheelDistance ||
-	    !std::isfinite(settings.panSensitivity) ||
-	    settings.panSensitivity <= 0.0f ||
-	    settings.panSensitivity > kMaximumPanSensitivity) {
+	if (navigating_ || panning_ || orbiting_ || !settings.IsValid()) {
 		return false;
 	}
 

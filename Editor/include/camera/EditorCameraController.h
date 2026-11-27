@@ -33,7 +33,7 @@ class EditorCameraController {
 	/// <summary>
 	/// 現在の位置と向きを、操作設定とは独立して取得する
 	/// </summary>
-	/// <returns>ブックマークに保存する視点</returns>
+	/// <returns>現在の位置と向き</returns>
 	ViewState GetViewState() const;
 
 	/// <summary>
@@ -51,6 +51,8 @@ class EditorCameraController {
 		float mouseSensitivity = 0.003f;
 		float wheelDistance = 0.5f;
 		float panSensitivity = 0.005f;
+
+		bool IsValid() const;
 
 		bool operator==(const Settings &other) const = default;
 	};
