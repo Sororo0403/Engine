@@ -230,10 +230,11 @@ bool EditorScene::Update(float deltaTime) {
 
 	const auto &playSession = playMode_.GetSession();
 	const auto *loadedPlayScene = playSession.GetLoadedScenePath();
-	const auto playSource = loadedPlayScene ? *loadedPlayScene
-	                        : playMode_.IsPlaying() && !playUsesEditingScene_
-	                            ? playInitialScenePath_
-	                            : std::filesystem::path{};
+	const std::filesystem::path noPlaySource;
+	const auto &playSource = loadedPlayScene ? *loadedPlayScene
+	                         : playMode_.IsPlaying() && !playUsesEditingScene_
+	                             ? playInitialScenePath_
+	                             : noPlaySource;
 	auto playAction = playMode_.DrawUI(ui_, !IsBusy(), exportConfig_,
 	                                   document_.GetFilePath(),
 	                                   project_.GetStartupScene(), playSource);

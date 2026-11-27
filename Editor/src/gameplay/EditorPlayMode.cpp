@@ -92,14 +92,23 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 	}
 
 	Action action = Action::NONE;
+	const auto showSceneTooltip = [](const std::filesystem::path &path, bool hasOptions) {
+		if (ImGui::BeginItemTooltip()) {
+			if (path.empty())
+				ImGui::TextUnformatted("Untitled Scene");
+			else
+				ImGui::TextUnformatted(PathUtils::ToUtf8(path).c_str());
+			if (hasOptions)
+				ImGui::TextUnformatted("Right-click for play options.");
+			ImGui::EndTooltip();
+		}
+	};
 
 	if (IsPlaying()) {
 		const auto &runningScene = playSourcePath.empty() ? editingScenePath : playSourcePath;
 		if (ui.Button("Stop"))
 			action = Action::STOP;
-		const auto sourceLabel = runningScene.empty() ? std::string{"Untitled Scene"}
-		                                              : PathUtils::ToUtf8(runningScene);
-		ImGui::SetItemTooltip("%s", sourceLabel.c_str());
+		showSceneTooltip(runningScene, false);
 		ImGui::SameLine();
 		if (ui.Button(session_.IsPaused() ? "Resume" : "Pause"))
 			action = Action::TOGGLE_PAUSE;
@@ -123,20 +132,14 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		if (ui.Button("Play")) {
 			action = Action::PLAY;
 		}
-		const auto sourceLabel = editingScenePath.empty() ? std::string{"Untitled Scene"}
-		                                                  : PathUtils::ToUtf8(editingScenePath);
 		const bool canLoadTestSave = config.HasPersistentScriptSettings();
 		const bool hasSeparateStartupScene = !startupScenePath.empty() &&
 		    (editingScenePath.empty() ||
 		     !PathUtils::IsSameFile(startupScenePath, editingScenePath));
 		const bool hasPlayOptions = canLoadTestSave || hasSeparateStartupScene;
-		if (hasPlayOptions) {
-			ImGui::SetItemTooltip("%s\nRight-click for play options.", sourceLabel.c_str());
-			if (canStart)
-				ImGui::OpenPopupOnItemClick("GameOptions");
-		} else {
-			ImGui::SetItemTooltip("%s", sourceLabel.c_str());
-		}
+		showSceneTooltip(editingScenePath, hasPlayOptions);
+		if (hasPlayOptions && canStart)
+			ImGui::OpenPopupOnItemClick("GameOptions");
 		if (ImGui::BeginPopup("GameOptions")) {
 			if (canLoadTestSave) {
 				ui.Checkbox("Load Test Save", loadTestSave_);
