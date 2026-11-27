@@ -66,8 +66,9 @@ bool SceneLighting::CollectDirectionalLights(
 		if (!active.at(id))
 			continue;
 
-		if (!light.IsValid() || result.count == result.lights.size()) {
-			error = !light.IsValid()
+		const bool valid = light.IsValid();
+		if (!valid || result.count == result.lights.size()) {
+			error = !valid
 			            ? "Directional Light settings are invalid."
 			            : std::format("At most {} Directional Lights can be active at once.",
 			                          result.lights.size());
@@ -115,9 +116,10 @@ bool SceneLighting::CollectPointLights(const Scene &scene,
 			continue;
 		}
 
-		if (!object.pointLight->IsValid() ||
-		    result.size() >= PointLightData::kMaximumLights) {
-			error = !object.pointLight->IsValid()
+		const auto &value = *object.pointLight;
+		const bool valid = value.IsValid();
+		if (!valid || result.size() >= PointLightData::kMaximumLights) {
+			error = !valid
 			            ? "Point Light settings are invalid."
 			            : std::format(
 			                  "At most {} Point Lights can be active at once.",
@@ -129,7 +131,6 @@ bool SceneLighting::CollectPointLights(const Scene &scene,
 			return false;
 		}
 
-		const auto &value = *object.pointLight;
 		PointLightData light{transforms.at(id).GetPosition(),
 		                     value.range,
 		                     {value.color[0], value.color[1], value.color[2]},
@@ -170,9 +171,10 @@ bool SceneLighting::CollectSpotLights(const Scene &scene,
 			continue;
 		}
 
-		if (!object.spotLight->IsValid() ||
-		    result.size() >= SpotLightData::kMaximumLights) {
-			error = !object.spotLight->IsValid()
+		const auto &value = *object.spotLight;
+		const bool valid = value.IsValid();
+		if (!valid || result.size() >= SpotLightData::kMaximumLights) {
+			error = !valid
 			            ? "Spot Light settings are invalid."
 			            : std::format(
 			                  "At most {} Spot Lights can be active at once.",
@@ -184,7 +186,6 @@ bool SceneLighting::CollectSpotLights(const Scene &scene,
 			return false;
 		}
 
-		const auto &value = *object.spotLight;
 		const auto &world = transforms.at(id);
 		DirectX::XMFLOAT3 direction;
 		DirectX::XMStoreFloat3(
