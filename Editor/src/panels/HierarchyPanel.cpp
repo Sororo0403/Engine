@@ -173,7 +173,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		}
 	}
 
-	const auto visibleIds = GetVisibleIds(scene);
+	std::set<SceneObjectId> hasChildren;
+	const auto visibleIds = GetVisibleIds(scene, &hasChildren);
 	const auto &objects = scene.GetObjects();
 
 	const bool drawObjects = ui.BeginChild("HierarchyObjects", 0.0f, 0.0f);
@@ -201,16 +202,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		ui.Selectable("Scene Root###HierarchyRoot", false);
 		acceptParent(0);
 		const bool filtered = IsFiltered();
-		std::set<SceneObjectId> hasChildren;
-
-		if (!filtered) {
-			for (const auto &[id, object] : objects) {
-				(void)id;
-				if (const auto parent = object.GetParentId())
-					hasChildren.insert(parent);
-			}
-		}
-
 		// 描画と範囲選択で同じ表示一覧を使用し、検索で隠れた項目を除く
 		SceneObjectId keyboardFocusId = 0;
 		result.selectionChanged |=
@@ -486,7 +477,11 @@ bool HierarchyPanel::MatchesFilters(SceneObjectId id,
 }
 
 std::vector<SceneObjectId>
-HierarchyPanel::GetVisibleIds(const Scene &scene) const {
+HierarchyPanel::GetVisibleIds(const Scene &scene,
+                              std::set<SceneObjectId> *hasChildren) const {
+	if (hasChildren) {
+		hasChildren->clear();
+	}
 	std::vector<SceneObjectId> ids;
 	ids.reserve(scene.GetObjects().size());
 
@@ -501,7 +496,12 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 
 	std::map<SceneObjectId, std::vector<SceneObjectId>> children;
 	for (const auto &[id, object] : scene.GetObjects()) {
-		children[object.GetParentId()].push_back(id);
+		const auto parent = object.GetParentId();
+		const auto [entry, inserted] = children.try_emplace(parent);
+		entry->second.push_back(id);
+		if (hasChildren && inserted && parent != 0) {
+			hasChildren->insert(parent);
+		}
 	}
 
 	std::vector<std::pair<SceneObjectId, bool>> stack;

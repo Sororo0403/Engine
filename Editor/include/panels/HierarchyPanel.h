@@ -98,7 +98,8 @@ class HierarchyPanel {
 	/// </summary>
 	/// <param name="scene">表示するシーン</param>
 	/// <returns>現在の表示順の物体ID一覧</returns>
-	std::vector<SceneObjectId> GetVisibleIds(const Scene &scene) const;
+	std::vector<SceneObjectId> GetVisibleIds(
+	    const Scene &scene, std::set<SceneObjectId> *hasChildren = nullptr) const;
 
 	/// <summary>
 	/// Hierarchyに届いた移動キーを、表示順に沿って選択へ反映する
