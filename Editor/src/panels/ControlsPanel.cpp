@@ -262,10 +262,6 @@ void ControlsPanel::Draw() {
 	         "Remaining Follow Cameras lose targets that were deleted. Undo "
 	         "restores the objects and their links together. Pasting a copy "
 	         "keeps outside targets only if they still exist."},
-	        {"Shift + G",
-	         "Drop the selection to Y=0 using the lowest visible selected "
-	         "model bounds. Empty and hidden objects move with the group; "
-	         "relative positions are preserved."},
 	        {"Ctrl + C / X / V", "Copy / cut / paste scene objects."},
 	    });
 
@@ -426,9 +422,10 @@ void ControlsPanel::Draw() {
 	        {"Drag Assets into Scene",
 	         "Place a model against the nearest Collider surface and "
 	         "select it. "
-	         "Collider placement uses the same world-axis box as physics, "
-	         "including hidden objects. Without a Collider hit, use Y=0 or "
-	         "a point in front of the camera. The model bounds stay outside "
+	         "Placement uses the world-axis bounds of active Colliders, "
+	         "including hidden objects. Without a hit, it uses the work-plane "
+	         "height from Grid Settings or a point in front of the camera. "
+	         "The model bounds stay outside "
 	         "the surface; its rotation stays unchanged. Undo removes the "
 	         "new object and Redo restores its placement."},
 	        {"Inspector > Mesh",
