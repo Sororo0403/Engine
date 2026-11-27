@@ -1,7 +1,6 @@
 #include "scene/SceneAudioPlayer.h"
 
 #include "audio/AudioClipManager.h"
-#include "core/Logger.h"
 #include "scene/Scene.h"
 #include <exception>
 #include <format>
@@ -187,10 +186,6 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 				}
 
 				entry.pending = false;
-				Logger::Info(std::format("Audio Source ID {} queued (loop={}, "
-				                         "spatial={}, paused={}).",
-				                         current, settings.loop,
-				                         settings.spatial, paused));
 				continue;
 			}
 
