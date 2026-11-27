@@ -264,19 +264,6 @@ bool InspectorPanel::Draw(
 		return false;
 	}
 
-	const auto previousTarget =
-	    lockedObjectId_ != 0 ? lockedObjectId_ : selectedObjectId;
-	bool locked = lockedObjectId_ != 0;
-	if (scene.Contains(previousTarget)) {
-		if (ImGui::Checkbox("Lock Inspector", &locked)) {
-			history.CommitEdit();
-			lockedObjectId_ = locked ? previousTarget : 0;
-			rotationObjectId_ = 0;
-		}
-		ImGui::SetItemTooltip("Keep editing this object when selection changes. F2 "
-		                      "for one selected object unlocks Inspector.");
-	}
-
 	const SceneObjectId inspectedObjectId =
 	    lockedObjectId_ != 0 ? lockedObjectId_ : selectedObjectId;
 	SceneObject *object = scene.FindObject(inspectedObjectId);
@@ -295,8 +282,10 @@ bool InspectorPanel::Draw(
 		std::string edited = object->name;
 
 		// 名前や選択物体が変わっても、別の入力欄の編集状態を引き継がない
-		const auto label =
-		    std::format("Name###ObjectName{}", inspectedObjectId);
+		const bool locked = lockedObjectId_ != 0;
+		const auto label = std::format("{}###ObjectName{}",
+		                               locked ? "Name (Locked)" : "Name",
+		                               inspectedObjectId);
 
 		if (focusName) {
 			ImGui::SetKeyboardFocusHere();
@@ -310,7 +299,18 @@ bool InspectorPanel::Draw(
 		}
 		if (ImGui::BeginItemTooltip()) {
 			ui.Text(std::format("ID: {}", inspectedObjectId));
+			ui.Text(locked ? "Right-click to unlock Inspector."
+			               : "Right-click to keep Inspector on this object.");
 			ImGui::EndTooltip();
+		}
+		if (ImGui::BeginPopupContextItem("InspectorNameActions")) {
+			if (ui.MenuItem(locked ? "Unlock Inspector" : "Lock Inspector")) {
+				history.CommitEdit();
+				lockedObjectId_ = locked ? 0 : inspectedObjectId;
+				rotationObjectId_ = 0;
+				object = scene.FindObject(inspectedObjectId);
+			}
+			ImGui::EndPopup();
 		}
 	}
 

@@ -185,7 +185,7 @@ void ControlsPanel::Draw() {
 	                     "with an assigned mesh and visible Mesh Renderer "
 	                     "in the Scene selection scope."},
 	        {"Esc", "Clear selection, or cancel a selection rectangle."},
-	        {"Inspector > Lock Inspector",
+	        {"Inspector > Right-click Name > Lock Inspector",
 	         "Keep showing and editing one object while selection changes. F2 "
 	         "for one object unlocks Inspector; switching scenes clears the "
 	         "lock."},
