@@ -12,7 +12,7 @@
 class Scene;
 
 /// <summary>
-/// コピーした物体・Transform・Colliderを、元のシーンと独立して保持する
+/// コピーした物体・Transformを、元のシーンと独立して保持する
 /// </summary>
 class EditorClipboard {
   public:
@@ -72,19 +72,6 @@ class EditorClipboard {
 	const Transform *GetTransform() const;
 
 	/// <summary>
-	/// Colliderのローカル形状をコピーする。物体とTransformのコピーは変更しない
-	/// </summary>
-	/// <param name="collider">中心と半寸法が有効な衝突形状。元のTransformは保持しない</param>
-	/// <returns>true:コピー成功 false:無効な形状。以前のコピー内容は保持する</returns>
-	bool CopyCollider(const Collider &collider);
-
-	/// <summary>
-	/// コピーしたColliderのローカル形状を取得する
-	/// </summary>
-	/// <returns>次のCopyCollider成功またはClearまで有効な値。未設定はnullptr</returns>
-	const Collider *GetCollider() const;
-
-	/// <summary>
 	/// コピーしたデータを破棄する
 	/// </summary>
 	void Clear();
@@ -95,5 +82,4 @@ class EditorClipboard {
 	// シーンを置き換えた後に確保を行わず、外部参照だけを解除するための添字
 	std::vector<std::size_t> externalReferences_;
 	std::optional<Transform> transform_;
-	std::optional<Collider> collider_;
 };

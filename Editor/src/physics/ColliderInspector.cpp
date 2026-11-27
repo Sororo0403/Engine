@@ -52,9 +52,8 @@ bool ApplyEdit(EditorHistory &history, const Scene &scene, SceneObjectId id,
 
 bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
                              SceneObjectId id, SceneObject &object,
-                             EditorHistory &history, Request &request,
-                             bool canPasteCollider) const {
-	request = {};
+                             EditorHistory &history, bool &fitRequested) const {
+	fitRequested = false;
 
 	if (!object.collider) {
 		return false;
@@ -68,12 +67,7 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	const bool open = ui.CollapsingHeader("Collider");
 	ImGui::SetItemTooltip("Right-click for collider actions.");
 	if (ImGui::BeginPopupContextItem("ColliderActions")) {
-		if (ColliderUtils::IsValid(*object.collider) && ui.MenuItem("Copy Collider"))
-			request = {Action::COPY, id};
-		if (canPasteCollider && ui.MenuItem("Paste Collider"))
-			request = {Action::PASTE, id};
-		if (object.HasMesh() && ui.MenuItem("Fit Collider to Model"))
-			request = {Action::FIT_TO_MODEL, id};
+		fitRequested = object.HasMesh() && ui.MenuItem("Fit Collider to Model");
 		if (ui.MenuItem("Remove Collider", nullptr, true))
 			changed |= history.SetCollider(id, std::nullopt);
 		ImGui::EndPopup();

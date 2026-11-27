@@ -864,18 +864,8 @@ void ControlsPanel::Draw() {
 	         "twice the internal half extents; Transform scale and rotation "
 	         "still affect the world collision bounds. Center stays unchanged. "
 	         "A continuous drag is one Undo/Redo operation. Play displays the "
-	         "same full dimensions read-only. Existing scene files and copied "
-	         "collider data keep their original dimensions."},
-	        {"Inspector > Collider > Copy / Paste Collider",
-	         "Copy the local Center, Size and collision filter onto the "
-	         "inspected object. Add Component > Paste Collider adds a "
-	         "missing component. The target's Transform, other components, "
-	         "selection and Inspector lock stay unchanged. The target's "
-	         "Transform determines the resulting world-space shape. Paste supports "
-	         "one Undo/Redo; identical values add no history. Invalid target "
-	         "bounds reject the paste. Object and Transform clipboards are "
-	         "independent and are kept. The collider copy also survives scene "
-	         "changes. These editing actions are unavailable during Play."},
+	         "same full dimensions read-only. Existing scene files keep their original dimensions."},
+
 	        {"Game while editing",
 	         "Preview the authored scene from the Primary Camera without "
 	         "running physics. Follow Cameras show their starting poses. "

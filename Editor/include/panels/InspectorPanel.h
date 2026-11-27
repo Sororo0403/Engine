@@ -51,8 +51,6 @@ class InspectorPanel {
 	enum class ObjectAction {
 		NONE,
 		COPY_TRANSFORM,
-		COPY_COLLIDER,
-		PASTE_COLLIDER,
 		PASTE_TRANSFORM,
 		RESET_TRANSFORM,
 		ALIGN_CAMERA_VIEW,
@@ -150,14 +148,12 @@ class InspectorPanel {
 	/// <param name="canPasteTransform">貼り付けるTransformを保持しているか</param>
 	/// <param name="models">材質スロットを表示する場合のモデル管理</param>
 	/// <param name="assets">材質スロットを表示する場合のアセット一覧</param>
-	/// <param name="canPasteCollider">貼り付けるColliderのコピーを保持しているか</param>
 	/// <param name="inputBindings">ゲーム設定の名前付き操作</param>
 	/// <returns>true:物体を編集した false:シーンへの変更なし</returns>
 	bool Draw(const ImGuiSystem &ui, Scene &scene,
 	          SceneObjectId selectedObjectId, bool singleSelection, EditorHistory &history,
 	          bool canPasteTransform = false, ModelManager *models = nullptr,
 	          AssetDatabase *assets = nullptr,
-	          bool canPasteCollider = false,
 	          std::span<const GameActionBinding> inputBindings = {});
 
 	/// <summary>

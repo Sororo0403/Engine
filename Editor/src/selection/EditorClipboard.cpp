@@ -1,7 +1,6 @@
 #include "selection/EditorClipboard.h"
 
 #include "math/TransformUtils.h"
-#include "physics/ColliderUtils.h"
 #include "platform/windows/PathUtils.h"
 #include "scene/Scene.h"
 #include "scene/SceneAssetReferences.h"
@@ -123,23 +122,9 @@ const Transform *EditorClipboard::GetTransform() const {
 	return transform_ ? &*transform_ : nullptr;
 }
 
-bool EditorClipboard::CopyCollider(const Collider &collider) {
-	if (!ColliderUtils::IsValid(collider)) {
-		return false;
-	}
-
-	collider_ = collider;
-	return true;
-}
-
-const Collider *EditorClipboard::GetCollider() const {
-	return collider_ ? &*collider_ : nullptr;
-}
-
 void EditorClipboard::Clear() {
 	objects_.clear();
 	sourceIds_.clear();
 	externalReferences_.clear();
 	transform_.reset();
-	collider_.reset();
 }

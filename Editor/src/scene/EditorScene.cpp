@@ -523,7 +523,7 @@ bool EditorScene::Update(float deltaTime) {
 	inspectorPanel_.Draw(
 	    ui_, scene, selection_.GetActiveId(), HasSingleSelection(), history,
 	    clipboard_.GetTransform() != nullptr, &models_, &assets_,
-	    clipboard_.GetCollider() != nullptr, exportConfig_.actions);
+	    exportConfig_.actions);
 	const auto prefabRequest = inspectorPanel_.GetPrefabRequest();
 	const bool hasPrefabRequest =
 	    prefabRequest.action != PrefabInspector::Action::NONE;
@@ -5252,27 +5252,6 @@ void EditorScene::ApplyInspectorRequest(
 			if (!applied) {
 				ShowError(
 				    "Could not change the Mesh or Mesh Renderer component.");
-			}
-
-			return;
-		}
-
-		if (request.action == InspectorPanel::ObjectAction::COPY_COLLIDER) {
-			if (!object->collider ||
-			    !clipboard_.CopyCollider(*object->collider)) {
-				ShowError("Could not copy an invalid Collider.");
-			}
-
-			return;
-		}
-
-		if (request.action == InspectorPanel::ObjectAction::PASTE_COLLIDER) {
-			const auto *copied = clipboard_.GetCollider();
-
-			if (!copied || !document_.GetHistory().SetCollider(request.objectId,
-			                                                   *copied)) {
-				ShowError("Could not paste the Collider. Copy a valid "
-				          "shape and check the target Transform.");
 			}
 
 			return;

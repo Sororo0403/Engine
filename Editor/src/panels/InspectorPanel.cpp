@@ -224,7 +224,7 @@ SceneObjectId InspectorPanel::GetColliderFitRequest() const {
 bool InspectorPanel::Draw(
     const ImGuiSystem &ui, Scene &scene, SceneObjectId selectedObjectId, bool singleSelection,
     EditorHistory &history, bool canPasteTransform, ModelManager *models,
-    AssetDatabase *assets, bool canPasteCollider,
+    AssetDatabase *assets,
     std::span<const GameActionBinding> inputBindings) {
 	objectRequest_ = {};
 	prefabRequest_ = {};
@@ -565,21 +565,11 @@ bool InspectorPanel::Draw(
 	changed |=
 	    ColorTintInspector{}.Draw(ui, inspectedObjectId, *object, history);
 
-	ColliderInspector::Request colliderRequest;
-	changed |=
-	    ColliderInspector{}.Draw(ui, scene, inspectedObjectId, *object, history,
-	                             colliderRequest, canPasteCollider);
-
-	if (colliderRequest.action == ColliderInspector::Action::COPY) {
-		objectRequest_ = {ObjectAction::COPY_COLLIDER,
-		                  colliderRequest.objectId};
-	} else if (colliderRequest.action == ColliderInspector::Action::PASTE) {
-		objectRequest_ = {ObjectAction::PASTE_COLLIDER,
-		                  colliderRequest.objectId};
-	} else if (colliderRequest.action ==
-	           ColliderInspector::Action::FIT_TO_MODEL) {
-		colliderFitRequest_ = colliderRequest.objectId;
-	}
+	bool fitRequested = false;
+	changed |= ColliderInspector{}.Draw(ui, scene, inspectedObjectId, *object,
+	                                    history, fitRequested);
+	if (fitRequested)
+		colliderFitRequest_ = inspectedObjectId;
 
 	changed |=
 	    audioInspector_.Draw(ui, inspectedObjectId, *object, history, assets);
@@ -871,11 +861,6 @@ bool InspectorPanel::Draw(
 
 		if (componentItem("Collider", !object->collider))
 			colliderFitRequest_ = inspectedObjectId;
-
-		if (componentItem("Paste Collider",
-		                  canPasteCollider && !object->collider)) {
-			objectRequest_ = {ObjectAction::PASTE_COLLIDER, inspectedObjectId};
-		}
 
 		if (componentItem("Audio Source", !object->audioSource))
 			changed |= history.SetAudioSource(inspectedObjectId,
