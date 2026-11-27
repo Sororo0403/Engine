@@ -264,9 +264,7 @@ bool SceneSimulation::ApplyTriggerActions(
 	}
 
 	std::set<std::pair<SceneObjectId, std::size_t>> occupied;
-	if (gamePaused_)
-		occupied = occupiedActions_;
-	else
+	if (!gamePaused_)
 		QueueOccupancySignals(signals, occupied);
 	for (const auto button : ui_.GetClicks())
 		signals.push_back({button, TriggerAction::Event::BUTTON_CLICK});
@@ -876,9 +874,10 @@ bool SceneSimulation::ApplyTriggerActions(
 
 	pendingScene_ = std::move(requestedScene);
 	quitRequested_ = quit;
-	gamePaused_ = paused;
 	firedActions_.swap(fired);
-	occupiedActions_.swap(occupied);
+	if (!gamePaused_)
+		occupiedActions_.swap(occupied);
+	gamePaused_ = paused;
 	audioActions_.swap(audio);
 	return true;
 }
