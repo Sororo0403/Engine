@@ -78,7 +78,7 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 	}
 }
 
-bool EditorPlaySession::Restart(std::string &error, bool currentScene,
+bool EditorPlaySession::Restart(std::string &error,
                                 std::filesystem::path *failedScript,
                                 SceneObjectId *sourceObject) {
 	if (failedScript) {
@@ -92,25 +92,19 @@ bool EditorPlaySession::Restart(std::string &error, bool currentScene,
 		return false;
 	}
 
-	const bool isInitial = !currentScene || IsInitialScene();
 	SceneObjectId invalidObject = 0;
-	const bool restarted = currentScene
-	                           ? simulation_.RestartCurrentScene(error, failedScript, sourceObject)
-	                           : simulation_.Start(*initialScene_, error, initialFallback_,
-	                                               &invalidObject, initialScriptData_);
-	if (!restarted) {
-		if (!currentScene && failedScript) {
+	if (!simulation_.Start(*initialScene_, error, initialFallback_,
+	                       &invalidObject, initialScriptData_)) {
+		if (failedScript) {
 			*failedScript = SceneScripts::FindFailedScript(*initialScene_, invalidObject, error);
 		}
-		if (!currentScene && sourceObject && initialScene_->Contains(invalidObject)) {
+		if (sourceObject && initialScene_->Contains(invalidObject)) {
 			*sourceObject = invalidObject;
 		}
 		return false;
 	}
 
-	if (isInitial) {
-		initialSceneRevision_ = simulation_.GetSceneRevision();
-	}
+	initialSceneRevision_ = simulation_.GetSceneRevision();
 	const bool paused = clock_.IsPaused();
 	clock_.Start(paused);
 

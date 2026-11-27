@@ -313,7 +313,7 @@ bool EditorScene::Update(float deltaTime) {
 	}
 
 	if (playAction == EditorPlayMode::Action::RESTART && playMode_.IsPlaying()) {
-		RestartPlay(false);
+		RestartPlay();
 	}
 
 	if (playAction == EditorPlayMode::Action::TOGGLE_PAUSE) {
@@ -4673,16 +4673,6 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 
-			if (errorRestartCurrentScene_ && playMode_.IsPlaying()) {
-				if (ui_.Button("Retry Restart Current Scene")) {
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					CancelPendingAction();
-					RestartPlay(true);
-					return;
-				}
-				ui_.SameLine();
-			}
 			const bool canShowPlayLog = errorPlayLogId_ != 0;
 			const bool showPlayError = canShowPlayLog && ui_.Button("Show in Console");
 			if (canShowPlayLog) {
@@ -4805,17 +4795,15 @@ void EditorScene::StartPlay(const std::filesystem::path &path,
 	playInitialCameraOverride_ = cameraOverride;
 }
 
-void EditorScene::RestartPlay(bool currentScene) {
+void EditorScene::RestartPlay() {
 	std::string error;
 	consolePanel_.MarkPlayStart();
 	playFailureReplay_.reset();
 
 	std::filesystem::path failedScript;
 	SceneObjectId invalidObject = 0;
-	const auto *loaded = playMode_.GetSession().GetLoadedScenePath();
-	const bool retryLoaded = currentScene && loaded;
-	const auto retryPath = retryLoaded ? *loaded : playInitialScenePath_;
-	if (!playMode_.Restart(error, currentScene, &failedScript, &invalidObject)) {
+	const auto &retryPath = playInitialScenePath_;
+	if (!playMode_.Restart(error, &failedScript, &invalidObject)) {
 		const auto &current = document_.GetFilePath();
 		const bool isEditingScene = retryPath.empty() ||
 		    (!current.empty() && PathUtils::IsSameFile(current, retryPath));
@@ -4825,12 +4813,11 @@ void EditorScene::RestartPlay(bool currentScene) {
 		ShowError(std::move(error), isEditingScene ? invalidObject : 0,
 		          std::move(failedScript));
 		errorReplayPath_ = retryPath;
-		errorReplayCameraOverride_ = retryLoaded ? 0 : playInitialCameraOverride_;
+		errorReplayCameraOverride_ = playInitialCameraOverride_;
 		if (!isEditingScene) {
 			errorScenePath_ = retryPath;
 			errorObjectId_ = invalidObject;
 		}
-		errorRestartCurrentScene_ = currentScene;
 		LogPlayFailure();
 	} else {
 		SynchronizePlayScene();
@@ -5276,7 +5263,6 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	errorTestSave_.reset();
 	errorPlayModelFile_.clear();
 	errorReplayPath_.reset();
-	errorRestartCurrentScene_ = false;
 	errorPlayLogId_ = 0;
 	errorReplayCameraOverride_ = 0;
 	errorActionMessage_.clear();

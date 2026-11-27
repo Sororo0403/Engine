@@ -113,11 +113,10 @@ class EditorPlaySession {
 	/// 指定したシーンから再実行する。一時停止と再生速度は保持し、予約済みのStepは破棄する
 	/// </summary>
 	/// <param name="error">失敗理由。成功時は空</param>
-	/// <param name="currentScene">true:現在のシーンの入場時点 false:Play開始時点</param>
 	/// <param name="failedScript">指定時は原因のLuaファイルを返す</param>
 	/// <param name="sourceObject">指定時は再実行するシーンで原因となった物体IDを返す。対象がなければ0</param>
 	/// <returns>true:再実行成功 false:未再生、または初期化失敗。失敗時は現在の状態を保持する</returns>
-	bool Restart(std::string &error, bool currentScene = false,
+	bool Restart(std::string &error,
 	             std::filesystem::path *failedScript = nullptr,
 	             SceneObjectId *sourceObject = nullptr);
 

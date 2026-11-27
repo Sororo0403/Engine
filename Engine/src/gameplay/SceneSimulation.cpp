@@ -112,33 +112,6 @@ bool SceneSimulation::Start(const Scene &source, std::string &error,
 	                  initialScriptData);
 }
 
-bool SceneSimulation::RestartCurrentScene(std::string &error,
-                                          std::filesystem::path *failedScript,
-                                          SceneObjectId *sourceObject) {
-	if (failedScript) {
-		failedScript->clear();
-	}
-	if (sourceObject) {
-		*sourceObject = 0;
-	}
-	if (!IsPlaying() || !restartSource_) {
-		error = "Start Play before restarting the scene.";
-		return false;
-	}
-
-	SceneObjectId invalidObject = 0;
-	if (StartScene(*restartSource_, error, fallbackPose_, &invalidObject, true)) {
-		return true;
-	}
-	if (failedScript) {
-		*failedScript = SceneScripts::FindFailedScript(*restartSource_, invalidObject, error);
-	}
-	if (sourceObject && restartSource_->Contains(invalidObject)) {
-		*sourceObject = invalidObject;
-	}
-	return false;
-}
-
 bool SceneSimulation::Validate(const Scene &source, std::string &error,
                                const CameraPose &fallbackPose,
                                SceneObjectId &invalidObject) {

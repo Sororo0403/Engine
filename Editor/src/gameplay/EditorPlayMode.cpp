@@ -324,13 +324,13 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	return true;
 }
 
-bool EditorPlayMode::Restart(std::string &error, bool currentScene,
+bool EditorPlayMode::Restart(std::string &error,
                              std::filesystem::path *failedScript,
                              SceneObjectId *invalidObject) {
 	if (invalidObject) {
 		*invalidObject = 0;
 	}
-	if (!session_.Restart(error, currentScene, failedScript, invalidObject)) {
+	if (!session_.Restart(error, failedScript, invalidObject)) {
 		return false;
 	}
 
