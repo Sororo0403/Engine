@@ -156,7 +156,7 @@ class LuaScript {
 	/// <param name="viewport">指定時はLuaのupdateへ描画寸法と利用可能なポインターを渡す</param>
 	/// <param name="transitionView">切り替え中のゲームカメラの描画姿勢。通常はnullptr</param>
 	/// <param name="clipPauses">指定時はAnimation Playerの一時停止・再開要求を受け取る</param>
-	/// <param name="character">指定時はLuaのupdateへ主人公の更新済み状態を渡す</param>
+	/// <param name="character">指定時はLuaのupdateへキャラクターの更新済み状態を渡す</param>
 	/// <param name="remainingAnimatorOperations">指定時はフレーム全体で共有する残りAnimator操作回数</param>
 	/// <returns>true:成功またはコールバックなし false:コード・API・状態・実行制限が無効</returns>
 	static bool

@@ -60,7 +60,7 @@ SceneCameraUtils::FollowObstacleCache::GetWorld(SceneObjectId target) {
 				continue;
 			}
 
-			// カメラや主人公自身を除外しても、子のColliderは移動に追従する。
+			// カメラやキャラクター自身を除外しても、子のColliderは移動に追従する。
 			for (auto ancestor = id;
 			     ancestor && obstacleAncestors_.insert(ancestor).second;
 			     ancestor = scene_.FindObject(ancestor)->GetParentId()) {

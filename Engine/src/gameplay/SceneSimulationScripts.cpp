@@ -26,7 +26,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 	std::filesystem::path requestedScene;
 	auto game = sharedScriptData_;
 	std::map<SceneObjectId, bool> clipPauses;
-	// すべてのupdateに、物理・Trigger処理後でLua変更前の同じ主人公状態を渡す。
+	// すべてのupdateに、物理・Trigger処理後でLua変更前の同じキャラクター状態を渡す。
 	const auto character = startOnly ? std::nullopt : GetCharacterState();
 	const CameraTransitionView transitionView{camera_, pose_};
 	if (!scripts.Run(

@@ -789,7 +789,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 				return false;
 			}
 
-			// 主人公や追従の最終姿勢で問い合わせる。実行中のKinematic速度は変えない。
+			// キャラクターや追従の最終姿勢で問い合わせる。実行中のKinematic速度は変えない。
 			auto contactPhysics = working.physics_;
 			std::string contactError;
 
@@ -911,7 +911,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 		std::vector<SceneObjectId> respawnedBranches;
 		std::set<SceneObjectId> respawned;
 		SceneCameraUtils::FollowObstacleCache cameraObstacles(working);
-		// 親と追従対象を先に更新する。カメラを親にした主人公も同じ依存順で処理する。
+		// 親と追従対象を先に更新する。カメラを親にしたキャラクターも同じ依存順で処理する。
 		for (const auto id : updateOrder_) {
 			const auto *object = working.FindObject(id);
 			if (!object)

@@ -33,8 +33,8 @@ DirectX::XMFLOAT3 Difference(const DirectX::XMFLOAT3 &a,
 /// <param name="before">移動前のシーン</param>
 /// <param name="after">移動後の候補</param>
 /// <param name="branch">今回動かす枝</param>
-/// <param name="characterBranch">固体の移動処理から除く主人公の枝</param>
-/// <param name="obstacles">今回の枝と、運ぶ主人公を除いた衝突ワールド</param>
+/// <param name="characterBranch">固体の移動処理から除くキャラクターの枝</param>
+/// <param name="obstacles">今回の枝と、運ぶキャラクターを除いた衝突ワールド</param>
 /// <param name="blocked">成功時に設定する衝突による停止</param>
 /// <returns>true:検索成功 false:無効な形状・階層</returns>
 bool CheckBranch(const Scene &before, const Scene &after,
@@ -74,7 +74,7 @@ bool CheckBranch(const Scene &before, const Scene &after,
 /// 足元の面から小さな離隔を保ち、丸め誤差による乗客と床の食い込みを防ぐ
 /// </summary>
 /// <param name="scene">乗客を移した候補</param>
-/// <param name="character">主人公のID</param>
+/// <param name="character">キャラクターのID</param>
 /// <param name="ground">足元の固体ID</param>
 /// <param name="pose">成功時に更新する乗客のワールド姿勢</param>
 /// <returns>true:配置成功 false:形状や階層が無効、または離隔を表現できない</returns>

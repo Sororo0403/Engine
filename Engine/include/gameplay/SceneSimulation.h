@@ -93,7 +93,7 @@ class SceneSimulation {
 	                     SceneObjectId &invalidObject);
 
 	/// <summary>
-	/// 遷移先でタグ付き到着地点へ主人公を配置できるか、開始処理を実行せず検証する
+	/// 遷移先でタグ付き到着地点へキャラクターを配置できるか、開始処理を実行せず検証する
 	/// </summary>
 	/// <param name="source">変更しない遷移先のシーン</param>
 	/// <param name="tag">到着地点のタグ。空は配置済みの位置を使う</param>
@@ -154,7 +154,7 @@ class SceneSimulation {
 	/// <param name="error">成功時は空、失敗時は理由</param>
 	/// <param name="invalidObject">指定時は問題のID。成功時や対象に紐付かない失敗では0</param>
 	/// <returns>true:変更成功または同値 false:未再生、無効な対象・配置・コンポーネント。失敗時は全状態を保持する</returns>
-	/// <remarks>継続する主人公の速度・入力・復帰情報と追従の補間状態を保持する。新しく有効になった主人公は現在位置で初期化する。無効な枝のローカル姿勢と子自身の設定は保持する</remarks>
+	/// <remarks>継続するキャラクターの速度・入力・復帰情報と追従の補間状態を保持する。新しく有効になったキャラクターは現在位置で初期化する。無効な枝のローカル姿勢と子自身の設定は保持する</remarks>
 	bool SetActive(std::span<const SceneActiveChange> changes,
 	               std::string &error, SceneObjectId *invalidObject = nullptr);
 
@@ -222,9 +222,9 @@ class SceneSimulation {
 	}
 
 	/// <summary>
-	/// 最後に成功した初期化・更新で確定した主人公の状態を取得する
+	/// 最後に成功した初期化・更新で確定したキャラクターの状態を取得する
 	/// </summary>
-	/// <returns>再生中の主人公の値。停止中、または主人公なしの場合はnullopt</returns>
+	/// <returns>再生中のキャラクターの値。停止中、またはキャラクターなしの場合はnullopt</returns>
 	std::optional<CharacterRuntimeState> GetCharacterState() const;
 
 	SceneObjectId GetInputCharacterObjectId() const {
@@ -423,7 +423,7 @@ class SceneSimulation {
 	/// </summary>
 	/// <param name="error">失敗理由。成功時は空</param>
 	/// <param name="invalidObject">指定時は問題のIDを設定する</param>
-	/// <param name="interactPressed">今回の既定の操作入力。現在の主人公が重なるTriggerへ進入・退出の後に送る</param>
+	/// <param name="interactPressed">今回の既定の操作入力。現在のキャラクターが重なるTriggerへ進入・退出の後に送る</param>
 	/// <param name="namedInputs">今回の名前付き操作入力</param>
 	/// <param name="seconds">予約済みの操作を進める時間。Play開始時は0</param>
 	/// <param name="uiConsumesInput">UIが入力を消費し、範囲内の名前付きInteractを遮るか</param>

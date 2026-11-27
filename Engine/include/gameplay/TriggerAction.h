@@ -94,7 +94,7 @@ struct TriggerAction {
 	float delaySeconds = 0;
 	// Set Cameraで描画姿勢を切り替える時間。0で即時に切り替える。
 	float cameraBlendSeconds = 0;
-	// Load Sceneで主人公の到着位置を指定する遷移先のタグ。空は配置済みの位置を使う。
+	// Load Sceneでキャラクターの到着位置を指定する遷移先のタグ。空は配置済みの位置を使う。
 	std::string arrivalTag;
 	// Launch Characterが設定する上向きの速度。ワールド座標の毎秒距離。
 	float launchSpeed = 12.f;
@@ -182,16 +182,16 @@ struct TriggerAction {
 	/// <summary>
 	/// 接触相手として動的剛体を指定できる操作か確認する
 	/// </summary>
-	/// <returns>true:動的剛体で発火可能 false:主人公の操作または復帰先設定</returns>
+	/// <returns>true:動的剛体で発火可能 false:キャラクターの操作または復帰先設定</returns>
 	bool AllowsDynamicContact() const {
 		return UsesContact() && event != Event::INTERACT &&
 		       !TargetsContactCharacter();
 	}
 
 	/// <summary>
-	/// 接触イベントを使う場合に、操作対象の主人公との接触だけを許可するか確認する
+	/// 接触イベントを使う場合に、操作対象のキャラクターとの接触だけを許可するか確認する
 	/// </summary>
-	/// <returns>true:対象の主人公に限定 false:通常の接触条件に従う</returns>
+	/// <returns>true:対象のキャラクターに限定 false:通常の接触条件に従う</returns>
 	bool TargetsContactCharacter() const {
 		return operation == Operation::SET_CHECKPOINT ||
 		       operation == Operation::LAUNCH_CHARACTER ||

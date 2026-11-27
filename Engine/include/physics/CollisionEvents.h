@@ -21,7 +21,7 @@ class CollisionEvents {
 	/// <param name="world">指定時は最新の剛体形状。未指定時は移動判定と同じワールドAABBを使用する</param>
 	/// <param name="impacts">今回の物理更新の途中で触れた組。終点で離れていてもEnter・Exitを通知する</param>
 	/// <returns>true:成功 false:形状・親子関係・接触数が無効。失敗時は前回の状態を保持する</returns>
-	/// <remarks>Triggerと主人公の子のColliderを除外し、相互レイヤーマスクを確認する。休止中の剛体も検知する。AABBのみの経路上の接触は推定しない</remarks>
+	/// <remarks>Triggerとキャラクターの子のColliderを除外し、相互レイヤーマスクを確認する。休止中の剛体も検知する。AABBのみの経路上の接触は推定しない</remarks>
 	bool Update(const Scene &scene, const RigidBodyWorld *world = nullptr,
 	            std::span<const CollisionContact> impacts = {});
 

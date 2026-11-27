@@ -43,7 +43,7 @@ bool SamePose(const Transform &a, const Transform &b) {
 /// </summary>
 /// <param name="scene">姿勢とコンポーネントの参照元</param>
 /// <param name="bodies">成功時に設定する箱。剛体がなければ空</param>
-/// <param name="driven">経路や主人公から姿勢を受け取る箱</param>
+/// <param name="driven">経路やキャラクターから姿勢を受け取る箱</param>
 /// <param name="invalid">失敗した物体ID</param>
 void Collect(const Scene &scene, const SceneActivity::States &active,
              const SceneHierarchy::WorldTransforms &transforms,

@@ -10,7 +10,7 @@ class CollisionWorld;
 struct CollisionMoveResult;
 
 /// <summary>
-/// 箱・球・カプセル形状の主人公を固定刻みで移動させ、重力・着地・入力猶予付きのジャンプを処理する
+/// 箱・球・カプセル形状のキャラクターを固定刻みで移動させ、重力・着地・入力猶予付きのジャンプを処理する
 /// </summary>
 class CharacterController {
   public:
@@ -18,19 +18,19 @@ class CharacterController {
 	/// 有効で障害物と重ならない開始状態を設定する
 	/// </summary>
 	/// <param name="transform">開始姿勢</param>
-	/// <param name="collider">主人公のローカル衝突形状</param>
+	/// <param name="collider">キャラクターのローカル衝突形状</param>
 	/// <param name="settings">移動と重力の設定</param>
-	/// <param name="world">主人公自身を除外した静的な衝突ワールド</param>
+	/// <param name="world">キャラクター自身を除外した静的な衝突ワールド</param>
 	/// <returns>true:成功 false:開始状態が無効。失敗時は現在の状態を保持する</returns>
 	bool Initialize(const Transform &transform, const Collider &collider,
 	                const CharacterSettings &settings,
 	                const CollisionWorld &world);
 
 	/// <summary>
-	/// 親子合成済みの行列を使用して主人公を初期化する
+	/// 親子合成済みの行列を使用してキャラクターを初期化する
 	/// </summary>
 	/// <param name="worldMatrix">せん断を含められるワールド行列</param>
-	/// <param name="collider">主人公のローカル衝突形状</param>
+	/// <param name="collider">キャラクターのローカル衝突形状</param>
 	/// <param name="settings">ワールド単位の移動設定</param>
 	/// <param name="world">自身を除外した衝突ワールド</param>
 	/// <returns>true:成功 false:形状・行列・配置が無効。失敗時は状態を保持する</returns>

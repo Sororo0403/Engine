@@ -1008,7 +1008,7 @@ bool SceneSimulation::SynchronizeSceneChanges(
 		teleported.insert(subtree.begin(), subtree.end());
 	}
 
-	// 追従で移動したColliderと主人公も瞬間移動として扱う。
+	// 追従で移動したColliderとキャラクターも瞬間移動として扱う。
 	for (const auto &[id, object] : next.scene_.GetObjects()) {
 		if (!object.collider || teleported.contains(id))
 			continue;

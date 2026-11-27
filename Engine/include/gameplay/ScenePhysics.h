@@ -44,7 +44,7 @@ class ScenePhysics {
 	               SceneObjectId *invalidObject = nullptr);
 
 	/// <summary>
-	/// 移動床・主人公の姿勢を受け取り、物理演算の結果を親から順にローカル姿勢へ戻す
+	/// 移動床・キャラクターの姿勢を受け取り、物理演算の結果を親から順にローカル姿勢へ戻す
 	/// </summary>
 	/// <param name="scene">作業中のシーン。呼び出し側のトランザクション内で使用する</param>
 	/// <param name="seconds">有限な0以上の秒数。0.1秒を上限とする</param>
@@ -53,7 +53,7 @@ class ScenePhysics {
 	bool Advance(Scene &scene, float seconds, std::string &error);
 
 	/// <summary>
-	/// 主人公の衝突問い合わせに使う、現在の剛体形状を取得する
+	/// キャラクターの衝突問い合わせに使う、現在の剛体形状を取得する
 	/// </summary>
 	/// <returns>有効な剛体がある場合のワールド。剛体なしはnullptr</returns>
 	const RigidBodyWorld *GetWorld() const {

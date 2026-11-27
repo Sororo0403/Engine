@@ -32,7 +32,7 @@ class SceneMotion {
 	/// <param name="triggers">指定時は各移動区間の接触を追跡する。eventsと同時に指定する</param>
 	/// <param name="events">区間内のEnter/Exitを発生順に追加する。未指定は接触を追跡しない</param>
 	/// <returns>true:更新または障害物で停止 false:設定・形状・階層が無効</returns>
-	/// <remarks>固体は障害物や空中の主人公を押し潰さず停止する。Triggerと描画だけの物体は衝突で止まらない。無効な枝の時間は進めない</remarks>
+	/// <remarks>固体は障害物や空中のキャラクターを押し潰さず停止する。Triggerと描画だけの物体は衝突で止まらない。無効な枝の時間は進めない</remarks>
 	bool Advance(Scene &scene, float seconds, std::map<SceneObjectId, CharacterController> &controllers,
 	             TriggerWorld *triggers = nullptr,
 	             std::vector<TriggerEvent> *events = nullptr);

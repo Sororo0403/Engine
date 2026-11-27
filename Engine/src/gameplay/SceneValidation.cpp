@@ -399,7 +399,7 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 
 		if (!SceneHierarchy::GetSubtree(initial, id, ignored) ||
 		    !world.Rebuild(initial, transforms, active, ignored)) {
-			// 不正な障害物は上の一覧で報告し、修正後に主人公の配置を再検証する。
+			// 不正な障害物は上の一覧で報告し、修正後にキャラクターの配置を再検証する。
 			continue;
 		}
 
