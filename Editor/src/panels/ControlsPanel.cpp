@@ -918,7 +918,7 @@ void ControlsPanel::Draw() {
 	         "open, use Play."},
 	        {"F5 / F6 / F7 / F8",
 	         "Play or Stop / Pause or Resume / Step while paused / Restart. "
-	         "While paused, right-click Resume to access Step. "
+	         "Right-click Resume to step 1/60 second and stay paused. "
 	         "Use without Ctrl, Shift or Alt. Shortcuts are ignored while "
 	         "editing text or fields, dragging, showing a popup, or when "
 	         "Editor is not active. Holding a key does not repeat the action."},
@@ -1091,8 +1091,6 @@ void ControlsPanel::Draw() {
 	         "has a Character Controller."},
 	        {"Game > Pause / Resume",
 	         "Freeze game time or continue from the paused state."},
-	        {"Game > Step", "While paused, advance one game frame (1/60 "
-	                        "second). Stay paused afterwards."},
 	        {"Esc (Game focused)", "Stop playback and return to editing."},
 	    });
 
