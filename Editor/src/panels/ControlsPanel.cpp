@@ -1551,6 +1551,8 @@ void ControlsPanel::Draw() {
 	         "speed 0-16 (exclusive of 0), 128 Lua operations per callback and "
 	         "1024 per step. "
 	         "Scene/Prefab save, cloning and game output retain the keys."},
+	        {"Inspector > Right-click Mesh Renderer",
+	         "Toggle Receive Fog for this renderer."},
 	        {"Inspector > Right-click Legacy Animation Clip",
 	         "Choose Edit Timeline to edit the tracks stored in the component."},
 	        {"Inspector > Right-click Directional Light > Edit Directional Light",

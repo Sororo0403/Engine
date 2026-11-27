@@ -526,6 +526,11 @@ bool InspectorPanel::Draw(
 		rendererOpen = ui.CollapsingHeader("Mesh Renderer");
 		ImGui::SetItemTooltip("Right-click for renderer actions.");
 		if (ImGui::BeginPopupContextItem("MeshRendererActions")) {
+			if (ImGui::MenuItem("Receive Fog", nullptr, object->meshRenderer->receiveFog)) {
+				auto renderer = *object->meshRenderer;
+				renderer.receiveFog = !renderer.receiveFog;
+				changed |= history.SetMeshRenderer(inspectedObjectId, std::move(renderer));
+			}
 			if (ui.MenuItem("Remove Mesh Renderer", nullptr, true))
 				objectRequest_ = {ObjectAction::REMOVE_MESH_RENDERER, inspectedObjectId};
 			ImGui::EndPopup();
@@ -536,11 +541,6 @@ bool InspectorPanel::Draw(
 
 		if (ImGui::Checkbox("Visible", &visible)) {
 			visibilityRequest_ = {inspectedObjectId, visible};
-		}
-
-		auto renderer = *object->meshRenderer;
-		if (ImGui::Checkbox("Receive Fog", &renderer.receiveFog)) {
-			changed |= history.SetMeshRenderer(inspectedObjectId, std::move(renderer));
 		}
 
 		if (models && assets) {
