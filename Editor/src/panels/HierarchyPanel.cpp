@@ -492,19 +492,20 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 	std::vector<SceneObjectId> ids;
 	ids.reserve(scene.GetObjects().size());
 
-	for (const auto &[id, object] : scene.GetObjects()) {
-		if (MatchesFilters(id, object)) {
-			ids.push_back(id);
+	if (IsFiltered()) {
+		for (const auto &[id, object] : scene.GetObjects()) {
+			if (MatchesFilters(id, object)) {
+				ids.push_back(id);
+			}
 		}
+		return ids;
 	}
 
-	if (IsFiltered())
-		return ids;
-
 	std::map<SceneObjectId, std::vector<SceneObjectId>> children;
-
-	for (const auto id : ids)
-		children[scene.FindObject(id)->GetParentId()].push_back(id);
+	for (const auto &[id, object] : scene.GetObjects()) {
+		ids.push_back(id);
+		children[object.GetParentId()].push_back(id);
+	}
 
 	std::vector<std::pair<SceneObjectId, bool>> stack;
 	const auto &roots = children[0];
