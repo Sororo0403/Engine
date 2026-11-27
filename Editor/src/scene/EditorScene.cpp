@@ -1,4 +1,5 @@
 #include "scene/EditorScene.h"
+#include "camera/CameraFrustum.h"
 #include "scene/SceneActivity.h"
 #include "scene/SceneHierarchy.h"
 #include "scene/SceneLighting.h"
@@ -1259,7 +1260,7 @@ bool EditorScene::Update(float deltaTime) {
 	}
 
 	for (const SceneObjectId id : selection_.GetIds()) {
-		if (!cameraFrustum_.Update(renderer_, scene, id, exportConfig_.width,
+		if (!CameraFrustum::Update(renderer_, scene, id, exportConfig_.width,
 		                           exportConfig_.height)) {
 			Logger::Error(
 			    "EditorScene: カメラの撮影範囲を登録できませんでした。");

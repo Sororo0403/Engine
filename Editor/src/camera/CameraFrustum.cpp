@@ -5,9 +5,14 @@
 #include "math/MathUtils.h"
 #include "scene/Scene.h"
 #include "scene/SceneRenderer.h"
+#include <array>
 
-bool CameraFrustum::BuildLines(const Scene &scene, SceneObjectId id, int width,
-                               int height, Lines &lines) const {
+namespace {
+using Lines = std::array<DebugLine, 12>;
+constexpr DirectX::XMFLOAT4 kColor{1.0f, 0.75f, 0.2f, 1.0f};
+
+bool BuildLines(const Scene &scene, SceneObjectId id, int width, int height,
+                Lines &lines) {
 	CameraPose pose;
 
 	if (!SceneCameraUtils::GetInitialPose(scene, id, pose)) {
@@ -50,7 +55,7 @@ bool CameraFrustum::BuildLines(const Scene &scene, SceneObjectId id, int width,
 	for (unsigned int i = 0; i < corners.size(); ++i) {
 		for (unsigned int axis : {1u, 2u, 4u}) {
 			if ((i & axis) == 0) {
-				result[index++] = {corners[i], corners[i | axis], color_};
+				result[index++] = {corners[i], corners[i | axis], kColor};
 			}
 		}
 	}
@@ -59,8 +64,10 @@ bool CameraFrustum::BuildLines(const Scene &scene, SceneObjectId id, int width,
 	return true;
 }
 
+} // namespace
+
 bool CameraFrustum::Update(SceneRenderer &renderer, const Scene &scene,
-                           SceneObjectId id, int width, int height) const {
+                           SceneObjectId id, int width, int height) {
 	Lines lines;
 
 	if (!BuildLines(scene, id, width, height, lines)) {

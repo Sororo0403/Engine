@@ -3,7 +3,6 @@
 #include "assets/AssetDatabase.h"
 #include "assets/AssetSources.h"
 #include "assets/AssetUsage.h"
-#include "camera/CameraFrustum.h"
 #include "camera/EditorCameraController.h"
 #include "dialogs/AudioImportDialog.h"
 #include "dialogs/FileDialog.h"
@@ -880,7 +879,6 @@ class EditorScene final : public IScene {
 	ObjectMarkers objectMarkers_;
 	ColliderBounds colliderBounds_;
 	bool showSelectedColliders_ = true;
-	CameraFrustum cameraFrustum_;
 
 	SceneGrid sceneGrid_;
 	ControlsPanel controlsPanel_;
