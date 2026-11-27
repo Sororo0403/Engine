@@ -41,6 +41,9 @@ class Scene {
 	/// <param name="candidate">反映するシーン。反映前の内容を受け取る</param>
 	void AdoptValidated(Scene &candidate) noexcept;
 
+	/// 別のシーンで発行済みのIDを、新規の物体に再利用しない。
+	void PreserveIssuedIds(const Scene &source) noexcept;
+
 	Scene(const Scene &) = delete;
 	Scene &operator=(const Scene &) = delete;
 

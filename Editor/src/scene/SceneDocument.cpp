@@ -115,32 +115,26 @@ bool SceneDocument::Open(const std::filesystem::path &filePath,
 		std::filesystem::path projectRoot;
 		std::string loadError;
 
-		// 読み込みと事前確認は一時シーンで実行し、両方成功した場合だけ置き換える
-		const bool loaded = scene_.ApplyTransaction([&](Scene &candidate) {
-			if (!SceneSerializer::Deserialize(candidate, sourceText, resolvedPath,
-			                                  &projectRoot, &loadError)) {
-				return false;
-			}
-
-			if (lighting) {
-				SceneLighting::MigrateLegacyDirectionalLight(candidate, *lighting);
-			}
-
-			if (validate && !validate(candidate)) {
-				loadError = "The scene did not pass validation.";
-				Logger::Error(
-				    "SceneDocument::Open: シーンの事前確認に失敗しました。");
-				return false;
-			}
-
-			return true;
-		});
-
-		if (!loaded) {
+		// 発行済みIDは引き継ぎ、読み込みと事前確認に成功してから置き換える。
+		Scene candidate;
+		candidate.PreserveIssuedIds(scene_);
+		if (!SceneSerializer::Deserialize(candidate, sourceText, resolvedPath,
+		                                  &projectRoot, &loadError)) {
 			error_ = loadError.empty() ? "The scene hierarchy did not pass validation."
 			                          : std::move(loadError);
 			return false;
 		}
+
+		if (lighting) {
+			SceneLighting::MigrateLegacyDirectionalLight(candidate, *lighting);
+		}
+		if (validate && !validate(candidate)) {
+			error_ = "The scene did not pass validation.";
+			Logger::Error("SceneDocument::Open: シーンの事前確認に失敗しました。");
+			return false;
+		}
+
+		scene_.AdoptValidated(candidate);
 
 		// 読み込み成功後に、保存先と変更状態を更新する
 		filePath_.swap(resolvedPath);

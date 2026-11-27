@@ -205,7 +205,10 @@ void Scene::Swap(Scene &other) noexcept {
 }
 
 void Scene::AdoptValidated(Scene &candidate) noexcept {
-	const auto next = (std::max)(nextObjectId_, candidate.nextObjectId_);
 	Swap(candidate);
-	nextObjectId_ = next;
+	PreserveIssuedIds(candidate);
+}
+
+void Scene::PreserveIssuedIds(const Scene &source) noexcept {
+	nextObjectId_ = (std::max)(nextObjectId_, source.nextObjectId_);
 }
