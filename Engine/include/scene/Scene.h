@@ -101,6 +101,9 @@ class Scene {
 	/// <returns>物体のIDとデータの対応</returns>
 	const std::map<SceneObjectId, SceneObject> &GetObjects() const;
 
+	/// <summary>使い捨てのシーンから物体一覧の所有権を移す</summary>
+	std::map<SceneObjectId, SceneObject> TakeObjects() &&;
+
 	/// <summary>
 	/// 全物体とシーン固有の照明設定を削除する。発行済みのIDは再利用しない
 	/// </summary>

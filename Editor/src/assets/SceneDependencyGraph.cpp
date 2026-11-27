@@ -110,7 +110,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 				report(referringId, path, error);
 				continue;
 			}
-			entries.push_back({path, target.GetObjects(), prefab, counter,
+			entries.push_back({path, std::move(target).TakeObjects(), prefab, counter,
 			                   target.GetLighting(), target.UsesLegacyDirectionalLight(),
 			                   target.GetFog(), {{i, referringId}}});
 		}

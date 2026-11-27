@@ -90,6 +90,10 @@ const std::map<SceneObjectId, SceneObject> &Scene::GetObjects() const {
 	return objects_;
 }
 
+std::map<SceneObjectId, SceneObject> Scene::TakeObjects() && {
+	return std::exchange(objects_, {});
+}
+
 void Scene::Clear() {
 	objects_.clear();
 	lighting_.reset();
