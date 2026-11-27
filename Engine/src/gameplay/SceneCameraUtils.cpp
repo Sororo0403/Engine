@@ -172,11 +172,6 @@ bool SceneCameraUtils::FollowObstacleCache::AvoidObstacles(SceneObjectId id,
 	return true;
 }
 
-/// <summary>
-/// Transformの位置と回転から、+Zを前、+Yを上とする描画姿勢を作る
-/// </summary>
-/// <param name="transform">カメラ物体の姿勢。拡大率は描画姿勢へ適用しない</param>
-/// <returns>ワールド座標のカメラ姿勢</returns>
 SceneObjectId SceneCameraUtils::FindPrimary(const Scene &scene) {
 	for (const auto &[id, object] : scene.GetObjects())
 		if (object.camera && object.camera->primary &&
