@@ -1,12 +1,9 @@
 #include "assets/PrefabAsset.h"
 
-#include "assets/SceneAssetValidation.h"
-#include "history/EditorHistory.h"
 #include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
 #include "scene/PrefabSerializer.h"
 #include "scene/Scene.h"
-#include "scene/SceneObjects.h"
 #include "selection/EditorClipboard.h"
 #include <array>
 #include <map>
@@ -84,15 +81,9 @@ bool PrefabAsset::Save(const Scene &source, SceneObjectId root,
 		}
 
 		const auto destination = PathUtils::ResolveFromExecutable(path);
-		Scene candidate;
-
-		if (!Capture(source, root, candidate, error)) {
-			return false;
-		}
-
 		std::string text;
 
-		if (!PrefabSerializer::Serialize(candidate, root, destination, text, error)) {
+		if (!PrefabSerializer::Serialize(source, root, destination, text, error)) {
 			return false;
 		}
 
@@ -100,36 +91,5 @@ bool PrefabAsset::Save(const Scene &source, SceneObjectId root,
 	} catch (const std::exception &exception) {
 		error = exception.what();
 		return false;
-	}
-}
-
-std::vector<SceneObjectId> PrefabAsset::Instantiate(const Scene &source,
-                                                    EditorHistory &history,
-                                                    std::string &error) {
-	try {
-		if (history.IsEditing()) {
-			throw std::runtime_error(
-			    "Finish the current edit before placing a Prefab.");
-		}
-
-		Validate(source);
-		const auto issues = SceneAssetValidation::Inspect(source);
-
-		if (!issues.empty()) {
-			throw std::runtime_error(issues.front().message);
-		}
-
-		auto ids = SceneObjects::Append(source, history);
-
-		if (ids.empty()) {
-			throw std::runtime_error(
-			    "Could not create the Prefab objects. The scene was kept.");
-		}
-
-		error.clear();
-		return ids;
-	} catch (const std::exception &exception) {
-		error = exception.what();
-		return {};
 	}
 }

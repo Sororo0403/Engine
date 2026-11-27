@@ -3,10 +3,8 @@
 #include "scene/SceneObjectId.h"
 #include <filesystem>
 #include <string>
-#include <vector>
 
 class Scene;
-class EditorHistory;
 
 /// <summary>
 /// 1つの根と全子孫をPrefabアセットとして保存し、独立した物体の組として配置する
@@ -25,24 +23,13 @@ class PrefabAsset {
 	                    std::string &error);
 
 	/// <summary>
-	/// 階層を新しいPrefabファイルへ保存する。モデル・画像・WAVの参照は保存先基準にする
+	/// Captureで準備済みの階層を新しいPrefabファイルへ保存する。モデル・画像・WAVの参照は保存先基準にする
 	/// </summary>
-	/// <param name="source">変更しない編集シーン</param>
+	/// <param name="source">原点を設定済みの独立したPrefab階層</param>
 	/// <param name="root">保存する根</param>
 	/// <param name="path">新規の.prefab.json。親フォルダは事前に作成する</param>
 	/// <param name="error">成功時は空、失敗時は理由</param>
 	/// <returns>true:保存成功 false:検証または保存失敗。既存ファイルは上書きしない</returns>
 	static bool Save(const Scene &source, SceneObjectId root,
 	                 const std::filesystem::path &path, std::string &error);
-
-	/// <summary>
-	/// 素材と階層を検証し、内部IDを付け替えて1回のUndoで取り消せる組を作る
-	/// </summary>
-	/// <param name="source">読み込み・配置済みのPrefab階層</param>
-	/// <param name="history">配置先の履歴。シーンの変更と選択は呼び出し側で管理する</param>
-	/// <param name="error">成功時は空、失敗時は理由</param>
-	/// <returns>追加したID一覧。失敗時は空で、配置先のシーンと履歴を保持する</returns>
-	static std::vector<SceneObjectId> Instantiate(const Scene &source,
-	                                              EditorHistory &history,
-	                                              std::string &error);
 };
