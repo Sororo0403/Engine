@@ -160,12 +160,17 @@ bool PrefabSerializer::Deserialize(std::string_view text,
 	}
 }
 
-bool PrefabSerializer::Serialize(const Scene &source, SceneObjectId root,
+bool PrefabSerializer::Serialize(const Scene &source,
+                                 std::optional<SceneObjectId> expectedRoot,
                                  const std::filesystem::path &path,
                                  std::string &text, std::string &error,
                                  SceneObjectId nextSourceId) {
 	try {
-		if (!IsPrefabPath(path) || ValidateHierarchy(source) != root) {
+		if (!IsPrefabPath(path)) {
+			throw std::runtime_error("Prefab root or destination is invalid.");
+		}
+		const auto root = ValidateHierarchy(source);
+		if (expectedRoot && root != *expectedRoot) {
 			throw std::runtime_error("Prefab root or destination is invalid.");
 		}
 

@@ -1,6 +1,7 @@
 #pragma once
 #include "scene/SceneObjectId.h"
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 class Scene;
@@ -46,13 +47,14 @@ class PrefabSerializer {
 	/// 原点を準備済みの階層をPrefab形式v2へ変換し、削除した元IDを再利用しない番号を保存する
 	/// </summary>
 	/// <param name="source">Prefabリンクを含まない、単独の根を持つ階層</param>
-	/// <param name="root">保存する根のID</param>
+	/// <param name="expectedRoot">指定時は検証で得た根と一致する必要がある</param>
 	/// <param name="path">素材参照の基準に使うPrefab保存先</param>
 	/// <param name="text">成功時だけ置き換えるJSON</param>
 	/// <param name="error">失敗理由</param>
 	/// <param name="nextSourceId">次に使う元ID。0は最大IDの次を選ぶ</param>
 	/// <returns>true:変換成功 false:設定・根・参照が無効。ファイルには書き込まない</returns>
-	static bool Serialize(const Scene &source, SceneObjectId root,
+	static bool Serialize(const Scene &source,
+	                      std::optional<SceneObjectId> expectedRoot,
 	                      const std::filesystem::path &path, std::string &text,
 	                      std::string &error, SceneObjectId nextSourceId = 0);
 

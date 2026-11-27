@@ -720,7 +720,7 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 					          }
 				          } else if (PrefabSerializer::IsPrefabPath(file)) {
 					          Scene prefab;
-					          SceneObjectId nextId = 0, prefabRoot = 0;
+					          SceneObjectId nextId = 0;
 					          std::string text, issue;
 					          if (!PrefabSerializer::Load(file, prefab, issue, &nextId)) {
 						          if (!rebase) {
@@ -730,8 +730,7 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 						          throw std::runtime_error("Could not copy Prefab: " + issue);
 					          }
 					          if (Rewrite(prefab, map) || rebase) {
-						          if (!PrefabSerializer::Validate(prefab, prefabRoot, issue) ||
-						              !PrefabSerializer::Serialize(prefab, prefabRoot,
+						          if (!PrefabSerializer::Serialize(prefab, std::nullopt,
 						                                           copiedFile, text, issue, nextId)) {
 							          throw std::runtime_error("Could not copy Prefab: " + issue);
 						          }
@@ -975,11 +974,9 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 			    PathUtils::RelativeInside(root, path);
 			    const auto &target = movedPath.empty() ? path : movedPath;
 			    std::string updated, issue;
-			    SceneObjectId prefabRoot = 0;
 			    const bool serialized =
 			        kind == Source::PREFAB
-			            ? PrefabSerializer::Validate(scene, prefabRoot, issue) &&
-			                  PrefabSerializer::Serialize(scene, prefabRoot, target,
+			            ? PrefabSerializer::Serialize(scene, std::nullopt, target,
 			                                              updated, issue, nextId)
 			            : SceneSerializer::SerializeForFile(
 			                  scene, updated, target,
