@@ -63,7 +63,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	                         ? std::string("None")
 	                         : PathUtils::ToUtf8(value.asset.filename());
 	if (ImGui::BeginCombo("Script Asset", preview.c_str())) {
-		if (ui.Selectable("None", value.asset.empty())) {
+		if (ui.Selectable("None", value.asset.empty()) && !value.asset.empty()) {
 			value.asset.clear();
 			changed |= history.SetScript(id, value);
 		}
@@ -71,7 +71,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		for (const auto &path : scripts) {
 			const auto label = PathUtils::ToUtf8(path);
 
-			if (ui.Selectable(label.c_str(), path == value.asset)) {
+			if (ui.Selectable(label.c_str(), path == value.asset) && path != value.asset) {
 				value.asset = path;
 				changed |= history.SetScript(id, value);
 			}
@@ -81,7 +81,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	}
 
 	if (auto path = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCRIPT);
-	    !path.empty()) {
+	    !path.empty() && path != value.asset) {
 		value.asset = std::move(path);
 		changed |= history.SetScript(id, value);
 	}
@@ -128,7 +128,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		    : target ? std::format("Missing (ID {})", target)
 		             : "None";
 		if (ImGui::BeginCombo(name.c_str(), label.c_str())) {
-			if (ui.Selectable("None", target == 0)) {
+			if (ui.Selectable("None", target == 0) && target != 0) {
 				target = 0;
 				changed |= history.SetScript(id, value);
 			}
@@ -136,7 +136,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			for (const auto &[other, entry] : scene.GetObjects()) {
 				const auto item = std::format("{} (ID {})", entry.name, other);
 
-				if (ui.Selectable(item.c_str(), target == other)) {
+				if (ui.Selectable(item.c_str(), target == other) && target != other) {
 					target = other;
 					changed |= history.SetScript(id, value);
 				}
@@ -198,7 +198,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		const auto label = "Prefab: " + name;
 
 		if (ImGui::BeginCombo(label.c_str(), prefabPreview.c_str())) {
-			if (ui.Selectable("None", path.empty())) {
+			if (ui.Selectable("None", path.empty()) && !path.empty()) {
 				path.clear();
 				changed |= history.SetScript(id, value);
 			}
@@ -206,7 +206,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			for (const auto &candidate : prefabs) {
 				const auto title = PathUtils::ToUtf8(candidate);
 
-				if (ui.Selectable(title.c_str(), path == candidate)) {
+				if (ui.Selectable(title.c_str(), path == candidate) && path != candidate) {
 					path = candidate;
 					changed |= history.SetScript(id, value);
 				}
@@ -217,7 +217,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 		if (auto droppedPrefab =
 		        AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::PREFAB);
-		    !droppedPrefab.empty()) {
+		    !droppedPrefab.empty() && droppedPrefab != path) {
 			value.prefabs[i].second = std::move(droppedPrefab);
 			changed |= history.SetScript(id, value);
 		}
@@ -252,7 +252,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		const auto label = "Scene: " + name;
 
 		if (ImGui::BeginCombo(label.c_str(), scenePreview.c_str())) {
-			if (ui.Selectable("None", path.empty())) {
+			if (ui.Selectable("None", path.empty()) && !path.empty()) {
 				path.clear();
 				changed |= history.SetScript(id, value);
 			}
@@ -260,7 +260,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			for (const auto &candidate : scenes) {
 				const auto title = PathUtils::ToUtf8(candidate);
 
-				if (ui.Selectable(title.c_str(), path == candidate)) {
+				if (ui.Selectable(title.c_str(), path == candidate) && path != candidate) {
 					path = candidate;
 					changed |= history.SetScript(id, value);
 				}
@@ -271,7 +271,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 		if (auto droppedScene =
 		        AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCENE);
-		    !droppedScene.empty()) {
+		    !droppedScene.empty() && droppedScene != path) {
 			value.scenes[i].second = std::move(droppedScene);
 			changed |= history.SetScript(id, value);
 		}
