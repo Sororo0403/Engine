@@ -306,18 +306,13 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			}
 
 			if (editable && ImGui::BeginDragDropSource()) {
-				const auto selectedIds = selection.GetIds();
+				const auto draggedIds = selection.Contains(id)
+				    ? selection.GetIds()
+				    : std::span<const SceneObjectId>{&id, 1};
+				ImGui::SetDragDropPayload("EDITOR_HIERARCHY_OBJECTS", draggedIds.data(),
+				                          draggedIds.size_bytes(), ImGuiCond_Once);
 
-				if (selection.Contains(id)) {
-					ImGui::SetDragDropPayload(
-					    "EDITOR_HIERARCHY_OBJECTS", selectedIds.data(),
-					    selectedIds.size_bytes(), ImGuiCond_Once);
-				} else {
-					ImGui::SetDragDropPayload("EDITOR_HIERARCHY_OBJECTS", &id,
-					                          sizeof(id), ImGuiCond_Once);
-				}
-
-				ui.Text(std::format("{}", name));
+				ui.Text(name);
 				ui.Text(ImGui::GetIO().KeyAlt
 				            ? "Keep Local Transform"
 				            : "Keep World Transform (Alt: Keep Local)");
