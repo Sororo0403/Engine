@@ -300,7 +300,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 
 		auto folderReference = PathUtils::RelativeInside(root, destination);
 		std::map<fs::path, fs::path, PathLess> files;
-		std::set<fs::path, PathLess> textures, scripts, uiTextures;
+		std::set<fs::path, PathLess> textures, scripts, uiTextures, importedModels;
 		std::map<fs::path, bool, PathLess> audio;
 		const auto addFile = [&](const fs::path &path) {
 			const auto file = PackageFile(sourceRoot, path);
@@ -408,6 +408,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 					}
 
 					object.mesh->modelPath = reference(object.mesh->modelPath);
+					importedModels.insert(object.mesh->modelPath);
 				}
 
 				if (object.meshRenderer) {
@@ -488,15 +489,11 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 			ValidateScript(PackageFile(destination, destination / relative));
 
 		// コピー後も、モデルの相対参照が取り込み先の内側で完結することを確認する。
-		for (const auto &entry : graph)
-			for (const auto &[id, object] : entry.objects) {
-				if (object.HasMesh()) {
-					for (const auto &file : AssetDependencies::ModelFiles(
-					         object.mesh->modelPath)) {
-						PackageFile(destination, file);
-					}
-				}
+		for (const auto &model : importedModels) {
+			for (const auto &file : AssetDependencies::ModelFiles(model)) {
+				PackageFile(destination, file);
 			}
+		}
 		for (const auto &[path, text] : sceneTexts)
 			output.Text(path, text);
 		imported.ReplaceObjects(std::move(graph.front().objects));
