@@ -80,13 +80,6 @@ class ModelInstance {
 	MaterialData &GetMaterialData(std::size_t materialIndex);
 
 	/// <summary>
-	/// 読み取り専用の材質情報を取得する
-	/// </summary>
-	/// <param name="materialIndex">0以上、GetMaterialCount()未満の材質番号</param>
-	/// <returns>CPU側の材質情報への読み取り専用参照</returns>
-	const MaterialData &GetMaterialData(std::size_t materialIndex) const;
-
-	/// <summary>
 	/// 物体ごとのリソースを解放する。GPUの利用完了後、共有モデルより先に呼び出す
 	/// </summary>
 	void Finalize();

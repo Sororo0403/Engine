@@ -418,13 +418,6 @@ MaterialData &RenderWorld::GetMaterial(RenderObjectHandle handle,
 	return material;
 }
 
-const MaterialData &RenderWorld::GetMaterial(RenderObjectHandle handle,
-                                             std::size_t materialIndex) const {
-	const Impl &impl = *impl_;
-
-	return impl.GetObject(handle).instance_.GetMaterialData(materialIndex);
-}
-
 void RenderWorld::SetDirectionalLights(const DirectionalLightsData &lights) {
 	impl_->lightData_ = lights;
 	impl_->prepared_ = false;

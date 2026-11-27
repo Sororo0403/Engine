@@ -111,15 +111,6 @@ class RenderWorld {
 	                          std::size_t materialIndex);
 
 	/// <summary>
-	/// 読み取り専用の材質情報を取得する。無効なハンドルや材質番号の場合は例外を送出する
-	/// </summary>
-	/// <param name="handle">物体のハンドル</param>
-	/// <param name="materialIndex">0以上、GetMaterialCount()未満の材質番号</param>
-	/// <returns>物体削除まで有効な材質情報への読み取り専用参照</returns>
-	const MaterialData &GetMaterial(RenderObjectHandle handle,
-	                                std::size_t materialIndex) const;
-
-	/// <summary>
 	/// 平行光と環境光を一括設定する
 	/// </summary>
 	void SetDirectionalLights(const DirectionalLightsData &lights);

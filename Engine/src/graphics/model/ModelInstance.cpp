@@ -164,11 +164,6 @@ MaterialData &ModelInstance::GetMaterialData(std::size_t materialIndex) {
 	return materialData_.at(materialIndex);
 }
 
-const MaterialData &
-ModelInstance::GetMaterialData(std::size_t materialIndex) const {
-	return materialData_.at(materialIndex);
-}
-
 void ModelInstance::Finalize() {
 	// 材質を参照しているメッシュの描画情報から解放する
 	for (auto &instance : meshInstances_) {
