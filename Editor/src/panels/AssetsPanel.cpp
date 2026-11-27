@@ -534,58 +534,60 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	    {AssetType::MATERIAL, "Materials", assets.GetMaterials()}};
 	const auto activeGroup = std::ranges::find(filesByType, type_, &AssetGroup::type);
 
-	const float filterWidth = ImGui::GetContentRegionAvail().x;
 	auto search = NormalizeSearch(filter_);
 	auto searchPath = FullSearchPath(search);
-	const bool searchingAllTypes = !filter_.empty() && searchAllTypes_;
-	bool scopeChanged = false;
-	ImGui::SetNextItemWidth(filterWidth * .42f);
-	const auto typePreview = searchingAllTypes || !searchPath.empty() ? "All Asset Types"
-	    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
-	ui.BeginDisabled(!searchPath.empty());
-	if (ImGui::BeginCombo("##AssetType", typePreview)) {
-		if (!filter_.empty() && ui.Selectable("All Asset Types", searchingAllTypes) &&
-		    !searchingAllTypes) {
-			searchAllTypes_ = true;
-			scopeChanged = true;
-		}
-		for (const auto &group : filesByType) {
-			if (ui.Selectable(group.label, !searchingAllTypes && type_ == group.type)) {
-				SetAssetType(group.type);
-				if (searchingAllTypes) {
-					searchAllTypes_ = false;
-					scopeChanged = true;
+	if (hasAssetRoot) {
+		const float filterWidth = ImGui::GetContentRegionAvail().x;
+		const bool searchingAllTypes = !filter_.empty() && searchAllTypes_;
+		bool scopeChanged = false;
+		ImGui::SetNextItemWidth(filterWidth * .42f);
+		const auto typePreview = searchingAllTypes || !searchPath.empty() ? "All Asset Types"
+		    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
+		ui.BeginDisabled(!searchPath.empty());
+		if (ImGui::BeginCombo("##AssetType", typePreview)) {
+			if (!filter_.empty() && ui.Selectable("All Asset Types", searchingAllTypes) &&
+			    !searchingAllTypes) {
+				searchAllTypes_ = true;
+				scopeChanged = true;
+			}
+			for (const auto &group : filesByType) {
+				if (ui.Selectable(group.label, !searchingAllTypes && type_ == group.type)) {
+					SetAssetType(group.type);
+					if (searchingAllTypes) {
+						searchAllTypes_ = false;
+						scopeChanged = true;
+					}
 				}
 			}
+
+			ImGui::EndCombo();
+		}
+		ui.EndDisabled();
+		if (!searchPath.empty() &&
+		    ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+			ImGui::SetTooltip("Full paths are searched across all asset types.");
+
+		ui.SameLine();
+		ImGui::SetNextItemWidth(-1.f);
+		const bool searchChanged = ImGui::InputTextWithHint("##AssetSearch", "Search", &filter_);
+		ImGui::SetItemTooltip("Search by name or paste a file or folder path.");
+		if (searchChanged) {
+			search = NormalizeSearch(filter_);
+			searchPath = FullSearchPath(search);
 		}
 
-		ImGui::EndCombo();
-	}
-	ui.EndDisabled();
-	if (!searchPath.empty() &&
-	    ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-		ImGui::SetTooltip("Full paths are searched across all asset types.");
-
-	ui.SameLine();
-	ImGui::SetNextItemWidth(-1.f);
-	const bool searchChanged = ImGui::InputTextWithHint("##AssetSearch", "Search", &filter_);
-	ImGui::SetItemTooltip("Search by name or paste a file or folder path.");
-	if (searchChanged) {
-		search = NormalizeSearch(filter_);
-		searchPath = FullSearchPath(search);
+		if (searchChanged || scopeChanged) {
+			unavailableRevealPath_.clear();
+			scrollToTop_ = true;
+			// 検索で隠れたアセットを誤って操作しないよう選択を解除する
+			ClearSelection();
+			scrollToSelected_ = false;
+			revealMessage_.clear();
+		}
 	}
 	const bool absoluteSearch = !searchPath.empty();
 	if (absoluteSearch) {
 		search = searchPath.generic_wstring();
-	}
-
-	if (searchChanged || scopeChanged) {
-		unavailableRevealPath_.clear();
-		scrollToTop_ = true;
-		// 検索で隠れたアセットを誤って操作しないよう選択を解除する
-		ClearSelection();
-		scrollToSelected_ = false;
-		revealMessage_.clear();
 	}
 
 	const bool searching = !filter_.empty();
