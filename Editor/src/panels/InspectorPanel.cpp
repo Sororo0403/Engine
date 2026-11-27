@@ -595,12 +595,16 @@ bool InspectorPanel::Draw(
 
 	std::optional<std::optional<AnimationClipComponent>> animationClipChange;
 	bool animationClipOpen = false;
+	bool editTimeline = false;
 	if (object->animationClip) {
 		const bool usesAsset = object->animationClip->usesAsset;
 		animationClipOpen = ui.CollapsingHeader(
 		    usesAsset ? "Animation Player" : "Legacy Animation Clip");
 		ImGui::SetItemTooltip("Right-click for animation component actions.");
 		if (ImGui::BeginPopupContextItem("AnimationClipActions")) {
+			if (!usesAsset) {
+				editTimeline = ui.MenuItem("Edit Timeline...");
+			}
 			if (ui.MenuItem(usesAsset ? "Remove Animation Player" : "Remove Animation Clip"))
 				animationClipChange.emplace(std::nullopt);
 			ImGui::EndPopup();
@@ -718,10 +722,12 @@ bool InspectorPanel::Draw(
 		}
 		if (!animationClipChange && player != *object->animationClip)
 			animationClipChange.emplace(std::move(player));
-	} else if (animationClipOpen) {
-		ImGui::Text("%.2f s  /  %zu tracks", object->animationClip->duration,
-		            object->animationClip->tracks.size());
-		if (ui.Button("Edit Timeline...")) {
+	} else if (object->animationClip && !object->animationClip->usesAsset) {
+		if (animationClipOpen) {
+			ImGui::Text("%.2f s  /  %zu tracks", object->animationClip->duration,
+			            object->animationClip->tracks.size());
+		}
+		if (editTimeline) {
 			animationClipDraft_ = *object->animationClip;
 			animationClipPlayhead_ = 0;
 			ui.OpenPopup("Animation Clip");
