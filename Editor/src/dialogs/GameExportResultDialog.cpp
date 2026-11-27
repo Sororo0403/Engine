@@ -599,7 +599,10 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 						requestedSourceObject_ = run.failedSourceObject;
 					}
 				}
-				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(sourcePath).c_str());
+				if (ImGui::BeginItemTooltip()) {
+					ImGui::TextUnformatted(PathUtils::ToUtf8(sourcePath).c_str());
+					ImGui::EndTooltip();
+				}
 				failedPackagedPath = &packagedPath;
 				break;
 			}
@@ -617,8 +620,11 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				if (ui.Selectable(label.c_str(), false)) {
 					openSource(sourcePath);
 				}
-				ImGui::SetItemTooltip("Open in Editor\n%s",
-				                      PathUtils::ToUtf8(sourcePath).c_str());
+				if (ImGui::BeginItemTooltip()) {
+					ImGui::TextUnformatted("Open in Editor");
+					ImGui::TextUnformatted(PathUtils::ToUtf8(sourcePath).c_str());
+					ImGui::EndTooltip();
+				}
 				ImGui::PopID();
 			}
 		}
