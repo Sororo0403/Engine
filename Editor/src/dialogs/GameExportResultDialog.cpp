@@ -579,7 +579,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	};
 	const auto &failedScene = failedRuntimeScene.empty() ? run.launchFailurePath : failedRuntimeScene;
 	const std::filesystem::path *failedPackagedPath = nullptr;
-	bool showSourceScenes = canOpenSource;
 	if (!failedScene.empty() && canOpenSource &&
 	    run.launchedPackageId == run.sourcePackageId) {
 		std::error_code status;
@@ -602,13 +601,13 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				}
 				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(sourcePath).c_str());
 				failedPackagedPath = &packagedPath;
-				showSourceScenes = run.sceneSources.size() > 1;
 				break;
 			}
 		}
 	}
 
-	if (showSourceScenes && ImGui::CollapsingHeader("Source Scenes")) {
+	if (canOpenSource && (!failedPackagedPath || run.sceneSources.size() > 1) &&
+	    ImGui::CollapsingHeader("Source Scenes")) {
 		if (ui.BeginChild("ExportSourceScenes", 570.0f, 145.0f)) {
 			for (const auto &[packagedPath, sourcePath] : run.sceneSources) {
 				if (&packagedPath == failedPackagedPath)
