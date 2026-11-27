@@ -13,10 +13,6 @@
 #include <string>
 
 /// <summary>
-/// 背景を保持している区間を識別する
-/// </summary>
-
-/// <summary>
 /// シーン上の物体データの作成・削除・取得を管理する
 /// </summary>
 class Scene {
