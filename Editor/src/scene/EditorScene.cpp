@@ -1466,7 +1466,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		const auto startup = project_.GetStartupScene();
 		const auto &current = document_.GetFilePath();
 
-		const auto &projectScenes = assets_.GetSceneTargets();
 		const bool hasProject = !project_.GetRoot().empty();
 		if (hasProject && ImGui::BeginMenu("Startup Scene", enabled)) {
 			if (ui_.MenuItem("Choose Startup Scene...")) {
@@ -1490,23 +1489,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		if (ui_.MenuItem("Open...", "Ctrl+O", enabled)) {
 			action = EditorAction::OPEN;
-		}
-
-		if (hasProject && !projectScenes.empty() &&
-		    ImGui::BeginMenu("Project Scenes", enabled)) {
-			const auto directory = project_.GetScenesDirectory();
-			for (const auto &path : projectScenes) {
-				const auto relative = path.lexically_relative(directory);
-				const bool isCurrent =
-				    !current.empty() && PathUtils::IsSameFile(path, current);
-				const auto label = PathUtils::ToUtf8(relative);
-				if (ImGui::MenuItem(label.c_str(), nullptr, isCurrent,
-				                    !isCurrent)) {
-					pendingOpenPath_ = path;
-					action = EditorAction::OPEN_PATH;
-				}
-			}
-			ui_.EndMenu();
 		}
 
 		if (ui_.MenuItem("Import Game Scene...", nullptr, enabled)) {
