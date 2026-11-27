@@ -892,21 +892,21 @@ bool InspectorPanel::Draw(
 			    history.SetPointLight(inspectedObjectId, PointLightComponent{});
 		}
 
-		if (componentItem("Canvas", !object->canvas && !object->rectTransform))
-			changed |= history.SetCanvas(inspectedObjectId, CanvasComponent{});
-		if (componentItem("Rect Transform",
-		                  !object->rectTransform && !object->canvas))
-			changed |= history.SetRectTransform(inspectedObjectId,
-			                                    RectTransformComponent{});
-		if (componentItem("UI Button",
-		                  !object->button && object->rectTransform.has_value()))
-			changed |= history.SetButton(inspectedObjectId, ButtonComponent{});
-		if (componentItem("UI Text",
-		                  !object->text && object->rectTransform.has_value()))
-			changed |= history.SetText(inspectedObjectId, TextComponent{});
-		if (componentItem("UI Image",
-		                  !object->image && object->rectTransform.has_value()))
-			changed |= history.SetImage(inspectedObjectId, ImageComponent{});
+		if (!object->canvas && !object->rectTransform) {
+			if (componentItem("Canvas", true))
+				changed |= history.SetCanvas(inspectedObjectId, CanvasComponent{});
+			if (componentItem("Rect Transform", true))
+				changed |= history.SetRectTransform(inspectedObjectId,
+				                                    RectTransformComponent{});
+		}
+		if (object->rectTransform) {
+			if (componentItem("UI Button", !object->button))
+				changed |= history.SetButton(inspectedObjectId, ButtonComponent{});
+			if (componentItem("UI Text", !object->text))
+				changed |= history.SetText(inspectedObjectId, TextComponent{});
+			if (componentItem("UI Image", !object->image))
+				changed |= history.SetImage(inspectedObjectId, ImageComponent{});
+		}
 		if (componentItem("Rigid Body", !object->rigidBody))
 			changed |=
 			    history.SetRigidBody(inspectedObjectId, RigidBodySettings{});
