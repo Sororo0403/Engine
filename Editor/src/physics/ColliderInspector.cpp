@@ -3,6 +3,7 @@
 #include "graphics/ui/ImGuiSystem.h"
 #include "history/EditorHistory.h"
 #include "physics/ColliderUtils.h"
+#include "scene/SceneHierarchy.h"
 #include "scene/SceneObject.h"
 
 #include <algorithm>
@@ -78,10 +79,10 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		ImGui::EndPopup();
 	}
 	if (open && object.collider) {
+		SceneWorldTransform world;
+		const bool hasWorld = SceneHierarchy::GetWorldTransform(scene, id, world);
 		AxisAlignedBox bounds;
-
-		if (!ColliderUtils::GetWorldBounds(*object.collider, scene, id,
-		                                   bounds)) {
+		if (!hasWorld || !ColliderUtils::GetWorldBounds(*object.collider, world.matrix, bounds)) {
 			ImGui::TextWrapped(
 			    "The collider cannot be represented at this transform. Adjust "
 			    "its shape or the object's transform.");
@@ -104,7 +105,7 @@ bool ColliderInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 				Collider proposed = edited;
 				proposed.shape = shape;
 				AxisAlignedBox supportedBounds;
-				if (!ColliderUtils::GetWorldBounds(proposed, scene, id, supportedBounds)) {
+				if (!hasWorld || !ColliderUtils::GetWorldBounds(proposed, world.matrix, supportedBounds)) {
 					hasUnavailableShapes = true;
 					continue;
 				}
