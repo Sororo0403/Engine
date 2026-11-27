@@ -93,8 +93,10 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 			item.playback.volume = source.volume;
 			item.playback.loop = source.loop;
 			item.playback.spatial = source.spatial;
-			item.playback.emitter = {transforms.at(id).GetPosition(),
-			                         source.minDistance, source.maxDistance};
+			if (source.spatial) {
+				item.playback.emitter = {transforms.at(id).GetPosition(),
+				                         source.minDistance, source.maxDistance};
+			}
 			next.sources.push_back(std::move(item));
 		}
 
