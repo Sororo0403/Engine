@@ -354,9 +354,10 @@ bool InspectorPanel::Draw(
 	    ui.CollapsingHeader("Local Transform###Transform");
 
 	if (ImGui::BeginPopupContextItem("TransformTools")) {
-		ImGui::TextDisabled("Inspected object only");
+		if (!singleSelection || inspectedObjectId != selectedObjectId)
+			ImGui::TextDisabled("Inspected object only");
 
-		if (ui.MenuItem("Copy Transform", nullptr, true)) {
+		if (ui.MenuItem("Copy Transform")) {
 			objectRequest_ = {ObjectAction::COPY_TRANSFORM, inspectedObjectId};
 		}
 
