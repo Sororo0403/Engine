@@ -174,7 +174,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	}
 
 	std::set<SceneObjectId> hasChildren;
-	const auto visibleIds = GetVisibleIds(scene, &hasChildren);
+	std::vector<std::size_t> depths;
+	const auto visibleIds = GetVisibleIds(scene, &hasChildren, &depths);
 	const auto &objects = scene.GetObjects();
 
 	const bool drawObjects = ui.BeginChild("HierarchyObjects", 0.0f, 0.0f);
@@ -207,7 +208,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		result.selectionChanged |=
 		    NavigateSelection(visibleIds, selection, keyboardFocusId);
 
-		for (const SceneObjectId id : visibleIds) {
+		for (std::size_t row = 0; row < visibleIds.size(); ++row) {
+			const auto id = visibleIds[row];
 			const SceneObject &object = objects.at(id);
 			const std::string_view name = object.name.empty()
 			                                  ? std::string_view{"Object"}
@@ -230,7 +232,9 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 			float indent = 0;
 
-			if (!filtered) {
+			if (!depths.empty()) {
+				indent = static_cast<float>(depths[row]) * ImGui::GetStyle().IndentSpacing;
+			} else if (!filtered) {
 				auto parent = object.GetParentId();
 				for (std::size_t depth = 0;
 				     parent != 0 && depth < objects.size(); ++depth) {
@@ -479,7 +483,11 @@ bool HierarchyPanel::MatchesFilters(const HierarchyFilter::Prepared &filter,
 
 std::vector<SceneObjectId>
 HierarchyPanel::GetVisibleIds(const Scene &scene,
-                              std::set<SceneObjectId> *hasChildren) const {
+                              std::set<SceneObjectId> *hasChildren,
+                              std::vector<std::size_t> *depths) const {
+	if (depths) {
+		depths->clear();
+	}
 	if (hasChildren) {
 		hasChildren->clear();
 	}
@@ -506,30 +514,40 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 		}
 	}
 
-	std::vector<std::pair<SceneObjectId, bool>> stack;
+	struct PendingNode {
+		SceneObjectId id;
+		bool visible;
+		std::size_t depth;
+	};
+	std::vector<PendingNode> stack;
 	const auto &roots = children[0];
 	for (auto root = roots.rbegin(); root != roots.rend(); ++root)
-		stack.emplace_back(*root, true);
+		stack.push_back({*root, true, 0});
 
 	std::size_t visited = 0;
 
 	while (!stack.empty()) {
-		const auto [id, visible] = stack.back();
+		const auto [id, visible, depth] = stack.back();
 		stack.pop_back();
 		++visited;
-		if (visible)
+		if (visible) {
 			ids.push_back(id);
+			if (depths)
+				depths->push_back(depth);
+		}
 
 		if (const auto found = children.find(id); found != children.end()) {
 			const auto &descendants = found->second;
 			const bool childrenVisible = visible && !collapsed_.contains(id);
 			for (auto child = descendants.rbegin(); child != descendants.rend(); ++child)
-				stack.emplace_back(*child, childrenVisible);
+				stack.push_back({*child, childrenVisible, depth + 1});
 		}
 	}
 
 	// 各物体は親を一つだけ持つため、ルートから届かない項目は親の欠損か循環を示す。
 	if (visited != scene.GetObjects().size()) {
+		if (depths)
+			depths->clear();
 		ids.clear();
 		for (const auto &[id, object] : scene.GetObjects()) {
 			ids.push_back(id);
