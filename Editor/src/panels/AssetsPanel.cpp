@@ -348,9 +348,15 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	std::filesystem::path requestedPath;
 
+	bool refreshAttempted = false;
+	const auto refreshIndex = [&] {
+		if (std::exchange(refreshAttempted, true))
+			return false;
+		refreshed_ = assets.Refresh();
+		return refreshed_;
+	};
 	const auto refresh = [&] {
-		if (!refreshed_ && assets.Refresh()) {
-			refreshed_ = true;
+		if (refreshIndex()) {
 			auto retry = std::exchange(unavailableRevealPath_, {});
 			revealMessage_.clear();
 			RestoreDirectory(currentDirectory_, assets);
@@ -382,8 +388,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	if (!revealPath_.empty()) {
 		try {
 			bool selected = SelectAsset(revealPath_, assets);
-			if (!selected && !refreshed_ && assets.Refresh()) {
-				refreshed_ = true;
+			if (!selected && refreshIndex()) {
 				selected = SelectAsset(revealPath_, assets);
 			}
 			if (selected) {
