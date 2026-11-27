@@ -150,12 +150,15 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 		    selected && entries_[selected_].CanRestore(projectAssets_);
 		if (selected) {
 			const auto &entry = entries_[selected_];
+			const auto assets = entry.assetDirectory.empty()
+			                        ? std::filesystem::path{}
+			                        : PathUtils::ResolveFromExecutable(entry.assetDirectory);
 			if (!entry.assetDirectory.empty()) {
 				ImGui::TextWrapped("Assets: %s",
 				                   PathUtils::ToUtf8(entry.assetDirectory).c_str());
 				std::error_code statusError;
 				if (!std::filesystem::is_directory(
-				        PathUtils::ResolveFromExecutable(entry.assetDirectory), statusError)) {
+				        assets, statusError)) {
 					ImGui::TextWrapped("The Assets folder is unavailable. "
 					                   "Some models and images may be missing after restoration.");
 				}
@@ -169,7 +172,6 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 			if (entry.error.empty() && !entry.assetDirectory.empty() &&
 			    (projectAssets_.empty() || !canRestore)) {
 				std::error_code status;
-				const auto assets = PathUtils::ResolveFromExecutable(entry.assetDirectory);
 				const auto project = assets.parent_path();
 				if (PathUtils::IsSameFile(assets, project / L"assets") &&
 				    std::filesystem::is_regular_file(project / L"project.json", status) &&
