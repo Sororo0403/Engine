@@ -318,6 +318,11 @@ void GameExportResultDialog::RefreshLog() {
 			text.erase(text.begin(), firstByte);
 		}
 	}
+	if (text.find('\0') == std::string::npos) {
+		log_ = std::move(text);
+		return;
+	}
+	log_.reserve(text.size());
 	for (const char byte : text) {
 		if (byte == '\0')
 			log_ += "\\0";
