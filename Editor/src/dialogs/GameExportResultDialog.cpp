@@ -109,13 +109,15 @@ std::optional<LogLevel> ParseLogLevel(std::string_view line) {
 }
 
 /// <summary>
-/// 表示中のログを行単位で走査する。行末の改行も範囲に含める
+/// 表示中のログを行単位で走査する。行末の改行を含み、処理がfalseを返したら停止する
 /// </summary>
 void VisitLogLines(std::string_view log, const auto &visit) {
 	for (std::size_t start = 0; start < log.size();) {
 		const auto newline = log.find('\n', start);
 		const auto end = newline == std::string_view::npos ? log.size() : newline + 1;
-		visit(start, log.substr(start, end - start));
+		if (!visit(start, log.substr(start, end - start))) {
+			return;
+		}
 		start = end;
 	}
 }
@@ -133,6 +135,7 @@ std::string FilterLogLevel(std::string_view log, LogLevel minimumLevel) {
 		if (includeLine) {
 			result.append(line);
 		}
+		return true;
 	});
 	return result;
 }
@@ -147,12 +150,11 @@ std::string_view LeadingLogError(std::string_view log) {
 
 	auto end = log.size();
 	VisitLogLines(log, [&](std::size_t offset, std::string_view line) {
-		if (offset == 0 || end != log.size()) {
-			return;
-		}
-		if (ParseLogLevel(line)) {
+		if (offset != 0 && ParseLogLevel(line)) {
 			end = offset;
+			return false;
 		}
+		return true;
 	});
 	return log.substr(0, end);
 }
