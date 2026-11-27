@@ -37,7 +37,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 	std::map<std::filesystem::path, std::filesystem::path> resolvedPaths;
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {
-		std::vector<std::pair<std::filesystem::path, SceneObjectId>> targets;
+		std::vector<std::pair<const std::filesystem::path *, SceneObjectId>> targets;
 		const auto report = [&](SceneObjectId id, const auto &path,
 		                        const std::exception &error) {
 			auto message = DescribeDependencyError(entries[i].source, entries[i].objects.at(id),
@@ -56,13 +56,12 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 						cached = resolvedPaths.emplace(path, resolve(path)).first;
 					}
 					path = cached->second;
+					targets.emplace_back(&cached->second, id);
 				} catch (const std::bad_alloc &) {
 					throw;
 				} catch (const std::exception &error) {
 					report(id, path, error);
-					return;
 				}
-				targets.emplace_back(path, id);
 			};
 			if (object.script)
 				for (auto *bindings :
@@ -84,7 +83,8 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			}
 		}
 
-		for (const auto &[path, referringId] : targets) {
+		for (const auto &[resolvedPath, referringId] : targets) {
+			const auto &path = *resolvedPath;
 			const auto cached = loadedTargets.find(path);
 			if (cached != loadedTargets.end()) {
 				entries[cached->second].references.push_back({i, referringId});
