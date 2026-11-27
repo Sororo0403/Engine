@@ -25,7 +25,6 @@ void ScriptInspector::Clear() {
 bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
                            SceneObjectId id, SceneObject &object,
                            EditorHistory &history,
-                           std::filesystem::path &sceneOpenRequest,
                            std::span<const std::filesystem::path> scripts,
                            std::span<const std::filesystem::path> prefabs,
                            std::span<const std::filesystem::path> scenes) {
@@ -276,11 +275,8 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			value.scenes[i].second = std::move(droppedScene);
 			changed |= history.SetScript(id, value);
 		}
-		ImGui::SetItemTooltip(path.empty() ? "Right-click to remove this scene slot."
-		                                   : "Right-click to open the scene or remove this slot.");
+		ImGui::SetItemTooltip("Right-click to remove this scene slot.");
 		if (ImGui::BeginPopupContextItem("SceneSlotActions")) {
-			if (!path.empty() && ui.MenuItem("Open Scene"))
-				sceneOpenRequest = path;
 			if (ui.MenuItem("Remove Scene"))
 				removeScene = i;
 			ImGui::EndPopup();

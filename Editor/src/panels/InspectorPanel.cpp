@@ -457,7 +457,6 @@ bool InspectorPanel::Draw(
 	           : std::span<const std::filesystem::path>{});
 	changed |= scriptInspector_.Draw(
 	    ui, scene, inspectedObjectId, *object, history,
-	    sceneOpenRequest_,
 	    assets ? std::span<const std::filesystem::path>{assets->GetScripts()}
 	           : std::span<const std::filesystem::path>{},
 	    assets ? std::span<const std::filesystem::path>{assets->GetPrefabs()}
