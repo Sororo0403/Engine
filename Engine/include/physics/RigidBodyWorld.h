@@ -29,10 +29,11 @@ class RigidBodyWorld {
 	/// <param name="bodies">有効なワールド姿勢と非TriggerのCollider。球・カプセルには正の一様拡縮を使う。空も指定できる</param>
 	/// <param name="error">成功時は空、失敗時は理由</param>
 	/// <param name="invalidObject">指定時は失敗したID。全体の失敗と成功時は0</param>
+	/// <param name="gravity">シーンに適用するワールド座標の重力</param>
 	/// <returns>true:作成成功 false:設定や形状が無効。元の状態を保持する</returns>
 	bool Rebuild(std::span<const RigidBodyDescription> bodies,
-	             std::string &error, SceneObjectId *invalidObject = nullptr,
-	             const DirectX::XMFLOAT3 &gravity = {0, -9.8f, 0});
+	             std::string &error, SceneObjectId *invalidObject,
+	             const DirectX::XMFLOAT3 &gravity);
 
 	/// <summary>
 	/// 1フレームの物理演算を、最大1/120秒の間隔へ分割して実行する
