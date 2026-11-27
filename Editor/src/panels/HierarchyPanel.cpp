@@ -339,18 +339,26 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 					bool canDisablePicking = false;
 					bool canEnablePicking = false;
+					bool canHide = false;
+					bool canShow = false;
 
 					for (const auto selectedId : selection.GetIds()) {
 						const bool disabled =
 						    IsScenePickingDisabled(selectedId);
 						canDisablePicking |= !disabled;
 						canEnablePicking |= disabled;
+						if (const auto *selected = scene.FindObject(selectedId)) {
+							canHide |=
+							    selected->meshRenderer && !selected->IsHidden();
+							canShow |= selected->IsHidden();
+						}
 					}
 
 					if (canDisablePicking &&
 					    ui.MenuItem("Disable Scene Picking") &&
 					    SetScenePickingDisabled(scene, selection.GetIds(), true)) {
 						result.selectionChanged |= selection.Clear();
+						canHide = canShow = false;
 						rangeAnchorId_ = 0;
 						scrollToId_ = 0;
 					}
@@ -370,17 +378,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 					if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
 						result.action = Action::DUPLICATE_OBJECTS;
-					}
-
-					bool canHide = false;
-					bool canShow = false;
-
-					for (const auto selectedId : selection.GetIds()) {
-						if (const auto *selected = scene.FindObject(selectedId)) {
-							canHide |=
-							    selected->meshRenderer && !selected->IsHidden();
-							canShow |= selected->IsHidden();
-						}
 					}
 
 					if (canHide && ui.MenuItem("Hide Selected")) {
