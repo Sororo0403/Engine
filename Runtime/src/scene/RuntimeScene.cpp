@@ -141,7 +141,7 @@ void RuntimeScene::SaveScriptSettings() {
 bool RuntimeScene::Update(float seconds) {
 	const bool inputActive = input_.IsActive();
 	const auto &rawGamepad = input_.GetGamepad();
-	const auto tunedGamepad = inputActive && config_.gamepadEnabled && rawGamepad.IsConnected()
+	const auto tunedGamepad = rawGamepad.IsConnected()
 	    ? std::optional{rawGamepad.WithDeadZones(
 	          config_.input.leftStickDeadZone, config_.input.rightStickDeadZone)}
 	    : std::nullopt;
