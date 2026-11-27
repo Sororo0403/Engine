@@ -509,11 +509,12 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ImGui::EndPopup();
 	}
 
+	std::optional<std::filesystem::path> nextDirectory;
 	if (!currentDirectory_.empty()) {
 		if (ImGui::GetContentRegionAvail().x >= 340.f)
 			ui.SameLine();
 		if (ui.Button("Up"))
-			OpenDirectory(currentDirectory_.parent_path());
+			nextDirectory = currentDirectory_.parent_path();
 		ui.SameLine();
 		const auto folder = PathUtils::ToUtf8(currentDirectory_.filename());
 		ImGui::TextUnformatted(folder.c_str());
@@ -775,7 +776,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 	const bool drawEntries = ui.BeginChild(
 	    "AssetEntries", 0.0f, primaryRequest ? -ImGui::GetFrameHeightWithSpacing() : 0.0f);
-	std::optional<std::filesystem::path> nextDirectory;
 
 	if (drawEntries) {
 		if (scrollToTop_) {
