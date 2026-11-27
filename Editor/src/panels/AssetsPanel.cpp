@@ -96,8 +96,7 @@ void AssetsPanel::ClearNavigationRequests() {
 	resultPaths_.clear();
 	revealPath_.clear();
 	unavailableRevealPath_.clear();
-	requestedDirectory_.clear();
-	directoryOpenRequested_ = false;
+	requestedDirectory_.reset();
 	revealMessage_.clear();
 }
 
@@ -307,7 +306,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	pasteRequest_ = {};
 
 	const bool focusWindow = focusRequested_ || !revealPath_.empty() ||
-	                         (directoryOpenRequested_ && assets.GetError().empty());
+	                         (requestedDirectory_ && assets.GetError().empty());
 
 	if (focusWindow) {
 		ImGui::SetNextWindowCollapsed(false);
@@ -410,10 +409,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 	}
 
-	if (directoryOpenRequested_ && assets.GetError().empty()) {
+	if (requestedDirectory_ && assets.GetError().empty()) {
 		try {
 			const auto target = AssetFolders::Resolve(assets.GetRootDirectory(),
-			                                          requestedDirectory_);
+			                                          *requestedDirectory_);
 			std::filesystem::path selected;
 
 			if (!PathUtils::IsSameFile(target, assets.GetRootDirectory())) {
@@ -440,8 +439,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			    "Refresh Assets, then try again.";
 		}
 
-		directoryOpenRequested_ = false;
-		requestedDirectory_.clear();
+		requestedDirectory_.reset();
 	}
 
 	RestoreDirectory(currentDirectory_, assets);
@@ -954,8 +952,7 @@ void AssetsPanel::Clear() {
 	clipboardItems_.clear();
 	clipboardRoot_.clear();
 	clipboardCut_ = false;
-	directoryOpenRequested_ = false;
-	requestedDirectory_.clear();
+	requestedDirectory_.reset();
 	type_ = AssetType::MODEL;
 	ClearSelection();
 	currentDirectory_.clear();
@@ -1007,7 +1004,6 @@ const std::filesystem::path &AssetsPanel::GetOpenDirectory() const {
 void AssetsPanel::RequestOpenDirectory(const std::filesystem::path &folder) {
 	ClearNavigationRequests();
 	requestedDirectory_ = folder;
-	directoryOpenRequested_ = true;
 }
 
 const std::filesystem::path &AssetsPanel::GetSceneOpenRequest() const {

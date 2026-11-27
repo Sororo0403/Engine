@@ -224,8 +224,7 @@ class AssetsPanel {
 	std::filesystem::path scriptEditPath_, clipEditPath_;
 	bool clipCreateRequested_ = false;
 	bool prefabCreateRequested_ = false;
-	bool directoryOpenRequested_ = false;
-	std::filesystem::path requestedDirectory_;
+	std::optional<std::filesystem::path> requestedDirectory_;
 	bool scrollToSelected_ = false;
 	bool scrollToTop_ = true;
 };
