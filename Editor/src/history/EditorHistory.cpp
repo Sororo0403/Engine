@@ -1941,15 +1941,7 @@ bool EditorHistory::SetTexturePath(SceneObjectId id, std::uint32_t slot,
 
 	auto next = object->meshRenderer->textures;
 
-	std::erase_if(next.slots,
-	              [slot](const auto &entry) { return entry.first == slot; });
-
-	if (!path.empty()) {
-		next.slots.emplace_back(slot, path);
-		std::sort(
-		    next.slots.begin(), next.slots.end(),
-		    [](const auto &a, const auto &b) { return a.first < b.first; });
-	}
+	next.SetPath(slot, path);
 
 	if (!next.IsValid()) {
 		return false;

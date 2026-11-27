@@ -1,7 +1,21 @@
 #include "graphics/material/TextureBindings.h"
 #include "platform/windows/PathUtils.h"
 #include "graphics/material/MaterialAsset.h"
+#include <algorithm>
 #include <optional>
+
+void MaterialSlotBindings::SetPath(std::uint32_t slot, const std::filesystem::path &path) {
+	const auto index = std::ranges::lower_bound(
+	    slots, slot, {}, [](const auto &binding) { return binding.first; });
+	if (index != slots.end() && index->first == slot) {
+		if (path.empty())
+			slots.erase(index);
+		else
+			index->second = path;
+	} else if (!path.empty()) {
+		slots.insert(index, {slot, path});
+	}
+}
 
 bool MaterialSlotBindings::IsValid(bool materialAssets) const {
 	std::optional<std::uint32_t> previous;

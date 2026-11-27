@@ -16,17 +16,7 @@ bool SetMaterialPath(EditorHistory &history, SceneObjectId id,
                      const MeshRendererComponent &renderer, std::uint32_t slot,
                      const std::filesystem::path &path) {
 	auto edited = renderer;
-	auto &bindings = edited.materials.slots;
-	const auto index = std::ranges::lower_bound(
-	    bindings, slot, {}, [](const auto &binding) { return binding.first; });
-	if (index != bindings.end() && index->first == slot) {
-		if (path.empty())
-			bindings.erase(index);
-		else
-			index->second = path;
-	} else if (!path.empty()) {
-		bindings.insert(index, {slot, path});
-	}
+	edited.materials.SetPath(slot, path);
 	return history.SetMeshRenderer(id, edited);
 }
 } // namespace

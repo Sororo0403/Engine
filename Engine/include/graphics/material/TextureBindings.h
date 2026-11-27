@@ -12,6 +12,9 @@ struct MaterialSlotBindings {
 	// スロット番号の昇順に保持する
 	std::vector<std::pair<std::uint32_t, std::filesystem::path>> slots;
 
+	// 空のパスは解除として扱い、スロット番号の昇順を保つ。
+	void SetPath(std::uint32_t slot, const std::filesystem::path &path);
+
 	/// <summary>
 	/// 全割り当ての参照パスを検証する。ファイルの実在確認は読み込み時に行う
 	/// </summary>
