@@ -16,12 +16,9 @@ void SceneReloadDialog::Show(std::string name, bool modified, bool hasHistory,
 
 SceneReloadResult SceneReloadDialog::Draw(const ImGuiSystem &ui) {
 	constexpr const char *kTitle = "Reload scene?###SceneReloadDialog";
-	const bool opening = openRequested_;
-
-	if (openRequested_) {
+	const bool opening = std::exchange(openRequested_, false);
+	if (opening)
 		ui.OpenPopup(kTitle);
-		openRequested_ = false;
-	}
 
 	ImGui::SetNextWindowSize({520.0f, 0.0f}, ImGuiCond_Appearing);
 
@@ -33,7 +30,6 @@ SceneReloadResult SceneReloadDialog::Draw(const ImGuiSystem &ui) {
 		ImGui::SetNavCursorVisible(true);
 	}
 
-	ui.Text("Reload the scene from disk:");
 	ImGui::TextWrapped("%s", name_.c_str());
 	ui.Separator();
 	if (hasHistory_)
