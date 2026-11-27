@@ -140,6 +140,7 @@ class HierarchyPanel {
 	/// <param name="id">判定する物体ID</param>
 	/// <param name="object">一覧に表示する物体</param>
 	/// <returns>true:全ての条件に一致 false:条件外</returns>
+	bool IsScenePickingDisabled(SceneObjectId id) const;
 	bool MatchesFilters(SceneObjectId id, const SceneObject &object) const;
 
 	/// <summary>

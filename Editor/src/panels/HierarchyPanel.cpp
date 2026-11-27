@@ -230,9 +230,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			        ? (object.active ? "[Inactive Parent] " : "[Inactive] ")
 			        : "",
 			    !object.IsHidden() ? "" : "[Hidden] ",
-			    std::find(scenePickingDisabled_.begin(),
-			              scenePickingDisabled_.end(),
-			              id) != scenePickingDisabled_.end()
+			    IsScenePickingDisabled(id)
 			        ? "[No Scene Pick] "
 			        : "",
 			    name, id);
@@ -346,9 +344,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 					for (const auto selectedId : selection.GetIds()) {
 						const bool disabled =
-						    std::find(scenePickingDisabled_.begin(),
-						              scenePickingDisabled_.end(),
-						              selectedId) != scenePickingDisabled_.end();
+						    IsScenePickingDisabled(selectedId);
 						canDisablePicking |= !disabled;
 						canEnablePicking |= disabled;
 					}
@@ -478,13 +474,15 @@ bool HierarchyPanel::SetScenePickingDisabled(const Scene &scene,
 	return true;
 }
 
+bool HierarchyPanel::IsScenePickingDisabled(SceneObjectId id) const {
+	return std::ranges::find(scenePickingDisabled_, id) != scenePickingDisabled_.end();
+}
+
 bool HierarchyPanel::MatchesFilters(SceneObjectId id,
                                     const SceneObject &object) const {
 	return filter_.Matches(id, object) &&
 	       (!pickingDisabledOnly_ ||
-	        std::find(scenePickingDisabled_.begin(),
-	                  scenePickingDisabled_.end(),
-	                  id) != scenePickingDisabled_.end());
+	        IsScenePickingDisabled(id));
 }
 
 std::vector<SceneObjectId>
