@@ -511,11 +511,8 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 				}
 				const bool hasObject =
 				    issue.objectId != 0 || !issue.scenePath.empty();
-				if (hasObject &&
-				    ui.Button(issue.objectId == 0 ? "Open Scene" : "Show Object")) {
-					selectedIssue_ = i;
-					result = GameExportResult::OPEN_ISSUE;
-				}
+				const bool openIssue = hasObject &&
+				    ui.Button(issue.objectId == 0 ? "Open Scene" : "Show Object");
 				const bool hasTransition = issue.transitionObjectId != 0 &&
 				    (issue.transitionObjectId != issue.objectId ||
 				     issue.transitionScenePath != issue.scenePath);
@@ -547,10 +544,11 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 						ImGui::EndPopup();
 					}
 				}
-				if (showTransitionSource || editScript) {
+				if (openIssue || showTransitionSource || editScript) {
 					selectedIssue_ = i;
 					result = showTransitionSource ? GameExportResult::OPEN_TRANSITION_SOURCE
-					                              : GameExportResult::EDIT_ISSUE_SCRIPT;
+					         : editScript ? GameExportResult::EDIT_ISSUE_SCRIPT
+					                      : GameExportResult::OPEN_ISSUE;
 				}
 				if (revealAsset) {
 					selectedIssue_ = i;
