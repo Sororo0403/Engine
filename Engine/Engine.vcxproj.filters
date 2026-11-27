@@ -556,9 +556,6 @@
     <ClInclude Include="include\physics\BoxCollider.h">
       <Filter>include\physics</Filter>
     </ClInclude>
-    <ClInclude Include="include\physics\BoxColliderUtils.h">
-      <Filter>include\physics</Filter>
-    </ClInclude>
     <ClCompile Include="src\physics\ColliderUtils.cpp">
       <Filter>src\physics</Filter>
     </ClCompile>
