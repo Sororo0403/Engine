@@ -12,6 +12,7 @@
 #include <format>
 #include <imgui.h>
 #include <limits>
+#include <span>
 
 namespace {
 /// <summary>
@@ -65,13 +66,15 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		}
 	}
 	if (sourceOpen) {
+		const auto clips = assets ? std::span<const std::filesystem::path>{assets->GetAudioClips()}
+		                          : std::span<const std::filesystem::path>{};
 		const auto assign = [&](const std::filesystem::path &path) {
 			auto value = *object.audioSource;
 			value.clipPath = path;
 			if (ValidateClip(value, error_))
 				changed |= history.SetAudioSource(id, std::move(value));
 		};
-		if (object.audioSource->clipPath.empty() && (!assets || assets->GetAudioClips().empty())) {
+		if (object.audioSource->clipPath.empty() && clips.empty()) {
 			ImGui::Button("Drop audio here##AudioClip", {ImGui::CalcItemWidth(), 0.0f});
 		} else if (ImGui::BeginCombo(
 		        "Audio Clip",
@@ -80,14 +83,11 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		            : PathUtils::ToUtf8(object.audioSource->clipPath.filename()).c_str())) {
 			if (ImGui::Selectable("None", object.audioSource->clipPath.empty()))
 				assign({});
-			if (assets) {
-				for (const auto &path : assets->GetAudioClips()) {
-					const auto text = PathUtils::ToUtf8(
-					    path.lexically_relative(assets->GetRootDirectory()));
-					if (ImGui::Selectable(text.c_str(),
-					                      path == object.audioSource->clipPath))
-						assign(path);
-				}
+			for (const auto &path : clips) {
+				const auto text = PathUtils::ToUtf8(
+				    path.lexically_relative(assets->GetRootDirectory()));
+				if (ImGui::Selectable(text.c_str(), path == object.audioSource->clipPath))
+					assign(path);
 			}
 
 			ImGui::EndCombo();
@@ -103,7 +103,7 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 					revealPath = object.audioSource->clipPath;
 				ImGui::EndPopup();
 			}
-		} else if (assets && !assets->GetAudioClips().empty()) {
+		} else if (!clips.empty()) {
 			ImGui::SetItemTooltip("Drop audio here or choose a clip from the list.");
 		} else {
 			ImGui::SetItemTooltip("Import an audio clip in Assets, then drop it here.");
