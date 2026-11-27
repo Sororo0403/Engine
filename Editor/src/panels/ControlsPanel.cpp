@@ -895,7 +895,7 @@ void ControlsPanel::Draw() {
 	         "or selection, do not inherit from parents, and do not hide "
 	         "geometry from placement or Follow Camera obstacle queries. "
 	         "Each choice supports Undo/Redo; copy/paste and duplication "
-	         "include the filter, while Fit Collider keeps it. Older scenes "
+	         "include the filter, while Fit Collider to Model keeps it. Older scenes "
 	         "use Default and Everything until edited."},
 	        {"Inspector > Collider > Collider Size",
 	         "Enter the full local X/Y/Z dimensions. The displayed Size is "
@@ -1229,11 +1229,9 @@ void ControlsPanel::Draw() {
 	         "Use the diagnostic's source button to open its primary reference. "
 	         "Right-click it for additional actions, such as Show Transition "
 	         "Source, Edit Script or Show in Explorer. For a result with only "
-	         "an asset, right-click the message to show it in Explorer."},
-	        {"Export Game > Resume check",
-	         "After opening a reported scene, choose File > Export Game to return to the same "
-	         "export settings and check again. Save linked scenes before checking "
-	         "to include their edits."},
+	         "an asset, right-click the message to show it in Explorer. "
+	         "After opening a reported scene, save any changes, then return "
+	         "via File > Export Game to check again."},
 	        {"Export Result > Source Scenes",
 	         "Open a scene from the current project's export in the Editor. "
 	         "Open Source Scene takes you directly to a scene with a run error. "
