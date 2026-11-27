@@ -609,7 +609,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		                         static_cast<int>(text.size()), search.c_str(),
 		                         static_cast<int>(search.size()), TRUE) >= 0;
 	};
-	std::vector<std::pair<AssetType, const std::filesystem::path *>> visibleEntries;
+	using VisibleEntry = std::pair<AssetType, const std::filesystem::path *>;
+	std::vector<VisibleEntry> visibleEntries;
 
 	for (const auto &directory : directories) {
 		if (visiblePath(directory)) {
@@ -636,18 +637,15 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	const auto isSelected = [&](const std::filesystem::path &path) {
 		return std::ranges::find(selectedItems_, path) != selectedItems_.end();
 	};
-	const std::filesystem::path *selectedPath = nullptr;
-	auto selectedType = type_;
+	const VisibleEntry *selectedEntry = nullptr;
 	const auto syncSingle = [&] {
-		selectedPath = nullptr;
-		selectedType = type_;
+		selectedEntry = nullptr;
 		if (selectedItems_.size() == 1) {
 			const auto found = std::ranges::find(
 			    visibleFiles, selectedItems_.front(),
 			    [](const auto &entry) -> const auto & { return *entry.second; });
 			if (found != visibleFiles.end()) {
-				selectedType = found->first;
-				selectedPath = found->second;
+				selectedEntry = &*found;
 			}
 		}
 	};
@@ -754,11 +752,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	// 対象がある時だけ一覧の下に主操作を出す。
-	const auto *primaryPath = selectedPath;
-	const auto primaryType = selectedType;
-	const bool hasPrimaryAction = canEditAssets && primaryPath != nullptr &&
-	    (primaryType == AssetType::MODEL || primaryType == AssetType::SCENE ||
-	     primaryType == AssetType::PREFAB);
+	const auto *primary = selectedEntry;
+	const bool hasPrimaryAction = canEditAssets && primary &&
+	    (primary->first == AssetType::MODEL || primary->first == AssetType::SCENE ||
+	     primary->first == AssetType::PREFAB);
 	const bool drawEntries = ui.BeginChild(
 	    "AssetEntries", 0.0f, hasPrimaryAction ? -ImGui::GetFrameHeightWithSpacing() : 0.0f);
 	std::optional<std::filesystem::path> nextDirectory;
@@ -929,19 +926,19 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 	}
 
-	if (hasPrimaryAction && selectedPath == primaryPath) {
-		switch (primaryType) {
+	if (hasPrimaryAction && selectedEntry == primary) {
+		switch (primary->first) {
 		case AssetType::MODEL:
 			if (ui.Button("Add to Scene"))
-				requestedPath = *primaryPath;
+				requestedPath = *primary->second;
 			break;
 		case AssetType::SCENE:
 			if (ui.Button("Open Scene"))
-				sceneOpenPath_ = *primaryPath;
+				sceneOpenPath_ = *primary->second;
 			break;
 		case AssetType::PREFAB:
 			if (ui.Button("Add Prefab"))
-				prefabAppendPath_ = *primaryPath;
+				prefabAppendPath_ = *primary->second;
 			break;
 		default:
 			break;
