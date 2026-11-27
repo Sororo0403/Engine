@@ -565,18 +565,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	requestedSourceObject_ = 0;
 	const bool canOpenSource = run.sourceProjectRoot == projectRoot && !run.sourcePackageId.empty() &&
 	                           !run.sceneSources.empty();
-	const auto openSource = [&](const std::filesystem::path &sourcePath) {
-		if (GameExporter::ReadPackageMetadata(directory_).id != run.sourcePackageId) {
-			error_ = "The export has changed. Reopen it from the File menu before opening a source scene.";
-			return;
-		}
-		std::error_code status;
-		if (!std::filesystem::is_regular_file(sourcePath, status)) {
-			error_ = "The source scene is unavailable: " + PathUtils::ToUtf8(sourcePath);
-			return;
-		}
-		requestedSourceScene_ = sourcePath;
-	};
 	const auto &failedScene = failedRuntimeScene.empty() ? run.launchFailurePath : failedRuntimeScene;
 	if (!failedScene.empty() && canOpenSource &&
 	    run.launchedPackageId == run.sourcePackageId) {
@@ -593,8 +581,12 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 					continue;
 				}
 				if (ui.Button("Open Source Scene")) {
-					openSource(sourcePath);
-					if (!requestedSourceScene_.empty()) {
+					if (GameExporter::ReadPackageMetadata(directory_).id != run.sourcePackageId) {
+						error_ = "The export has changed. Reopen it from the File menu before opening a source scene.";
+					} else if (!std::filesystem::is_regular_file(sourcePath, status)) {
+						error_ = "The source scene is unavailable: " + PathUtils::ToUtf8(sourcePath);
+					} else {
+						requestedSourceScene_ = sourcePath;
 						requestedSourceObject_ = run.failedSourceObject;
 					}
 				}
