@@ -64,6 +64,11 @@ std::filesystem::path FindExistingDirectory(std::filesystem::path directory) {
 	return directory;
 }
 
+std::filesystem::path SceneFileStem(const std::filesystem::path &path) {
+	const auto stem = path.empty() ? std::filesystem::path(L"Untitled") : path.stem();
+	return PathUtils::HasExtension(stem, ".scene") ? stem.stem() : stem;
+}
+
 /// <summary>
 /// 履歴内で同じ名前が並ぶ場合は、場所まで表示して選び分けられるようにする
 /// </summary>
@@ -3016,10 +3021,7 @@ EditorScene::GetSceneDialogDirectory(const std::filesystem::path &scene) const {
 
 std::filesystem::path EditorScene::GetRecoveredScenePath() const {
 	const auto &source = recoverySourceFile_.value();
-	auto stem = source.empty() ? std::filesystem::path(L"Untitled") : source.stem();
-	if (PathUtils::HasExtension(stem, ".scene")) {
-		stem = stem.stem();
-	}
+	const auto stem = SceneFileStem(source);
 	const auto directory = GetSceneDialogDirectory(source);
 	auto base = stem.native() + L".recovered";
 	const std::wstring extension = L".scene.json";
@@ -3047,11 +3049,7 @@ std::filesystem::path EditorScene::GetSceneCopyPath() const {
 		return GetRecoveredScenePath();
 	}
 
-	auto stem = currentPath.empty() ? std::filesystem::path(L"Untitled")
-	                               : currentPath.stem();
-	if (PathUtils::HasExtension(stem, ".scene")) {
-		stem = stem.stem();
-	}
+	const auto stem = SceneFileStem(currentPath);
 	const auto directory = GetSceneDialogDirectory(currentPath);
 	const auto searchDirectory = directory.empty()
 	                                 ? PathUtils::GetExecutableDirectory()
