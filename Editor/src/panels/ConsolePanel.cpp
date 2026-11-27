@@ -173,13 +173,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 	ui.Text(std::format("Matching: {} / {} recent messages", matchingCount,
 	                    entries_.size()));
-	ImGui::SetItemTooltip("Right-click to clear recent messages.");
-	bool clearConsole = false;
-	if (ImGui::BeginPopupContextItem("ConsoleLogActions")) {
-		clearConsole = ui.MenuItem("Clear Console", nullptr, !entries_.empty());
-		ImGui::SetItemTooltip("Clear recent messages. File output is kept.");
-		ImGui::EndPopup();
-	}
 	const auto content = ui.GetContentSize();
 	const bool drawMessages = ui.BeginChild("ConsoleMessages", 0.0f,
 	                                        (std::max)(1.0f, content.y * 0.6f));
@@ -352,9 +345,5 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 	ImGui::EndChild();
 	ImGui::End();
-	if (clearConsole) {
-		Logger::ClearEntries();
-		selectedId_ = 0;
-	}
 	return request;
 }

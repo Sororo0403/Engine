@@ -1157,10 +1157,9 @@ void ControlsPanel::Draw() {
 	                           "Click a state to undo or redo to that point."},
 	        {"View > Console",
 	         "Filter recent logs by level or text and select a row to read "
-	         "details. Right-click the matching count to clear recent messages. "
+	         "details. "
 	         "Latest Play Run shows messages from the most recent Play or "
-	         "Restart attempt onward. "
-	         "Clearing keeps the log file in logs/Engine.log."},
+	         "Restart attempt onward."},
 	        {"Windows file picker",
 	         "Open, Save As, and folder selection use Windows dialogs. "
 	         "Use Browse in Windows to choose another path after an error. "

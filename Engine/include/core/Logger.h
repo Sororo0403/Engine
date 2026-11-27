@@ -84,11 +84,6 @@ class Logger {
 	/// </summary>
 	static std::optional<LogEntry> GetLatestPlayError();
 
-	/// <summary>
-	/// 参照用の直近ログをクリアする。ファイルの出力内容は保持する
-	/// </summary>
-	static void ClearEntries();
-
   private:
 	/// <summary>
 	/// 時刻とレベルを付けて出力し、直近のログへ追加する。呼び出し元でmutexを保持する

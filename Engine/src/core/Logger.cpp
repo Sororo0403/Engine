@@ -173,14 +173,6 @@ bool Logger::ReadEntries(std::uint64_t &revision,
 	return true;
 }
 
-void Logger::ClearEntries() {
-	const std::scoped_lock lock(mutex_);
-	entries_.clear();
-	latestPlayError_.reset();
-	playFailure_.reset();
-	++revision_;
-}
-
 std::uint64_t Logger::BeginPlayLog() {
 	const std::scoped_lock lock(mutex_);
 	latestPlayError_.reset();
