@@ -60,9 +60,8 @@ SceneObjectId ValidateHierarchy(const Scene &scene) {
 		}
 	}
 
-	std::string text;
 
-	if (!SceneSerializer::Serialize(scene, text)) {
+	if (!SceneSerializer::Validate(scene)) {
 		throw std::runtime_error(
 		    "The Prefab contains invalid object settings.");
 	}

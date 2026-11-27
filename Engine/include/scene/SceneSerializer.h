@@ -24,6 +24,9 @@ class SceneSerializer {
 	/// <returns>true:成功 false:データが無効</returns>
 	static bool Serialize(const Scene &scene, std::string &text);
 
+	/// <summary>保存可能かどうかをJSON文字列を保持せず検証する</summary>
+	static bool Validate(const Scene &scene);
+
 	/// <summary>
 	/// シーン全体の階層と設定を確認し、変更された物体だけJSONに変換できるか検証する
 	/// </summary>

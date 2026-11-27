@@ -63,8 +63,7 @@ bool SceneDestruction::Apply(Scene &scene, std::span<const SceneObjectId> roots,
 			    }
 
 			    working.ReplaceObjects(std::move(objects));
-			    std::string serialized;
-			    if (!SceneSerializer::Serialize(working, serialized))
+			    if (!SceneSerializer::Validate(working))
 				    throw std::runtime_error(
 				        "Destruction produced invalid scene data.");
 			    return true;

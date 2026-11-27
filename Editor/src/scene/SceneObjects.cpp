@@ -31,8 +31,7 @@ std::vector<SceneObjectId> SceneObjects::Append(const Scene &source,
 
 	Scene candidate;
 	candidate.ReplaceObjects(std::move(byId));
-	std::string text;
-	if (!SceneSerializer::Serialize(candidate, text)) {
+	if (!SceneSerializer::Validate(candidate)) {
 		return {};
 	}
 

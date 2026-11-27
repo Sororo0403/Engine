@@ -25,7 +25,9 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <ostream>
 #include <set>
+#include <streambuf>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -321,7 +323,7 @@ void RewriteProjectReferences(
 	}
 }
 
-bool SerializeScene(const Scene &scene, std::string &text,
+bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error = nullptr);
 
 /// <summary>
@@ -332,7 +334,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
                         const std::filesystem::path &projectRoot,
                         std::string *error = nullptr) {
 	if (projectRoot.empty()) {
-		return SerializeScene(scene, text, nullptr, error);
+		return SerializeScene(scene, &text, nullptr, error);
 	}
 
 	const auto root = std::filesystem::weakly_canonical(projectRoot);
@@ -340,7 +342,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 	const auto target = parent / file.filename();
 
 	if (RelativeProjectPath(root, target).empty()) {
-		return SerializeScene(scene, text, nullptr, error);
+		return SerializeScene(scene, &text, nullptr, error);
 	}
 
 	Scene snapshot;
@@ -357,7 +359,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 		return *path.begin() == kProjectReference ? absolute : path;
 	});
 
-	if (!SerializeScene(snapshot, text, nullptr, error)) {
+	if (!SerializeScene(snapshot, &text, nullptr, error)) {
 		return false;
 	}
 
@@ -451,7 +453,18 @@ void ValidatePrefabLinks(const Scene &scene) {
 } // namespace
 
 namespace {
-bool SerializeScene(const Scene &scene, std::string &text,
+class DiscardedJsonOutput final : public std::streambuf {
+  protected:
+	std::streamsize xsputn(const char *, std::streamsize count) override {
+		return count;
+	}
+
+	int_type overflow(int_type character) override {
+		return traits_type::not_eof(character);
+	}
+};
+
+bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error) {
 	try {
 		SceneHierarchy::WorldTransforms transforms;
@@ -968,9 +981,15 @@ bool SerializeScene(const Scene &scene, std::string &text,
 		}
 
 		// 文字列への変換に成功してから、呼び出し側の出力を置き換える
-		std::string serialized = document.dump(2);
-		serialized += '\n';
-		text = std::move(serialized);
+		if (text) {
+			std::string serialized = document.dump(2);
+			serialized += '\n';
+			*text = std::move(serialized);
+		} else {
+			DiscardedJsonOutput buffer;
+			std::ostream output(&buffer);
+			output << document;
+		}
 
 		return true;
 	} catch (const std::exception &exception) {
@@ -986,12 +1005,15 @@ bool SerializeScene(const Scene &scene, std::string &text,
 } // namespace
 
 bool SceneSerializer::Serialize(const Scene &scene, std::string &text) {
-	return SerializeScene(scene, text, nullptr);
+	return SerializeScene(scene, &text, nullptr);
+}
+
+bool SceneSerializer::Validate(const Scene &scene) {
+	return SerializeScene(scene, nullptr, nullptr);
 }
 
 bool SceneSerializer::ValidateChanges(const Scene &scene, const Scene &validated) {
-	std::string discarded;
-	return SerializeScene(scene, discarded, &validated);
+	return SerializeScene(scene, nullptr, &validated);
 }
 
 bool SceneSerializer::SerializeForFile(

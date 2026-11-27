@@ -40,10 +40,9 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 	        &animators, viewport, character ? &*character : nullptr,
 	        cameraTransition_ ? &transitionView : nullptr, &clipPauses))
 		return false;
-	std::string serialized;
 
 	const bool valid = startOnly
-	                       ? SceneSerializer::Serialize(candidate, serialized)
+	                       ? SceneSerializer::Validate(candidate)
 	                       : SceneSerializer::ValidateChanges(candidate, scene_);
 	if (!valid) {
 		error = "Script changes contain invalid scene data.";

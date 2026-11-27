@@ -70,8 +70,7 @@ PrefabInstantiation::Instantiate(const Scene &prefab, Scene &scene,
 				                                 remap);
 			    }
 
-			    std::string serialized;
-			    if (!SceneSerializer::Serialize(candidate, serialized))
+			    if (!SceneSerializer::Validate(candidate))
 				    throw std::runtime_error(
 				        "Instantiated Prefab contains invalid settings or "
 				        "translated coordinates.");
