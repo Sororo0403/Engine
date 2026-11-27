@@ -43,10 +43,8 @@ bool ParticleEmitterInspector::Draw(
 	const auto label = p.texture.empty()
 	                       ? std::string("Soft Circle")
 	                       : PathUtils::ToUtf8(p.texture.filename());
-	if (p.texture.empty() && textures.empty()) {
-		ImGui::Button("Soft Circle##ParticleImage", {ImGui::CalcItemWidth(), 0.0f});
-		ImGui::SetItemTooltip("Drop a texture here to replace the soft circle.");
-	} else if (ImGui::BeginCombo("Particle Image", label.c_str())) {
+	const bool showImageField = !p.texture.empty() || !textures.empty();
+	if (showImageField && ImGui::BeginCombo("Particle Image", label.c_str())) {
 		if (ui.Selectable("Soft Circle", p.texture.empty())) {
 			p.texture.clear();
 			changed |= history.SetParticleEmitter(id, p);
@@ -62,11 +60,12 @@ bool ParticleEmitterInspector::Draw(
 		ImGui::EndCombo();
 	}
 
-	const auto dropped =
-	    AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::TEXTURE);
-	if (!dropped.empty()) {
-		p.texture = dropped;
-		changed |= history.SetParticleEmitter(id, p);
+	if (showImageField) {
+		if (auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::TEXTURE);
+		    !dropped.empty()) {
+			p.texture = std::move(dropped);
+			changed |= history.SetParticleEmitter(id, p);
+		}
 	}
 
 	if (ImGui::Checkbox("Play On Start", &p.playOnStart))
