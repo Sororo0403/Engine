@@ -453,11 +453,12 @@ bool SceneRenderer::SynchronizeObjects() {
 			}
 
 			// 上書きがない場合は、モデルの既定の材質へ戻す。
-			if (!world_->SetMaterial(renderObject.handle, slot, material)) {
+			auto *slotData = world_->SetMaterial(renderObject.handle, slot, material);
+			if (!slotData) {
 				return false;
 			}
 
-			auto &data = world_->GetMaterial(renderObject.handle, slot);
+			auto &data = *slotData;
 			if (shared && material) {
 				data.baseColor = shared->data.baseColor;
 				data.shadingMode = shared->data.shadingMode;

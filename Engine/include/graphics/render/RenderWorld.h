@@ -89,9 +89,9 @@ class RenderWorld {
 	/// <param name="handle">このワールドの描画物体</param>
 	/// <param name="slot">モデル内の材質スロット番号</param>
 	/// <param name="material">同じデバイスの共有材質。未設定はモデルの既定材質へ戻す</param>
-	/// <returns>true:成功 false:物体・スロット・描画基盤が無効</returns>
-	bool SetMaterial(RenderObjectHandle handle, std::size_t slot,
-	                 const MaterialHandle &material);
+	/// <returns>成功時は編集用材質データ。失敗時はnullptr</returns>
+	MaterialData *SetMaterial(RenderObjectHandle handle, std::size_t slot,
+	                          const MaterialHandle &material);
 
 	/// <summary>
 	/// 物体全体の材質へ掛ける色を設定する。元の材質や共有モデルは変更しない
@@ -100,15 +100,6 @@ class RenderWorld {
 	/// <param name="tint">RGBが0から1の範囲にある有効な設定</param>
 	/// <returns>true:設定成功 false:物体や設定が無効。失敗時は現在の設定を保持する</returns>
 	bool SetColorTint(RenderObjectHandle handle, const ColorTint &tint);
-
-	/// <summary>
-	/// 編集用の材質情報を取得する。無効なハンドルや材質番号の場合は例外を送出する
-	/// </summary>
-	/// <param name="handle">物体のハンドル</param>
-	/// <param name="materialIndex">0以上、GetMaterialCount()未満の材質番号</param>
-	/// <returns>物体削除まで有効な材質情報への参照</returns>
-	MaterialData &GetMaterial(RenderObjectHandle handle,
-	                          std::size_t materialIndex);
 
 	/// <summary>
 	/// 平行光と環境光を一括設定する

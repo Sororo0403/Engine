@@ -160,10 +160,6 @@ std::size_t ModelInstance::GetMaterialCount() const {
 	return materials_.size();
 }
 
-MaterialData &ModelInstance::GetMaterialData(std::size_t materialIndex) {
-	return materialData_.at(materialIndex);
-}
-
 void ModelInstance::Finalize() {
 	// 材質を参照しているメッシュの描画情報から解放する
 	for (auto &instance : meshInstances_) {
@@ -188,24 +184,24 @@ void ModelInstance::Finalize() {
 	constantBuffers_ = nullptr;
 }
 
-bool ModelInstance::SetMaterial(
+MaterialData *ModelInstance::SetMaterial(
     std::size_t slot, const std::shared_ptr<const MaterialResource> &resource) {
 	if (!model_ || slot >= materials_.size()) {
-		return false;
+		return nullptr;
 	}
 
 	const auto &next = resource ? resource : model_->GetDefaultMaterial(slot);
 
 	if (materials_[slot].GetResource() == next) {
-		return true;
+		return &materialData_[slot];
 	}
 
 	if (!materials_[slot].SetResource(next)) {
-		return false;
+		return nullptr;
 	}
 
 	materialData_[slot] = next->GetData();
-	return true;
+	return &materialData_[slot];
 }
 
 std::span<const MeshInstance> ModelInstance::GetMeshes() const {

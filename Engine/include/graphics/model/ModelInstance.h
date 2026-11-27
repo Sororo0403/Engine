@@ -73,13 +73,6 @@ class ModelInstance {
 	std::size_t GetMaterialCount() const;
 
 	/// <summary>
-	/// 編集用の材質情報を取得する。変更は次のUpdateでGPUへ反映する
-	/// </summary>
-	/// <param name="materialIndex">0以上、GetMaterialCount()未満の材質番号</param>
-	/// <returns>CPU側の材質情報への参照</returns>
-	MaterialData &GetMaterialData(std::size_t materialIndex);
-
-	/// <summary>
 	/// 物体ごとのリソースを解放する。GPUの利用完了後、共有モデルより先に呼び出す
 	/// </summary>
 	void Finalize();
@@ -89,9 +82,9 @@ class ModelInstance {
 	/// </summary>
 	/// <param name="slot">材質スロット番号</param>
 	/// <param name="resource">独立した共有材質。空はモデルの既定材質へ戻す</param>
-	/// <returns>true:成功 false:物体やスロット、材質が無効</returns>
-	bool SetMaterial(std::size_t slot,
-	                 const std::shared_ptr<const MaterialResource> &resource);
+	/// <returns>成功時は編集用材質データ。失敗時はnullptr</returns>
+	MaterialData *SetMaterial(std::size_t slot,
+	                          const std::shared_ptr<const MaterialResource> &resource);
 
 	/// <summary>
 	/// 光源からの深度描画と材質の準備に使用する、読み取り専用のメッシュ一覧を取得する

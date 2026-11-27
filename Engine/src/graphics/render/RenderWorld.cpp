@@ -409,15 +409,6 @@ bool RenderWorld::SetColorTint(RenderObjectHandle handle,
 	return true;
 }
 
-MaterialData &RenderWorld::GetMaterial(RenderObjectHandle handle,
-                                       std::size_t materialIndex) {
-	auto &object = impl_->GetObject(handle);
-	auto &material = object.instance_.GetMaterialData(materialIndex);
-
-	impl_->prepared_ = false;
-	return material;
-}
-
 void RenderWorld::SetDirectionalLights(const DirectionalLightsData &lights) {
 	impl_->lightData_ = lights;
 	impl_->prepared_ = false;
@@ -684,20 +675,17 @@ bool RenderWorld::SetCameraSettings(const CameraSettings &settings) {
 	return true;
 }
 
-bool RenderWorld::SetMaterial(RenderObjectHandle handle, std::size_t slot,
-                              const MaterialHandle &material) {
+MaterialData *RenderWorld::SetMaterial(RenderObjectHandle handle, std::size_t slot,
+                                       const MaterialHandle &material) {
 	if (!impl_->Contains(handle) ||
 	    (material && material.device_ != impl_->graphics_.GetDevice())) {
-		return false;
+		return nullptr;
 	}
 
-	if (!impl_->GetObject(handle).instance_.SetMaterial(slot,
-	                                                    material.resource_)) {
-		return false;
-	}
-
-	impl_->prepared_ = false;
-	return true;
+	auto *data = impl_->GetObject(handle).instance_.SetMaterial(slot, material.resource_);
+	if (data)
+		impl_->prepared_ = false;
+	return data;
 }
 
 bool RenderWorld::SetPointLights(std::span<const PointLightData> lights) {
