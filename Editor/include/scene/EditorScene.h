@@ -424,12 +424,6 @@ class EditorScene final : public IScene {
 	    bool *nameConflict = nullptr);
 
 	/// <summary>
-	/// 素材を貼り付けし、成功時に一覧を更新する
-	/// </summary>
-	bool CopyAssets(std::span<const std::filesystem::path> sources,
-	                const std::filesystem::path &directory, std::string &error);
-
-	/// <summary>
 	/// 別の起動シーンが指定されていれば一時ドキュメントに読み込む
 	/// </summary>
 	const Scene *GetStartupSceneForRun(SceneDocument &startup,

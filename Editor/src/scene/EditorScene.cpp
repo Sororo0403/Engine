@@ -681,8 +681,13 @@ bool EditorScene::Update(float deltaTime) {
 		    action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
 			std::string error;
-			if (!CopyAssets(paste.sources, paste.directory, error)) {
+			auto copies = AssetUsage::CopyTo(paste.sources, paste.directory,
+			                                assets_.GetRootDirectory(), project_.GetRoot(), error);
+			if (copies.empty()) {
 				ShowError(std::move(error));
+			} else {
+				assets_.Refresh();
+				assetsPanel_.RequestSelectResults(std::move(copies));
 			}
 		}
 
@@ -3656,22 +3661,6 @@ void EditorScene::RevealReferenceObject(SceneObjectId id) {
 		    "EditorScene::RevealReferenceObject: {}", error.what()));
 		ShowError("Could not select the referencing object.");
 	}
-}
-
-bool EditorScene::CopyAssets(std::span<const std::filesystem::path> sources,
-                             const std::filesystem::path &directory,
-                             std::string &error) {
-	auto copies = AssetUsage::CopyTo(sources, directory, assets_.GetRootDirectory(),
-	                                project_.GetRoot(), error);
-
-	if (copies.empty()) {
-		return false;
-	}
-
-	assets_.Refresh();
-	assetsPanel_.RequestSelectResults(std::move(copies));
-
-	return true;
 }
 
 bool EditorScene::RelocateAssets(const AssetUsage::Moves &moves,
