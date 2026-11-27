@@ -1573,14 +1573,14 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::CREATE_BOX;
 		}
 
-		if (ui_.BeginMenu("UI")) {
-			if (ui_.MenuItem("Canvas", nullptr, enabled))
+		if (ImGui::BeginMenu("UI", enabled)) {
+			if (ui_.MenuItem("Canvas"))
 				action = EditorAction::CREATE_CANVAS;
-			if (ui_.MenuItem("Text", nullptr, enabled))
+			if (ui_.MenuItem("Text"))
 				action = EditorAction::CREATE_UI_TEXT;
-			if (ui_.MenuItem("Button", nullptr, enabled))
+			if (ui_.MenuItem("Button"))
 				action = EditorAction::CREATE_UI_BUTTON;
-			if (ui_.MenuItem("Image", nullptr, enabled))
+			if (ui_.MenuItem("Image"))
 				action = EditorAction::CREATE_UI_IMAGE;
 			ui_.EndMenu();
 		}
@@ -1613,28 +1613,28 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		}
 
 		if (!playMode_.IsPlaying()) {
-			if (ui_.BeginMenu("Camera View")) {
-				if (ui_.MenuItem("Front (-Z)", nullptr, enabled)) {
+			if (ImGui::BeginMenu("Camera View", enabled)) {
+				if (ui_.MenuItem("Front (-Z)")) {
 					action = EditorAction::VIEW_FRONT;
 				}
 
-				if (ui_.MenuItem("Back (+Z)", nullptr, enabled)) {
+				if (ui_.MenuItem("Back (+Z)")) {
 					action = EditorAction::VIEW_BACK;
 				}
 
-				if (ui_.MenuItem("Left (-X)", nullptr, enabled)) {
+				if (ui_.MenuItem("Left (-X)")) {
 					action = EditorAction::VIEW_LEFT;
 				}
 
-				if (ui_.MenuItem("Right (+X)", nullptr, enabled)) {
+				if (ui_.MenuItem("Right (+X)")) {
 					action = EditorAction::VIEW_RIGHT;
 				}
 
-				if (ui_.MenuItem("Top (+Y)", nullptr, enabled)) {
+				if (ui_.MenuItem("Top (+Y)")) {
 					action = EditorAction::VIEW_TOP;
 				}
 
-				if (ui_.MenuItem("Bottom (-Y)", nullptr, enabled)) {
+				if (ui_.MenuItem("Bottom (-Y)")) {
 					action = EditorAction::VIEW_BOTTOM;
 				}
 
