@@ -58,15 +58,13 @@ class GameSettingsDialog {
 	bool LoadConfiguration(const std::filesystem::path &path);
 
 	/// <summary>
-	/// 下書きを検証し、有効な場合だけ保存・適用する候補を作る
+	/// 保存や適用の前に下書きを検証する
 	/// </summary>
-	/// <param name="candidate">成功時だけ設定する、シーン参照と予備カメラを保持した設定</param>
-	/// <returns>true:成功 false:候補を保持し、下書きのエラーを設定する</returns>
-	bool BuildConfiguration(GameConfig &candidate);
+	/// <returns>true:有効 false:下書きのエラーを設定する</returns>
+	bool ValidateDraft();
 
 	GameConfig config_;
 	GameConfig draft_;
-	GameConfig pendingSave_;
 	FileDialog picker_;
 	std::filesystem::path source_;
 	std::filesystem::path destination_;

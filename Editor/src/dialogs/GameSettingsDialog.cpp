@@ -262,7 +262,7 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 	ui.EndDisabled();
 
 	if (saveConfiguration) {
-		if (BuildConfiguration(pendingSave_)) {
+		if (ValidateDraft()) {
 			picker_.Show(FileDialogMode::SAVE,
 			             destination_.empty()
 			                 ? std::filesystem::path(L"Game.settings.json")
@@ -323,13 +323,9 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	if (cancel) {
 		result = GameSettingsResult::CANCELLED;
-	} else if (apply) {
-		GameConfig candidate;
-
-		if (BuildConfiguration(candidate)) {
-			config_ = std::move(candidate);
-			result = GameSettingsResult::ACCEPTED;
-		}
+	} else if (apply && ValidateDraft()) {
+		config_ = draft_;
+		result = GameSettingsResult::ACCEPTED;
 	}
 
 	ImGui::SetItemDefaultFocus();
@@ -342,7 +338,7 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			const auto path = picker_.GetSelectedPath();
 			if (saving_) {
 				destination_ = path;
-				selecting_ = !pendingSave_.Save(destination_, error_, picker_.IsOverwriteConfirmed());
+				selecting_ = !draft_.Save(destination_, error_, picker_.IsOverwriteConfirmed());
 				if (!selecting_)
 					lastSavedPath_ = destination_;
 			} else {
@@ -379,7 +375,7 @@ bool GameSettingsDialog::LoadConfiguration(const std::filesystem::path &path) {
 	return true;
 }
 
-bool GameSettingsDialog::BuildConfiguration(GameConfig &candidate) {
+bool GameSettingsDialog::ValidateDraft() {
 	const auto &value = draft_;
 
 	if (!value.IsValid()) {
@@ -401,7 +397,6 @@ bool GameSettingsDialog::BuildConfiguration(GameConfig &candidate) {
 		return false;
 	}
 
-	candidate = value;
 	error_.clear();
 	return true;
 }
