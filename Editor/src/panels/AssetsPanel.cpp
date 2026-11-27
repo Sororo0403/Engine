@@ -123,7 +123,6 @@ void AssetsPanel::RelocatePaths(
 	relocateList(clipboardItems_);
 	relocateList(resultPaths_);
 	relocateList(selectedItems_);
-	selectedPath_ = PathUtils::AfterMove(selectedPath_, moves);
 	selectionAnchor_ = PathUtils::AfterMove(selectionAnchor_, moves);
 	revealPath_ = PathUtils::AfterMove(revealPath_, moves);
 	unavailableRevealPath_ = PathUtils::AfterMove(unavailableRevealPath_, moves);
@@ -141,16 +140,12 @@ void AssetsPanel::RelocatePaths(
 
 void AssetsPanel::RemoveMissingPaths() {
 	std::erase_if(selectedItems_, IsMissingAsset);
-	if (IsMissingAsset(selectedPath_)) {
-		selectedPath_.clear();
-	}
 	if (IsMissingAsset(selectionAnchor_)) {
 		selectionAnchor_.clear();
 	}
 }
 
 void AssetsPanel::ClearSelection() {
-	selectedPath_.clear();
 	selectedItems_.clear();
 	selectionAnchor_.clear();
 }
@@ -277,9 +272,8 @@ bool AssetsPanel::SelectAsset(const std::filesystem::path &path,
 		auto folder = selected.lexically_relative(assets.GetRootDirectory())
 		                  .parent_path();
 		SetAssetType(type);
-		selectedPath_.swap(selected);
-		selectedItems_ = {selectedPath_};
-		selectionAnchor_ = selectedPath_;
+		selectedItems_ = {selected};
+		selectionAnchor_ = std::move(selected);
 		currentDirectory_.swap(folder);
 		filter_.clear();
 		scrollToSelected_ = true;
@@ -642,9 +636,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	const auto isSelected = [&](const std::filesystem::path &path) {
 		return std::ranges::find(selectedItems_, path) != selectedItems_.end();
 	};
+	const std::filesystem::path *selectedPath = nullptr;
 	auto selectedType = type_;
 	const auto syncSingle = [&] {
-		selectedPath_.clear();
+		selectedPath = nullptr;
 		selectedType = type_;
 		if (selectedItems_.size() == 1) {
 			const auto found = std::ranges::find(
@@ -652,7 +647,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			    [](const auto &entry) -> const auto & { return *entry.second; });
 			if (found != visibleFiles.end()) {
 				selectedType = found->first;
-				selectedPath_ = *found->second;
+				selectedPath = found->second;
 			}
 		}
 	};
@@ -759,9 +754,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	// 対象がある時だけ一覧の下に主操作を出す。
-	const auto primaryPath = selectedPath_;
+	const auto *primaryPath = selectedPath;
 	const auto primaryType = selectedType;
-	const bool hasPrimaryAction = canEditAssets && !primaryPath.empty() &&
+	const bool hasPrimaryAction = canEditAssets && primaryPath != nullptr &&
 	    (primaryType == AssetType::MODEL || primaryType == AssetType::SCENE ||
 	     primaryType == AssetType::PREFAB);
 	const bool drawEntries = ui.BeginChild(
@@ -934,19 +929,19 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 	}
 
-	if (hasPrimaryAction && selectedPath_ == primaryPath) {
+	if (hasPrimaryAction && selectedPath == primaryPath) {
 		switch (primaryType) {
 		case AssetType::MODEL:
 			if (ui.Button("Add to Scene"))
-				requestedPath = primaryPath;
+				requestedPath = *primaryPath;
 			break;
 		case AssetType::SCENE:
 			if (ui.Button("Open Scene"))
-				sceneOpenPath_ = primaryPath;
+				sceneOpenPath_ = *primaryPath;
 			break;
 		case AssetType::PREFAB:
 			if (ui.Button("Add Prefab"))
-				prefabAppendPath_ = primaryPath;
+				prefabAppendPath_ = *primaryPath;
 			break;
 		default:
 			break;

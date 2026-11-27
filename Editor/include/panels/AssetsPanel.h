@@ -187,7 +187,6 @@ class AssetsPanel {
 	                 const AssetDatabase &assets);
 
 	AssetType type_ = AssetType::MODEL;
-	std::filesystem::path selectedPath_;
 	std::vector<std::filesystem::path> selectedItems_;
 	std::filesystem::path selectionAnchor_;
 	std::filesystem::path sceneOpenPath_;
