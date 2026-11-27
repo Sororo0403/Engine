@@ -286,11 +286,14 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 	};
 	const auto removed = [&](const auto &key) { return !hasKey(draft_.persistentScriptKeys, key); };
 	const auto added = [&](const auto &key) { return !hasKey(config_.persistentScriptKeys, key); };
-	const bool keysChanged = std::ranges::any_of(config_.persistentScriptKeys, removed) ||
-	                         std::ranges::any_of(draft_.persistentScriptKeys, added);
-	if (draft_.settingsId != config_.settingsId || keysChanged) {
+	const bool keysChanged =
+	    draft_.persistentScriptKeys != config_.persistentScriptKeys &&
+	    (std::ranges::any_of(config_.persistentScriptKeys, removed) ||
+	     std::ranges::any_of(draft_.persistentScriptKeys, added));
+	const bool saveIdChanged = draft_.settingsId != config_.settingsId;
+	if (saveIdChanged || keysChanged) {
 		ImGui::TextWrapped("The loaded configuration changes the script save settings.");
-		if (draft_.settingsId != config_.settingsId) {
+		if (saveIdChanged) {
 			ImGui::TextWrapped("Save data ID: %s -> %s",
 			                   config_.settingsId.empty() ? "Disabled" : config_.settingsId.c_str(),
 			                   draft_.settingsId.empty() ? "Disabled" : draft_.settingsId.c_str());
