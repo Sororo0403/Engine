@@ -161,8 +161,7 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
                                 SceneObject &object, EditorHistory &history,
                                 ModelManager &models,
-                                AssetDatabase &assets, Request &request,
-                                bool canPasteUv) {
+                                AssetDatabase &assets, Request &request) {
 	request = {};
 
 	if (!object.meshRenderer) {
@@ -195,22 +194,13 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	};
 
 	const bool uvOpen = ImGui::TreeNode("UV");
-	ImGui::SetItemTooltip("Right-click to reset, copy or paste UV settings.");
+	ImGui::SetItemTooltip("Right-click to reset UV settings.");
 	if (ImGui::BeginPopupContextItem()) {
 		if (object.meshRenderer->HasUvTransform() && ui.MenuItem("Reset UV")) {
 			auto reset = *object.meshRenderer;
 			reset.uvScale = MeshRendererComponent::kDefaultUvScale;
 			reset.uvOffset = MeshRendererComponent::kDefaultUvOffset;
 			changed |= history.SetMeshRenderer(id, std::move(reset));
-		}
-
-		if (ui.MenuItem("Copy UV", nullptr, object.meshRenderer->IsValid())) {
-			request.copyUv = true;
-		}
-
-		if (canPasteUv &&
-		    ui.MenuItem("Paste UV")) {
-			request.pasteUv = true;
 		}
 
 		ImGui::EndPopup();

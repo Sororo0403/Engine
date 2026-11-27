@@ -523,8 +523,7 @@ bool EditorScene::Update(float deltaTime) {
 	inspectorPanel_.Draw(
 	    ui_, scene, selection_.GetActiveId(), HasSingleSelection(), history,
 	    clipboard_.GetTransform() != nullptr, &models_, &assets_,
-	    clipboard_.GetCollider() != nullptr,
-	    clipboard_.GetTextureUVs() != nullptr, exportConfig_.actions);
+	    clipboard_.GetCollider() != nullptr, exportConfig_.actions);
 	const auto prefabRequest = inspectorPanel_.GetPrefabRequest();
 	const bool hasPrefabRequest =
 	    prefabRequest.action != PrefabInspector::Action::NONE;
@@ -5210,33 +5209,6 @@ void EditorScene::ApplyInspectorRequest(
 
 		if (!object) {
 			ShowError("Could not find the object to edit.");
-			return;
-		}
-
-		if (request.action == InspectorPanel::ObjectAction::COPY_UV) {
-			if (!object->meshRenderer || !object->meshRenderer->IsValid() ||
-			    !clipboard_.CopyTextureUVs(object->meshRenderer->uvScale,
-			                               object->meshRenderer->uvOffset)) {
-				ShowError("Could not copy valid UV settings from the inspected "
-				          "object.");
-			}
-
-			return;
-		}
-
-		if (request.action == InspectorPanel::ObjectAction::PASTE_UV) {
-			const auto *copied = clipboard_.GetTextureUVs();
-			if (!copied || !object->meshRenderer || !object->meshRenderer->IsValid()) {
-				ShowError("Could not paste UV settings to the inspected object.");
-				return;
-			}
-
-			auto renderer = *object->meshRenderer;
-			renderer.uvScale = copied->scale;
-			renderer.uvOffset = copied->offset;
-			if (!document_.GetHistory().SetMeshRenderer(request.objectId, std::move(renderer))) {
-				ShowError("Could not paste UV settings to the inspected object.");
-			}
 			return;
 		}
 

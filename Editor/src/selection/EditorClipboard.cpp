@@ -136,29 +136,10 @@ const Collider *EditorClipboard::GetCollider() const {
 	return collider_ ? &*collider_ : nullptr;
 }
 
-bool EditorClipboard::CopyTextureUVs(const std::array<float, 2> &scale,
-                                     const std::array<float, 2> &offset) {
-	MeshRendererComponent values;
-	values.uvScale = scale;
-	values.uvOffset = offset;
-
-	if (!values.IsValid()) {
-		return false;
-	}
-
-	textureUVs_ = TextureUVs{values.uvScale, values.uvOffset};
-	return true;
-}
-
-const EditorClipboard::TextureUVs *EditorClipboard::GetTextureUVs() const {
-	return textureUVs_ ? &*textureUVs_ : nullptr;
-}
-
 void EditorClipboard::Clear() {
 	objects_.clear();
 	sourceIds_.clear();
 	externalReferences_.clear();
 	transform_.reset();
 	collider_.reset();
-	textureUVs_.reset();
 }

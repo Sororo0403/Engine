@@ -225,7 +225,6 @@ bool InspectorPanel::Draw(
     const ImGuiSystem &ui, Scene &scene, SceneObjectId selectedObjectId, bool singleSelection,
     EditorHistory &history, bool canPasteTransform, ModelManager *models,
     AssetDatabase *assets, bool canPasteCollider,
-    bool canPasteUv,
     std::span<const GameActionBinding> inputBindings) {
 	objectRequest_ = {};
 	prefabRequest_ = {};
@@ -557,15 +556,8 @@ bool InspectorPanel::Draw(
 			TextureSlotInspector::Request request;
 			changed |= textureSlots_.Draw(
 			    ui, inspectedObjectId, *object, history, *models, *assets,
-			    request, canPasteUv && object->meshRenderer->IsValid());
+			    request);
 			assetRevealPath_ = std::move(request.revealTexture);
-
-			if (request.copyUv) {
-				objectRequest_ = {ObjectAction::COPY_UV, inspectedObjectId};
-			} else if (request.pasteUv) {
-				objectRequest_ = {ObjectAction::PASTE_UV,
-				                  inspectedObjectId};
-			}
 		}
 
 	}

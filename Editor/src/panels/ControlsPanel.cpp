@@ -218,13 +218,8 @@ void ControlsPanel::Draw() {
 	         "sampling position. Values apply to all texture slots of this "
 	         "object without changing shared images or model geometry. Zero "
 	         "tiling samples a fixed coordinate. Each drag is one Undo/Redo "
-	         "operation. Right-click UV for Reset, Copy and Paste. Reset UV "
-	         "restores tiling 1,1 and offset 0,0. Play "
-	         "shows these values read-only. Scene version 13 stores them; "
-	         "older scenes load with the default UVs. Game output preserves "
-		         "the same settings. Copy UV keeps only tiling and offset in "
-	         "the Editor clipboard, including across scene changes. Paste UV "
-	         "applies those values to the inspected Mesh Renderer and supports Undo/Redo."},
+	         "operation. Right-click UV to restore tiling 1,1 and offset 0,0. "
+		         "Play shows these values read-only. Game export preserves them."},
 	        {"Hierarchy > Scene Picking",
 	         "Right-click objects and Disable Scene Picking to exclude them "
 	         "from Scene clicks and box selection while keeping them visible. "
