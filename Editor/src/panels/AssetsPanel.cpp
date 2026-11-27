@@ -753,11 +753,28 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	// 対象がある時だけ一覧の下に主操作を出す。
 	const auto *primary = selectedEntry;
-	const bool hasPrimaryAction = canEditAssets && primary &&
-	    (primary->first == AssetType::MODEL || primary->first == AssetType::SCENE ||
-	     primary->first == AssetType::PREFAB);
+	const char *primaryLabel = nullptr;
+	std::filesystem::path *primaryRequest = nullptr;
+	if (canEditAssets && primary) {
+		switch (primary->first) {
+		case AssetType::MODEL:
+			primaryLabel = "Add to Scene";
+			primaryRequest = &requestedPath;
+			break;
+		case AssetType::SCENE:
+			primaryLabel = "Open Scene";
+			primaryRequest = &sceneOpenPath_;
+			break;
+		case AssetType::PREFAB:
+			primaryLabel = "Add Prefab";
+			primaryRequest = &prefabAppendPath_;
+			break;
+		default:
+			break;
+		}
+	}
 	const bool drawEntries = ui.BeginChild(
-	    "AssetEntries", 0.0f, hasPrimaryAction ? -ImGui::GetFrameHeightWithSpacing() : 0.0f);
+	    "AssetEntries", 0.0f, primaryRequest ? -ImGui::GetFrameHeightWithSpacing() : 0.0f);
 	std::optional<std::filesystem::path> nextDirectory;
 
 	if (drawEntries) {
@@ -919,23 +936,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 	}
 
-	if (hasPrimaryAction && selectedEntry == primary) {
-		switch (primary->first) {
-		case AssetType::MODEL:
-			if (ui.Button("Add to Scene"))
-				requestedPath = *primary->second;
-			break;
-		case AssetType::SCENE:
-			if (ui.Button("Open Scene"))
-				sceneOpenPath_ = *primary->second;
-			break;
-		case AssetType::PREFAB:
-			if (ui.Button("Add Prefab"))
-				prefabAppendPath_ = *primary->second;
-			break;
-		default:
-			break;
-		}
+	if (primaryRequest && selectedEntry == primary && ui.Button(primaryLabel)) {
+		*primaryRequest = *primary->second;
 	}
 
 	if (!draggedPath.empty() && std::ranges::find(visible, draggedPath) != visible.end()) {
