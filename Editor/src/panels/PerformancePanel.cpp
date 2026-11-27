@@ -48,11 +48,9 @@ void PerformancePanel::Draw(const ImGuiSystem &ui) {
 	const auto summary = timing_.GetSummary();
 
 	if (summary.sampleCount > 0) {
-		ui.Text(std::format("FPS: {:.1f}    Mean: {:.2f} ms",
-		                    summary.framesPerSecond, summary.meanMilliseconds));
-		ui.Text(std::format(
-		    "P95: {:.2f} ms    Max: {:.2f} ms",
-		    summary.percentile95Milliseconds, summary.maximumMilliseconds));
+		ui.Text(std::format("FPS: {:.1f}    P95: {:.2f} ms    Max: {:.2f} ms",
+		                    summary.framesPerSecond, summary.percentile95Milliseconds,
+		                    summary.maximumMilliseconds));
 		const auto maximum =
 		    std::clamp(summary.maximumMilliseconds * 1.1,
 		               kMinimumGraphMilliseconds, kMaximumGraphMilliseconds);
