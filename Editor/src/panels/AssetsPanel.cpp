@@ -145,13 +145,6 @@ void AssetsPanel::RemoveMissingPaths() {
 	if (IsMissingAsset(selectionAnchor_)) {
 		selectionAnchor_.clear();
 	}
-	ValidateClipboard();
-}
-
-bool AssetsPanel::ValidateClipboard() {
-	const bool missing = std::ranges::any_of(clipboardItems_, IsMissingAsset);
-	clipboardHasMissingItems_ = missing;
-	return !missing;
 }
 
 void AssetsPanel::SetAssetType(AssetType type) {
@@ -714,7 +707,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	if (!clipboardItems_.empty() && clipboardRoot_ != root) {
 		clipboardItems_.clear();
 		clipboardCut_ = false;
-		clipboardHasMissingItems_ = false;
 	}
 
 	const auto currentFolder = [&] {
@@ -724,10 +716,13 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		clipboardItems_ = SelectedAssetRoots(selectedItems_);
 		clipboardRoot_ = root;
 		clipboardCut_ = cut;
-		clipboardHasMissingItems_ = false;
 	};
 	const auto requestPaste = [&] {
-		if (ValidateClipboard()) {
+		if (std::ranges::any_of(clipboardItems_, IsMissingAsset)) {
+			unavailableRevealPath_.clear();
+			revealMessage_ = "Some copied or cut items are missing. "
+			                 "Restore them or copy or cut a new selection.";
+		} else {
 			pasteRequest_ = {clipboardItems_, currentFolder()};
 		}
 	};
@@ -759,11 +754,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ImGui::TextWrapped("Showing the last successful listing.");
 		ImGui::TextWrapped("%s", assets.GetError().c_str());
 		ImGui::TextWrapped("Right-click Explorer and choose Refresh Assets to retry.");
-	}
-
-	if (clipboardHasMissingItems_) {
-		ImGui::TextWrapped("Some copied or cut items are missing. "
-		                   "Restore them or copy or cut a new selection.");
 	}
 
 	if (!revealMessage_.empty()) {
@@ -1023,7 +1013,6 @@ void AssetsPanel::Clear() {
 	clipboardItems_.clear();
 	clipboardRoot_.clear();
 	clipboardCut_ = false;
-	clipboardHasMissingItems_ = false;
 	directoryOpenRequested_ = false;
 	requestedDirectory_.clear();
 	type_ = AssetType::MODEL;

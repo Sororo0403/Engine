@@ -215,7 +215,6 @@ class AssetsPanel {
 	/// <summary>
 	/// コピー・切り取り元を検査し、欠損時は貼り付けを保留する
 	/// </summary>
-	bool ValidateClipboard();
 
 	/// <summary>
 	/// 新しい表示先を受け付ける前に、古い表示と再試行の予約を取り消す
@@ -240,7 +239,6 @@ class AssetsPanel {
 	std::vector<std::filesystem::path> clipboardItems_;
 	std::filesystem::path clipboardRoot_;
 	bool clipboardCut_ = false;
-	bool clipboardHasMissingItems_ = false;
 	bool textureImportRequested_ = false;
 	bool audioImportRequested_ = false;
 	bool modelImportRequested_ = false;
