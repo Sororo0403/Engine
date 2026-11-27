@@ -489,17 +489,13 @@ void ControlsPanel::Draw() {
 	         "separately."},
 
 	        {"Mesh Renderer > Texture Slots",
-	         "Choose an image directly for each model slot. Model Default "
-	         "clears the explicit assignment and restores the model material. "
-	         "Assignments "
-	         "are saved in the scene and support Undo/Redo. Show Texture in "
-	         "Assets "
-	         "reveals the image. Unused slots are retained when changing "
-	         "models "
-	         "and can be cleared individually. Game export includes assigned "
-	         "images; no material asset is required. Old scenes migrate the "
-	         "image references in their material JSON files; old color, UV and "
-	         "shading parameters are no longer used."},
+	         "Assign a material asset or choose Model Default to use the model's "
+	         "material. Texture Override replaces its base color texture. "
+	         "Choose Inherit Texture to clear the override, or right-click the "
+	         "assigned texture to show it in Assets. Assignments are saved in "
+	         "the scene, support Undo/Redo and are included in game export. "
+	         "Changing models retains unused assignments, which can be cleared "
+	         "individually under Unused Assignments."},
 	        {"Scene / Settings save failures",
 	         "A save uses a newly created file and replaces the destination "
 	         "after writing finishes. An existing staging file is never "
@@ -958,7 +954,7 @@ void ControlsPanel::Draw() {
 	         "files and glTF buffers and images. Shared file results are "
 	         "reused during each check. Explicit texture assignments are "
 	         "decoded using the same first-frame, dimension and file-size "
-	         "checks as Import Image, including hidden objects and unused "
+	         "checks as texture import, including hidden objects and unused "
 	         "slots. GPU rendering and "
 	         "export-folder restrictions are not checked. Scene data and Undo "
 	         "history are preserved."},
