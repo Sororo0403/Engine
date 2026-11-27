@@ -474,12 +474,6 @@ bool RenderWorld::SetWorldMatrix(RenderObjectHandle handle,
 	return true;
 }
 
-bool RenderWorld::GetWorldMatrix(RenderObjectHandle handle,
-                                 DirectX::XMFLOAT4X4 &matrix) const {
-	return impl_->initialized_ && impl_->Contains(handle) &&
-	       impl_->GetWorldMatrix(impl_->GetObject(handle), matrix);
-}
-
 std::size_t RenderWorld::GetMaterialCount(RenderObjectHandle handle) const {
 	const Impl &impl = *impl_;
 	return impl.GetObject(handle).instance_.GetMaterialCount();
@@ -521,16 +515,6 @@ void RenderWorld::SetFog(const FogSettings &fog) {
 	if (fog.IsValid()) {
 		impl_->fog_ = fog;
 	}
-}
-
-void RenderWorld::MoveCamera(const DirectX::XMFLOAT3 &offset) {
-	if (!MathUtils::IsFinite(offset)) {
-		throw std::invalid_argument(
-		    "RenderWorld::MoveCamera: 移動量が無効です。");
-	}
-
-	impl_->camera_.Translate(offset);
-	impl_->prepared_ = false;
 }
 
 void RenderWorld::Clear() {

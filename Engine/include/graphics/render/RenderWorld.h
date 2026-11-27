@@ -100,15 +100,6 @@ class RenderWorld {
 	                    const DirectX::XMFLOAT4X4 &matrix);
 
 	/// <summary>
-	/// 現在のCPU側のワールド行列を取得する。更新前でも取得できる
-	/// </summary>
-	/// <param name="handle">このワールドの物体</param>
-	/// <param name="matrix">成功時だけ置き換える行列</param>
-	/// <returns>true:成功 false:物体または変形が無効</returns>
-	bool GetWorldMatrix(RenderObjectHandle handle,
-	                    DirectX::XMFLOAT4X4 &matrix) const;
-
-	/// <summary>
 	/// 物体の材質数を取得する。無効なハンドルの場合は例外を送出する
 	/// </summary>
 	/// <param name="handle">物体のハンドル</param>
@@ -174,12 +165,6 @@ class RenderWorld {
 	/// <param name="lights">上限以内の有効な位置・単位方向・範囲・色・強さ・円錐</param>
 	/// <returns>true:成功 false:未初期化・無効な光源・上限超過。失敗時は現在値を保持する</returns>
 	bool SetSpotLights(std::span<const SpotLightData> lights);
-
-	/// <summary>
-	/// カメラの位置と注視点を同じ量だけ移動する。無効な移動量の場合は例外を送出する
-	/// </summary>
-	/// <param name="offset">各成分が有限値の移動量</param>
-	void MoveCamera(const DirectX::XMFLOAT3 &offset);
 
 	/// <summary>
 	/// 全物体を削除し、カメラとライト情報を戻す。GPUの利用完了後に呼び出す
