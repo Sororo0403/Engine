@@ -32,7 +32,7 @@ void PerformancePanel::Draw(const ImGuiSystem &ui) {
 		return;
 	}
 
-	ImGui::SetNextWindowSize({560.0f, 460.0f}, ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSize({440.0f, 180.0f}, ImGuiCond_FirstUseEver);
 
 	if (focusRequested_) {
 		ImGui::SetNextWindowCollapsed(false);
@@ -70,8 +70,5 @@ void PerformancePanel::Draw(const ImGuiSystem &ui) {
 		ui.Text("Waiting for frame samples...");
 	}
 
-	ImGui::TextWrapped("Application frame interval includes UI, waits and "
-	                   "presentation. Long intervals can include loading, "
-	                   "pauses or stalls. Graph display is capped at 250 ms.");
 	ImGui::End();
 }

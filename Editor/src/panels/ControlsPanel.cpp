@@ -90,7 +90,9 @@ void ControlsPanel::Draw() {
 	        {"F / Shift + F", "Frame selected objects / all objects. Hidden "
 	                          "models are excluded."},
 	        {"View > Performance",
-	         "Inspect recent frame intervals and FPS."},
+	         "Inspect FPS, P95 and maximum frame intervals. Frame intervals "
+	         "include UI, waits and presentation. Long intervals may include "
+	         "loading, pauses or stalls. The graph is capped at 250 ms."},
 	        {"View > Object Markers",
 	         "Show small origin boxes for objects without models. Camera "
 	         "markers are cyan, Collider markers green and Empty markers "
