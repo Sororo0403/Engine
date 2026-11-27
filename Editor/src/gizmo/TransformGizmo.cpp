@@ -9,13 +9,10 @@
 
 #include <cmath>
 
-bool TransformGizmo::SetSnapping(bool enabled) {
-	if (using_) {
-		return false;
+void TransformGizmo::SetSnapping(bool enabled) {
+	if (!using_) {
+		snapping_ = enabled;
 	}
-
-	snapping_ = enabled;
-	return true;
 }
 
 bool TransformGizmo::SetSpace(Space space) {

@@ -82,8 +82,7 @@ class TransformGizmo {
 	/// スナップの有効・無効を設定する。ドラッグ中は切り替えない
 	/// </summary>
 	/// <param name="enabled">スナップを使用するか</param>
-	/// <returns>true:設定成功 false:ドラッグ中</returns>
-	bool SetSnapping(bool enabled);
+	void SetSnapping(bool enabled);
 
 	/// <summary>
 	/// 有限で正のスナップ間隔を設定する。回転角は360度以下とする
