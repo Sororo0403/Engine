@@ -29,6 +29,20 @@ void CheckDialogResult(HRESULT result) {
 bool IsSaveMode(FileDialogMode mode) {
 	return mode == FileDialogMode::SAVE || mode == FileDialogMode::SAVE_NEW;
 }
+bool MatchesFileFilter(const std::filesystem::path &path, FileDialogFilter filter) {
+	switch (filter) {
+	case FileDialogFilter::MODEL:
+		return PathUtils::IsModelFile(path);
+	case FileDialogFilter::IMAGE:
+		return PathUtils::IsImageFile(path);
+	case FileDialogFilter::AUDIO:
+		return PathUtils::HasExtension(path, ".wav");
+	case FileDialogFilter::FONT:
+		return PathUtils::IsFontFile(path);
+	default:
+		return PathUtils::HasExtension(path, ".json");
+	}
+}
 } // namespace
 
 void FileDialog::Show(FileDialogMode mode,
@@ -178,8 +192,6 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 		ComPtr<IFileDialogCustomize> controls;
 		if (offerPreviousProjectSession_) {
 			CheckDialogResult(dialog.As(&controls));
-		}
-		if (offerPreviousProjectSession_) {
 			CheckDialogResult(controls->AddCheckButton(
 			    restoreSessionControl, L"Restore the previous scene and Assets folder",
 			    restorePreviousProjectSession_));
@@ -562,16 +574,7 @@ void FileDialog::Refresh(bool clearError) {
 					entries_.push_back({entry.path(), true, openableFolder});
 				} else if (mode_ != FileDialogMode::SELECT_DIRECTORY &&
 				           entry.is_regular_file(typeError) && !typeError &&
-				           (filter_ == FileDialogFilter::MODEL
-				                ? PathUtils::IsModelFile(entry.path())
-				            : filter_ == FileDialogFilter::IMAGE
-				                ? PathUtils::IsImageFile(entry.path())
-				            : filter_ == FileDialogFilter::AUDIO
-				                ? PathUtils::HasExtension(entry.path(), ".wav")
-				            : filter_ == FileDialogFilter::FONT
-				                ? PathUtils::IsFontFile(entry.path())
-				                : PathUtils::HasExtension(entry.path(),
-				                                          ".json"))) {
+				           MatchesFileFilter(entry.path(), filter_)) {
 					entries_.push_back({entry.path(), false});
 				}
 			}
@@ -648,11 +651,7 @@ std::filesystem::path FileDialog::ReadFilePath() const {
 		throw std::invalid_argument("The complete file name is too long or invalid.");
 	}
 
-	if (filter_ == FileDialogFilter::MODEL   ? !PathUtils::IsModelFile(name)
-	    : filter_ == FileDialogFilter::IMAGE ? !PathUtils::IsImageFile(name)
-	    : filter_ == FileDialogFilter::AUDIO ? !PathUtils::HasExtension(name, ".wav")
-	    : filter_ == FileDialogFilter::FONT ? !PathUtils::IsFontFile(name)
-	                                         : !PathUtils::HasExtension(name, ".json")) {
+	if (!MatchesFileFilter(name, filter_)) {
 		throw std::invalid_argument(
 		    filter_ == FileDialogFilter::MODEL   ? "Choose a GLB, glTF or OBJ model."
 		    : filter_ == FileDialogFilter::IMAGE ? "Choose a PNG, JPEG, BMP, TIFF or GIF image."
