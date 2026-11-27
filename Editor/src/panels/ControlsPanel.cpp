@@ -1118,8 +1118,8 @@ void ControlsPanel::Draw() {
 	         "copying, including hidden objects and unused slots. Invalid "
 	         "images leave the scene, game settings and existing assets "
 	         "unchanged and clean up newly created import output. "
-	         "The option resets to off each time. Save As chooses a "
-	         "new scene file; import does not add the package to Open Recent."},
+	         "Use Save As to choose a new scene file. The package is not "
+	         "added to Open Recent."},
 	        {"File > Export Game",
 	         "Choose a new folder, game title and window size. Build Release "
 	         "first. Runtime must match the Editor's game configuration, scene "
