@@ -135,24 +135,26 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 	ImGui::SameLine();
 	ImGui::Checkbox("Snap", &snapping_);
 	ImGui::SetItemTooltip("Snap gizmo edits and model drops. Drops use the "
-	                      "Move step in world coordinates. Right-click to edit snap settings.");
+	                      "Move step in world coordinates. Right-click for gizmo settings.");
 	if (!using_)
-		ImGui::OpenPopupOnItemClick("GizmoSnapSettings");
-	if (multiple) {
-		ImGui::SameLine();
-		const bool activePivot = pivotMode_ == SelectionPivot::Mode::ACTIVE;
-		if (ImGui::Button(activePivot ? "Active###GizmoPivot" : "Center###GizmoPivot")) {
-			SetPivotMode(activePivot ? SelectionPivot::Mode::CENTER
-			                        : SelectionPivot::Mode::ACTIVE);
-		}
-		ImGui::SetItemTooltip("Multiple selection uses world axes. Center uses the "
-		                      "mean origin. Active uses the active object's origin.");
-	}
+		ImGui::OpenPopupOnItemClick("GizmoSettings");
 
 	ImGui::EndDisabled();
 
-	if (ImGui::BeginPopup("GizmoSnapSettings")) {
+	if (ImGui::BeginPopup("GizmoSettings")) {
 		ImGui::BeginDisabled(using_);
+		if (multiple) {
+			const bool activePivot = pivotMode_ == SelectionPivot::Mode::ACTIVE;
+			if (ImGui::BeginCombo("Selection Pivot", activePivot ? "Active" : "Center")) {
+				if (ImGui::Selectable("Center", !activePivot))
+					SetPivotMode(SelectionPivot::Mode::CENTER);
+				if (ImGui::Selectable("Active", activePivot))
+					SetPivotMode(SelectionPivot::Mode::ACTIVE);
+				ImGui::EndCombo();
+			}
+			ImGui::SetItemTooltip("Center uses the mean origin. Active uses the active object's origin.");
+			ImGui::Separator();
+		}
 		SnapSettings edited = snapSettings_;
 		bool changed = ImGui::DragFloat3("Move step", &edited.translation.x,
 		                                 0.1f, 0.001f, 10000.0f, "%.3f");

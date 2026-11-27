@@ -266,7 +266,7 @@ void ControlsPanel::Draw() {
 	         "Move step along the placement surface. The contact axis keeps its surface position."},
 	        {"Scale center handle",
 	         "Scale multiple selected objects uniformly."},
-	        {"Center / Active",
+	        {"Right-click Snap > Selection Pivot",
 	         "For multiple selection, use the mean of object origins or the "
 	         "active object's origin as the gizmo pivot."},
 	        {"Mirrored objects",
