@@ -48,7 +48,7 @@ class AssetsPanel {
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <param name="assets">一覧を表示するアセットデータベース</param>
-	/// <param name="canEditAssets">素材の取り込み、画像・モデルの再読み込み、フォルダ作成・シーンを開く操作・保存済み物体の追加を開始できるか</param>
+	/// <param name="canEditAssets">素材の取り込みや整理、シーンを開く操作、モデルやPrefabの配置を開始できるか</param>
 	/// <param name="canCreatePrefab">単独選択の階層をPrefabとして作成できるか</param>
 	/// <returns>配置を要求したモデルの相対パス。要求がない場合は空のパス</returns>
 	std::filesystem::path
