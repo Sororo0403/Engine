@@ -751,9 +751,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	if (!hasAssetRoot) {
 		ImGui::TextWrapped("Choose an Assets folder before importing or organizing assets.");
 	} else if (!assets.GetError().empty()) {
-		ImGui::TextWrapped("Showing the last successful listing.");
-		ImGui::TextWrapped("%s", assets.GetError().c_str());
-		ImGui::TextWrapped("Right-click Explorer and choose Refresh Assets to retry.");
+		ImGui::TextWrapped("Refresh failed. Showing the last successful listing.");
+		ImGui::SetItemTooltip("%s", assets.GetError().c_str());
 	}
 
 	if (!revealMessage_.empty()) {
