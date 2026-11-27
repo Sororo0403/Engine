@@ -629,6 +629,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 	}
 
+	const auto visibleFolderCount = visible.size();
 	std::vector<std::pair<AssetType, const std::filesystem::path *>> visibleFiles;
 	for (const auto &group : filesByType) {
 		if (!mixedTypes && group.type != type_) {
@@ -778,17 +779,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			scrollToTop_ = false;
 		}
 
-		bool anyVisible = false;
-
-		for (const auto &directory : directories) {
+		for (const auto &directory : std::span{visible}.first(visibleFolderCount)) {
 			const auto relative =
 			    directory.lexically_relative(assets.GetRootDirectory());
 
-			if (!visiblePath(directory)) {
-				continue;
-			}
-
-			anyVisible = true;
 			const auto name = filter_.empty()
 			                      ? relative.filename() : relative;
 			const auto label = std::format(
@@ -834,7 +828,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			const auto displayPath =
 			    assetPath.lexically_relative(assets.GetRootDirectory());
 
-			anyVisible = true;
 
 			ImGui::PushID(PathUtils::ToUtf8(assetPath).c_str());
 			const auto label = filter_.empty()
@@ -895,7 +888,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			ui.PopID();
 		}
 
-		if (!anyVisible) {
+		if (visible.empty()) {
 			ui.Text(filter_.empty() ? "No folders or assets."
 			                        : "No matching assets.");
 		}
@@ -989,7 +982,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ImGui::EndPopup();
 	}
 
-	// 上部の移動先も、現在の一覧と選択を確定してから処理する。
 	if (!draggedPath.empty() && std::ranges::find(visible, draggedPath) != visible.end()) {
 		moveRequest_.sources = isSelected(draggedPath)
 		                           ? SelectedAssetRoots(selectedItems_)
