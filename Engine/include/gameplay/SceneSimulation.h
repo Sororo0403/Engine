@@ -106,6 +106,11 @@ class SceneSimulation {
 	                            const CameraPose &fallbackPose,
 	                            SceneObjectId &invalidObject);
 
+	/// <summary>使い捨ての遷移先シーンを直接変更して検証する</summary>
+	static bool ValidateArrival(Scene &&runtime, std::string_view tag,
+	                            std::string &error, const CameraPose &fallbackPose,
+	                            SceneObjectId &invalidObject);
+
 	/// <summary>
 	/// 全物体とシーン遷移で共有するLuaのgameを、変更しないJSONとして取得する
 	/// </summary>
