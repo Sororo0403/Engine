@@ -2079,7 +2079,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 		ValidatePrefabLinks(candidate);
 
 		// 全データの読み込みに成功してから、現在のシーンへ反映する。
-		scene.CopyFrom(candidate);
+		scene.AdoptValidated(candidate);
 
 		if (logSuccess) {
 			Logger::Info("シーンを読み込みました。");
