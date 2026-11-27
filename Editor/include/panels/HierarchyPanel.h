@@ -70,7 +70,7 @@ class HierarchyPanel {
 	            EditorSelection &selection, bool editable = true);
 
 	/// <summary>
-	/// 検索・並び順・表示条件・表示要求・範囲選択の基準とScene選択の除外をクリアする。選択状態は変更しない
+	/// 検索・表示条件・表示要求・範囲選択の基準とScene選択の除外をクリアする。選択状態は変更しない
 	/// </summary>
 	void Clear();
 
@@ -152,7 +152,6 @@ class HierarchyPanel {
 	HierarchyFilter filter_;
 	std::set<SceneObjectId> collapsed_;
 	std::vector<SceneObjectId> scenePickingDisabled_;
-	bool sortByName_ = false;
 	SceneObjectId rangeAnchorId_ = 0;
 	SceneObjectId lastActiveId_ = 0;
 	SceneObjectId scrollToId_ = 0;

@@ -141,11 +141,6 @@ void ControlsPanel::Draw() {
 	         "delete include descendants. "
 	         "Copying a branch without its external parent also "
 	         "requires a representable root SRT."},
-	        {"Hierarchy > Options > Sort by Name",
-	         "Toggle between creation order and name A-Z. Range selection, Select "
-	         "All and arrow keys follow the displayed order; changing sort "
-	         "keeps the selection."},
-
 	        {"Inspector > Collider > Shape",
 	         "Choose Box, Sphere or Capsule. Radius and cylinder height are "
 	         "local dimensions. "

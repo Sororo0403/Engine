@@ -14,33 +14,6 @@
 #include <utility>
 #include <vector>
 
-namespace {
-/// <summary>
-/// ASCII英字の大文字・小文字を区別せず表示名を比較する。ほかの文字はUTF-8の順序を使う
-/// </summary>
-/// <param name="first">比較する表示名</param>
-/// <param name="second">比較対象の表示名</param>
-/// <returns>負:前に並ぶ 0:同じ名前 正:後に並ぶ</returns>
-int CompareNames(std::string_view first, std::string_view second) {
-	const auto lower = [](unsigned char value) {
-		return value >= 'A' && value <= 'Z' ? value + ('a' - 'A') : value;
-	};
-
-	for (std::size_t i = 0; i < (std::min)(first.size(), second.size()); ++i) {
-		const auto a = lower(static_cast<unsigned char>(first[i]));
-		const auto b = lower(static_cast<unsigned char>(second[i]));
-
-		if (a != b) {
-			return a < b ? -1 : 1;
-		}
-	}
-
-	return first.size() == second.size()  ? 0
-	       : first.size() < second.size() ? -1
-	                                      : 1;
-}
-} // namespace
-
 void HierarchyPanel::RequestReveal(SceneObjectId objectId) {
 	scrollToId_ = objectId;
 	revealRequested_ = objectId != 0;
@@ -118,7 +91,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	if (ui.Button(filtersActive ? "Options*###HierarchyOptionsButton"
 	                            : "Options###HierarchyOptionsButton"))
 		ImGui::OpenPopup("HierarchyOptions");
-	ImGui::SetItemTooltip("%zu selected. Filters and sorting.",
+	ImGui::SetItemTooltip("%zu selected. Filters.",
 	                      selection.GetCount());
 	if (ImGui::GetContentRegionAvail().x >= 240.f)
 		ui.SameLine();
@@ -187,15 +160,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			}
 			ImGui::EndCombo();
 		}
-
-		if (ImGui::Checkbox("Sort by Name", &sortByName_)) {
-			// 並び順を変えた後の範囲選択は、現在のアクティブ物体を基準にする
-			rangeAnchorId_ = selection.GetActiveId();
-			scrollToId_ = selection.GetActiveId();
-		}
-
-		ImGui::SetItemTooltip("Names ignore ASCII letter case; ties keep creation "
-		                      "order. Selection is kept.");
 
 		ImGui::EndPopup();
 	}
@@ -481,7 +445,6 @@ void HierarchyPanel::Clear() {
 	collapsed_.clear();
 	pickingDisabledOnly_ = false;
 	scenePickingDisabled_.clear();
-	sortByName_ = false;
 	rangeAnchorId_ = 0;
 	lastActiveId_ = 0;
 	scrollToId_ = 0;
@@ -535,37 +498,6 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if (MatchesFilters(id, object)) {
 			ids.push_back(id);
-		}
-	}
-
-	if (sortByName_) {
-		struct Item {
-			SceneObjectId id;
-			std::string_view name;
-		};
-
-		std::vector<Item> items;
-		items.reserve(ids.size());
-
-		for (const auto id : ids) {
-			const auto &name = scene.GetObjects().at(id).name;
-			items.push_back(
-			    {id, name.empty() ? std::string_view{"Object"} : name});
-		}
-
-		std::sort(items.begin(), items.end(),
-		          [](const Item &a, const Item &b) {
-			          const int order = CompareNames(a.name, b.name);
-
-			          if (order == 0) {
-				          return a.id < b.id;
-			          }
-
-			          return order < 0;
-		          });
-
-		for (std::size_t i = 0; i < items.size(); ++i) {
-			ids[i] = items[i].id;
 		}
 	}
 
