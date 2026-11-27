@@ -503,7 +503,6 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 
 	std::map<SceneObjectId, std::vector<SceneObjectId>> children;
 	for (const auto &[id, object] : scene.GetObjects()) {
-		ids.push_back(id);
 		children[object.GetParentId()].push_back(id);
 	}
 
@@ -512,7 +511,6 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 	for (auto root = roots.rbegin(); root != roots.rend(); ++root)
 		stack.emplace_back(*root, true);
 
-	std::vector<SceneObjectId> result;
 	std::size_t visited = 0;
 
 	while (!stack.empty()) {
@@ -520,7 +518,7 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 		stack.pop_back();
 		++visited;
 		if (visible)
-			result.push_back(id);
+			ids.push_back(id);
 
 		if (const auto found = children.find(id); found != children.end()) {
 			const auto &descendants = found->second;
@@ -531,9 +529,13 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 	}
 
 	// 各物体は親を一つだけ持つため、ルートから届かない項目は親の欠損か循環を示す。
-	if (visited != ids.size())
-		return ids;
-	return result;
+	if (visited != scene.GetObjects().size()) {
+		ids.clear();
+		for (const auto &[id, object] : scene.GetObjects()) {
+			ids.push_back(id);
+		}
+	}
+	return ids;
 }
 
 bool HierarchyPanel::IsFiltered() const {
