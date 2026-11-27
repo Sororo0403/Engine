@@ -812,13 +812,9 @@ bool InspectorPanel::Draw(
 		                  cameraRequest.objectId};
 	}
 
-	SceneObjectId targetSelectionRequest = 0;
 	changed |= gameplayInspector_.Draw(
-	    ui, scene, inspectedObjectId, *object, history, targetSelectionRequest);
+	    ui, scene, inspectedObjectId, *object, history);
 
-	if (targetSelectionRequest != 0) {
-		objectRequest_ = {ObjectAction::SELECT_OBJECT, targetSelectionRequest};
-	}
 
 	ui.Separator();
 

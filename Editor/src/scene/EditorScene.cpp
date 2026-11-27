@@ -5265,12 +5265,6 @@ void EditorScene::ApplyInspectorRequest(
 			return;
 		}
 
-		if (request.action == InspectorPanel::ObjectAction::SELECT_OBJECT) {
-			selection_.SelectOnly(request.objectId);
-			hierarchyPanel_.RequestReveal(request.objectId);
-			return;
-		}
-
 		bool applied = false;
 
 		if (request.action == InspectorPanel::ObjectAction::PASTE_TRANSFORM) {

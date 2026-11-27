@@ -48,9 +48,7 @@ bool ApplyField(EditorHistory &history, SceneObjectId id,
 
 bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
                              SceneObjectId id, SceneObject &object,
-                             EditorHistory &history,
-                             SceneObjectId &targetSelectionRequest) {
-	targetSelectionRequest = 0;
+                             EditorHistory &history) {
 	const auto scope = std::to_string(id);
 	ImGui::PushID(scope.c_str());
 	ImGui::PushID("GameplayInspector");
@@ -148,8 +146,6 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		if (!currentTarget || object.followCamera->target == id) {
 			ImGui::TextWrapped(
 			    "Choose another object in this scene before Play.");
-		} else if (ui.Button("Select Target")) {
-			targetSelectionRequest = object.followCamera->target;
 		}
 
 		auto edited = *object.followCamera;
