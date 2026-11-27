@@ -134,11 +134,13 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 	}
 
 	double closest = std::numeric_limits<double>::infinity();
+	AxisAlignedBox closestBox;
+	DirectX::XMFLOAT3 closestNormal{};
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		AxisAlignedBox box;
 
-		if (!SceneActivity::IsActive(scene, id) || !object.collider ||
+		if (!object.collider || !SceneActivity::IsActive(scene, id) ||
 		    !ColliderUtils::GetWorldBounds(*object.collider, scene, id, box)) {
 			continue;
 		}
@@ -152,20 +154,25 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 		}
 
 		closest = distance;
+		closestBox = box;
+		closestNormal = normal;
+	}
+
+	if (std::isfinite(closest)) {
 		result.position = {
-		    static_cast<float>(ray.origin.x + ray.direction.x * distance),
-		    static_cast<float>(ray.origin.y + ray.direction.y * distance),
-		    static_cast<float>(ray.origin.z + ray.direction.z * distance)};
+		    static_cast<float>(ray.origin.x + ray.direction.x * closest),
+		    static_cast<float>(ray.origin.y + ray.direction.y * closest),
+		    static_cast<float>(ray.origin.z + ray.direction.z * closest)};
 		// 面に垂直な成分はレイの丸め誤差を含めず、ボックスの面と一致させる。
-		if (normal.x != 0.0f) {
-			result.position.x = normal.x > 0.0f ? box.maximum.x : box.minimum.x;
-		} else if (normal.y != 0.0f) {
-			result.position.y = normal.y > 0.0f ? box.maximum.y : box.minimum.y;
+		if (closestNormal.x != 0.0f) {
+			result.position.x = closestNormal.x > 0.0f ? closestBox.maximum.x : closestBox.minimum.x;
+		} else if (closestNormal.y != 0.0f) {
+			result.position.y = closestNormal.y > 0.0f ? closestBox.maximum.y : closestBox.minimum.y;
 		} else {
-			result.position.z = normal.z > 0.0f ? box.maximum.z : box.minimum.z;
+			result.position.z = closestNormal.z > 0.0f ? closestBox.maximum.z : closestBox.minimum.z;
 		}
 
-		result.normal = normal;
+		result.normal = closestNormal;
 		result.onSurface = true;
 	}
 
