@@ -273,7 +273,6 @@ exit /b 0</Command>
     <ClInclude Include="include\physics\TriggerWorld.h" />
     <ClCompile Include="src\physics\TriggerWorld.cpp" />
     <ClInclude Include="include\physics\CollisionFilter.h" />
-    <ClInclude Include="include\physics\BoxCollider.h" />
     <ClCompile Include="src\physics\ColliderUtils.cpp" />
   </ItemGroup>
   <ItemGroup>
