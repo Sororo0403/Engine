@@ -7,7 +7,7 @@
 #include "ui/UIButtonVisual.h"
 #include <vector>
 
-#include "graphics/lighting/LightingSettings.h"
+#include "graphics/lighting/DirectionalLightData.h"
 #include "graphics/model/ModelHandle.h"
 #include <cstdint>
 
@@ -256,7 +256,7 @@ class SceneRenderer {
 
 	// 参照先はSceneRendererより長く保持する
 	const Scene &scene_;
-	float fallbackAmbient_ = LightingSettings{}.ambient;
+	float fallbackAmbient_ = DirectionalLightsData::kDefaultAmbient;
 	ModelManager &models_;
 	RenderSystem &render_;
 	const ModelLoadFailure modelLoadFailure_;

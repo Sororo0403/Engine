@@ -13,7 +13,7 @@ struct LightingSettings {
 	DirectX::XMFLOAT3 direction{1.0f, -1.0f, 1.0f};
 	float intensity = 0.8f;
 	DirectX::XMFLOAT3 color{1.0f, 1.0f, 1.0f};
-	float ambient = 0.2f;
+	float ambient = DirectionalLightsData::kDefaultAmbient;
 	ShadowSettings shadows;
 
 	/// <summary>

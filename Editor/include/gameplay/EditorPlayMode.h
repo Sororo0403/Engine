@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics/lighting/DirectionalLightData.h"
 #include "gameplay/EditorGamePreview.h"
 #include "gameplay/EditorPlayAction.h"
 #include "gameplay/EditorPlaySession.h"
@@ -198,7 +199,7 @@ class EditorPlayMode {
 	GameInputBindings inputBindings_;
 	std::vector<GameActionBinding> actionBindings_;
 	GameActionReader actionReader_;
-	float fallbackAmbient_ = LightingSettings{}.ambient;
+	float fallbackAmbient_ = DirectionalLightsData::kDefaultAmbient;
 	bool cameraRelativeMovement_ = false;
 	bool gamepadEnabled_ = true;
 	float frameTimeLimit_ = 0.0f;
