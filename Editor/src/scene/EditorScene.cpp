@@ -2662,8 +2662,7 @@ void EditorScene::ExecutePendingAction() {
 
 	case EditorAction::IMPORT_SCENE:
 		try {
-			sceneImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory(),
-			                        project_.GetRoot().empty());
+			sceneImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory());
 			stage_ = DialogStage::IMPORT_SCENE;
 		} catch (const std::exception &error) {
 			Logger::Error(
@@ -4033,15 +4032,6 @@ void EditorScene::UpdateDialogs() {
 		const auto result = sceneImportDialog_.Draw(ui_, document_.GetScene());
 
 		if (result == SceneImportResult::ACCEPTED) {
-			if (const auto *imported =
-			        sceneImportDialog_.GetImportedSettings()) {
-				auto settings = *imported;
-				// パッケージのシーン参照・予備カメラは現在のEditor設定へ持ち込まない。
-				settings.scenePath = exportConfig_.scenePath;
-				settings.fallbackCamera = exportConfig_.fallbackCamera;
-				exportConfig_ = std::move(settings);
-			}
-
 			SaveEditorSession();
 			document_.SetUntitled();
 			if (playFailureReplay_ && playFailureReplay_->path.empty()) {

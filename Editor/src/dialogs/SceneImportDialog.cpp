@@ -6,13 +6,8 @@
 #include <imgui.h>
 
 void SceneImportDialog::Show(const AssetDatabase &assets,
-                             const std::filesystem::path &folder,
-                             bool allowSettingsImport) {
+                             const std::filesystem::path &folder) {
 	options_ = {};
-	settings_ = {};
-	allowSettingsImport_ = allowSettingsImport;
-	importSettings_ = false;
-	accepted_ = false;
 	options_.assetRoot = assets.GetRootDirectory();
 	options_.folder = folder;
 	folders_ = {{}};
@@ -66,9 +61,6 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 	}
 
 	ui.InputText("Scene Folder Name", name_);
-	if (allowSettingsImport_) {
-		ImGui::Checkbox("Import Game Settings", &importSettings_);
-	}
 	ui.EndDisabled();
 
 	if (!error_.empty()) {
@@ -82,9 +74,7 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 		try {
 			options_.folderName = PathUtils::FromUtf8(name_);
 
-			if (SceneImporter::Import(options_, scene, created_, error_,
-			                          importSettings_ ? &settings_ : nullptr)) {
-				accepted_ = true;
+			if (SceneImporter::Import(options_, scene, created_, error_)) {
 				result = SceneImportResult::ACCEPTED;
 			}
 		} catch (const std::exception &exception) {
@@ -128,8 +118,4 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 
 const std::filesystem::path &SceneImportDialog::GetCreatedDirectory() const {
 	return created_;
-}
-
-const GameConfig *SceneImportDialog::GetImportedSettings() const {
-	return accepted_ && importSettings_ ? &settings_ : nullptr;
 }

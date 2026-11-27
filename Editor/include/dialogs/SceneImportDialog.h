@@ -21,9 +21,7 @@ class SceneImportDialog {
 	/// </summary>
 	/// <param name="assets">検索先と既存フォルダの一覧</param>
 	/// <param name="folder">検索先基準の作成先。空は検索先自身</param>
-	/// <param name="allowSettingsImport">ゲーム設定も取り込める場合はtrue</param>
-	void Show(const AssetDatabase &assets, const std::filesystem::path &folder,
-	          bool allowSettingsImport);
+	void Show(const AssetDatabase &assets, const std::filesystem::path &folder);
 
 	/// <summary>
 	/// 起動シーンと素材を取り込み、成功した場合だけ候補シーンを置き換える
@@ -39,18 +37,8 @@ class SceneImportDialog {
 	/// <returns>ACCEPTED後に使用できるAssets検索先基準のフォルダ</returns>
 	const std::filesystem::path &GetCreatedDirectory() const;
 
-	/// <summary>
-	/// 設定の取り込みを選び、取り込みに成功した場合だけ起動設定を取得する
-	/// </summary>
-	/// <returns>ACCEPTED後に参照する検証済み設定。それ以外はnullptr</returns>
-	const GameConfig *GetImportedSettings() const;
-
   private:
 	SceneImportOptions options_;
-	GameConfig settings_;
-	bool allowSettingsImport_ = false;
-	bool importSettings_ = false;
-	bool accepted_ = false;
 	FileDialog picker_;
 	std::vector<std::filesystem::path> folders_;
 	std::filesystem::path created_;

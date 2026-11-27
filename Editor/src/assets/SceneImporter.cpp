@@ -21,7 +21,6 @@
 #include <new>
 #include <set>
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 
 namespace {
@@ -233,9 +232,7 @@ void ResolveReferences(Json &document, const fs::path &root,
 } // namespace
 
 bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
-                           fs::path &createdFolder, std::string &error,
-                           GameConfig *configuration) {
-	static_assert(std::is_nothrow_move_assignable_v<GameConfig>);
+                           fs::path &createdFolder, std::string &error) {
 	OutputDirectory output;
 
 	try {
@@ -507,9 +504,6 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		imported.SetUseLegacyDirectionalLight(false);
 		createdFolder.swap(folderReference);
 
-		if (configuration) {
-			*configuration = std::move(config);
-		}
 
 		output.Complete();
 		error.clear();
