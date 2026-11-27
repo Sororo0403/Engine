@@ -224,7 +224,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			// アクティブ物体に印を付けても、項目のIDは変えない
 			const auto label = std::format(
 			    "{}{}{}{}{}###SceneObject{}",
-			    selection.GetActiveId() == id ? "> " : "  ",
+			    selection.GetCount() > 1 && selection.GetActiveId() == id ? "> " : "",
 			    !active
 			        ? (object.active ? "[Inactive Parent] " : "[Inactive] ")
 			        : "",
