@@ -12,6 +12,7 @@
 #include <vector>
 
 class AssetDatabase;
+enum class AssetImportKind;
 class ImGuiSystem;
 
 /// <summary>
@@ -73,23 +74,8 @@ class AssetsPanel {
 	/// <returns>true:作成要求あり false:要求なし。次のDraw・種類切り替え・Clearで解除する</returns>
 	bool IsPrefabCreateRequested() const;
 
-	/// <summary>
-	/// このフレームに外部画像の取り込みを要求したか確認する
-	/// </summary>
-	/// <returns>true:要求あり false:要求なし。次のDraw・種類切り替え・Clearで解除する</returns>
-	bool IsTextureImportRequested() const;
-
-	/// <summary>
-	/// このフレームに外部WAVの取り込みを要求したか確認する
-	/// </summary>
-	/// <returns>true:要求あり false:要求なし。次のDraw・種類切り替え・Clearで解除する</returns>
-	bool IsAudioImportRequested() const;
-
-	/// <summary>
-	/// このフレームに外部モデルの取り込みを要求したか確認する
-	/// </summary>
-	/// <returns>true:要求あり false:要求なし。次のDraw・種類切り替え・Clearで解除する</returns>
-	bool IsModelImportRequested() const;
+	/// <summary>このフレームに取り込みを要求した素材の種類を取得する</summary>
+	std::optional<AssetImportKind> GetImportRequest() const { return importRequest_; }
 
 	/// <summary>
 	/// 今回の描画中に素材一覧の再読み込みが成功したか確認する
@@ -231,9 +217,7 @@ class AssetsPanel {
 	std::vector<std::filesystem::path> clipboardItems_;
 	std::filesystem::path clipboardRoot_;
 	bool clipboardCut_ = false;
-	bool textureImportRequested_ = false;
-	bool audioImportRequested_ = false;
-	bool modelImportRequested_ = false;
+	std::optional<AssetImportKind> importRequest_;
 	bool refreshed_ = false;
 	bool scriptCreateRequested_ = false;
 	std::filesystem::path scriptEditPath_, clipEditPath_;

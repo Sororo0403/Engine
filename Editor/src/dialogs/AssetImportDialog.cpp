@@ -9,7 +9,7 @@
 #include <imgui.h>
 
 void AssetImportDialog::Show(const AssetDatabase &assets,
-                             const std::filesystem::path &folder, Kind kind) {
+                             const std::filesystem::path &folder, AssetImportKind kind) {
 	kind_ = kind;
 	sourceRoot_.clear();
 	source_.clear();
@@ -29,8 +29,8 @@ void AssetImportDialog::Show(const AssetDatabase &assets,
 }
 
 AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &models) {
-	const bool model = kind_ == Kind::MODEL;
-	const bool audio = kind_ == Kind::AUDIO;
+	const bool model = kind_ == AssetImportKind::MODEL;
+	const bool audio = kind_ == AssetImportKind::AUDIO;
 	const char *title = model ? "Import Model###AssetImportDialog"
 	                  : audio ? "Import Audio###AssetImportDialog"
 	                          : "Import Texture###AssetImportDialog";

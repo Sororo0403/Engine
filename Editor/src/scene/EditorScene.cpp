@@ -800,17 +800,13 @@ bool EditorScene::Update(float deltaTime) {
 			}
 		}
 
-		const bool importModel = assetsPanel_.IsModelImportRequested();
-		const bool importTexture = assetsPanel_.IsTextureImportRequested();
-		if ((importModel || importTexture || assetsPanel_.IsAudioImportRequested()) &&
+		const auto import = assetsPanel_.GetImportRequest();
+		if (import &&
 		    !IsBusy() && action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
 			try {
 				FinishEdit();
-				const auto kind = importModel ? AssetImportDialog::Kind::MODEL
-				                : importTexture ? AssetImportDialog::Kind::TEXTURE
-				                                : AssetImportDialog::Kind::AUDIO;
-				assetImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory(), kind);
+				assetImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory(), *import);
 				stage_ = DialogStage::IMPORT_ASSET;
 			} catch (const std::exception &error) {
 				Logger::Error(std::format("EditorScene::ImportAsset: {}", error.what()));

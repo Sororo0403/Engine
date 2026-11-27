@@ -4,6 +4,7 @@
 #include "assets/AssetDragDrop.h"
 #include "assets/AssetFolders.h"
 #include "core/Logger.h"
+#include "dialogs/AssetImportDialog.h"
 #include "graphics/ui/ImGuiSystem.h"
 #include "platform/windows/PathUtils.h"
 #include "platform/windows/ShellUtils.h"
@@ -162,9 +163,7 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	referencePaths_.clear();
 	renamePath_.clear();
 	moveRequest_ = {};
-	textureImportRequested_ = false;
-	audioImportRequested_ = false;
-	modelImportRequested_ = false;
+	importRequest_.reset();
 	prefabCreateRequested_ = false;
 	scriptCreateRequested_ = false;
 	scriptEditPath_.clear();
@@ -310,9 +309,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	renamePath_.clear();
 	moveRequest_ = {};
 	pasteRequest_ = {};
-	textureImportRequested_ = false;
-	audioImportRequested_ = false;
-	modelImportRequested_ = false;
+	importRequest_.reset();
 	prefabCreateRequested_ = false;
 	scriptCreateRequested_ = false;
 	scriptEditPath_.clear();
@@ -502,11 +499,11 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	if (ImGui::BeginPopup("AddAsset")) {
 		if (canWriteAssets) {
 			if (ui.MenuItem("Import Texture..."))
-				textureImportRequested_ = true;
+				importRequest_ = AssetImportKind::TEXTURE;
 			if (ui.MenuItem("Import Model..."))
-				modelImportRequested_ = true;
+				importRequest_ = AssetImportKind::MODEL;
 			if (ui.MenuItem("Import Audio..."))
-				audioImportRequested_ = true;
+				importRequest_ = AssetImportKind::AUDIO;
 
 			ui.Separator();
 			if (canCreatePrefab && ui.MenuItem("Create Prefab from Selection"))
@@ -983,9 +980,7 @@ void AssetsPanel::Clear() {
 	directoryOpenRequested_ = false;
 	requestedDirectory_.clear();
 	type_ = AssetType::MODEL;
-	textureImportRequested_ = false;
-	audioImportRequested_ = false;
-	modelImportRequested_ = false;
+	importRequest_.reset();
 	prefabCreateRequested_ = false;
 	scriptCreateRequested_ = false;
 	scriptEditPath_.clear();
@@ -1038,10 +1033,6 @@ void AssetsPanel::FinishPaste() {
 	}
 }
 
-bool AssetsPanel::IsTextureImportRequested() const {
-	return textureImportRequested_;
-}
-
 const std::filesystem::path &AssetsPanel::GetOpenDirectory() const {
 	return currentDirectory_;
 }
@@ -1050,10 +1041,6 @@ void AssetsPanel::RequestOpenDirectory(const std::filesystem::path &folder) {
 	ClearNavigationRequests();
 	requestedDirectory_ = folder;
 	directoryOpenRequested_ = true;
-}
-
-bool AssetsPanel::IsModelImportRequested() const {
-	return modelImportRequested_;
 }
 
 const std::filesystem::path &AssetsPanel::GetSceneOpenRequest() const {
@@ -1066,8 +1053,4 @@ const std::filesystem::path &AssetsPanel::GetPrefabAppendRequest() const {
 
 bool AssetsPanel::IsPrefabCreateRequested() const {
 	return prefabCreateRequested_;
-}
-
-bool AssetsPanel::IsAudioImportRequested() const {
-	return audioImportRequested_;
 }

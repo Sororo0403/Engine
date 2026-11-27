@@ -6,6 +6,8 @@ class AssetDatabase;
 class ImGuiSystem;
 class ModelManager;
 
+enum class AssetImportKind { MODEL, TEXTURE, AUDIO };
+
 enum class AssetImportResult { NONE, CANCELLED, ACCEPTED };
 
 /// <summary>
@@ -13,14 +15,12 @@ enum class AssetImportResult { NONE, CANCELLED, ACCEPTED };
 /// </summary>
 class AssetImportDialog {
   public:
-	enum class Kind { MODEL, TEXTURE, AUDIO };
-
 	/// <summary>
 	/// 現在のAssetsフォルダを初期値として、取り込み画面の表示を予約する
 	/// </summary>
 	/// <param name="assets">検索先と既存フォルダの一覧</param>
 	/// <param name="folder">検索先を基準にした初期フォルダ。空は検索先自身</param>
-	void Show(const AssetDatabase &assets, const std::filesystem::path &folder, Kind kind);
+	void Show(const AssetDatabase &assets, const std::filesystem::path &folder, AssetImportKind kind);
 
 	/// <summary>
 	/// モデル・画像・WAV音声選択と取り込みを表示する。失敗時は画面と入力値を保持する
@@ -36,7 +36,7 @@ class AssetImportDialog {
 	const std::filesystem::path &GetImportedPath() const;
 
   private:
-	Kind kind_ = Kind::MODEL;
+	AssetImportKind kind_ = AssetImportKind::MODEL;
 	std::filesystem::path source_, sourceRoot_, assetRoot_, folder_;
 	FileDialog picker_;
 	std::vector<std::filesystem::path> folders_;
