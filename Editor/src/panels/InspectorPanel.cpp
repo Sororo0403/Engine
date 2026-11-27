@@ -567,10 +567,8 @@ bool InspectorPanel::Draw(
 	if (fitRequested)
 		colliderFitRequest_ = inspectedObjectId;
 
-	changed |=
-	    audioInspector_.Draw(ui, inspectedObjectId, *object, history, assets);
-	if (!audioInspector_.GetRevealRequest().empty())
-		assetRevealPath_ = audioInspector_.GetRevealRequest();
+	changed |= audioInspector_.Draw(ui, inspectedObjectId, *object, history,
+	                                assets, assetRevealPath_);
 
 	std::optional<std::optional<AnimationClipComponent>> animationClipChange;
 	bool animationClipOpen = false;

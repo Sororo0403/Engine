@@ -38,13 +38,13 @@ bool ValidateClip(const AudioSourceComponent &source, std::string &error) {
 
 bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
                           SceneObject &object, EditorHistory &history,
-                          const AssetDatabase *assets) {
+                          const AssetDatabase *assets,
+                          std::filesystem::path &revealPath) {
 	if (objectId_ != id) {
 		Clear();
 		objectId_ = id;
 	}
 
-	reveal_.clear();
 	const auto scope = std::to_string(id);
 	ImGui::PushID(scope.c_str());
 	ImGui::PushID("AudioInspector");
@@ -101,7 +101,7 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			ImGui::SetItemTooltip("Drop audio here or right-click to show the clip in Assets.");
 			if (ImGui::BeginPopupContextItem("AudioClipActions")) {
 				if (ui.MenuItem("Show in Assets"))
-					reveal_ = object.audioSource->clipPath;
+					revealPath = object.audioSource->clipPath;
 				ImGui::EndPopup();
 			}
 		} else if (assets && !assets->GetAudioClips().empty()) {
@@ -200,12 +200,7 @@ void AudioInspector::DrawReadOnly(const ImGuiSystem &ui,
 		ui.Text("Audio Listener");
 }
 
-const std::filesystem::path &AudioInspector::GetRevealRequest() const {
-	return reveal_;
-}
-
 void AudioInspector::Clear() {
 	objectId_ = 0;
-	reveal_.clear();
 	error_.clear();
 }
