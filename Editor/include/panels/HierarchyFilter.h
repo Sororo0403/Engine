@@ -2,6 +2,7 @@
 
 #include "scene/SceneObjectId.h"
 #include <string>
+#include <string_view>
 
 struct SceneObject;
 
@@ -48,15 +49,19 @@ class HierarchyFilter {
 	bool hiddenOnly = false;
 	Component component = Component::ALL;
 
-	/// <summary>
-	/// 名前・タグ・ID・表示状態・コンポーネントの全条件に一致するか確認する。
-	/// id:数値はID、tag:文字列はタグの完全一致、その他は名前の部分一致とする。
-	/// コンポーネントの有無とPrimary指定・Mesh割り当てを判定する。ファイルの存在確認は行わない
-	/// </summary>
-	/// <param name="id">確認する物体ID。0は無効</param>
-	/// <param name="object">確認する物体。空の名前は表示と同じObjectとして扱う</param>
-	/// <returns>true:全条件に一致 false:不一致、またはコンポーネント条件が無効</returns>
-	bool Matches(SceneObjectId id, const SceneObject &object) const;
+	struct Prepared {
+		enum class Search { NAME, TAG, ID };
+		Search search = Search::NAME;
+		std::string_view query;
+		SceneObjectId requestedId = 0;
+		bool hiddenOnly = false;
+		Component component = Component::ALL;
+
+		bool Matches(SceneObjectId id, const SceneObject &object) const;
+	};
+
+	/// <summary>検索文字列を解析する。結果はtextを変更するまで使用できる</summary>
+	Prepared Prepare() const;
 
 	/// <summary>
 	/// 全条件を解除する。シーンと選択状態は変更しない

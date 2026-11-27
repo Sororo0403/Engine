@@ -55,7 +55,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	const bool focusWindow = revealRequested_;
 
 	if (focusWindow) {
-		if (!MatchesFilters(scrollToId_, *scrollObject)) {
+		if (!MatchesFilters(filter_.Prepare(), scrollToId_, *scrollObject)) {
 			filter_.Clear();
 			pickingDisabledOnly_ = false;
 		}
@@ -469,9 +469,10 @@ bool HierarchyPanel::IsScenePickingDisabled(SceneObjectId id) const {
 	return std::ranges::find(scenePickingDisabled_, id) != scenePickingDisabled_.end();
 }
 
-bool HierarchyPanel::MatchesFilters(SceneObjectId id,
+bool HierarchyPanel::MatchesFilters(const HierarchyFilter::Prepared &filter,
+                                    SceneObjectId id,
                                     const SceneObject &object) const {
-	return filter_.Matches(id, object) &&
+	return filter.Matches(id, object) &&
 	       (!pickingDisabledOnly_ ||
 	        IsScenePickingDisabled(id));
 }
@@ -486,8 +487,9 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 	ids.reserve(scene.GetObjects().size());
 
 	if (IsFiltered()) {
+		const auto filter = filter_.Prepare();
 		for (const auto &[id, object] : scene.GetObjects()) {
-			if (MatchesFilters(id, object)) {
+			if (MatchesFilters(filter, id, object)) {
 				ids.push_back(id);
 			}
 		}

@@ -4,13 +4,11 @@
 #include <charconv>
 #include <string_view>
 
-bool HierarchyFilter::Matches(SceneObjectId id,
-                              const SceneObject &object) const {
-	if (id == 0 || (hiddenOnly && !object.IsHidden())) {
-		return false;
-	}
-
-	bool matchesText = true;
+HierarchyFilter::Prepared HierarchyFilter::Prepare() const {
+	Prepared result;
+	result.query = text;
+	result.hiddenOnly = hiddenOnly;
+	result.component = component;
 	const auto trim = [](std::string_view value) {
 		constexpr std::string_view spaces = " \t\r\n";
 		const auto first = value.find_first_not_of(spaces);
@@ -22,28 +20,44 @@ bool HierarchyFilter::Matches(SceneObjectId id,
 	const auto query = trim(text);
 
 	if (text.starts_with("tag:")) {
-		matchesText = !object.tag.empty() &&
-		              object.tag == std::string_view{text}.substr(4);
+		result.search = Prepared::Search::TAG;
+		result.query.remove_prefix(4);
 	} else if (query.size() >= 3 && (query[0] == 'i' || query[0] == 'I') &&
 	           (query[1] == 'd' || query[1] == 'D') && query[2] == ':') {
+		result.search = Prepared::Search::ID;
 		const auto number = trim(query.substr(3));
-		SceneObjectId requested = 0;
-		matchesText = false;
-
 		if (!number.empty()) {
 			const auto end = number.data() + number.size();
-			const auto parsed = std::from_chars(number.data(), end, requested);
-			matchesText = parsed.ec == std::errc{} && parsed.ptr == end &&
-			              requested != 0 && requested == id;
+			const auto parsed = std::from_chars(number.data(), end, result.requestedId);
+			if (parsed.ec != std::errc{} || parsed.ptr != end) {
+				result.requestedId = 0;
+			}
 		}
-	} else if (!text.empty()) {
-		const std::string_view name =
-		    object.name.empty() ? std::string_view{"Object"} : object.name;
-		matchesText = name.find(text) != std::string_view::npos;
+	}
+	return result;
+}
+
+bool HierarchyFilter::Prepared::Matches(SceneObjectId id,
+                                        const SceneObject &object) const {
+	if (id == 0 || (hiddenOnly && !object.IsHidden())) {
+		return false;
 	}
 
-	if (!matchesText) {
-		return false;
+	switch (search) {
+	case Search::TAG:
+		if (object.tag.empty() || object.tag != query)
+			return false;
+		break;
+	case Search::ID:
+		if (id != requestedId)
+			return false;
+		break;
+	case Search::NAME:
+		const std::string_view name =
+		    object.name.empty() ? std::string_view{"Object"} : object.name;
+		if (name.find(query) == std::string_view::npos)
+			return false;
+		break;
 	}
 
 	switch (component) {
