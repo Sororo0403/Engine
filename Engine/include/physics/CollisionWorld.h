@@ -23,18 +23,6 @@ class Scene;
 class CollisionWorld {
   public:
 	/// <summary>
-	/// Trigger以外の衝突形状からワールドを作る。Triggerも形状を検証し、描画の表示状態には依存しない
-	/// </summary>
-	/// <param name="scene">静的な障害物の設定を持つシーン</param>
-	/// <param name="ignoredObject">主人公など、障害物から除くID。0は除外なし</param>
-	/// <param name="invalidObject">指定時は無効な形状の物体IDを設定する。成功時は0</param>
-	/// <param name="rigidBodies">指定時はコピーした剛体形状で移動・重なりを判定する</param>
-	/// <returns>true:成功 false:形状が無効。失敗時は現在の障害物を保持する</returns>
-	bool Rebuild(const Scene &scene, SceneObjectId ignoredObject = 0,
-	             SceneObjectId *invalidObject = nullptr,
-	             const RigidBodyWorld *rigidBodies = nullptr);
-
-	/// <summary>
 	/// 複数の物体とTriggerを障害物から除外してワールドを作る。描画の表示状態には依存しない
 	/// </summary>
 	/// <param name="scene">障害物の設定を持つシーン</param>

@@ -508,7 +508,7 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 			if (id == character)
 				world = std::move(characterWorld);
 		}
-		if (!character && !world.Rebuild(working, SceneObjectId{}, nullptr, physics.GetWorld()))
+		if (!character && !world.Rebuild(working, {}, nullptr, physics.GetWorld()))
 			return fail(0, "Collider cannot be represented at its world transform.");
 
 		std::map<SceneObjectId, CameraPose> follows;
@@ -1067,7 +1067,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			if (id == character_)
 				inputWorld = world;
 		}
-		if (!character_ && !inputWorld.Rebuild(working, SceneObjectId{}, nullptr, physics.GetWorld()))
+		if (!character_ && !inputWorld.Rebuild(working, {}, nullptr, physics.GetWorld()))
 			return false;
 
 		// 落下復帰の瞬間移動経路は検知せず、終点の接触だけ処理する。

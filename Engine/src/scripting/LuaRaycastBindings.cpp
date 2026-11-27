@@ -103,7 +103,7 @@ bool SweepCollider(LuaInternal::Call &call, SceneObjectId id,
 		if (!object || !object->collider || object->collider->isTrigger ||
 		    !SceneHierarchy::GetWorldTransform(*call.scene, id, transform) ||
 		    !WorldCollider::Create(*object->collider, transform.matrix, body, call.error) ||
-		    !world.Rebuild(*call.scene, id) ||
+		    !world.Rebuild(*call.scene, std::span{&id, 1}) ||
 		    !world.Sweep(body, displacement, hit, object->collider->filter))
 			throw std::runtime_error("Collider cast requires a valid solid Collider and scene.");
 		return true;

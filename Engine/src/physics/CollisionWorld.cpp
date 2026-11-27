@@ -193,13 +193,6 @@ bool Translate(const WorldCollider &body, const DirectX::XMFLOAT3 &offset,
 }
 } // namespace
 
-bool CollisionWorld::Rebuild(const Scene &scene, SceneObjectId ignoredObject,
-                             SceneObjectId *invalidObject,
-                             const RigidBodyWorld *rigidBodies) {
-	return Rebuild(scene, std::span<const SceneObjectId>{&ignoredObject, 1},
-	               invalidObject, rigidBodies);
-}
-
 bool CollisionWorld::Rebuild(const Scene &scene,
                              std::span<const SceneObjectId> ignoredObjects,
                              SceneObjectId *invalidObject,
