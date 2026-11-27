@@ -16,7 +16,6 @@ enum class FileDialogMode {
 	OPEN,
 	SAVE,
 	SAVE_NEW,
-	SAVE_COPY,
 	SELECT_DIRECTORY,
 };
 

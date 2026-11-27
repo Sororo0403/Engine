@@ -64,8 +64,7 @@ void CheckDialogResult(HRESULT result) {
 }
 
 bool IsSaveMode(FileDialogMode mode) {
-	return mode == FileDialogMode::SAVE || mode == FileDialogMode::SAVE_NEW ||
-	       mode == FileDialogMode::SAVE_COPY;
+	return mode == FileDialogMode::SAVE || mode == FileDialogMode::SAVE_NEW;
 }
 } // namespace
 
@@ -296,7 +295,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 	    : filter_ == FileDialogFilter::AUDIO ? "Open Audio###FileDialog"
 	    : filter_ == FileDialogFilter::FONT ? "Open Font###FileDialog"
 	    : mode_ == FileDialogMode::OPEN      ? "Open Scene###FileDialog"
-	    : mode_ == FileDialogMode::SAVE_COPY ? "Save Copy###FileDialog"
 	                                         : "Save Scene###FileDialog";
 
 	const auto refreshVisibleList = [&] {
@@ -571,7 +569,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		                     : mode_ == FileDialogMode::SELECT_DIRECTORY
 		                         ? "Select Folder"
 		                     : mode_ == FileDialogMode::OPEN      ? "Open"
-		                     : mode_ == FileDialogMode::SAVE_COPY ? "Save Copy"
 		                                                          : "Save";
 
 		const bool submitted = ui.Button(button);
