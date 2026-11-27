@@ -191,6 +191,7 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 				                         "spatial={}, paused={}).",
 				                         current, settings.loop,
 				                         settings.spatial, paused));
+				continue;
 			}
 
 			// 音量だけの変更では再生位置・停止状態を維持する。自然終了との競合は許容する。

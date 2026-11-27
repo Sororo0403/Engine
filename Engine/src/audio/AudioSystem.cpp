@@ -311,8 +311,11 @@ void AudioSystem::StopAll() {
 bool AudioSystem::SetVolume(AudioPlaybackHandle handle, float volume) {
 	auto *voice = impl_->Find(handle);
 	if (!voice || !ValidVolume(volume) ||
-	    GetState(handle) == AudioPlaybackState::STOPPED ||
-	    FAILED(voice->source->SetVolume(volume)))
+	    GetState(handle) == AudioPlaybackState::STOPPED)
+		return false;
+	if (voice->settings.volume == volume)
+		return true;
+	if (FAILED(voice->source->SetVolume(volume)))
 		return false;
 	voice->settings.volume = volume;
 	return true;
