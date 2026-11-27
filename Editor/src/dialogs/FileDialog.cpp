@@ -297,8 +297,10 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::TextWrapped("%s", error_.c_str());
 		}
 	} else {
+		const bool selectingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
 		const bool folderSubmitted = ImGui::InputText(
-		    "Folder", &directoryText_, ImGuiInputTextFlags_EnterReturnsTrue);
+		    "Folder", &directoryText_,
+		    selectingFolder ? ImGuiInputTextFlags_EnterReturnsTrue : ImGuiInputTextFlags_None);
 		if (filter_ == FileDialogFilter::PROJECT) {
 			ImGui::SetItemTooltip("Paste the project folder or the full path to project.json.");
 		} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
@@ -358,8 +360,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		                                                          : "Save";
 
 		const bool submitted = ui.Button(button);
-		if ((submitted || fileSubmitted ||
-		     (folderSubmitted && mode_ == FileDialogMode::SELECT_DIRECTORY)) &&
+		if ((submitted || fileSubmitted || (selectingFolder && folderSubmitted)) &&
 		    AcceptSelection()) {
 			result = FileDialogResult::ACCEPTED;
 		}
