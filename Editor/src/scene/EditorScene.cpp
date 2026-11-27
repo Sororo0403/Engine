@@ -1859,12 +1859,6 @@ void EditorScene::DrawCameraSettings() {
 	                            0.0001f, 0.00001f, 100.0f, "%.5f");
 	ImGui::SetItemTooltip("Middle-drag the Scene to pan the camera.");
 
-	const EditorCameraController::Settings defaults{};
-	if (settings != defaults && ImGui::Button("Restore Defaults")) {
-		settings = defaults;
-		changed = true;
-	}
-
 	if (changed) {
 		cameraController_.SetSettings(settings);
 	}
