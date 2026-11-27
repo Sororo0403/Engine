@@ -123,11 +123,12 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 					error_.clear();
 				}
 
-				ImGui::SetItemTooltip("%s\nRight-click for recovery file actions.",
-				                      PathUtils::ToUtf8(entry.sourceFile.empty()
-				                                            ? entry.path
-				                                            : entry.sourceFile)
-				                          .c_str());
+				if (ImGui::BeginItemTooltip()) {
+					const auto &path = entry.sourceFile.empty() ? entry.path : entry.sourceFile;
+					ImGui::TextUnformatted(PathUtils::ToUtf8(path).c_str());
+					ImGui::TextUnformatted("Right-click for recovery file actions.");
+					ImGui::EndTooltip();
+				}
 				if (ImGui::BeginPopupContextItem()) {
 					if (ui.MenuItem("Show Recovery File in Explorer")) {
 						selected_ = i;
