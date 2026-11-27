@@ -93,6 +93,11 @@ class HierarchyPanel {
 	bool SelectAllVisible(const Scene &scene, EditorSelection &selection);
 
   private:
+	struct RowState {
+		std::size_t depth;
+		bool active;
+	};
+
 	/// <summary>
 	/// 絞り込み条件と並び順に沿った表示対象を作る
 	/// </summary>
@@ -100,7 +105,7 @@ class HierarchyPanel {
 	/// <returns>現在の表示順の物体ID一覧</returns>
 	std::vector<SceneObjectId> GetVisibleIds(
 	    const Scene &scene, std::set<SceneObjectId> *hasChildren = nullptr,
-	    std::vector<std::size_t> *depths = nullptr) const;
+	    std::vector<RowState> *rows = nullptr) const;
 
 	/// <summary>
 	/// Hierarchyに届いた移動キーを、表示順に沿って選択へ反映する

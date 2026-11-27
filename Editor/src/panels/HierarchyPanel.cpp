@@ -174,8 +174,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	}
 
 	std::set<SceneObjectId> hasChildren;
-	std::vector<std::size_t> depths;
-	const auto visibleIds = GetVisibleIds(scene, &hasChildren, &depths);
+	std::vector<RowState> rows;
+	const auto visibleIds = GetVisibleIds(scene, &hasChildren, &rows);
 	const auto &objects = scene.GetObjects();
 
 	const bool drawObjects = ui.BeginChild("HierarchyObjects", 0.0f, 0.0f);
@@ -215,11 +215,14 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			                                  ? std::string_view{"Object"}
 			                                  : std::string_view{object.name};
 
+			const bool active = rows.empty() ? SceneActivity::IsActive(scene, id)
+			                                 : rows[row].active;
+
 			// アクティブ物体に印を付けても、項目のIDは変えない
 			const auto label = std::format(
 			    "{}{}{}{}{}###SceneObject{}",
 			    selection.GetActiveId() == id ? "> " : "  ",
-			    !SceneActivity::IsActive(scene, id)
+			    !active
 			        ? (object.active ? "[Inactive Parent] " : "[Inactive] ")
 			        : "",
 			    !object.IsHidden() ? "" : "[Hidden] ",
@@ -232,8 +235,8 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 			float indent = 0;
 
-			if (!depths.empty()) {
-				indent = static_cast<float>(depths[row]) * ImGui::GetStyle().IndentSpacing;
+			if (!rows.empty()) {
+				indent = static_cast<float>(rows[row].depth) * ImGui::GetStyle().IndentSpacing;
 			} else if (!filtered) {
 				auto parent = object.GetParentId();
 				for (std::size_t depth = 0;
@@ -484,9 +487,9 @@ bool HierarchyPanel::MatchesFilters(const HierarchyFilter::Prepared &filter,
 std::vector<SceneObjectId>
 HierarchyPanel::GetVisibleIds(const Scene &scene,
                               std::set<SceneObjectId> *hasChildren,
-                              std::vector<std::size_t> *depths) const {
-	if (depths) {
-		depths->clear();
+                              std::vector<RowState> *rows) const {
+	if (rows) {
+		rows->clear();
 	}
 	if (hasChildren) {
 		hasChildren->clear();
@@ -518,36 +521,38 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 		SceneObjectId id;
 		bool visible;
 		std::size_t depth;
+		bool parentActive;
 	};
 	std::vector<PendingNode> stack;
 	const auto &roots = children[0];
 	for (auto root = roots.rbegin(); root != roots.rend(); ++root)
-		stack.push_back({*root, true, 0});
+		stack.push_back({*root, true, 0, true});
 
 	std::size_t visited = 0;
 
 	while (!stack.empty()) {
-		const auto [id, visible, depth] = stack.back();
+		const auto [id, visible, depth, parentActive] = stack.back();
 		stack.pop_back();
 		++visited;
+		const bool active = rows && visible && parentActive && scene.GetObjects().at(id).active;
 		if (visible) {
 			ids.push_back(id);
-			if (depths)
-				depths->push_back(depth);
+			if (rows)
+				rows->push_back({depth, active});
 		}
 
 		if (const auto found = children.find(id); found != children.end()) {
 			const auto &descendants = found->second;
 			const bool childrenVisible = visible && !collapsed_.contains(id);
 			for (auto child = descendants.rbegin(); child != descendants.rend(); ++child)
-				stack.push_back({*child, childrenVisible, depth + 1});
+				stack.push_back({*child, childrenVisible, depth + 1, active});
 		}
 	}
 
 	// 各物体は親を一つだけ持つため、ルートから届かない項目は親の欠損か循環を示す。
 	if (visited != scene.GetObjects().size()) {
-		if (depths)
-			depths->clear();
+		if (rows)
+			rows->clear();
 		ids.clear();
 		for (const auto &[id, object] : scene.GetObjects()) {
 			ids.push_back(id);
