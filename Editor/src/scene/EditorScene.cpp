@@ -4356,13 +4356,21 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 
+			const auto *consoleReplay =
+			    !playMode_.IsPlaying() && playFailureReplay_ &&
+			            playFailureReplay_->logId == errorPlayLogId_
+			        ? &*playFailureReplay_
+			        : nullptr;
+			const bool consoleCanRevealObject =
+			    consoleReplay && consoleReplay->failedScene.has_value();
+
 			if (!errorScenePath_.empty()) {
 				const auto path = PathUtils::ToUtf8(errorScenePath_);
 				if (errorMessage_.find(path) == std::string::npos) {
 					ImGui::TextWrapped("Play scene: %s", path.c_str());
 				}
 				std::error_code status;
-				if (std::filesystem::is_regular_file(errorScenePath_, status)) {
+				if (!consoleCanRevealObject && std::filesystem::is_regular_file(errorScenePath_, status)) {
 					const bool playing = playMode_.IsPlaying();
 					if (ui_.Button(playing ? "Stop and Open Play Scene" : "Open Play Scene")) {
 						pendingOpenPath_ = std::move(errorScenePath_);
@@ -4465,11 +4473,6 @@ void EditorScene::UpdateDialogs() {
 				ImGui::TextWrapped("%s", errorActionMessage_.c_str());
 			}
 
-			const auto *consoleReplay =
-			    !playMode_.IsPlaying() && playFailureReplay_ &&
-			            playFailureReplay_->logId == errorPlayLogId_
-			        ? &*playFailureReplay_
-			        : nullptr;
 			if (!errorScriptPath_.empty() &&
 			    !(consoleReplay && PathUtils::HasExtension(errorScriptPath_, ".lua"))) {
 				if (ui_.Button(playMode_.IsPlaying() ? "Stop and Edit Script" : "Edit Script")) {
@@ -4494,8 +4497,6 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 
-			const bool consoleCanRevealObject =
-			    consoleReplay && consoleReplay->failedScene.has_value();
 			if (!consoleCanRevealObject && errorScenePath_.empty() &&
 			    document_.GetScene().Contains(errorObjectId_)) {
 				const bool playing = playMode_.IsPlaying();
