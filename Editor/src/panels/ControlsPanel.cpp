@@ -542,9 +542,11 @@ void ControlsPanel::Draw() {
 	         "Play on Start runs on activation; Loop repeats the full clip. "
 	         "Parent transforms position sources and listeners. Expand "
 	         "Attenuation Distances to adjust the spatial range in world units. "
-	         "Set Preferred Listener to select it, or call "
-	         "scene.set_audio_listener(object) in Lua. With no active listener, "
-	         "the rendering camera receives sound. An unassigned source is "
+	         "Set Preferred Listener to give an active listener priority, or "
+	         "call scene.set_audio_listener(object) in Lua. Without an active "
+	         "preferred listener, the first active listener is used. The "
+	         "rendering camera supplies the listener pose when no listener is "
+	         "active. An unassigned source is "
 	         "inert. "
 	         "Play does not require audio components or an output device."},
 	        {"Inspector > Trigger Actions > Play Audio / Stop Audio",
