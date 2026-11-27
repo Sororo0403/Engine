@@ -4246,8 +4246,11 @@ void EditorScene::UpdateDialogs() {
 			} else if (errorLoadingPlayScene_) {
 				// カメラIDは元のシーン内の指定なので、差し替え先では通常選択を使う。
 				const auto path = project_.GetStartupScene();
-				const auto camera = PathUtils::IsSameFile(path, errorScenePath_)
-				                        ? errorReplayCameraOverride_ : SceneObjectId{0};
+				const auto camera =
+				    playFailureReplay_ && playFailureReplay_->logId == errorPlayLogId_ &&
+				            PathUtils::IsSameFile(path, errorScenePath_)
+				        ? playFailureReplay_->camera
+				        : SceneObjectId{0};
 				StartPlay(path, camera, true);
 			} else {
 				pendingOpenPath_ = project_.GetStartupScene();
@@ -4626,7 +4629,7 @@ void EditorScene::UpdateDialogs() {
 					if (scriptEditorDialog_.ShowEdit(errorScriptPath_, error,
 					                                 errorMessage_)) {
 						ui_.CloseCurrentPopup();
-						if (errorReplayPath_) {
+						if (errorPlayLogId_ != 0) {
 							if (playMode_.IsPlaying()) {
 								playMode_.Stop();
 								ClearPlaySelection();
@@ -4742,9 +4745,7 @@ void EditorScene::StartPlay(const std::filesystem::path &path,
 		ShowError(std::move(error));
 		errorScenePath_ = path;
 		errorLoadingPlayScene_ = true;
-		errorReplayPath_ = path;
-		errorReplayCameraOverride_ = cameraOverride;
-		LogPlayFailure();
+		LogPlayFailure(path, cameraOverride);
 		return;
 	}
 
@@ -4776,16 +4777,15 @@ void EditorScene::StartPlay(const std::filesystem::path &path,
 		          std::move(scriptPath));
 		errorTestSave_ = std::move(failedTestSave);
 		errorPlayModelFile_ = std::move(failedModelFile);
-		errorReplayPath_ = usesEditingScene ? document_.GetFilePath()
-		                                   : startup.GetFilePath();
-		errorReplayCameraOverride_ = cameraOverride;
+		const auto &retryPath =
+		    usesEditingScene ? document_.GetFilePath() : startup.GetFilePath();
 		if (!usesEditingScene) {
 			errorScenePath_ = startup.GetFilePath();
 			errorMessage_ += "\nPlay scene: " + PathUtils::ToUtf8(errorScenePath_);
 			// 開いている編集シーンとIDが重複しても、起動シーンを開いてから選択する。
 			errorObjectId_ = scene->Contains(invalidObject) ? invalidObject : 0;
 		}
-		LogPlayFailure();
+		LogPlayFailure(retryPath, cameraOverride);
 		return;
 	}
 
@@ -4812,13 +4812,11 @@ void EditorScene::RestartPlay() {
 		}
 		ShowError(std::move(error), isEditingScene ? invalidObject : 0,
 		          std::move(failedScript));
-		errorReplayPath_ = retryPath;
-		errorReplayCameraOverride_ = playInitialCameraOverride_;
 		if (!isEditingScene) {
 			errorScenePath_ = retryPath;
 			errorObjectId_ = invalidObject;
 		}
-		LogPlayFailure();
+		LogPlayFailure(retryPath, playInitialCameraOverride_);
 	} else {
 		SynchronizePlayScene();
 	}
@@ -4842,13 +4840,11 @@ void EditorScene::ReportPlayUpdateFailure(SceneObjectId invalidObject,
 		ShowError(std::move(message), isEditingScene ? object : 0,
 		          std::move(scriptPath));
 		// 到着タグや共有状態を使う遷移を再現できるよう、最初のシーンから試遊する。
-		errorReplayPath_ = playInitialScenePath_;
-		errorReplayCameraOverride_ = playInitialCameraOverride_;
 		if (!isEditingScene) {
 			errorScenePath_ = std::move(path);
 			errorObjectId_ = object;
 		}
-		LogPlayFailure();
+		LogPlayFailure(playInitialScenePath_, playInitialCameraOverride_);
 		return;
 	}
 
@@ -4875,34 +4871,31 @@ void EditorScene::ReportPlayUpdateFailure(SceneObjectId invalidObject,
 	playMode_.Stop();
 	ShowError(std::move(message), isEditingScene ? sourceObject : 0,
 	          std::move(scriptPath));
-	errorReplayPath_ = replayPath;
-	errorReplayCameraOverride_ = replayCamera;
 	errorScenePath_ = std::move(scenePath);
 	if (!errorScenePath_.empty()) {
 		errorObjectId_ = sourceObject;
 	}
-	LogPlayFailure();
+	LogPlayFailure(replayPath, replayCamera);
 }
 
-void EditorScene::LogPlayFailure() {
+void EditorScene::LogPlayFailure(const std::filesystem::path &replayPath,
+                                 SceneObjectId cameraOverride) {
 	const auto &source = !errorScriptPath_.empty() ? errorScriptPath_
 	                     : !errorPlayModelFile_.empty() ? errorPlayModelFile_
 	                     : errorTestSave_ && !errorTestSave_->empty() ? *errorTestSave_
 	                                                    : errorScenePath_;
 	const auto logId = Logger::PlayFailure(errorMessage_, source);
 	errorPlayLogId_ = logId;
-	if (errorReplayPath_) {
-		const auto &editingPath = document_.GetFilePath();
-		const bool followsEditingScene = errorReplayPath_->empty() ||
-		    (!editingPath.empty() && PathUtils::IsSameFile(*errorReplayPath_, editingPath));
-		auto failedScene = errorScenePath_.empty() ? editingPath : errorScenePath_;
-		const bool canReveal = !failedScene.empty() || (followsEditingScene && errorObjectId_ != 0);
-		playFailureReplay_ = PlayFailureReplay{
-		    logId, followsEditingScene ? editingPath : *errorReplayPath_,
-		    errorReplayCameraOverride_, followsEditingScene, errorScriptPath_,
-		    canReveal ? std::optional{std::move(failedScene)} : std::nullopt,
-		    errorObjectId_, errorTestSave_.has_value()};
-	}
+	const auto &editingPath = document_.GetFilePath();
+	const bool followsEditingScene = replayPath.empty() ||
+	    (!editingPath.empty() && PathUtils::IsSameFile(replayPath, editingPath));
+	auto failedScene = errorScenePath_.empty() ? editingPath : errorScenePath_;
+	const bool canReveal = !failedScene.empty() || (followsEditingScene && errorObjectId_ != 0);
+	playFailureReplay_ = PlayFailureReplay{
+	    logId, followsEditingScene ? editingPath : replayPath,
+	    cameraOverride, followsEditingScene, errorScriptPath_,
+	    canReveal ? std::optional{std::move(failedScene)} : std::nullopt,
+	    errorObjectId_, errorTestSave_.has_value()};
 }
 
 void EditorScene::SwitchProject(const std::filesystem::path &folder,
@@ -5262,9 +5255,7 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	failedSceneCheckReference_ = false;
 	errorTestSave_.reset();
 	errorPlayModelFile_.clear();
-	errorReplayPath_.reset();
 	errorPlayLogId_ = 0;
-	errorReplayCameraOverride_ = 0;
 	errorActionMessage_.clear();
 	failedAssetMoves_.clear();
 	assetMoveFailurePath_.clear();

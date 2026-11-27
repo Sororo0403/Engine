@@ -448,7 +448,8 @@ class EditorScene final : public IScene {
 	/// <summary>
 	/// 試遊の失敗を記録し、そのログから同じ条件で再試遊できるようにする
 	/// </summary>
-	void LogPlayFailure();
+	void LogPlayFailure(const std::filesystem::path &replayPath,
+	                    SceneObjectId cameraOverride);
 
 	/// <summary>
 	/// 現在の保存先と保存地点を保持するコピーの保存先選択を開始する
@@ -840,9 +841,7 @@ class EditorScene final : public IScene {
 	bool failedSceneCheckReference_ = false;
 	std::optional<std::filesystem::path> errorTestSave_;
 	std::filesystem::path errorPlayModelFile_;
-	std::optional<std::filesystem::path> errorReplayPath_;
 	std::uint64_t errorPlayLogId_ = 0;
-	SceneObjectId errorReplayCameraOverride_ = 0;
 	std::string errorActionMessage_;
 	AssetUsage::Moves failedAssetMoves_;
 	std::filesystem::path assetMoveFailurePath_;
