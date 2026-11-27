@@ -562,22 +562,12 @@ class EditorScene final : public IScene {
 	bool IsBusy() const;
 
 	/// <summary>
-	/// モデルの読み込みを確認してからシーンへ配置する
-	/// </summary>
-	/// <param name="modelPath">実行ファイル基準のモデルの相対パス</param>
-	/// <param name="position">配置するワールド座標</param>
-	/// <returns>true:配置成功 false:読み込みまたは追加に失敗</returns>
-	bool PlaceModel(const std::filesystem::path &modelPath,
-	                const DirectX::XMFLOAT3 &position = {});
-
-	/// <summary>
-	/// ドラッグ先の面とモデルの外接ボックスから配置位置を求め、1回の履歴操作で追加する
+	/// モデルを読み込み、原点またはドロップ先の面に配置する
 	/// </summary>
 	/// <param name="modelPath">配置するモデルの参照先</param>
-	/// <param name="ray">Sceneビュー上のドロップ位置から作成したレイ</param>
+	/// <param name="ray">ドロップ位置から作成したレイ。nullptrなら原点に配置する</param>
 	/// <returns>true:配置成功 false:位置の取得・読み込み・追加に失敗</returns>
-	bool PlaceDroppedModel(const std::filesystem::path &modelPath,
-	                       const Ray &ray);
+	bool PlaceModel(const std::filesystem::path &modelPath, const Ray *ray = nullptr);
 
 	/// <summary>
 	/// 読み込みを確認してから、物体のモデル参照だけを変更する

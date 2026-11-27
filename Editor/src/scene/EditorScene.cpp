@@ -1073,7 +1073,7 @@ bool EditorScene::Update(float deltaTime) {
 			ShowError("Could not determine the asset placement position.");
 		} else {
 			const bool placed = sceneDrop.path.empty()
-			                        ? PlaceDroppedModel(drop.path, ray)
+			                        ? PlaceModel(drop.path, &ray)
 			                        : PlaceDroppedObjects(drop.path, ray);
 			if (placed &&
 			    !renderer_.Update(target->GetWidth(), target->GetHeight())) {
@@ -5396,26 +5396,43 @@ void EditorScene::ReloadAsset(const std::filesystem::path &path) {
 }
 
 bool EditorScene::PlaceModel(const std::filesystem::path &modelPath,
-                             const DirectX::XMFLOAT3 &position) {
+                             const Ray *ray) {
 	try {
 		if (modelPath.empty()) {
 			return false;
 		}
 
-		FinishEdit();
+		ModelPlacement::Surface surface;
+		if (ray && !ModelPlacement::GetSurface(*ray, document_.GetScene(), surface,
+		                                       sceneGrid_.GetSettings().height)) {
+			ShowError("Could not determine the model placement surface.");
+			return false;
+		}
 
-		const std::string name = PathUtils::ToUtf8(modelPath.stem());
-
-		// 読み込みを確認してから、シーンと履歴へ追加する
 		const auto model = models_.Load(modelPath);
-
 		if (!model) {
 			ShowError("Could not load the model. See the log for details.");
 			return false;
 		}
 
+		DirectX::XMFLOAT3 position{};
+		if (ray) {
+			std::array<DirectX::XMFLOAT3, 8> bounds;
+			if (!models_.GetLocalBounds(model, bounds) ||
+			    !ModelPlacement::GetSurfaceTranslation(surface, bounds, position)) {
+				ShowError("Could not determine the model bounds or placement position.");
+				return false;
+			}
+			if (gizmo_.IsSnapping() && !ModelPlacement::SnapAlongSurface(
+			        surface, gizmo_.GetSnapSettings().translation, position)) {
+				ShowError("Could not snap the model placement position.");
+				return false;
+			}
+		}
+
+		FinishEdit();
 		SceneObject object;
-		object.name = name;
+		object.name = PathUtils::ToUtf8(modelPath.stem());
 		object.mesh = MeshComponent{modelPath};
 		object.meshRenderer = MeshRendererComponent{};
 		object.transform.translation = position;
@@ -5433,44 +5450,6 @@ bool EditorScene::PlaceModel(const std::filesystem::path &modelPath,
 		Logger::Error(std::format("EditorScene::PlaceModel: {}", error.what()));
 
 		ShowError("Could not place the model. See the log for details.");
-		return false;
-	}
-}
-
-bool EditorScene::PlaceDroppedModel(const std::filesystem::path &modelPath,
-                                    const Ray &ray) {
-	try {
-		ModelPlacement::Surface surface;
-		std::array<DirectX::XMFLOAT3, 8> bounds;
-		DirectX::XMFLOAT3 position;
-
-		if (!ModelPlacement::GetSurface(ray, document_.GetScene(), surface,
-		                                sceneGrid_.GetSettings().height)) {
-			ShowError("Could not determine the model placement surface.");
-			return false;
-		}
-
-		const auto model = models_.Load(modelPath);
-
-		if (!models_.GetLocalBounds(model, bounds) ||
-		    !ModelPlacement::GetSurfaceTranslation(surface, bounds, position)) {
-			ShowError(
-			    "Could not determine the model bounds or placement position.");
-			return false;
-		}
-
-		if (gizmo_.IsSnapping() && !ModelPlacement::SnapAlongSurface(
-		        surface, gizmo_.GetSnapSettings().translation, position)) {
-			ShowError("Could not snap the model placement position.");
-			return false;
-		}
-
-		return PlaceModel(modelPath, position);
-	} catch (const std::exception &error) {
-		Logger::Error(
-		    std::format("EditorScene::PlaceDroppedModel: {}", error.what()));
-		ShowError(
-		    "Could not place the dropped model. See the log for details.");
 		return false;
 	}
 }
