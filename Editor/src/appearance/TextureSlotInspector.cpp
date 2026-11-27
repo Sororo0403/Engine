@@ -193,9 +193,11 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	};
 
 	const bool uvOpen = ImGui::TreeNode("UV");
-	ImGui::SetItemTooltip("Right-click to reset UV settings.");
-	if (ImGui::BeginPopupContextItem()) {
-		if (object.meshRenderer->HasUvTransform() && ui.MenuItem("Reset UV")) {
+	const bool canResetUv = object.meshRenderer->HasUvTransform();
+	if (canResetUv)
+		ImGui::SetItemTooltip("Right-click to reset UV settings.");
+	if (canResetUv && ImGui::BeginPopupContextItem()) {
+		if (ui.MenuItem("Reset UV")) {
 			auto reset = *object.meshRenderer;
 			reset.uvScale = MeshRendererComponent::kDefaultUvScale;
 			reset.uvOffset = MeshRendererComponent::kDefaultUvOffset;
