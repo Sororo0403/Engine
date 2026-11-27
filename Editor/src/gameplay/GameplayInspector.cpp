@@ -140,14 +140,6 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			changed |= history.SetFollowCamera(id, edited);
 		}
 
-		const auto *currentTarget =
-		    scene.FindObject(object.followCamera->target);
-
-		if (!currentTarget || object.followCamera->target == id) {
-			ImGui::TextWrapped(
-			    "Choose another object in this scene before Play.");
-		}
-
 		auto edited = *object.followCamera;
 		bool value = ui.DragFloat3("Camera Offset", edited.offset, 0.01f,
 		                           -FollowCameraSettings::kMaximumOffset,

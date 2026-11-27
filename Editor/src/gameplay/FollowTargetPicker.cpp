@@ -37,7 +37,8 @@ std::optional<SceneObjectId> FollowTargetPicker::Draw(const ImGuiSystem &ui,
 
 	const auto *target = scene.FindObject(current);
 	const auto preview =
-	    target ? (target->name.empty() ? std::string{"Object"} : target->name) +
+	    current == owner ? std::string{"Invalid target (self)"}
+	    : target ? (target->name.empty() ? std::string{"Object"} : target->name) +
 	                 " (ID " + std::to_string(current) + ")"
 	    : current == 0 ? std::string{"None"}
 	                   : "Missing target (ID " + std::to_string(current) + ")";
@@ -86,6 +87,8 @@ std::optional<SceneObjectId> FollowTargetPicker::Draw(const ImGuiSystem &ui,
 		ImGui::EndCombo();
 	}
 
+	if (!target || current == owner)
+		ImGui::SetItemTooltip("Choose another object in this scene before Play.");
 	ImGui::PopID();
 	return chosen;
 }
