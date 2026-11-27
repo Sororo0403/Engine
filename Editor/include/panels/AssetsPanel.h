@@ -168,6 +168,7 @@ class AssetsPanel {
 	/// </summary>
 	/// <param name="type">表示するモデル・画像・音声・シーン・Prefab・ゲーム設定</param>
 	void SetAssetType(AssetType type);
+	void ResetRequests();
 
 	/// <summary>
 	/// 表示するフォルダを切り替え、選択・検索を解除する

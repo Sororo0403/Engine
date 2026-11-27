@@ -148,15 +148,7 @@ void AssetsPanel::RemoveMissingPaths() {
 	}
 }
 
-void AssetsPanel::SetAssetType(AssetType type) {
-	if (type_ == type) {
-		return;
-	}
-
-	type_ = type;
-	selectedPath_.clear();
-	selectedItems_.clear();
-	selectionAnchor_.clear();
+void AssetsPanel::ResetRequests() {
 	sceneOpenPath_.clear();
 	prefabAppendPath_.clear();
 	recyclePaths_.clear();
@@ -169,6 +161,18 @@ void AssetsPanel::SetAssetType(AssetType type) {
 	scriptEditPath_.clear();
 	clipEditPath_.clear();
 	clipCreateRequested_ = false;
+}
+
+void AssetsPanel::SetAssetType(AssetType type) {
+	if (type_ == type) {
+		return;
+	}
+
+	type_ = type;
+	selectedPath_.clear();
+	selectedItems_.clear();
+	selectionAnchor_.clear();
+	ResetRequests();
 	revealMessage_.clear();
 	scrollToSelected_ = false;
 	scrollToTop_ = true;
@@ -303,18 +307,8 @@ std::filesystem::path
 AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
                   bool canEditAssets, bool canCreatePrefab) {
 	refreshed_ = false;
-	sceneOpenPath_.clear();
-	prefabAppendPath_.clear();
-	recyclePaths_.clear();
-	renamePath_.clear();
-	moveRequest_ = {};
+	ResetRequests();
 	pasteRequest_ = {};
-	importRequest_.reset();
-	prefabCreateRequested_ = false;
-	scriptCreateRequested_ = false;
-	scriptEditPath_.clear();
-	clipEditPath_.clear();
-	clipCreateRequested_ = false;
 
 	const bool focusWindow = focusRequested_ || !revealPath_.empty() ||
 	                         (directoryOpenRequested_ && assets.GetError().empty());
@@ -969,10 +963,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 }
 
 void AssetsPanel::Clear() {
-	recyclePaths_.clear();
-	referencePaths_.clear();
-	renamePath_.clear();
-	moveRequest_ = {};
+	ResetRequests();
 	pasteRequest_ = {};
 	clipboardItems_.clear();
 	clipboardRoot_.clear();
@@ -980,17 +971,9 @@ void AssetsPanel::Clear() {
 	directoryOpenRequested_ = false;
 	requestedDirectory_.clear();
 	type_ = AssetType::MODEL;
-	importRequest_.reset();
-	prefabCreateRequested_ = false;
-	scriptCreateRequested_ = false;
-	scriptEditPath_.clear();
-	clipEditPath_.clear();
-	clipCreateRequested_ = false;
 	selectedPath_.clear();
 	selectedItems_.clear();
 	selectionAnchor_.clear();
-	sceneOpenPath_.clear();
-	prefabAppendPath_.clear();
 	currentDirectory_.clear();
 	filter_.clear();
 	revealPath_.clear();
