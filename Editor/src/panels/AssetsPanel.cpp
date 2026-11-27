@@ -770,19 +770,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	if (!revealMessage_.empty()) {
 		ImGui::TextWrapped("%s", revealMessage_.c_str());
 		if (!unavailableRevealPath_.empty()) {
-			ImGui::OpenPopupOnItemClick("UnavailableAssetActions");
-			ImGui::SetItemTooltip("Right-click to show the requested location in Explorer.");
-			if (ImGui::BeginPopup("UnavailableAssetActions")) {
-				if (ui.MenuItem("Show Location in Explorer")) {
-					std::string error;
-					if (ShellUtils::RevealLocationInExplorer(unavailableRevealPath_, error)) {
-						trackExplorer();
-					} else {
-						revealMessage_ = std::move(error);
-					}
-				}
-				ImGui::EndPopup();
-			}
+			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(unavailableRevealPath_).c_str());
 		}
 	}
 
