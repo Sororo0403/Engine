@@ -134,8 +134,8 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 
 	ImGui::SameLine();
 	ImGui::Checkbox("Snap", &snapping_);
-	ImGui::SetItemTooltip("Snap gizmo edits and model drops. Drops use the "
-	                      "Move step in world coordinates. Right-click for gizmo settings.");
+	ImGui::SetItemTooltip("Snap gizmo edits and asset drops. Drops snap along the "
+	                      "placement surface. Right-click for gizmo settings.");
 	if (!using_)
 		ImGui::OpenPopupOnItemClick("GizmoSettings");
 

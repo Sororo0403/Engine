@@ -259,8 +259,8 @@ void ControlsPanel::Draw() {
 	        {"X", "Toggle Local / World for single-object Move and Rotate."},
 	        {"Scene toolbar",
 	         "Enable Snap with a left-click. Right-click Snap to set the "
-	         "movement, rotation and scale increments. Model drops use the "
-	         "Move step along the placement surface. The contact axis keeps its surface position."},
+	         "movement, rotation and scale increments. Dropped models, scenes and "
+	         "prefabs use the Move step along the placement surface."},
 	        {"Scale center handle",
 	         "Scale multiple selected objects uniformly."},
 	        {"Right-click Snap > Selection Pivot",
