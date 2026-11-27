@@ -491,8 +491,8 @@ bool InspectorPanel::Draw(
 			ImGui::EndPopup();
 		}
 	}
-	if (meshOpen && (!object->mesh->modelPath.empty() ||
-	                 (assets && !assets->GetModels().empty()))) {
+	const bool hasModelCandidates = assets && !assets->GetModels().empty();
+	if (meshOpen && (!object->mesh->modelPath.empty() || hasModelCandidates)) {
 		const auto label = std::format(
 		    "{}###MeshAsset{}",
 		    object->mesh->modelPath.empty()
@@ -515,9 +515,9 @@ bool InspectorPanel::Draw(
 			ImGui::SetItemTooltip("Drag a model from Assets to assign it.");
 		} else {
 			ImGui::SetItemTooltip(
-			    "%s\nClick to reveal in Assets. Drop a model "
-			    "here to replace it.",
-			    PathUtils::ToUtf8(object->mesh->modelPath).c_str());
+			    "%s\nClick to reveal in Assets.%s",
+			    PathUtils::ToUtf8(object->mesh->modelPath).c_str(),
+			    hasModelCandidates ? " Drop a model here to replace it." : "");
 		}
 	} else if (meshOpen) {
 		ImGui::TextDisabled("Import a model in Assets to assign it here.");
