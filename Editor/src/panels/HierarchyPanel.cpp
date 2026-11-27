@@ -119,7 +119,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 	if (ui.Button(filtersActive ? "Options*###HierarchyOptionsButton"
 	                            : "Options###HierarchyOptionsButton"))
 		ImGui::OpenPopup("HierarchyOptions");
-	ImGui::SetItemTooltip("%zu selected. Filters, sorting, and object actions.",
+	ImGui::SetItemTooltip("%zu selected. Filters and sorting.",
 	                      selection.GetCount());
 	if (ImGui::GetContentRegionAvail().x >= 240.f)
 		ui.SameLine();
@@ -404,7 +404,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 						SetScenePickingDisabled(scene, selection.GetIds(), false);
 					}
 
-					if (ui.MenuItem("Rename", "F2", selection.GetCount() == 1)) {
+					if (selection.GetCount() == 1 && ui.MenuItem("Rename", "F2")) {
 						result.action = Action::RENAME_OBJECT;
 					}
 
