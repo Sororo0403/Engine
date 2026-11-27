@@ -448,9 +448,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	RestoreDirectory(currentDirectory_, assets);
 
-	const bool hasAssetRoot = !assets.GetRootDirectory().empty();
+	const auto &root = assets.GetRootDirectory();
+	const bool hasAssetRoot = !root.empty();
 	const bool canWriteAssets = hasAssetRoot && canEditAssets && assets.GetError().empty();
-	const bool canManageFiles = canWriteAssets && assets.GetRootDirectory().is_absolute();
+	const bool canManageFiles = canWriteAssets && root.is_absolute();
 	std::filesystem::path draggedPath;
 	std::filesystem::path dropDirectory;
 	const auto acceptFolder = [&](const std::filesystem::path &directory) {
@@ -467,12 +468,12 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	};
 
 	bool refreshRequested = false;
-	const auto explorerDirectory = assets.GetRootDirectory() / currentDirectory_;
-	const auto directoryLabel = PathUtils::ToUtf8(explorerDirectory);
+	const auto currentFolder = currentDirectory_.empty() ? root : root / currentDirectory_;
+	const auto directoryLabel = PathUtils::ToUtf8(currentFolder);
 	if (hasAssetRoot) {
 		if (ui.Button("Explorer")) {
 			unavailableRevealPath_.clear();
-			if (ShellUtils::OpenDirectory(explorerDirectory, revealMessage_))
+			if (ShellUtils::OpenDirectory(currentFolder, revealMessage_))
 				explorerFocus_ = ExplorerFocus::WAITING_FOR_LEAVE;
 		}
 		ImGui::SetItemTooltip("Open in Explorer\nRight-click to refresh Assets.\n%s",
@@ -702,16 +703,12 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			selectRow(path, false);
 		}
 	};
-	const auto &root = assets.GetRootDirectory();
 
 	if (!clipboardItems_.empty() && clipboardRoot_ != root) {
 		clipboardItems_.clear();
 		clipboardCut_ = false;
 	}
 
-	const auto currentFolder = [&] {
-		return currentDirectory_.empty() ? root : root / currentDirectory_;
-	};
 	const auto storeClipboard = [&](bool cut) {
 		clipboardItems_ = SelectedAssetRoots(selectedItems_);
 		clipboardRoot_ = root;
@@ -723,7 +720,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			revealMessage_ = "Some copied or cut items are missing. "
 			                 "Restore them or copy or cut a new selection.";
 		} else {
-			pasteRequest_ = {clipboardItems_, currentFolder()};
+			pasteRequest_ = {clipboardItems_, currentFolder};
 		}
 	};
 	const auto drawAssetMenu = [&](const std::filesystem::path &path) {
