@@ -14,7 +14,6 @@
 #include <cmath>
 #include <limits>
 #include <string>
-#include <vector>
 
 namespace {
 using Corners = std::array<DirectX::XMFLOAT3, 8>;
@@ -22,8 +21,9 @@ using Corners = std::array<DirectX::XMFLOAT3, 8>;
 /// <summary>
 /// 配置する形状の範囲を集める。カメラなどの原点は、形状がない組でだけ使用する
 /// </summary>
-bool Collect(const Scene &scene, ModelManager &models,
-             std::vector<Corners> &boxes) {
+bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) {
+	bool hasBounds = false;
+
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if (!TransformUtils::IsValid(object.transform)) {
 			return false;
@@ -32,11 +32,10 @@ bool Collect(const Scene &scene, ModelManager &models,
 		if (object.collider) {
 			Corners corners;
 
-			if (!ObjectFrameBounds::Get(scene, id, corners, true)) {
+			if (!ObjectFrameBounds::Get(scene, id, corners, true) || !include(corners)) {
 				return false;
 			}
-
-			boxes.push_back(corners);
+			hasBounds = true;
 		}
 
 		if (object.IsRenderable()) {
@@ -58,49 +57,44 @@ bool Collect(const Scene &scene, ModelManager &models,
 				                DirectX::XMLoadFloat3(&point), matrix));
 			}
 
-			boxes.push_back(corners);
+			if (!include(corners))
+				return false;
+			hasBounds = true;
 		}
 	}
 
-	if (boxes.empty()) {
+	if (!hasBounds) {
 		for (const auto &[id, object] : scene.GetObjects()) {
 			Corners corners;
 
-			if (!ObjectFrameBounds::Get(scene, id, corners, true)) {
+			if (!ObjectFrameBounds::Get(scene, id, corners, true) || !include(corners)) {
 				return false;
 			}
-
-			boxes.push_back(corners);
+			hasBounds = true;
 		}
 	}
-
-	return !boxes.empty();
+	return hasBounds;
 }
 
-/// <summary>
-/// 組の各軸の範囲から、中央を原点にした8頂点と中央の座標を求める
-/// </summary>
-bool CenteredBounds(const std::vector<Corners> &boxes, Corners &bounds,
+bool CenteredBounds(const Scene &scene, ModelManager &models, Corners &bounds,
                     DirectX::XMFLOAT3 &center) {
 	std::array<double, 3> low{std::numeric_limits<double>::infinity(),
 	                          std::numeric_limits<double>::infinity(),
 	                          std::numeric_limits<double>::infinity()};
 	std::array<double, 3> high{-low[0], -low[1], -low[2]};
-
-	for (const auto &box : boxes) {
-		for (const auto &point : box) {
-			if (!MathUtils::IsFinite(point)) {
-				return false;
-			}
-
-			const std::array<double, 3> value{point.x, point.y, point.z};
-
-			for (std::size_t i = 0; i < 3; ++i) {
-				low[i] = (std::min)(low[i], value[i]);
-				high[i] = (std::max)(high[i], value[i]);
-			}
-		}
-	}
+	if (!VisitBounds(scene, models, [&](const Corners &corners) {
+		    for (const auto &point : corners) {
+			    if (!MathUtils::IsFinite(point))
+				    return false;
+			    const std::array<double, 3> value{point.x, point.y, point.z};
+			    for (std::size_t i = 0; i < 3; ++i) {
+				    low[i] = (std::min)(low[i], value[i]);
+				    high[i] = (std::max)(high[i], value[i]);
+			    }
+		    }
+		    return true;
+	    }))
+		return false;
 
 	center = {static_cast<float>((low[0] + high[0]) * 0.5),
 	          static_cast<float>((low[1] + high[1]) * 0.5),
@@ -126,16 +120,10 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 		return false;
 	}
 
-	std::vector<Corners> boxes;
-
-	if (!Collect(objects, models, boxes)) {
-		return false;
-	}
-
 	Corners bounds;
 	DirectX::XMFLOAT3 center, placedCenter;
 
-	if (!CenteredBounds(boxes, bounds, center) ||
+	if (!CenteredBounds(objects, models, bounds, center) ||
 	    !ModelPlacement::GetSurfaceTranslation(surface, bounds, placedCenter)) {
 		return false;
 	}
@@ -171,12 +159,6 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 		}
 
 		// 最終のfloat加算後も、全形状が面の内側へ入り込んでいないことを確認する。
-		std::vector<Corners> placedBoxes;
-
-		if (!Collect(working, models, placedBoxes)) {
-			return false;
-		}
-
 		if (surface.onSurface) {
 			const std::array<float, 3> normal{
 			    surface.normal.x, surface.normal.y, surface.normal.z};
@@ -195,7 +177,7 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 			double gap = std::numeric_limits<double>::infinity();
 			double span = 0;
 
-			for (const auto &box : placedBoxes) {
+			const bool validBounds = VisitBounds(working, models, [&](const Corners &box) {
 				for (const auto &point : box) {
 					if (!MathUtils::IsFinite(point)) {
 						return false;
@@ -207,7 +189,10 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 					gap = (std::min)(gap, distance);
 					span = (std::max)(span, std::abs(distance));
 				}
-			}
+				return true;
+			});
+			if (!validBounds)
+				return false;
 
 			const std::array<float, 3> originalCenter{center.x, center.y,
 			                                          center.z};
@@ -221,6 +206,8 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 			if (gap < 0 || gap > tolerance) {
 				return false;
 			}
+		} else if (!VisitBounds(working, models, [](const Corners &) { return true; })) {
+			return false;
 		}
 
 		std::string text;
