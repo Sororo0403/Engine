@@ -3439,15 +3439,14 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 			       (source.editingScene &&
 			        PathUtils::MatchesPathSearch(document_.GetFilePath(), searchPath));
 		};
-		const bool hasMatches = std::ranges::any_of(assetReferences_, matches);
-		if (!hasMatches) {
-			ui_.Text("No references match the search.");
-		} else if (ui_.BeginChild("AssetReferences", 500.0f, 160.0f)) {
+		if (ui_.BeginChild("AssetReferences", 500.0f, 160.0f)) {
+			bool hasMatches = false;
 			for (std::size_t i = 0; i < assetReferences_.size(); ++i) {
 				const auto &source = assetReferences_[i];
 				if (!matches(source)) {
 					continue;
 				}
+				hasMatches = true;
 				ImGui::TextWrapped("%s", source.message.c_str());
 				ImGui::PushID(static_cast<int>(i));
 				const bool canShowObject = source.editingScene || !source.scenePath.empty();
@@ -3475,10 +3474,10 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 				}
 				ImGui::PopID();
 			}
+			if (!hasMatches)
+				ui_.Text("No references match the search.");
 		}
-
-		if (hasMatches)
-			ui_.EndChild();
+		ui_.EndChild();
 	} else if (!recycle) {
 		ui_.Text("No external references found.");
 	}
