@@ -1026,20 +1026,20 @@ void ControlsPanel::Draw() {
 	         "request starts next frame and is cancelled by another action "
 	         "or a dialog. Invalid scene settings still prevent Play."},
 	        {"Game > Restart",
-	         "Reset the player, physics and cameras to the state captured when "
+	         "Reset the scene, physics and cameras to the state captured when "
 	         "Play started. The first frame shows that initial state. Restart "
 	         "keeps Pause, discards a queued Step and returns focus to Game. "
 	         "The editing scene and Undo history stay unchanged."},
-	        {"Game without Primary Camera",
-	         "Use the Scene view camera position at Play start."},
 	        {"Inspector > Camera",
 	         "Use Transform for a fixed view. Set Vertical FOV and expand "
 	         "Clipping Planes for near and far distances. Mark one Camera as "
 	         "Primary. Add Follow Camera to make it track a target."},
 	        {"Inspector > Camera > Primary",
 	         "Turning Primary on clears it on other Cameras in one Undo "
-	         "operation. Leave all Cameras non-Primary to use the Scene view "
-	         "camera at Play start. Adding a Camera makes it Primary; "
+	         "operation. When no active Camera is Primary, Play uses the "
+	         "Scene view for the current editing scene. Play Startup Scene "
+	         "uses the saved fallback view when starting a different scene. "
+	         "Adding a Camera makes it Primary; "
 	         "duplicate and pasted Cameras keep the existing Primary."},
 	        {"Inspector > Right-click Camera > Align to Scene View",
 	         "Copy the Scene view position and direction to the inspected "
