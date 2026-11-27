@@ -1,5 +1,7 @@
 #pragma once
 
+#include "assets/AssetDragDrop.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -173,17 +175,7 @@ class AssetsPanel {
 	/// <summary>
 	/// 一覧に表示するアセットの種類
 	/// </summary>
-	enum class AssetType {
-		MODEL,
-		TEXTURE,
-		AUDIO,
-		SCENE,
-		GAME_SETTINGS,
-		PREFAB,
-		SCRIPT,
-		ANIMATION_CLIP,
-		MATERIAL
-	};
+	using AssetType = AssetDragDrop::Kind;
 
 	/// <summary>
 	/// 表示の種類を切り替え、前の種類の選択と操作要求を解除する

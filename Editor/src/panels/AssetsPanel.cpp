@@ -872,17 +872,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			}
 
 			if ((assetType != AssetType::GAME_SETTINGS || canEditAssets) &&
-			    AssetDragDrop::DrawSource(
-			        assetPath,
-			        assetType == AssetType::TEXTURE  ? AssetDragDrop::Kind::TEXTURE
-			        : assetType == AssetType::SCRIPT ? AssetDragDrop::Kind::SCRIPT
-			        : assetType == AssetType::MODEL  ? AssetDragDrop::Kind::MODEL
-			        : assetType == AssetType::AUDIO  ? AssetDragDrop::Kind::AUDIO
-			        : assetType == AssetType::PREFAB ? AssetDragDrop::Kind::PREFAB
-			        : assetType == AssetType::SCENE  ? AssetDragDrop::Kind::SCENE
-			        : assetType == AssetType::ANIMATION_CLIP ? AssetDragDrop::Kind::ANIMATION_CLIP
-			                                    : assetType == AssetType::MATERIAL ? AssetDragDrop::Kind::MATERIAL
-			                                    : AssetDragDrop::Kind::GAME_SETTINGS)) {
+			    AssetDragDrop::DrawSource(assetPath, assetType)) {
 				selectContext(assetPath);
 			}
 
