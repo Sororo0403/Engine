@@ -868,7 +868,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			ui.PopID();
 		}
 
-		if (visible.empty()) {
+		if (hasAssetRoot && visible.empty()) {
 			ui.Text(!searching ? "No folders or assets."
 			                        : "No matching assets.");
 		}
