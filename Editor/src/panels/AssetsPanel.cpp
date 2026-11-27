@@ -593,8 +593,8 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		revealMessage_.clear();
 	}
 
-	const bool mixedTypes = absoluteSearch ||
-	                        (!filter_.empty() && searchAllTypes_);
+	const bool searching = !filter_.empty();
+	const bool mixedTypes = absoluteSearch || (searching && searchAllTypes_);
 	std::filesystem::path executableDirectory;
 	const auto visiblePath = [&](const std::filesystem::path &path) {
 		if (absoluteSearch) {
@@ -612,7 +612,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			                            TRUE) == CSTR_EQUAL;
 		}
 		const auto relative = path.lexically_relative(assets.GetRootDirectory());
-		if (filter_.empty()) {
+		if (!searching) {
 			return relative.parent_path() == currentDirectory_;
 		}
 		const auto text = relative.generic_wstring();
@@ -795,7 +795,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 
 		for (const auto &directory : visible | std::views::take(visibleFolderCount)) {
-			const auto name = filter_.empty()
+			const auto name = !searching
 			                      ? directory.filename()
 			                      : directory.lexically_relative(root);
 			const auto label = std::format(
@@ -813,7 +813,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
 			    !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift) {
 				selectRow(directory, false);
-				nextDirectory = directory.lexically_relative(root);
+				nextDirectory = searching ? name : directory.lexically_relative(root);
 			}
 
 			acceptFolder(directory);
@@ -838,7 +838,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 			ImGui::PushID(PathUtils::ToUtf8(assetPath).c_str());
 			const auto label = PathUtils::ToUtf8(
-			    filter_.empty() ? assetPath.filename()
+			    !searching ? assetPath.filename()
 			                    : assetPath.lexically_relative(root));
 
 			const bool selected =
@@ -880,7 +880,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 
 		if (visible.empty()) {
-			ui.Text(filter_.empty() ? "No folders or assets."
+			ui.Text(!searching ? "No folders or assets."
 			                        : "No matching assets.");
 		}
 
