@@ -104,9 +104,9 @@ class GameExportResultDialog {
 	void ReloadGameSettings(GameConfig &config, bool supportsFreshStart);
 
 	/// <summary>
-	/// 出力したゲームのログの指定ページまたは末尾を読み直す
+	/// 出力したゲームのログの指定ページまたは末尾を読み直し、表示本文が変わった場合はtrueを返す
 	/// </summary>
-	void RefreshLog();
+	bool RefreshLog();
 
 	/// <summary>
 	/// 異常終了した実行のログを原因の行から表示する

@@ -239,12 +239,18 @@ void GameExportResultDialog::ReloadGameSettings(GameConfig &config, bool support
 	supportsFreshStart_ = config.HasPersistentScriptSettings() && supportsFreshStart;
 }
 
-void GameExportResultDialog::RefreshLog() {
+bool GameExportResultDialog::RefreshLog() {
 	auto &run = runs_.at(directory_);
 	nextLogRefresh_ = std::chrono::steady_clock::now() + kLogRefreshInterval;
-	log_.clear();
-	filteredLogLevel_.reset();
-	filteredLog_.clear();
+	const auto updateLog = [&](std::string text) {
+		if (log_ == text) {
+			return false;
+		}
+		log_ = std::move(text);
+		filteredLogLevel_.reset();
+		filteredLog_.clear();
+		return true;
+	};
 	logError_.clear();
 	logTruncated_ = false;
 	const auto path = directory_ / kGameLogPath;
@@ -260,7 +266,7 @@ void GameExportResultDialog::RefreshLog() {
 		} else {
 			logError_ = "Could not read the game log.";
 		}
-		return;
+		return updateLog({});
 	}
 	if (run.logStart && *run.logStart > static_cast<std::uintmax_t>(end)) {
 		// ログが切り詰められた場合は、新しいファイルの先頭から表示する。
@@ -288,7 +294,7 @@ void GameExportResultDialog::RefreshLog() {
 	std::string text(static_cast<std::size_t>(size), '\0');
 	if (size > 0 && !input.read(text.data(), size)) {
 		logError_ = "Could not read the game log.";
-		return;
+		return updateLog({});
 	}
 
 	logTruncated_ = showingLogTail;
@@ -318,16 +324,17 @@ void GameExportResultDialog::RefreshLog() {
 		}
 	}
 	if (text.find('\0') == std::string::npos) {
-		log_ = std::move(text);
-		return;
+		return updateLog(std::move(text));
 	}
-	log_.reserve(text.size());
+	std::string escaped;
+	escaped.reserve(text.size());
 	for (const char byte : text) {
 		if (byte == '\0')
-			log_ += "\\0";
+			escaped += "\\0";
 		else
-			log_ += byte;
+			escaped += byte;
 	}
+	return updateLog(std::move(escaped));
 }
 
 bool GameExportResultDialog::OpenLogAtCrashCause() {
@@ -690,9 +697,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		}
 		if (run.process.IsTracking() &&
 		    std::chrono::steady_clock::now() >= nextLogRefresh_) {
-			const auto previous = std::move(log_);
-			RefreshLog();
-			refreshedLog |= log_ != previous;
+			refreshedLog |= RefreshLog();
 		}
 
 		if (!logError_.empty()) {
