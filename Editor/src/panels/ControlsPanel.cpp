@@ -313,8 +313,10 @@ void ControlsPanel::Draw() {
 	         "changes, right-click Explorer and choose Refresh Assets. For moves and renames "
 	         "that need to update existing references, use the Assets panel."},
 	        {"Game Settings > Load Game Configuration",
-	         "Open a game configuration file as a draft. Apply adopts its "
-	         "settings. Malformed files show an error before applying values. "
+	         "Open a saved configuration or an exported game.json as a draft. "
+	         "Apply adopts its display, input, physics, lighting and script "
+	         "save settings. The active scene and fallback camera are kept. "
+	         "Malformed files show an error before applying values. "
 	         "Files named *.settings.json are listed in Assets."},
 	        {"Game Settings > Save Game Configuration",
 	         "Save the valid draft to a game configuration JSON without "
@@ -322,11 +324,7 @@ void ControlsPanel::Draw() {
 	         "a game. Existing destinations require overwrite confirmation. "
 	         "Saving does not Apply the draft to Editor; Cancel still keeps "
 	         "the earlier settings and leaves an explicitly saved file in "
-	         "place. "
-	         "Load Game Configuration can reuse the title, dimensions, keys "
-	         "lighting and movement space. Scene path and fallback camera "
-	         "retain the "
-	         "current Editor configuration."},
+	         "place."},
 	        {"File > Recover Scene",
 	         "Choose an unsaved scene recorded by an ended Editor session. "
 	         "A stable unsaved scene is recorded every 30 seconds with its "
@@ -1184,11 +1182,7 @@ void ControlsPanel::Draw() {
 	         "use it in the game, for example for Toggle Pause. Without an "
 	         "assignment, Escape stops Play in Editor. Exported games can "
 	         "bind Escape to a Quit action. "
-	         "Settings are saved when Editor closes. Load Game Configuration "
-	         "reads an exported game.json into this draft; Apply accepts its "
-	         "title, size, keys and movement basis. Cancel keeps the previous "
-	         "settings. The active scene and camera view are kept. Old "
-	         "configurations use WASD and Space."},
+	         "In a project, Apply saves the settings to project.json."},
 	        {"File > Project Scenes",
 	         "Open a scene from the project by its path relative to the scenes "
 	         "folder. Switching scenes prompts you to save any pending edits."},
