@@ -483,8 +483,6 @@ bool EditorScene::Update(float deltaTime) {
 		UpdateDialogs();
 		return true;
 	}
-	playStatePanel_.Draw(ui_, playMode_.GetSession(), playInitialScenePath_);
-
 	const bool wasBusy = IsBusy();
 
 	Scene &scene = document_.GetScene();

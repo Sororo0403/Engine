@@ -19,7 +19,7 @@ void PlayStatePanel::Reset() {
 SceneObjectId PlayStatePanel::Draw(
     const ImGuiSystem &ui, const EditorPlaySession &session,
     const std::filesystem::path &initialScenePath) {
-	if (!open_) {
+	if (!open_ || !session.IsPlaying()) {
 		return {};
 	}
 
@@ -32,12 +32,6 @@ SceneObjectId PlayStatePanel::Draw(
 	}
 
 	if (!ImGui::Begin("Play State", &open_)) {
-		ImGui::End();
-		return {};
-	}
-
-	if (!session.IsPlaying()) {
-		ui.Text("Stopped");
 		ImGui::End();
 		return {};
 	}
