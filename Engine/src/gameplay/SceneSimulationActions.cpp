@@ -8,7 +8,6 @@
 #include <array>
 #include <cstring>
 #include <format>
-#include <iterator>
 #include <utility>
 
 namespace {
@@ -181,18 +180,25 @@ void SceneSimulation::QueueOccupancySignals(
 		}
 	}
 
-	std::vector<std::pair<SceneObjectId, std::size_t>> changed;
-	std::set_symmetric_difference(occupiedActions_.begin(),
-	                              occupiedActions_.end(), occupied.begin(),
-	                              occupied.end(), std::back_inserter(changed));
-	for (const auto &[id, index] : changed) {
+	auto previous = occupiedActions_.begin();
+	auto current = occupied.cbegin();
+	while (previous != occupiedActions_.end() || current != occupied.cend()) {
+		if (previous != occupiedActions_.end() && current != occupied.cend() &&
+		    *previous == *current) {
+			++previous;
+			++current;
+			continue;
+		}
+		const bool entered = previous == occupiedActions_.end() ||
+		                     (current != occupied.cend() && *current < *previous);
+		const auto [id, index] = entered ? *current++ : *previous++;
 		const auto *object = scene_.FindObject(id);
 		if (!object || !object->triggerActions ||
 		    index >= object->triggerActions->actions.size() ||
 		    !SceneActivity::IsActive(scene_, id))
 			continue;
 		const auto &action = object->triggerActions->actions[index];
-		const auto event = occupied.contains({id, index})
+		const auto event = entered
 		                       ? TriggerAction::Event::FIRST_ENTER
 		                       : TriggerAction::Event::LAST_EXIT;
 		if (action.event == event)
