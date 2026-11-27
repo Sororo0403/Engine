@@ -360,7 +360,7 @@ void ControlsPanel::Draw() {
 	         "that visible models load before starting; failed Play keeps "
 	         "editing. Empty scenes still play. Invalid scene JSON keeps the "
 	         "current scene unchanged. Export still requires asset files."},
-	        {"Assets > Import > Model",
+	        {"Assets > Add Asset > Import Model",
 	         "Choose a GLB, glTF or OBJ model, an Assets destination and a new "
 	         "model folder name. Import copies the model and referenced "
 	         "buffers, "
@@ -377,7 +377,7 @@ void ControlsPanel::Draw() {
 	         "blocked "
 	         "during Play, modal operations and Scene gestures."},
 
-	        {"Assets > Import > Audio",
+	        {"Assets > Add Asset > Import Audio",
 	         "Choose a WAV, a destination folder and an Audio Name ending in "
 	         ".wav. Import validates the full file and copies its original "
 	         "bytes without changing the source or overwriting an existing "
@@ -385,7 +385,7 @@ void ControlsPanel::Draw() {
 	         "The imported clip is revealed in Assets > Audio; assign it in "
 	         "the Audio Source Inspector or drag it onto its clip field. "
 	         "Importing alone does not modify the scene or its Undo history."},
-	        {"Assets > Import > Texture",
+	        {"Assets > Add Asset > Import Texture",
 	         "Choose an external PNG, JPEG, BMP, TIFF or GIF image, an "
 	         "existing "
 	         "Assets folder and a new image name. Import validates and copies "
@@ -760,7 +760,7 @@ void ControlsPanel::Draw() {
 	         "support Undo/Redo and are included in saved and exported "
 	         "scenes."},
 	        {"Assets > Prefabs",
-	         "Select one root object and choose Actions > Create Prefab from Selection "
+	         "Select one root object and choose Assets > Add Asset > Create Prefab from Selection "
 	         "to save it and all descendants as a .prefab.json asset in the "
 	         "current Assets folder. The root's saved position is the origin; "
 	         "its rotation, scale, child transforms and component settings are "
@@ -1357,7 +1357,7 @@ void ControlsPanel::Draw() {
 	         "the authored initial velocities. These calls never edit the "
 	         "Inspector's initial values."},
 	        {"Lua Scripts",
-	         "Create Script in Assets, then add Lua Script in Inspector and "
+	         "Choose Assets > Add Asset > Create Script, then add Lua Script in Inspector and "
 	         "choose its asset. Edit Script opens the built-in code editor. "
 	         "Save checks syntax without running code; asset saves are "
 	         "independent of scene Undo. Changes take effect at Play / "

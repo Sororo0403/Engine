@@ -496,27 +496,29 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	if (canWriteAssets) {
 		ui.SameLine();
-		if (ui.Button("Import"))
-			ImGui::OpenPopup("AssetImport");
+		if (ui.Button("Add Asset"))
+			ImGui::OpenPopup("AddAsset");
 	}
-	if (ImGui::BeginPopup("AssetImport")) {
+	if (ImGui::BeginPopup("AddAsset")) {
 		if (canWriteAssets) {
-			if (ui.MenuItem("Texture"))
+			if (ui.MenuItem("Import Texture..."))
 				textureImportRequested_ = true;
-			if (ui.MenuItem("Model"))
+			if (ui.MenuItem("Import Model..."))
 				modelImportRequested_ = true;
-			if (ui.MenuItem("Audio"))
+			if (ui.MenuItem("Import Audio..."))
 				audioImportRequested_ = true;
+
+			ui.Separator();
+			if (canCreatePrefab && ui.MenuItem("Create Prefab from Selection"))
+				prefabCreateRequested_ = true;
+			if (ui.MenuItem("Create Script"))
+				scriptCreateRequested_ = true;
+			if (ui.MenuItem("Create Animation Clip"))
+				clipCreateRequested_ = true;
 		} else {
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::EndPopup();
-	}
-
-	if (canWriteAssets) {
-		ui.SameLine();
-		if (ui.Button("Actions"))
-			ImGui::OpenPopup("AssetActions");
 	}
 
 	if (!currentDirectory_.empty()) {
@@ -955,20 +957,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		default:
 			break;
 		}
-	}
-
-	if (ImGui::BeginPopup("AssetActions")) {
-		if (canWriteAssets) {
-			if (canCreatePrefab && ui.MenuItem("Create Prefab from Selection"))
-				prefabCreateRequested_ = true;
-			if (ui.MenuItem("Create Script"))
-				scriptCreateRequested_ = true;
-			if (ui.MenuItem("Create Animation Clip"))
-				clipCreateRequested_ = true;
-		}
-		if (!canWriteAssets)
-			ImGui::CloseCurrentPopup();
-		ImGui::EndPopup();
 	}
 
 	if (!draggedPath.empty() && std::ranges::find(visible, draggedPath) != visible.end()) {
