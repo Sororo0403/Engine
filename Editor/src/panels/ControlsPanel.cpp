@@ -191,12 +191,11 @@ void ControlsPanel::Draw() {
 	        {"Visible / Hierarchy menu",
 	         "Show or hide models without deleting objects. Visibility changes "
 	         "support Undo / Redo."},
-	        {"Play error > Show Object",
-	         "Select the object reported by Play validation and reveal it in "
-	         "Hierarchy. Inspector unlocks to show its settings. "
-	         "Visibility is preserved and no Undo operation is added. "
-	         "This action appears only for an existing object tied to the "
-	         "error."},
+	        {"Play error > Show in Console",
+	         "Use Open Failed Scene or Select Failed Object on the error "
+	         "entry to locate the reported object. The error dialog offers "
+	         "Show Object when the action is unavailable in Console. "
+	         "Selecting the object reveals it in Hierarchy and unlocks Inspector."},
 	        {"Hierarchy > Search",
 	         "Search names by case-sensitive substring, use tag:Enemy for "
 	         "an exact tag, or enter id:42 for an exact object ID. The ID "

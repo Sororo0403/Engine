@@ -4637,7 +4637,11 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 
-			if (errorScenePath_.empty() &&
+			const bool consoleCanRevealObject =
+			    !playMode_.IsPlaying() && playFailureReplay_ &&
+			    playFailureReplay_->logId == errorPlayLogId_ &&
+			    playFailureReplay_->failedScene.has_value();
+			if (!consoleCanRevealObject && errorScenePath_.empty() &&
 			    document_.GetScene().Contains(errorObjectId_)) {
 				const bool playing = playMode_.IsPlaying();
 				if (ui_.Button(playing ? "Stop and Show Object" : "Show Object")) {
