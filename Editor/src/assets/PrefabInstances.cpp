@@ -1,6 +1,6 @@
 #include "assets/PrefabInstances.h"
 
-#include "assets/PrefabAsset.h"
+#include "scene/PrefabSerializer.h"
 #include "assets/SceneAssetValidation.h"
 #include "history/EditorHistory.h"
 #include "platform/windows/FileUtils.h"
@@ -498,7 +498,7 @@ bool RefreshGroup(EditorHistory &history, SceneObjectId root, bool revert,
 		const auto [entry, inserted] = sources.try_emplace(asset.native());
 		if (inserted) {
 			std::string error;
-			if (!PrefabAsset::Load(asset, entry->second, error))
+			if (!PrefabSerializer::Load(asset, entry->second, error))
 				throw std::runtime_error(error);
 			ValidateResources(entry->second);
 		}
@@ -554,7 +554,7 @@ PrefabInstances::Instantiate(const std::filesystem::path &asset,
 		ValidateResources(placed);
 		const auto path = PathUtils::ResolveFromExecutable(asset);
 
-		if (!PrefabAsset::IsPrefabPath(path)) {
+		if (!PrefabSerializer::IsPrefabPath(path)) {
 			throw std::runtime_error("Choose a Prefab asset.");
 		}
 
@@ -681,7 +681,7 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 		ReadBaseline(link, base);
 		SceneObjectId counter = 0;
 
-		if (!PrefabAsset::Load(link.asset, disk, error, &counter)) {
+		if (!PrefabSerializer::Load(link.asset, disk, error, &counter)) {
 			return false;
 		}
 
@@ -782,7 +782,7 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 		RootOf(source);
 		ValidateResources(source);
 		std::string text;
-		if (!PrefabAsset::Serialize(source, link.source, link.asset, text,
+		if (!PrefabSerializer::Serialize(source, link.source, link.asset, text,
 		                            error, counter) ||
 		    !FileUtils::WriteTextAtomically(link.asset, text, error)) {
 			return false;

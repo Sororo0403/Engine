@@ -28,10 +28,6 @@ SceneObjectId Validate(const Scene &scene) {
 }
 } // namespace
 
-bool PrefabAsset::IsPrefabPath(const std::filesystem::path &path) {
-	return PrefabSerializer::IsPrefabPath(path);
-}
-
 bool PrefabAsset::Capture(const Scene &source, SceneObjectId root,
                           Scene &result, std::string &error) {
 	try {
@@ -81,7 +77,7 @@ bool PrefabAsset::Capture(const Scene &source, SceneObjectId root,
 bool PrefabAsset::Save(const Scene &source, SceneObjectId root,
                        const std::filesystem::path &path, std::string &error) {
 	try {
-		if (!IsPrefabPath(path) ||
+		if (!PrefabSerializer::IsPrefabPath(path) ||
 		    !PathUtils::IsValidFileName(path.filename())) {
 			throw std::invalid_argument(
 			    "Choose a valid .prefab.json file name.");
@@ -96,7 +92,7 @@ bool PrefabAsset::Save(const Scene &source, SceneObjectId root,
 
 		std::string text;
 
-		if (!Serialize(candidate, root, destination, text, error)) {
+		if (!PrefabSerializer::Serialize(candidate, root, destination, text, error)) {
 			return false;
 		}
 
@@ -105,11 +101,6 @@ bool PrefabAsset::Save(const Scene &source, SceneObjectId root,
 		error = exception.what();
 		return false;
 	}
-}
-
-bool PrefabAsset::Load(const std::filesystem::path &path, Scene &result,
-                       std::string &error, SceneObjectId *nextSourceId) {
-	return PrefabSerializer::Load(path, result, error, nextSourceId);
 }
 
 std::vector<SceneObjectId> PrefabAsset::Instantiate(const Scene &source,
@@ -141,12 +132,4 @@ std::vector<SceneObjectId> PrefabAsset::Instantiate(const Scene &source,
 		error = exception.what();
 		return {};
 	}
-}
-
-bool PrefabAsset::Serialize(const Scene &source, SceneObjectId root,
-                            const std::filesystem::path &path,
-                            std::string &text, std::string &error,
-                            SceneObjectId nextSourceId) {
-	return PrefabSerializer::Serialize(source, root, path, text, error,
-	                                   nextSourceId);
 }

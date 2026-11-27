@@ -2,6 +2,7 @@
 
 #include "assets/AssetFolders.h"
 #include "assets/PrefabAsset.h"
+#include "scene/PrefabSerializer.h"
 #include "graphics/ui/ImGuiSystem.h"
 #include "platform/windows/PathUtils.h"
 #include <exception>
@@ -71,7 +72,7 @@ PrefabCreateResult PrefabCreateDialog::Draw(const ImGuiSystem &ui) {
 		try {
 			auto name = PathUtils::FromUtf8(name_);
 
-			if (!PrefabAsset::IsPrefabPath(name)) {
+			if (!PrefabSerializer::IsPrefabPath(name)) {
 				name += L".prefab.json";
 			}
 

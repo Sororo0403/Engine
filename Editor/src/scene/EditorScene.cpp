@@ -9,7 +9,7 @@
 #include "assets/AssetUsage.h"
 #include "platform/windows/ShellUtils.h"
 #include "assets/ModelPlacement.h"
-#include "assets/PrefabAsset.h"
+#include "scene/PrefabSerializer.h"
 #include "assets/PrefabInstances.h"
 #include "assets/ScenePlacement.h"
 #include "camera/CameraObjects.h"
@@ -3121,7 +3121,7 @@ void EditorScene::AppendPrefab(const std::filesystem::path &path) {
 		Scene source;
 		std::string error;
 
-		if (!PrefabAsset::Load(path, source, error)) {
+		if (!PrefabSerializer::Load(path, source, error)) {
 			ShowError(error.empty() ? "Could not read the asset objects. The "
 			                          "current scene was kept."
 			                        : error);
@@ -3162,10 +3162,10 @@ bool EditorScene::PlaceDroppedObjects(const std::filesystem::path &path,
 
 	try {
 		SceneDocument source;
-		const bool prefab = PrefabAsset::IsPrefabPath(path);
+		const bool prefab = PrefabSerializer::IsPrefabPath(path);
 		std::string error;
 		const bool loaded =
-		    prefab ? PrefabAsset::Load(path, source.GetScene(), error)
+		    prefab ? PrefabSerializer::Load(path, source.GetScene(), error)
 		           : source.Open(path, nullptr);
 		auto sources = assetSources_;
 

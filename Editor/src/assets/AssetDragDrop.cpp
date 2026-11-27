@@ -1,6 +1,6 @@
 #include "assets/AssetDragDrop.h"
 #include "animation/AnimationClipAsset.h"
-#include "assets/PrefabAsset.h"
+#include "scene/PrefabSerializer.h"
 #include "core/Logger.h"
 #include "graphics/material/MaterialAsset.h"
 #include "platform/windows/PathUtils.h"
@@ -60,7 +60,7 @@ bool Matches(const std::filesystem::path &path, AssetDragDrop::Kind kind) {
 	case AssetDragDrop::Kind::AUDIO:
 		return PathUtils::HasExtension(path, ".wav");
 	case AssetDragDrop::Kind::PREFAB:
-		return PrefabAsset::IsPrefabPath(path);
+		return PrefabSerializer::IsPrefabPath(path);
 	case AssetDragDrop::Kind::SCENE:
 		return PathUtils::HasTypedJsonExtension(path, ".scene");
 	case AssetDragDrop::Kind::GAME_SETTINGS:

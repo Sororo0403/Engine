@@ -1,7 +1,7 @@
 #include "assets/AssetDatabase.h"
 #include "graphics/material/MaterialAsset.h"
 #include "animation/AnimationClipAsset.h"
-#include "assets/PrefabAsset.h"
+#include "scene/PrefabSerializer.h"
 
 #include "core/Logger.h"
 #include "platform/windows/PathUtils.h"
@@ -137,7 +137,7 @@ bool AssetDatabase::Refresh() {
 					textures.push_back(reference(path));
 				}
 
-				if (PrefabAsset::IsPrefabPath(path)) {
+				if (PrefabSerializer::IsPrefabPath(path)) {
 					prefabs.push_back(reference(path));
 				}
 
