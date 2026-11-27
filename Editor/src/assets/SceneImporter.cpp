@@ -444,15 +444,16 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		}
 
 		std::vector<std::pair<fs::path, std::string>> sceneTexts;
+		Scene startup;
 
-		for (const auto &entry : graph) {
+		for (auto &entry : graph) {
 			const auto relative =
 			    PathUtils::RelativeInside(sourceRoot, entry.source);
 			if (files.contains(relative))
 				throw std::runtime_error(
 				    "An imported scene path conflicts with an asset.");
 			Scene loaded;
-			loaded.ReplaceObjects(entry.objects);
+			loaded.ReplaceObjects(std::move(entry.objects));
 			loaded.SetLighting(entry.lighting);
 			loaded.SetFog(entry.fog);
 			std::string text;
@@ -465,6 +466,9 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 			} else if (!SceneSerializer::Serialize(loaded, text))
 				throw std::runtime_error("Could not encode an imported scene.");
 			sceneTexts.emplace_back(relative, std::move(text));
+			if (&entry == &graph.front()) {
+				startup.Swap(loaded);
+			}
 		}
 
 		output.Create(destination);
@@ -496,7 +500,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		}
 		for (const auto &[path, text] : sceneTexts)
 			output.Text(path, text);
-		imported.ReplaceObjects(std::move(graph.front().objects));
+		imported.AdoptValidatedObjects(startup);
 		imported.SetLighting(graph.front().lighting);
 		imported.SetFog(graph.front().fog);
 		imported.SetUseLegacyDirectionalLight(false);
