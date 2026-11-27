@@ -324,7 +324,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 			acceptParent(id);
 
-			if (ImGui::BeginPopupContextItem()) {
+			if (editable && ImGui::BeginPopupContextItem()) {
 				// 選択済みの項目ではグループを保ち、未選択の項目だけ選び直す
 				if (!selection.Contains(id)) {
 					result.selectionChanged |= selection.SelectOnly(id);
@@ -332,67 +332,65 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					scrollToId_ = 0;
 				}
 
-				if (editable) {
-					if (ui.MenuItem("Copy", "Ctrl+C")) {
-						result.action = Action::COPY_OBJECTS;
+				if (ui.MenuItem("Copy", "Ctrl+C")) {
+					result.action = Action::COPY_OBJECTS;
+				}
+
+				bool canDisablePicking = false;
+				bool canEnablePicking = false;
+				bool canHide = false;
+				bool canShow = false;
+
+				for (const auto selectedId : selection.GetIds()) {
+					const bool disabled =
+					    IsScenePickingDisabled(selectedId);
+					canDisablePicking |= !disabled;
+					canEnablePicking |= disabled;
+					if (const auto *selected = scene.FindObject(selectedId)) {
+						canHide |=
+						    selected->meshRenderer && !selected->IsHidden();
+						canShow |= selected->IsHidden();
 					}
+				}
 
-					bool canDisablePicking = false;
-					bool canEnablePicking = false;
-					bool canHide = false;
-					bool canShow = false;
+				if (canDisablePicking &&
+				    ui.MenuItem("Disable Scene Picking") &&
+				    SetScenePickingDisabled(scene, selection.GetIds(), true)) {
+					result.selectionChanged |= selection.Clear();
+					canHide = canShow = false;
+					rangeAnchorId_ = 0;
+					scrollToId_ = 0;
+				}
 
-					for (const auto selectedId : selection.GetIds()) {
-						const bool disabled =
-						    IsScenePickingDisabled(selectedId);
-						canDisablePicking |= !disabled;
-						canEnablePicking |= disabled;
-						if (const auto *selected = scene.FindObject(selectedId)) {
-							canHide |=
-							    selected->meshRenderer && !selected->IsHidden();
-							canShow |= selected->IsHidden();
-						}
-					}
+				if (canEnablePicking &&
+				    ui.MenuItem("Enable Scene Picking")) {
+					SetScenePickingDisabled(scene, selection.GetIds(), false);
+				}
 
-					if (canDisablePicking &&
-					    ui.MenuItem("Disable Scene Picking") &&
-					    SetScenePickingDisabled(scene, selection.GetIds(), true)) {
-						result.selectionChanged |= selection.Clear();
-						canHide = canShow = false;
-						rangeAnchorId_ = 0;
-						scrollToId_ = 0;
-					}
+				if (selection.GetCount() == 1 && ui.MenuItem("Rename", "F2")) {
+					result.action = Action::RENAME_OBJECT;
+				}
 
-					if (canEnablePicking &&
-					    ui.MenuItem("Enable Scene Picking")) {
-						SetScenePickingDisabled(scene, selection.GetIds(), false);
-					}
+				if (ui.MenuItem("Cut", "Ctrl+X", true)) {
+					result.action = Action::CUT_OBJECTS;
+				}
 
-					if (selection.GetCount() == 1 && ui.MenuItem("Rename", "F2")) {
-						result.action = Action::RENAME_OBJECT;
-					}
+				if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
+					result.action = Action::DUPLICATE_OBJECTS;
+				}
 
-					if (ui.MenuItem("Cut", "Ctrl+X", true)) {
-						result.action = Action::CUT_OBJECTS;
-					}
+				if (canHide && ui.MenuItem("Hide Selected")) {
+					result.action = Action::HIDE_OBJECTS;
+				}
 
-					if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
-						result.action = Action::DUPLICATE_OBJECTS;
-					}
+				if (canShow && ui.MenuItem("Show Selected")) {
+					result.action = Action::SHOW_OBJECTS;
+				}
 
-					if (canHide && ui.MenuItem("Hide Selected")) {
-						result.action = Action::HIDE_OBJECTS;
-					}
+				ui.Separator();
 
-					if (canShow && ui.MenuItem("Show Selected")) {
-						result.action = Action::SHOW_OBJECTS;
-					}
-
-					ui.Separator();
-
-					if (ui.MenuItem("Delete", "Delete", true)) {
-						result.action = Action::DELETE_OBJECTS;
-					}
+				if (ui.MenuItem("Delete", "Delete", true)) {
+					result.action = Action::DELETE_OBJECTS;
 				}
 				ImGui::EndPopup();
 			}
