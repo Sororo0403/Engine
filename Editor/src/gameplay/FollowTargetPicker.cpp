@@ -34,6 +34,10 @@ std::optional<SceneObjectId> FollowTargetPicker::Draw(const ImGuiSystem &ui,
 	if (!scene.Contains(owner)) {
 		return std::nullopt;
 	}
+	if (current == 0 && scene.GetObjects().size() == 1) {
+		ImGui::TextDisabled("Add another object to choose a follow target.");
+		return std::nullopt;
+	}
 
 	const auto *target = scene.FindObject(current);
 	const auto preview =
