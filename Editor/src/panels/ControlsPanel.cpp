@@ -205,7 +205,7 @@ void ControlsPanel::Draw() {
 	         "during Play. Range selection and Select All Visible use the "
 	         "filtered list. Filtering keeps the current selection."},
 	        {"Inspector > Mesh Renderer > Material Asset",
-	         "Assign a shared material to a model slot. New Material saves "
+	         "Assign a shared material to a model slot. New Material in the list saves "
 	         "an asset in the Assets folder and assigns it to the slot. "
 	         "Save Shared Material updates every slot using the asset. "
 	         "Texture Override replaces the base color image for this slot."},

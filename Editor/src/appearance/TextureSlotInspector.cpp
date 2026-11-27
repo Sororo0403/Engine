@@ -38,8 +38,10 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 	};
 
 	bool changed = false;
+	bool create = false;
+	const bool canCreate = !assets.GetRootDirectory().empty();
 	const auto &materials = assets.GetMaterials();
-	if (!assigned.empty() || !materials.empty()) {
+	if (canCreate || !assigned.empty() || !materials.empty()) {
 		const auto label = assigned.empty() ? "Model Default" : PathUtils::ToUtf8(assigned);
 		if (ImGui::BeginCombo("Material Asset", label.c_str())) {
 			if (!assigned.empty() && ImGui::Selectable("Model Default"))
@@ -49,25 +51,16 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 				if (ImGui::Selectable(name.c_str(), path == assigned))
 					changed |= assign(path);
 			}
+			if (canCreate) {
+				if (!assigned.empty() || !materials.empty())
+					ImGui::Separator();
+				create = ImGui::Selectable("New Material...");
+			}
 			ImGui::EndCombo();
 		}
 	}
 
-	bool create = false;
-	bool edit = false;
-	const bool canCreate = !assets.GetRootDirectory().empty();
-	if (assigned.empty()) {
-		create = canCreate && ImGui::SmallButton("New Material...");
-	} else {
-		edit = ImGui::SmallButton("Edit Material...");
-		if (canCreate) {
-			ImGui::SetItemTooltip("Right-click to create a new material for this slot.");
-			if (ImGui::BeginPopupContextItem("MaterialActions")) {
-				create = ImGui::MenuItem("New Material...");
-				ImGui::EndPopup();
-			}
-		}
-	}
+	const bool edit = !assigned.empty() && ImGui::SmallButton("Edit Material...");
 	if (create) {
 		materialLoadErrorSlot_.reset();
 		editingMaterial_.clear();
