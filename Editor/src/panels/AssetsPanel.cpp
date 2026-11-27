@@ -518,7 +518,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ui.SameLine();
 		const auto folder = PathUtils::ToUtf8(currentDirectory_.filename());
 		ImGui::TextUnformatted(folder.c_str());
-		ImGui::SetItemTooltip("%s", directoryLabel.c_str());
 	}
 
 	struct AssetGroup {
