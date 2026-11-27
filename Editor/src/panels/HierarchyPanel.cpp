@@ -148,6 +148,15 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		if (ImGui::BeginCombo("Component", componentLabel, ImGuiComboFlags_HeightLarge)) {
 			for (const auto &option : options) {
 				const bool selected = option.component == filter_.component;
+				if (!selected && option.component != Component::ALL) {
+					HierarchyFilter::Prepared componentFilter;
+					componentFilter.component = option.component;
+					if (!std::ranges::any_of(scene.GetObjects(), [&](const auto &entry) {
+						    return componentFilter.Matches(entry.first, entry.second);
+					    })) {
+						continue;
+					}
+				}
 				if (ImGui::Selectable(option.label, selected)) {
 					filter_.component = option.component;
 				}
