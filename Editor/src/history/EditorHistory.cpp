@@ -575,13 +575,6 @@ bool EditorHistory::BeginCollider(SceneObjectId objectId) {
 	return true;
 }
 
-bool EditorHistory::SetModelPath(SceneObjectId objectId,
-                                 std::filesystem::path modelPath) {
-	const auto *object = scene_.FindObject(objectId);
-	const bool preload = object && object->mesh && object->mesh->preload;
-	return SetMesh(objectId, MeshComponent{std::move(modelPath), preload});
-}
-
 bool EditorHistory::SetMesh(SceneObjectId id,
                             std::optional<MeshComponent> value) {
 	CommitEdit();

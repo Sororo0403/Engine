@@ -5375,7 +5375,9 @@ bool EditorScene::AssignModel(SceneObjectId objectId,
 			return false;
 		}
 
-		if (!document_.GetHistory().SetModelPath(objectId, modelPath)) {
+		const auto *object = document_.GetScene().FindObject(objectId);
+		const bool preload = object && object->mesh && object->mesh->preload;
+		if (!document_.GetHistory().SetMesh(objectId, MeshComponent{modelPath, preload})) {
 			ShowError("Could not change the object's model.");
 			return false;
 		}
