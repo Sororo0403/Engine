@@ -1147,9 +1147,8 @@ void ControlsPanel::Draw() {
 	         "an asset, right-click the message to show it in Explorer. "
 	         "After opening a reported scene, save any changes, then return "
 	         "via File > Export Game to check again."},
-	        {"Export Result > Source Scenes",
-	         "Open a scene from the current project's export in the Editor. "
-	         "Open Source Scene takes you directly to a scene with a run error. "
+	        {"Export Result > Open Source Scene",
+	         "Open the source scene for a run error in the current project's export. "
 	         "Use File > Open Existing Game Export to see its logs."},
 	        {"Ctrl + Z", "Undo the last edit."},
 	        {"Ctrl + Y / Ctrl + Shift + Z", "Redo an edit."},

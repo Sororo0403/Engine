@@ -567,7 +567,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	                           !run.sceneSources.empty();
 	const auto openSource = [&](const std::filesystem::path &sourcePath) {
 		if (GameExporter::ReadPackageMetadata(directory_).id != run.sourcePackageId) {
-			error_ = "The export has changed. Reopen it from the File menu to find its source scenes.";
+			error_ = "The export has changed. Reopen it from the File menu before opening a source scene.";
 			return;
 		}
 		std::error_code status;
@@ -578,7 +578,6 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		requestedSourceScene_ = sourcePath;
 	};
 	const auto &failedScene = failedRuntimeScene.empty() ? run.launchFailurePath : failedRuntimeScene;
-	const std::filesystem::path *failedPackagedPath = nullptr;
 	if (!failedScene.empty() && canOpenSource &&
 	    run.launchedPackageId == run.sourcePackageId) {
 		std::error_code status;
@@ -603,32 +602,9 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 					ImGui::TextUnformatted(PathUtils::ToUtf8(sourcePath).c_str());
 					ImGui::EndTooltip();
 				}
-				failedPackagedPath = &packagedPath;
 				break;
 			}
 		}
-	}
-
-	if (canOpenSource && (!failedPackagedPath || run.sceneSources.size() > 1) &&
-	    ImGui::CollapsingHeader("Source Scenes")) {
-		if (ui.BeginChild("ExportSourceScenes", 570.0f, 145.0f)) {
-			for (const auto &[packagedPath, sourcePath] : run.sceneSources) {
-				if (&packagedPath == failedPackagedPath)
-					continue;
-				const auto label = PathUtils::ToUtf8(packagedPath);
-				ImGui::PushID(label.c_str());
-				if (ui.Selectable(label.c_str(), false)) {
-					openSource(sourcePath);
-				}
-				if (ImGui::BeginItemTooltip()) {
-					ImGui::TextUnformatted("Open in Editor");
-					ImGui::TextUnformatted(PathUtils::ToUtf8(sourcePath).c_str());
-					ImGui::EndTooltip();
-				}
-				ImGui::PopID();
-			}
-		}
-		ui.EndChild();
 	}
 
 	if (!error_.empty()) {
