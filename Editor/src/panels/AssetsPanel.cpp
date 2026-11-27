@@ -595,10 +595,18 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	const bool mixedTypes = absoluteSearch ||
 	                        (!filter_.empty() && searchAllTypes_);
+	std::filesystem::path executableDirectory;
 	const auto visiblePath = [&](const std::filesystem::path &path) {
 		if (absoluteSearch) {
-			const auto absolute = PathUtils::ResolveFromExecutable(path).generic_wstring();
-			return CompareStringOrdinal(absolute.c_str(), -1, search.c_str(), -1,
+			auto absolute = path.lexically_normal();
+			if (path.is_relative()) {
+				if (executableDirectory.empty()) {
+					executableDirectory = PathUtils::ResolveFromExecutable(L".");
+				}
+				absolute = (executableDirectory / path).lexically_normal();
+			}
+			const auto text = absolute.generic_wstring();
+			return CompareStringOrdinal(text.c_str(), -1, search.c_str(), -1,
 			                            TRUE) == CSTR_EQUAL;
 		}
 		const auto relative = path.lexically_relative(assets.GetRootDirectory());
