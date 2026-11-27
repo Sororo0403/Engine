@@ -2,8 +2,6 @@
 
 #include "assets/SceneImporter.h"
 #include "dialogs/FileDialog.h"
-#include "gameplay/GameConfig.h"
-#include <vector>
 
 class AssetDatabase;
 class ImGuiSystem;
@@ -12,14 +10,14 @@ class Scene;
 enum class SceneImportResult { NONE, CANCELLED, ACCEPTED };
 
 /// <summary>
-/// 出力ゲームの起動設定と、シーンの参照素材を取り込む新規Assetsフォルダを選択する
+/// 出力ゲームの起動設定を選び、開いている Assets フォルダに参照素材を取り込む
 /// </summary>
 class SceneImportDialog {
   public:
 	/// <summary>
-	/// 現在のAssetsフォルダを作成先の初期値として、取り込み画面の表示を予約する
+	/// 現在の Assets フォルダを作成先として、取り込み画面の表示を予約する
 	/// </summary>
-	/// <param name="assets">検索先と既存フォルダの一覧</param>
+	/// <param name="assets">素材の検索先</param>
 	/// <param name="folder">検索先基準の作成先。空は検索先自身</param>
 	void Show(const AssetDatabase &assets, const std::filesystem::path &folder);
 
@@ -40,7 +38,6 @@ class SceneImportDialog {
   private:
 	SceneImportOptions options_;
 	FileDialog picker_;
-	std::vector<std::filesystem::path> folders_;
 	std::filesystem::path created_;
 	std::string name_, error_;
 	bool opening_ = false, selecting_ = false;

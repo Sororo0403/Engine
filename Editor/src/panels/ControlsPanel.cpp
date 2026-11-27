@@ -1109,7 +1109,8 @@ void ControlsPanel::Draw() {
 	         "bind Escape to a Quit action. "
 	         "In a project, Apply saves the settings to project.json."},
 	        {"File > Import Game Scene",
-	         "Choose an exported game's game.json and a new Assets folder. "
+	         "Open the destination in Assets, then choose an exported game's "
+	         "game.json and enter a new subfolder name. "
 	         "Import its startup scene and referenced models, buffers and "
 	         "images as a new unsaved scene. Existing Assets folders and "
 	         "the source package are kept; failed copies remove only their "

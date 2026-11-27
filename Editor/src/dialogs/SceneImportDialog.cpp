@@ -10,11 +10,6 @@ void SceneImportDialog::Show(const AssetDatabase &assets,
 	options_ = {};
 	options_.assetRoot = assets.GetRootDirectory();
 	options_.folder = folder;
-	folders_ = {{}};
-
-	for (const auto &directory : assets.GetDirectories()) {
-		folders_.push_back(directory.lexically_relative(options_.assetRoot));
-	}
 
 	created_.clear();
 	name_ = "Imported Scene";
@@ -45,20 +40,9 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 	}
 
 	ui.Text(PathUtils::ToUtf8(options_.source));
-	const auto preview = options_.folder.empty()
-	                         ? std::string("Root")
-	                         : PathUtils::ToUtf8(options_.folder);
-	if (ImGui::BeginCombo("Import Folder", preview.c_str())) {
-		for (const auto &folder : folders_) {
-			const auto label = folder.empty() ? std::string("Root")
-			                                  : PathUtils::ToUtf8(folder);
-			if (ui.Selectable(label.c_str(), folder == options_.folder)) {
-				options_.folder = folder;
-			}
-		}
-
-		ImGui::EndCombo();
-	}
+	const auto destination = options_.folder.empty() ? std::string("Assets root")
+	                                                 : PathUtils::ToUtf8(options_.folder);
+	ImGui::TextWrapped("Import Folder: %s", destination.c_str());
 
 	ui.InputText("Scene Folder Name", name_);
 	ui.EndDisabled();
