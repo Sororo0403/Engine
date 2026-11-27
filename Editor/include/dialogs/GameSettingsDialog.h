@@ -65,25 +65,13 @@ class GameSettingsDialog {
 	bool BuildConfiguration(GameConfig &candidate);
 
 	GameConfig config_;
+	GameConfig draft_;
 	GameConfig pendingSave_;
 	FileDialog picker_;
 	std::filesystem::path source_;
 	std::filesystem::path destination_;
 	std::filesystem::path lastSavedPath_;
-	GameInputBindings input_;
-	std::vector<GameActionBinding> actions_;
-	LightingSettings lighting_;
-	std::string settingsId_;
-	std::vector<std::string> persistentScriptKeys_;
-	bool cameraRelativeMovement_ = false;
-	bool gamepadEnabled_ = true;
-	bool fullscreen_ = false;
-	bool verticalSync_ = true;
-	float frameTimeLimit_ = 0.0f;
-	std::array<float, 3> rigidBodyGravity_{0, -9.8f, 0};
-	std::string title_, error_;
-	int width_ = 1280;
-	int height_ = 720;
+	std::string error_;
 	bool opening_ = false;
 	bool selecting_ = false;
 	bool saving_ = false;
