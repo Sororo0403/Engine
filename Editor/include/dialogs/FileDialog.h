@@ -102,7 +102,7 @@ class FileDialog {
 	/// Windowsダイアログの開始位置とフォルダ入力欄を更新する
 	/// </summary>
 	/// <param name="path">移動先の絶対パス</param>
-	bool ChangeDirectory(const std::filesystem::path &path);
+	void ChangeDirectory(const std::filesystem::path &path);
 
 	/// <summary>
 	/// Folder欄とファイル名を検証し、入力したフォルダを基準に選択を確定する

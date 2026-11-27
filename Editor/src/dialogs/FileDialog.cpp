@@ -407,18 +407,18 @@ std::string_view FileDialog::GameExportOpenProblem(const std::filesystem::path &
 	return {};
 }
 
-bool FileDialog::ChangeDirectory(const std::filesystem::path &path) {
+void FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 	try {
 		if (!path.is_absolute()) {
 			error_ = "Enter an absolute folder path.";
-			return false;
+			return;
 		}
 
 		std::error_code error;
 
 		if (!std::filesystem::is_directory(path, error)) {
 			error_ = error ? error.message() : "The folder does not exist.";
-			return false;
+			return;
 		}
 
 		auto next = path.lexically_normal();
@@ -428,10 +428,8 @@ bool FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 		directoryText_.swap(text);
 
 		error_.clear();
-		return true;
 	} catch (const std::exception &error) {
 		error_ = error.what();
-		return false;
 	}
 }
 
@@ -461,7 +459,7 @@ std::filesystem::path FileDialog::ReadFilePath() const {
 		                                         : "Use a .json file name.");
 	}
 
-	// ファイル名だけなら、Goを押す前でもFolder欄の場所を使う。
+	// ファイル名だけの場合は、Folder欄の場所を基準にする。
 	const auto folder = absoluteInput ? input.parent_path() : ReadFolderInput();
 	if (!folder.is_absolute() || folder.native().find(L'\0') != std::wstring::npos) {
 		throw std::invalid_argument("Enter an absolute folder path.");
