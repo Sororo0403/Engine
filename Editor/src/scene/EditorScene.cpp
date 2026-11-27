@@ -4507,13 +4507,12 @@ void EditorScene::UpdateDialogs() {
 							ClearPlaySelection();
 						}
 						FinishEdit();
-						selection_.SelectOnly(errorObjectId_);
-						inspectorPanel_.Clear();
-						inspectorPanel_.RequestInspect(errorObjectId_);
-						hierarchyPanel_.RequestReveal(errorObjectId_);
+						const auto object = std::exchange(errorObjectId_, SceneObjectId{0});
 						ui_.CloseCurrentPopup();
-						errorObjectId_ = 0;
 						stage_ = DialogStage::IDLE;
+						RevealReferenceObject(object);
+						ui_.EndPopup();
+						return;
 					} catch (const std::exception &error) {
 						Logger::Error(std::format(
 						    "EditorScene::ShowErrorObject: {}", error.what()));
