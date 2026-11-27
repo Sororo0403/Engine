@@ -954,6 +954,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 void AssetsPanel::Clear() {
 	ResetRequests();
+	explorerFocus_ = ExplorerFocus::IDLE;
 	pasteRequest_ = {};
 	clipboardItems_.clear();
 	clipboardRoot_.clear();
