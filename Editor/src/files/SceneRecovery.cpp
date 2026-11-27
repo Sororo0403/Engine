@@ -398,7 +398,7 @@ bool SceneRecovery::Read(const std::filesystem::path &path, Snapshot &snapshot,
 				}
 			}
 		}
-		snapshot.scene.CopyFrom(candidate.scene);
+		snapshot.scene.AdoptValidated(candidate.scene);
 		snapshot.assets = std::move(candidate.assets);
 		snapshot.game = std::move(candidate.game);
 		snapshot.sourceFile.swap(candidate.sourceFile);

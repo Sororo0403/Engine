@@ -3353,7 +3353,7 @@ void EditorScene::RestoreRecovery() {
 		SceneLighting::MigrateLegacyDirectionalLight(
 		    snapshot.scene, project_.GetRoot().empty() ? snapshot.game.lighting
 		                                               : exportConfig_.lighting);
-		document_.GetScene().CopyFrom(snapshot.scene);
+		document_.GetScene().AdoptValidated(snapshot.scene);
 		document_.SetUntitled();
 		if (playFailureReplay_ && playFailureReplay_->path.empty()) {
 			playFailureReplay_.reset();
