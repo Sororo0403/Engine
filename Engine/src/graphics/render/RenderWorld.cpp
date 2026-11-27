@@ -556,10 +556,6 @@ void RenderWorld::Draw(MeshRenderer &renderer,
 		                   impl_->camera_.GetViewMatrix(),
 		                   impl_->camera_.GetProjectionMatrix());
 	}
-
-	impl_->debugLines_.clear();
-	impl_->debugLineBatch_.Clear();
-	impl_->debugLinesUpdated_ = true;
 }
 
 bool RenderWorld::Uses(const D3D12Graphics &graphics) const {
