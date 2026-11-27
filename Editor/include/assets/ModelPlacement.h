@@ -7,7 +7,7 @@ struct Ray;
 class Scene;
 
 /// <summary>
-/// モデルをSceneの面や地面へ配置する位置と移動量を求める
+	/// モデルをSceneのColliderや作業平面へ配置する位置と移動量を求める
 /// </summary>
 class ModelPlacement {
   public:
@@ -25,7 +25,7 @@ class ModelPlacement {
 	/// </summary>
 	/// <param name="ray">描画範囲内の正規化されたワールド座標レイ</param>
 	/// <param name="scene">配置先のColliderを持つ編集シーン。モデルの表示状態には依存しない</param>
-	/// <param name="surface">成功時に設定する位置と法線。Colliderは物理判定と同じ各軸に平行なボックスを使用する</param>
+	/// <param name="surface">成功時に設定する位置と法線。アクティブなColliderのワールド外接ボックスを使用する</param>
 	/// <param name="planeHeight">Collider面がない場合の水平な作業平面の高さ。有限値</param>
 	/// <returns>true:成功 false:レイまたは高さが無効。失敗時は出力を保持する</returns>
 	static bool GetSurface(const Ray &ray, const Scene &scene, Surface &surface,
