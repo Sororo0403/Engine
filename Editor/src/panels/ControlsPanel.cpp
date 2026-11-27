@@ -107,18 +107,16 @@ void ControlsPanel::Draw() {
 	        {"Model-free objects",
 	         "Select Cameras, collider-only objects or Empty objects in "
 	         "Hierarchy, then use the Scene gizmo to move, rotate or scale "
-	         "them. F and Hierarchy double-click frame the Collider when "
-	         "present, otherwise a unit box around the object origin. "
-	         "Frame All includes model-free objects. These controls do not "
-	         "add a model or collider; gizmo edits support Undo/Redo. "
-	         "Scene clicking also selects model-free object markers."},
+	         "them. Gizmo edits support Undo/Redo."},
 	        {"View > Camera View",
 	         "Look from the front, back, left, right, top or bottom in "
 	         "perspective. Center on selected object origins, or the world "
 	         "origin when nothing is selected; keep the current distance. "
 	         "Choosing a preset brings the Scene tab to the front."},
-	        {"Hierarchy double-click", "Frame the clicked object. Model-free "
-	                                   "objects use their Collider or origin."},
+	        {"Hierarchy double-click", "Frame the clicked object. Like F and "
+	                                   "Shift + F, this frames a model-free "
+	                                   "object using its Collider or a unit box "
+	                                   "around its origin."},
 	    });
 
 	DrawSection(
