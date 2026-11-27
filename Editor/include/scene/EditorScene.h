@@ -146,7 +146,6 @@ class EditorScene final : public IScene {
 		EXIT,
 		UNDO,
 		REDO,
-		CREATE_EMPTY,
 		CREATE_BOX,
 		CREATE_CAMERA,
 		CREATE_CANVAS,

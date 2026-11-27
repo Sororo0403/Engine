@@ -1605,10 +1605,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		                     !gizmo_.IsUsing() &&
 		                     !sceneViewPanel_.IsSelecting();
 
-		if (ui_.MenuItem("Empty", nullptr, enabled)) {
-			action = EditorAction::CREATE_EMPTY;
-		}
-
 		if (ui_.MenuItem("Box", nullptr, enabled)) {
 			action = EditorAction::CREATE_BOX;
 		}
@@ -2216,9 +2212,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	}
 
-	case EditorAction::CREATE_EMPTY:
-		CreateObject(SceneObject{});
-		return;
 	case EditorAction::CREATE_BOX:
 		CreateObject(PrimitiveObjects::CreateBox());
 		return;

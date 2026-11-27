@@ -415,11 +415,11 @@ void ControlsPanel::Draw() {
 	         "Primary exists, the new Camera becomes Primary; otherwise the "
 	         "existing Primary is kept. Use "
 	         "Inspector > Primary to switch."},
-	        {"Create > Empty / Box",
-	         "Add a normal object at the world origin and reveal it in "
-	         "Hierarchy. Box uses the built-in two-unit model with a matching "
-	         "Collider. Scale it into floors, walls or platforms. Creation "
-	         "supports Undo/Redo and scene saving. Use + Empty in Hierarchy to add an empty object."},
+	        {"Hierarchy > + Empty",
+		         "Add an empty object at the world origin."},
+	        {"Create > Box",
+		         "Add a built-in two-unit box with a matching Collider at the world "
+		         "origin. Creation supports Undo/Redo and scene saving."},
 	        {"Collider editing",
 	         "Use Add Component > Collider in Inspector to add a collider. "
 	         "Use the Collider header to fit it to a model or remove it."},
