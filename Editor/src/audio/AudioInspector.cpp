@@ -65,28 +65,27 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		}
 	}
 	if (sourceOpen) {
-		auto edited = *object.audioSource;
 		const auto assign = [&](const std::filesystem::path &path) {
 			auto value = *object.audioSource;
 			value.clipPath = path;
 			if (ValidateClip(value, error_))
 				changed |= history.SetAudioSource(id, std::move(value));
 		};
-		if (edited.clipPath.empty() && (!assets || assets->GetAudioClips().empty())) {
+		if (object.audioSource->clipPath.empty() && (!assets || assets->GetAudioClips().empty())) {
 			ImGui::Button("Drop audio here##AudioClip", {ImGui::CalcItemWidth(), 0.0f});
 		} else if (ImGui::BeginCombo(
 		        "Audio Clip",
-		        edited.clipPath.empty()
+		        object.audioSource->clipPath.empty()
 		            ? "None"
-		            : PathUtils::ToUtf8(edited.clipPath.filename()).c_str())) {
-			if (ImGui::Selectable("None", edited.clipPath.empty()))
+		            : PathUtils::ToUtf8(object.audioSource->clipPath.filename()).c_str())) {
+			if (ImGui::Selectable("None", object.audioSource->clipPath.empty()))
 				assign({});
 			if (assets) {
 				for (const auto &path : assets->GetAudioClips()) {
 					const auto text = PathUtils::ToUtf8(
 					    path.lexically_relative(assets->GetRootDirectory()));
 					if (ImGui::Selectable(text.c_str(),
-					                      path == edited.clipPath))
+					                      path == object.audioSource->clipPath))
 						assign(path);
 				}
 			}
@@ -109,7 +108,7 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		} else {
 			ImGui::SetItemTooltip("Import an audio clip in Assets, then drop it here.");
 		}
-		edited = *object.audioSource;
+		auto edited = *object.audioSource;
 		const auto continuous = [&](bool valueChanged) {
 			const bool begin =
 			    !ImGui::IsItemActivated() || history.BeginAudioSource(id);
