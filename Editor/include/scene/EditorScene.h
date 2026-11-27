@@ -178,7 +178,6 @@ class EditorScene final : public IScene {
 		OPEN_EXPORT_ISSUE,
 		RECOVER_SCENE,
 		RESTORE_RECOVERY,
-		REVEAL_ACTIVE,
 	};
 
 	/// <summary>

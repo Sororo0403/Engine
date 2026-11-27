@@ -233,9 +233,6 @@ void ControlsPanel::Draw() {
 	         "rendering, scene files or history."},
 	        {"Hierarchy > Options > Hidden only", "List hidden objects. Search and range "
 	                                    "selection use this filtered list."},
-	        {"Edit > Reveal Active in Hierarchy",
-	         "Scroll to the active object without changing visibility or "
-	         "selection. The command clears the filters if they hide the object."},
 	        {"Ctrl + D / Delete", "Duplicate / delete the selected objects."},
 	        {"Deleting referenced objects",
 	         "Remaining Follow Cameras lose targets that were deleted. Undo "

@@ -1545,11 +1545,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::SELECT_ALL;
 		}
 
-		if (hasSelection &&
-		    ui_.MenuItem("Reveal Active in Hierarchy", nullptr, objectEnabled)) {
-			action = EditorAction::REVEAL_ACTIVE;
-		}
-
 		const bool hasCopiedObjects = clipboard_.HasObjects();
 		if (hasSelection || hasCopiedObjects)
 			ui_.Separator();
@@ -2015,9 +2010,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		return;
 	case EditorAction::VIEW_BOTTOM:
 		SetCameraView(CameraView::BOTTOM);
-		return;
-	case EditorAction::REVEAL_ACTIVE:
-		hierarchyPanel_.RequestReveal(selection_.GetActiveId());
 		return;
 	case EditorAction::COPY_OBJECTS:
 		CopySelectedObjects(false);
