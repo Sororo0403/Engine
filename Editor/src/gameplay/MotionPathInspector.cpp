@@ -111,7 +111,8 @@ void MotionPathInspector::DrawReadOnly(const ImGuiSystem &ui,
 	ui.Text(std::format("Points: {}", path.points.size()));
 	ui.Text(path.playOnStart ? "Play on Start: Yes" : "Play on Start: No");
 	ui.Text(std::format("Segment Seconds: {:.3f}", path.segmentSeconds));
-	ui.Text(std::format("Waypoint Wait: {:.3f} s", path.waypointWaitSeconds));
+	if (path.waypointWaitSeconds > 0)
+		ui.Text(std::format("Waypoint Wait: {:.3f} s", path.waypointWaitSeconds));
 	ui.Text(path.mode == MotionPathComponent::Mode::ONCE ? "Playback: Once"
 	        : path.mode == MotionPathComponent::Mode::LOOP
 	            ? "Playback: Loop"
