@@ -1157,7 +1157,9 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		for (const auto &path : scenePaths)
 			plan.Reserve(path);
 		plan.Reserve(L"game.json");
-		plan.File(runtimeRoot / L"Runtime.exe", L"Game.exe");
+		const auto runtimeExecutable = runtimeRoot / L"Runtime.exe";
+		const fs::path gameExecutable = L"Game.exe";
+		plan.File(runtimeExecutable, gameExecutable);
 
 		for (const auto *name : kRuntimeBinaries) {
 			plan.File(runtimeRoot / name, name);
@@ -1323,7 +1325,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		}
 
 		for (const auto &[relative, source] : plan.Files()) {
-			if (!source.empty() && relative != L"Game.exe") {
+			if (!source.empty() && relative != gameExecutable) {
 				output.Copy(source, relative);
 			}
 		}
@@ -1371,7 +1373,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		for (std::size_t i = 0; i < scenePaths.size(); ++i)
 			output.Text(scenePaths[i], sceneTexts[i]);
 		output.Text(L"game.json", configText);
-		output.Copy(runtimeRoot / L"Runtime.exe", L"Game.exe");
+		output.Copy(runtimeExecutable, gameExecutable);
 		std::vector<GameExporter::SceneSource> sources;
 		if (sceneSources) {
 			for (std::size_t i = 0; i < scenePaths.size(); ++i) {
