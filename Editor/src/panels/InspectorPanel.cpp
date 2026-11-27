@@ -491,7 +491,8 @@ bool InspectorPanel::Draw(
 			ImGui::EndPopup();
 		}
 	}
-	if (meshOpen) {
+	if (meshOpen && (!object->mesh->modelPath.empty() ||
+	                 (assets && !assets->GetModels().empty()))) {
 		const auto label = std::format(
 		    "{}###MeshAsset{}",
 		    object->mesh->modelPath.empty()
@@ -518,6 +519,8 @@ bool InspectorPanel::Draw(
 			    "here to replace it.",
 			    PathUtils::ToUtf8(object->mesh->modelPath).c_str());
 		}
+	} else if (meshOpen) {
+		ImGui::TextDisabled("Import a model in Assets to assign it here.");
 	}
 
 	bool rendererOpen = false;
