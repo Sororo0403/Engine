@@ -4256,13 +4256,8 @@ void EditorScene::UpdateDialogs() {
 			sceneCheckPanel_.RequestRecheckIfOpen();
 		}
 
-		if (result != GameSettingsResult::NONE) {
-			if (!gameSettingsDialog_.GetLastSavedPath().empty()) {
-				assets_.Refresh();
-			}
-
+		if (result != GameSettingsResult::NONE)
 			stage_ = DialogStage::IDLE;
-		}
 
 		return;
 	}

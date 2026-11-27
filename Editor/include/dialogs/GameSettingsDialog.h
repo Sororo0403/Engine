@@ -41,14 +41,6 @@ class GameSettingsDialog {
 		return config_;
 	}
 
-	/// <summary>
-	/// 今回の画面で最後に保存に成功した設定ファイルを取得する
-	/// </summary>
-	/// <returns>保存成功がない場合は空。次のShowまで保持する</returns>
-	const std::filesystem::path &GetLastSavedPath() const {
-		return lastSavedPath_;
-	}
-
   private:
 	/// <summary>
 	/// 起動設定を検証し、起動シーンと予備カメラを除くゲーム設定を下書きへ読み込む
@@ -68,7 +60,6 @@ class GameSettingsDialog {
 	FileDialog picker_;
 	std::filesystem::path source_;
 	std::filesystem::path destination_;
-	std::filesystem::path lastSavedPath_;
 	std::string error_;
 	bool opening_ = false;
 	enum class FileSelection { NONE, LOAD, SAVE };

@@ -15,7 +15,6 @@ void GameSettingsDialog::Show(const GameConfig &config,
 	draft_ = config;
 	error_.clear();
 	source_.clear();
-	lastSavedPath_.clear();
 	destination_ = directory / L"Game.settings.json";
 	opening_ = true;
 	fileSelection_ = FileSelection::NONE;
@@ -344,8 +343,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			if (fileSelection_ == FileSelection::SAVE) {
 				destination_ = path;
 				success = draft_.Save(destination_, error_, picker_.IsOverwriteConfirmed());
-				if (success)
-					lastSavedPath_ = destination_;
 			} else {
 				success = LoadConfiguration(path);
 				if (success)
