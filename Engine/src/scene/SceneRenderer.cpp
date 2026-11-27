@@ -437,8 +437,8 @@ bool SceneRenderer::SynchronizeObjects() {
 			renderObject.unavailable = false;
 		}
 
-		for (std::size_t slot = 0;
-		     slot < world_->GetMaterialCount(renderObject.handle); ++slot) {
+		const auto materialCount = world_->GetMaterialCount(renderObject.handle);
+		for (std::size_t slot = 0; slot < materialCount; ++slot) {
 			const auto *overridePath = object.meshRenderer->textures.FindPath(slot);
 			const auto *materialPath = object.meshRenderer->materials.FindPath(slot);
 			const auto *shared = materialPath ? loadShared(*materialPath) : nullptr;
