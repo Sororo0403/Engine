@@ -795,11 +795,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 
 		for (const auto &directory : visible | std::views::take(visibleFolderCount)) {
-			const auto relative =
-			    directory.lexically_relative(assets.GetRootDirectory());
-
 			const auto name = filter_.empty()
-			                      ? relative.filename() : relative;
+			                      ? directory.filename()
+			                      : directory.lexically_relative(root);
 			const auto label = std::format(
 			    "[Folder] {}", PathUtils::ToUtf8(name));
 			ImGui::PushID(PathUtils::ToUtf8(directory).c_str());
@@ -815,7 +813,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
 			    !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift) {
 				selectRow(directory, false);
-				nextDirectory = relative;
+				nextDirectory = directory.lexically_relative(root);
 			}
 
 			acceptFolder(directory);
@@ -838,15 +836,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		for (const auto &[assetType, path] : visibleFiles) {
 			const auto &assetPath = *path;
 
-			// パネル内では、アセットフォルダからのパスを表示する
-			const auto displayPath =
-			    assetPath.lexically_relative(assets.GetRootDirectory());
-
-
 			ImGui::PushID(PathUtils::ToUtf8(assetPath).c_str());
-			const auto label = filter_.empty()
-			                       ? PathUtils::ToUtf8(displayPath.filename())
-			                       : PathUtils::ToUtf8(displayPath);
+			const auto label = PathUtils::ToUtf8(
+			    filter_.empty() ? assetPath.filename()
+			                    : assetPath.lexically_relative(root));
 
 			const bool selected =
 			    ui.Selectable(label.c_str(), isSelected(assetPath));
