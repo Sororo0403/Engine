@@ -656,17 +656,17 @@ bool HierarchyPanel::SelectObject(SceneObjectId objectId,
                                   std::span<const SceneObjectId> visibleIds,
                                   bool control, bool shift,
                                   EditorSelection &selection) {
+	if (!shift) {
+		rangeAnchorId_ = objectId;
+		return control ? selection.Toggle(objectId)
+		               : selection.SelectOnly(objectId);
+	}
+
 	const auto clicked =
 	    std::find(visibleIds.begin(), visibleIds.end(), objectId);
 
 	if (clicked == visibleIds.end()) {
 		return false;
-	}
-
-	if (!shift) {
-		rangeAnchorId_ = objectId;
-		return control ? selection.Toggle(objectId)
-		               : selection.SelectOnly(objectId);
 	}
 
 	auto anchor =
