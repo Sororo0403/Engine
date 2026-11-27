@@ -161,9 +161,8 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
                                 SceneObject &object, EditorHistory &history,
                                 ModelManager &models,
-                                AssetDatabase &assets, Request &request) {
-	request = {};
-
+                                AssetDatabase &assets,
+                                std::filesystem::path &revealPath) {
 	if (!object.meshRenderer) {
 		return false;
 	}
@@ -260,7 +259,7 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 				ImGui::SetItemTooltip("Right-click to show the assigned texture in Assets.");
 				if (ImGui::BeginPopupContextItem("TextureOverrideActions")) {
 					if (ui.MenuItem("Show Texture in Assets")) {
-						request.revealTexture = *overridePath;
+						revealPath = *overridePath;
 					}
 					ImGui::EndPopup();
 				}

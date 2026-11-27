@@ -551,11 +551,9 @@ bool InspectorPanel::Draw(
 				slotModelRevision_ = models->GetCacheRevision();
 			}
 
-			TextureSlotInspector::Request request;
 			changed |= textureSlots_.Draw(
 			    ui, inspectedObjectId, *object, history, *models, *assets,
-			    request);
-			assetRevealPath_ = std::move(request.revealTexture);
+			    assetRevealPath_);
 		}
 
 	}
