@@ -123,7 +123,7 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 					error_.clear();
 				}
 
-				ImGui::SetItemTooltip("%s\nRight-click to show the recovery file in Explorer.",
+				ImGui::SetItemTooltip("%s\nRight-click for recovery file actions.",
 				                      PathUtils::ToUtf8(entry.sourceFile.empty()
 				                                            ? entry.path
 				                                            : entry.sourceFile)
@@ -132,6 +132,10 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 					if (ui.MenuItem("Show Recovery File in Explorer")) {
 						selected_ = i;
 						ShellUtils::RevealLocationInExplorer(entry.path, error_);
+					}
+					if (!isProtected(entry) && ui.MenuItem("Delete Recovery...")) {
+						selected_ = i;
+						confirmingDelete_ = true;
 					}
 					ImGui::EndPopup();
 				}
@@ -186,12 +190,6 @@ SceneRecoveryDialog::Draw(const ImGuiSystem &ui, SceneRecovery &recovery,
 				ui.EndPopup();
 				return Result::RESTORE;
 			}
-			ui.SameLine();
-		}
-
-		if (selected && !isProtected(entries_[selected_])) {
-			if (ui.Button("Delete..."))
-				confirmingDelete_ = true;
 			ui.SameLine();
 		}
 

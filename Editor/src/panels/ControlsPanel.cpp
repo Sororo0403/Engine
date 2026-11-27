@@ -299,7 +299,7 @@ void ControlsPanel::Draw() {
 	         "Original files are never overwritten by recovery. Keep for Later "
 	         "or Escape preserves the records. Right-click an entry to find its "
 	         "recovery file in Explorer. "
-	         "Delete asks for confirmation. "
+	         "The right-click menu also offers Delete Recovery with confirmation. "
 	         "Active Editor sessions are excluded. A confirmed save or discard "
 	         "clears that scene's record; an unexpected shutdown retains it."},
 	        {"Drag scenes and prefabs into Scene",
