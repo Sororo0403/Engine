@@ -148,7 +148,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	std::vector<MessageRow> rows;
 	rows.reserve(entries_.size());
 
-	std::size_t matchingCount = 0;
 	for (auto first = entries_.cbegin(); first != entries_.cend();) {
 		const auto &head = *first;
 		if (!MatchesFilter(head, searchPath)) {
@@ -166,13 +165,10 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 			}
 			++last;
 		}
-		matchingCount += static_cast<std::size_t>(last - first + 1);
 		rows.push_back({&head, &*last});
 		first = last + 1;
 	}
 
-	ui.Text(std::format("Matching: {} / {} recent messages", matchingCount,
-	                    entries_.size()));
 	const auto content = ui.GetContentSize();
 	const bool drawMessages = ui.BeginChild("ConsoleMessages", 0.0f,
 	                                        (std::max)(1.0f, content.y * 0.6f));
