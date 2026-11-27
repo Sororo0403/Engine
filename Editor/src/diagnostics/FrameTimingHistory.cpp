@@ -27,23 +27,26 @@ FrameTimingHistory::Summary FrameTimingHistory::GetSummary() const {
 		return result;
 	}
 
-	std::array<float, kCapacity> sorted;
+	std::array<float, kCapacity> values;
+	float maximumSeconds = 0.0f;
 	double durationSeconds = 0.0;
 
 	for (std::size_t i = 0; i < count_; ++i) {
 		const float seconds = GetSampleSeconds(i);
-		sorted[i] = seconds;
+		values[i] = seconds;
+		maximumSeconds = (std::max)(maximumSeconds, seconds);
 		durationSeconds += seconds;
 	}
 
-	std::sort(sorted.begin(), sorted.begin() + count_);
 	result.framesPerSecond =
 	    static_cast<double>(count_) / durationSeconds;
 	result.maximumMilliseconds =
-	    static_cast<double>(sorted[count_ - 1]) * 1000.0;
+	    static_cast<double>(maximumSeconds) * 1000.0;
 	const std::size_t percentileIndex = (count_ * 95 + 99) / 100 - 1;
+	std::nth_element(values.begin(), values.begin() + percentileIndex,
+	                 values.begin() + count_);
 	result.percentile95Milliseconds =
-	    static_cast<double>(sorted[percentileIndex]) * 1000.0;
+	    static_cast<double>(values[percentileIndex]) * 1000.0;
 	return result;
 }
 
