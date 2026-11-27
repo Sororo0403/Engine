@@ -26,7 +26,6 @@
 #include <exception>
 #include <format>
 #include <limits>
-#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -99,8 +98,8 @@ struct RenderWorld::Impl {
 		}
 
 		ModelHandle model_;
-		Transform transform_{};
-		std::optional<DirectX::XMFLOAT4X4> worldMatrix_;
+		DirectX::XMFLOAT4X4 worldMatrix_{1, 0, 0, 0, 0, 1, 0, 0,
+		                                0, 0, 1, 0, 0, 0, 0, 1};
 		bool visibleInCamera_ = false;
 		bool visibleInShadow_ = false;
 		ColorTint tint_{};
@@ -144,37 +143,6 @@ struct RenderWorld::Impl {
 		}
 
 		return *slots_[handle.index_].object_;
-	}
-
-	/// <summary>
-	/// SRTまたは行列指定から、有効なワールド行列を取り出す
-	/// </summary>
-	/// <param name="object">確認する物体</param>
-	/// <param name="matrix">成功時だけ置き換える行列</param>
-	/// <returns>true:成功 false:変形が無効</returns>
-	bool GetWorldMatrix(const Object &object,
-	                    DirectX::XMFLOAT4X4 &matrix) const {
-		DirectX::XMFLOAT4X4 candidate;
-
-		if (object.worldMatrix_) {
-			candidate = *object.worldMatrix_;
-		} else {
-			if (!TransformUtils::IsValid(object.transform_)) {
-				return false;
-			}
-
-			DirectX::XMStoreFloat4x4(
-			    &candidate, TransformUtils::MakeWorldMatrix(object.transform_));
-		}
-
-		DirectX::XMFLOAT4X4 inverse;
-
-		if (!TransformUtils::TryInverseWorldMatrix(candidate, inverse)) {
-			return false;
-		}
-
-		matrix = candidate;
-		return true;
 	}
 
 	void ReleaseSlot(Slot &slot) {
@@ -238,9 +206,9 @@ bool RenderWorld::GetObjectBounds(
 	const Impl &impl = *impl_;
 	const auto &object = impl.GetObject(handle);
 
-	DirectX::XMFLOAT4X4 worldMatrix;
+	const auto &worldMatrix = object.worldMatrix_;
 
-	if (!object.model_.model_ || !impl.GetWorldMatrix(object, worldMatrix)) {
+	if (!object.model_.model_) {
 		return false;
 	}
 
@@ -410,19 +378,6 @@ bool RenderWorld::DestroyObject(RenderObjectHandle handle) {
 	return true;
 }
 
-bool RenderWorld::SetTransform(RenderObjectHandle handle,
-                               const Transform &transform) {
-	if (!impl_->Contains(handle) || !TransformUtils::IsValid(transform)) {
-		return false;
-	}
-
-	auto &object = impl_->GetObject(handle);
-	object.transform_ = transform;
-	object.worldMatrix_.reset();
-	impl_->prepared_ = false;
-	return true;
-}
-
 bool RenderWorld::SetWorldMatrix(RenderObjectHandle handle,
                                  const DirectX::XMFLOAT4X4 &matrix) {
 	DirectX::XMFLOAT4X4 inverse;
@@ -551,9 +506,7 @@ bool RenderWorld::Update(int width, int height) {
 			continue;
 
 		auto &object = *slot.object_;
-		XMFLOAT4X4 worldMatrix;
-		if (!impl_->GetWorldMatrix(object, worldMatrix))
-			return false;
+		const auto &worldMatrix = object.worldMatrix_;
 		const auto world = XMLoadFloat4x4(&worldMatrix);
 		std::array<XMFLOAT3, 8> corners;
 		const bool hasBounds = object.instance_.GetBoundsCorners(corners);
@@ -674,10 +627,10 @@ RenderWorld::Pick(float imageX, float imageY, float *distance,
 
 		const auto &object = *slot.object_;
 
-		XMFLOAT4X4 worldMatrix, inverse;
+		const auto &worldMatrix = object.worldMatrix_;
+		XMFLOAT4X4 inverse;
 
 		if (!object.model_.model_ ||
-		    !impl_->GetWorldMatrix(object, worldMatrix) ||
 		    !TransformUtils::TryInverseWorldMatrix(worldMatrix, inverse)) {
 			continue;
 		}

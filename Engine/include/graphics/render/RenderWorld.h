@@ -12,7 +12,6 @@
 #include "graphics/model/ModelHandle.h"
 #include "graphics/render/DebugLine.h"
 #include "graphics/render/RenderObjectHandle.h"
-#include "math/Transform.h"
 
 #include <DirectXMath.h>
 #include <array>
@@ -67,14 +66,6 @@ class RenderWorld {
 	/// <param name="handle">削除する物体のハンドル</param>
 	/// <returns>true:削除成功 false:ハンドルが無効</returns>
 	bool DestroyObject(RenderObjectHandle handle);
-
-	/// <summary>
-	/// SRTを設定し、ワールド行列による指定を解除する
-	/// </summary>
-	/// <param name="handle">このワールドの物体</param>
-	/// <param name="transform">有効な拡大率・回転・移動</param>
-	/// <returns>true:成功 false:物体または変形が無効。失敗時は現在値を保持する</returns>
-	bool SetTransform(RenderObjectHandle handle, const Transform &transform);
 
 	/// <summary>
 	/// せん断を含むワールド行列を、そのまま描画と選択判定へ設定する
