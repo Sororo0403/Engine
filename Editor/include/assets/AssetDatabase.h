@@ -76,12 +76,6 @@ class AssetDatabase {
 	const std::vector<std::filesystem::path> &GetPrefabs() const;
 
 	/// <summary>
-	/// 標準名を持つゲーム設定ファイルを取得する。内容は読み込み時に検証する
-	/// </summary>
-	/// <returns>検索先と同じ絶対・相対指定の*.settings.json一覧</returns>
-	const std::vector<std::filesystem::path> &GetGameConfigurations() const;
-
-	/// <summary>
 	/// 空のフォルダを含む、検索先配下のフォルダ一覧を取得する
 	/// </summary>
 	/// <returns>検索先と同じ絶対・相対指定の一覧。検索先自身は含まない</returns>
@@ -115,7 +109,6 @@ class AssetDatabase {
 	std::vector<std::filesystem::path> projectScenes_;
 	std::vector<std::filesystem::path> scripts_, animationClips_;
 	std::vector<std::filesystem::path> prefabs_;
-	std::vector<std::filesystem::path> gameConfigurations_;
 	std::vector<std::filesystem::path> directories_;
 	std::string error_;
 };

@@ -11,7 +11,7 @@ class AssetDragDrop {
 	/// 誤った対象へ受け渡さないためのアセット種別
 	/// </summary>
 	enum class Kind {
-		TEXTURE, SCRIPT, MODEL, SCENE, AUDIO, PREFAB, GAME_SETTINGS, ANIMATION_CLIP, MATERIAL, FOLDER
+		TEXTURE, SCRIPT, MODEL, SCENE, AUDIO, PREFAB, ANIMATION_CLIP, MATERIAL, FOLDER
 	};
 
 	/// <summary>

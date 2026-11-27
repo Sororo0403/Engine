@@ -87,7 +87,6 @@ bool AssetDatabase::Refresh() {
 		std::vector<std::filesystem::path> scenes;
 		std::vector<std::filesystem::path> scripts, animationClips;
 		std::vector<std::filesystem::path> prefabs;
-		std::vector<std::filesystem::path> gameConfigurations;
 		std::vector<std::filesystem::path> directories;
 		const auto reference = [&](const std::filesystem::path &path) {
 			return selectedRoot.is_absolute()
@@ -146,10 +145,6 @@ bool AssetDatabase::Refresh() {
 					scenes.push_back(reference(path));
 				}
 
-				if (PathUtils::HasTypedJsonExtension(path, ".settings")) {
-					gameConfigurations.push_back(reference(path));
-				}
-
 				const bool supported = PathUtils::IsModelFile(path);
 
 				if (supported) {
@@ -182,7 +177,6 @@ bool AssetDatabase::Refresh() {
 		std::sort(scripts.begin(), scripts.end());
 		std::sort(animationClips.begin(), animationClips.end());
 		std::sort(prefabs.begin(), prefabs.end());
-		std::sort(gameConfigurations.begin(), gameConfigurations.end());
 		std::sort(directories.begin(), directories.end());
 
 		rootDirectory_.swap(selectedRoot);
@@ -195,7 +189,6 @@ bool AssetDatabase::Refresh() {
 		scripts_.swap(scripts);
 		animationClips_.swap(animationClips);
 		prefabs_.swap(prefabs);
-		gameConfigurations_.swap(gameConfigurations);
 		directories_.swap(directories);
 		error_.clear();
 		return true;
@@ -245,7 +238,6 @@ void AssetDatabase::Clear() {
 	scripts_.clear();
 	animationClips_.clear();
 	prefabs_.clear();
-	gameConfigurations_.clear();
 	directories_.clear();
 	error_.clear();
 }
@@ -264,11 +256,6 @@ const std::vector<std::filesystem::path> &AssetDatabase::GetScenes() const {
 
 const std::vector<std::filesystem::path> &AssetDatabase::GetSceneTargets() const {
 	return sceneDirectory_.empty() ? scenes_ : projectScenes_;
-}
-
-const std::vector<std::filesystem::path> &
-AssetDatabase::GetGameConfigurations() const {
-	return gameConfigurations_;
 }
 
 const std::vector<std::filesystem::path> &AssetDatabase::GetAudioClips() const {

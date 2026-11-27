@@ -396,8 +396,7 @@ void ControlsPanel::Draw() {
 	         "Apply adopts the draft while keeping the active scene and fallback camera. "
 	         "Save Game Configuration writes the valid draft to JSON. Existing "
 	         "files require overwrite confirmation. Cancel leaves the editor settings "
-	         "as they were and keeps any file you explicitly saved. "
-	         "Assets lists files named *.settings.json."},
+	         "as they were and keeps any file you explicitly saved."},
 	        {"Inspector > Add Component",
 	         "Add Collider, Character Controller, Camera, Follow Camera or "
 	         "Respawn. Changes support Undo and scene saving."},

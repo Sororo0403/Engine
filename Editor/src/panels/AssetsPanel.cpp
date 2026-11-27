@@ -291,9 +291,7 @@ bool AssetsPanel::SelectAsset(const std::filesystem::path &path,
 		    select(assets.GetMaterials(), AssetType::MATERIAL, aliases) ||
 		    select(assets.GetAudioClips(), AssetType::AUDIO, aliases) ||
 		    select(assets.GetScenes(), AssetType::SCENE, aliases) ||
-		    select(assets.GetPrefabs(), AssetType::PREFAB, aliases) ||
-		    select(assets.GetGameConfigurations(), AssetType::GAME_SETTINGS,
-		           aliases)) {
+		    select(assets.GetPrefabs(), AssetType::PREFAB, aliases)) {
 			return true;
 		}
 	}
@@ -534,7 +532,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	    {AssetType::AUDIO, "Audio", assets.GetAudioClips()},
 	    {AssetType::SCENE, "Scenes", assets.GetScenes()},
 	    {AssetType::PREFAB, "Prefabs", assets.GetPrefabs()},
-	    {AssetType::GAME_SETTINGS, "Game Settings", assets.GetGameConfigurations()},
 	    {AssetType::SCRIPT, "Scripts", assets.GetScripts()},
 	    {AssetType::ANIMATION_CLIP, "Animation Clips", assets.GetAnimationClips()},
 	    {AssetType::MATERIAL, "Materials", assets.GetMaterials()}};
@@ -867,8 +864,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 				scrollToSelected_ = false;
 			}
 
-			if ((assetType != AssetType::GAME_SETTINGS || canEditAssets) &&
-			    AssetDragDrop::DrawSource(assetPath, assetType)) {
+			if (AssetDragDrop::DrawSource(assetPath, assetType)) {
 				selectContext(assetPath);
 			}
 
