@@ -1117,9 +1117,12 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 		}
 
 		ui.EndDisabled();
-		ui.Text(collider.isTrigger ? "Is Trigger: Yes" : "Is Trigger: No");
-		ui.Text(std::format("Collision Layer: {}", collider.filter.layer));
-		ui.Text(std::format("Collides With: 0x{:08X}", collider.filter.mask));
+		if (collider.isTrigger)
+			ui.Text("Is Trigger: Yes");
+		if (collider.filter != CollisionFilter{}) {
+			ui.Text(std::format("Collision Layer: {}", collider.filter.layer));
+			ui.Text(std::format("Collides With: 0x{:08X}", collider.filter.mask));
+		}
 	}
 
 	UIInspector{}.DrawReadOnly(ui, *object);
