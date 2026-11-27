@@ -70,20 +70,6 @@ class CollisionWorld {
 	      const std::optional<CollisionFilter> &filter = std::nullopt) const;
 
 	/// <summary>
-	/// 移動経路で最初に接触する位置を調べ、障害物に沿った滑りを反映する
-	/// </summary>
-	/// <param name="body">開始位置のワールド座標のボックス</param>
-	/// <param name="displacement">要求するワールド座標の移動量</param>
-	/// <param name="result">成功時に設定する移動量と接触状態</param>
-	/// <param name="filter">移動する形状の衝突設定。未指定はすべての非Trigger形状と衝突する</param>
-	/// <returns>true:成功 false:開始状態や移動結果が無効。失敗時は出力を保持する</returns>
-	bool
-	Move(const AxisAlignedBox &body, const DirectX::XMFLOAT3 &displacement,
-	     CollisionMoveResult &result,
-	     const std::optional<CollisionFilter> &filter = std::nullopt,
-	     const DirectX::XMFLOAT3 &up = {0, 1, 0}) const;
-
-	/// <summary>
 	/// 箱は従来のAABB、球とカプセルは実形状で配置できるか調べる
 	/// </summary>
 	/// <param name="collider">問い合わせ元の形状とマスク</param>

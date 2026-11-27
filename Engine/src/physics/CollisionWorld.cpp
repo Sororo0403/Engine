@@ -505,7 +505,9 @@ bool CollisionWorld::Move(const Collider &collider,
 	if (collider.shape == Collider::Shape::BOX) {
 		AxisAlignedBox body;
 		return ColliderUtils::GetWorldBounds(collider, matrix, body) &&
-		       Move(body, displacement, result, collider.filter, up);
+		       CanPlace(body, collider.filter) &&
+		       MathUtils::IsFinite(displacement) &&
+		       MoveAlongSurfaces(body, displacement, result, collider.filter, up);
 	}
 
 	WorldCollider body;
@@ -514,16 +516,6 @@ bool CollisionWorld::Move(const Collider &collider,
 	       WorldCollider::Create(collider, matrix, body, error) &&
 	       CanPlace(body, collider.filter) &&
 	       MoveAlongSurfaces(body, displacement, result, collider.filter, up);
-}
-
-bool CollisionWorld::Move(const AxisAlignedBox &body,
-                          const DirectX::XMFLOAT3 &displacement,
-                          CollisionMoveResult &result,
-                          const std::optional<CollisionFilter> &filter,
-                          const DirectX::XMFLOAT3 &up) const {
-	if (!CanPlace(body, filter) || !MathUtils::IsFinite(displacement))
-		return false;
-	return MoveAlongSurfaces(body, displacement, result, filter, up);
 }
 
 template <class Body>
