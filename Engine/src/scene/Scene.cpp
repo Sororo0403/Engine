@@ -162,10 +162,7 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 	}
 
 	// 全操作が成功してから、保持するデータを置き換える
-	objects_.swap(working.objects_);
-	lighting_.swap(working.lighting_);
-	legacyDirectionalLight_ = working.legacyDirectionalLight_;
-	nextObjectId_ = working.nextObjectId_;
+	Swap(working);
 
 	return true;
 }
