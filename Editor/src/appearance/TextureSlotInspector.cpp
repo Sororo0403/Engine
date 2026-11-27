@@ -42,7 +42,7 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 	if (!assigned.empty() || !materials.empty()) {
 		const auto label = assigned.empty() ? "Model Default" : PathUtils::ToUtf8(assigned);
 		if (ImGui::BeginCombo("Material Asset", label.c_str())) {
-			if (ImGui::Selectable("Model Default", assigned.empty()))
+			if (!assigned.empty() && ImGui::Selectable("Model Default"))
 				changed |= assign({});
 			for (const auto &path : materials) {
 				const auto name = PathUtils::ToUtf8(path);
@@ -120,7 +120,7 @@ bool TextureSlotInspector::DrawMaterialSlot(SceneObjectId id, std::uint32_t slot
 	if ((!texture.empty() || !textures.empty()) &&
 	    ImGui::BeginCombo("Base Color Texture", textureLabel.c_str())) {
 		const auto directory = materialDirectory();
-		if (ImGui::Selectable("White", texture.empty()))
+		if (!texture.empty() && ImGui::Selectable("White"))
 			materialDraft_.baseColorTexture.clear();
 		for (const auto &path : textures) {
 			const auto relative = PathUtils::ResolveFromExecutable(path).lexically_relative(directory);
@@ -256,7 +256,7 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 
 			if (ImGui::BeginCombo(label, preview.c_str())) {
 				std::optional<std::filesystem::path> newOverride;
-				if (ui.Selectable("Inherit Texture", !overridePath)) {
+				if (overridePath && ui.Selectable("Inherit Texture", false)) {
 					newOverride.emplace();
 				}
 
