@@ -4614,7 +4614,13 @@ void EditorScene::UpdateDialogs() {
 				ImGui::TextWrapped("%s", errorActionMessage_.c_str());
 			}
 
-			if (!errorScriptPath_.empty()) {
+			const auto *consoleReplay =
+			    !playMode_.IsPlaying() && playFailureReplay_ &&
+			            playFailureReplay_->logId == errorPlayLogId_
+			        ? &*playFailureReplay_
+			        : nullptr;
+			if (!errorScriptPath_.empty() &&
+			    !(consoleReplay && PathUtils::HasExtension(errorScriptPath_, ".lua"))) {
 				if (ui_.Button(playMode_.IsPlaying() ? "Stop and Edit Script" : "Edit Script")) {
 					std::string error;
 					if (scriptEditorDialog_.ShowEdit(errorScriptPath_, error,
@@ -4638,9 +4644,7 @@ void EditorScene::UpdateDialogs() {
 			}
 
 			const bool consoleCanRevealObject =
-			    !playMode_.IsPlaying() && playFailureReplay_ &&
-			    playFailureReplay_->logId == errorPlayLogId_ &&
-			    playFailureReplay_->failedScene.has_value();
+			    consoleReplay && consoleReplay->failedScene.has_value();
 			if (!consoleCanRevealObject && errorScenePath_.empty() &&
 			    document_.GetScene().Contains(errorObjectId_)) {
 				const bool playing = playMode_.IsPlaying();

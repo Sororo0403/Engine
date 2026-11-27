@@ -193,7 +193,8 @@ void ControlsPanel::Draw() {
 	         "support Undo / Redo."},
 	        {"Play error > Show in Console",
 	         "Use Open Failed Scene or Select Failed Object on the error "
-	         "entry to locate the reported object. The error dialog offers "
+	         "entry to locate the reported object. Edit Script opens the reported Lua file. "
+	         "The error dialog offers "
 	         "Show Object when the action is unavailable in Console. "
 	         "Selecting the object reveals it in Hierarchy and unlocks Inspector."},
 	        {"Hierarchy > Search",
