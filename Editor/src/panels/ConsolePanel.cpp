@@ -107,14 +107,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	}
 
 	Logger::ReadEntries(revision_, entries_);
-	if (!entries_.empty()) {
-		if (ui.Button("Clear Console")) {
-			Logger::ClearEntries();
-			Logger::ReadEntries(revision_, entries_);
-			selectedId_ = 0;
-		}
-		ImGui::SetItemTooltip("Clear recent messages. File output is kept.");
-	}
 
 	ImGui::Checkbox("Info", &showInfo_);
 	ui.SameLine();
@@ -199,7 +191,8 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 	ui.Text(std::format("Matching: {} / {} recent messages", matchingCount,
 	                    entries_.size()));
-	ImGui::SetItemTooltip("Right-click to copy matching messages.");
+	ImGui::SetItemTooltip("Right-click for log actions.");
+	bool clearConsole = false;
 	if (ImGui::BeginPopupContextItem("FilteredLogActions")) {
 		if (ui.MenuItem("Copy Filtered Logs", nullptr, matchingCount != 0)) {
 			std::string text;
@@ -219,6 +212,8 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 			ImGui::SetClipboardText(text.c_str());
 		}
 
+		clearConsole = ui.MenuItem("Clear Console", nullptr, !entries_.empty());
+		ImGui::SetItemTooltip("Clear recent messages. File output is kept.");
 		ImGui::EndPopup();
 	}
 	const auto content = ui.GetContentSize();
@@ -393,5 +388,9 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 	ImGui::EndChild();
 	ImGui::End();
+	if (clearConsole) {
+		Logger::ClearEntries();
+		selectedId_ = 0;
+	}
 	return request;
 }
