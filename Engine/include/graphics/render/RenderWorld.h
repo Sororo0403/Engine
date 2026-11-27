@@ -69,20 +69,6 @@ class RenderWorld {
 	bool DestroyObject(RenderObjectHandle handle);
 
 	/// <summary>
-	/// 編集用のSRTを取得し、行列指定を解除する。無効なハンドルやSRTで表せない行列の場合は例外
-	/// </summary>
-	/// <param name="handle">物体のハンドル</param>
-	/// <returns>物体削除まで有効な変形情報への参照</returns>
-	Transform &GetTransform(RenderObjectHandle handle);
-
-	/// <summary>
-	/// 読み取り専用のSRTを取得する。無効なハンドルやSRTで表せない行列の場合は例外
-	/// </summary>
-	/// <param name="handle">物体のハンドル</param>
-	/// <returns>物体削除まで有効な変形情報への読み取り専用参照</returns>
-	const Transform &GetTransform(RenderObjectHandle handle) const;
-
-	/// <summary>
 	/// SRTを設定し、ワールド行列による指定を解除する
 	/// </summary>
 	/// <param name="handle">このワールドの物体</param>

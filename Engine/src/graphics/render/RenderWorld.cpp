@@ -101,7 +101,6 @@ struct RenderWorld::Impl {
 		ModelHandle model_;
 		Transform transform_{};
 		std::optional<DirectX::XMFLOAT4X4> worldMatrix_;
-		bool matrixHasSrt_ = true;
 		bool visibleInCamera_ = false;
 		bool visibleInShadow_ = false;
 		ColorTint tint_{};
@@ -411,32 +410,6 @@ bool RenderWorld::DestroyObject(RenderObjectHandle handle) {
 	return true;
 }
 
-Transform &RenderWorld::GetTransform(RenderObjectHandle handle) {
-	auto &object = impl_->GetObject(handle);
-
-	if (object.worldMatrix_ && !object.matrixHasSrt_) {
-		throw std::logic_error(
-		    "RenderWorld: "
-		    "せん断を含む変形はGetWorldMatrixで取得してください。");
-	}
-
-	object.worldMatrix_.reset();
-	impl_->prepared_ = false;
-	return object.transform_;
-}
-
-const Transform &RenderWorld::GetTransform(RenderObjectHandle handle) const {
-	const auto &object = impl_->GetObject(handle);
-
-	if (object.worldMatrix_ && !object.matrixHasSrt_) {
-		throw std::logic_error(
-		    "RenderWorld: "
-		    "せん断を含む変形はGetWorldMatrixで取得してください。");
-	}
-
-	return object.transform_;
-}
-
 bool RenderWorld::SetTransform(RenderObjectHandle handle,
                                const Transform &transform) {
 	if (!impl_->Contains(handle) || !TransformUtils::IsValid(transform)) {
@@ -446,7 +419,6 @@ bool RenderWorld::SetTransform(RenderObjectHandle handle,
 	auto &object = impl_->GetObject(handle);
 	object.transform_ = transform;
 	object.worldMatrix_.reset();
-	object.matrixHasSrt_ = true;
 	impl_->prepared_ = false;
 	return true;
 }
@@ -461,15 +433,7 @@ bool RenderWorld::SetWorldMatrix(RenderObjectHandle handle,
 	}
 
 	auto &object = impl_->GetObject(handle);
-	Transform transform;
-	const bool hasSrt = TransformUtils::TryFromWorldMatrix(matrix, transform);
-
-	if (hasSrt) {
-		object.transform_ = transform;
-	}
-
 	object.worldMatrix_ = matrix;
-	object.matrixHasSrt_ = hasSrt;
 	impl_->prepared_ = false;
 	return true;
 }
