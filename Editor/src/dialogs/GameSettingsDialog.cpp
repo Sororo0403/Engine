@@ -234,6 +234,11 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 				remove = ui.MenuItem("Remove Action");
 				ImGui::EndPopup();
 			}
+			if (remove) {
+				ImGui::PopID();
+				actions_.erase(actions_.begin() + static_cast<std::ptrdiff_t>(i));
+				continue;
+			}
 			drawKeyCombo("Keyboard", action.keyboard);
 			drawButtonCombo("Mouse", action.mouse, GameActionBinding::kMouseOptions);
 			if (gamepadEnabled_) {
@@ -242,13 +247,10 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 				drawButtonCombo("Gamepad Axis", action.gamepadAxis,
 				        GameActionBinding::kGamepadAxisOptions);
 			}
-			ImGui::Separator();
+			if (i + 1 < actions_.size())
+				ImGui::Separator();
 			ImGui::PopID();
-			if (remove)
-				actions_.erase(actions_.begin() +
-				               static_cast<std::ptrdiff_t>(i));
-			else
-				++i;
+			++i;
 		}
 	}
 
