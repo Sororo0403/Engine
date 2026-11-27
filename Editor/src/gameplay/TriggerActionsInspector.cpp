@@ -524,14 +524,18 @@ bool TriggerActionsInspector::Draw(
 				if (ImGui::BeginCombo("Destination Scene", label.c_str())) {
 					if (ImGui::IsWindowAppearing()) {
 						sceneSearch_.clear();
-						ImGui::SetKeyboardFocusHere();
+						if (!scenes.empty())
+							ImGui::SetKeyboardFocusHere();
 					}
-					const bool submitted = ImGui::InputTextWithHint(
-					    "##SceneSearch", "Search scene paths", &sceneSearch_,
-					    ImGuiInputTextFlags_EnterReturnsTrue);
-					ImGui::SetItemTooltip("Press Enter to select the only matching scene.");
-					if (ImGui::Selectable("None", action.scenePath.empty())) {
-						changed |= !action.scenePath.empty();
+					bool submitted = false;
+					if (!scenes.empty()) {
+						submitted = ImGui::InputTextWithHint(
+						    "##SceneSearch", "Search scene paths", &sceneSearch_,
+						    ImGuiInputTextFlags_EnterReturnsTrue);
+						ImGui::SetItemTooltip("Press Enter to select the only matching scene.");
+					}
+					if (!action.scenePath.empty() && ImGui::Selectable("None")) {
+						changed = true;
 						action.scenePath.clear();
 					}
 
@@ -562,7 +566,8 @@ bool TriggerActionsInspector::Draw(
 						action.scenePath = *firstMatch;
 						ImGui::CloseCurrentPopup();
 					} else if (matchCount == 0) {
-						ImGui::TextDisabled("No matching scenes.");
+						ImGui::TextDisabled("%s", scenes.empty() ? "No scenes available."
+						                                         : "No matching scenes.");
 					}
 
 					ImGui::EndCombo();
