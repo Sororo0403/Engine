@@ -178,9 +178,17 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 			}
 		}
 
+		auto initialFolder = ReadFolderInput();
+		std::error_code folderError;
+		if (!initialFolder.is_absolute() ||
+		    initialFolder.native().find(L'\0') != std::wstring::npos ||
+		    !std::filesystem::is_directory(initialFolder, folderError)) {
+			initialFolder = directory_;
+		}
+
 		ComPtr<IShellItem> folder;
-		if (!directory_.empty() && SUCCEEDED(SHCreateItemFromParsingName(
-		        directory_.c_str(), nullptr, IID_PPV_ARGS(folder.GetAddressOf())))) {
+		if (!initialFolder.empty() && SUCCEEDED(SHCreateItemFromParsingName(
+		        initialFolder.c_str(), nullptr, IID_PPV_ARGS(folder.GetAddressOf())))) {
 			CheckDialogResult(dialog->SetFolder(folder.Get()));
 		}
 
@@ -551,8 +559,9 @@ std::filesystem::path FileDialog::ReadFolderInput() const {
 	const bool isManifest = filter_ == FileDialogFilter::PROJECT && named(L"project.json");
 	const bool isExportFile = filter_ == FileDialogFilter::GAME_EXPORT &&
 	                          (named(L"Game.exe") || named(L"game.json"));
+	std::error_code error;
 	if (path.is_absolute() && (isManifest || isExportFile) &&
-	    std::filesystem::is_regular_file(path)) {
+	    std::filesystem::is_regular_file(path, error)) {
 		path = path.parent_path();
 	}
 	return path;
