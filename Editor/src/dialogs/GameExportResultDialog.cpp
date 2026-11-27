@@ -512,24 +512,20 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 		}
 		auto diagnostic = std::string_view(crashError);
 		const auto detail = TakeLastDiagnosticDetail(diagnostic);
-		if (!detail.starts_with(kInputActionPrefix)) {
-			diagnostic = crashError;
-		}
-		run.destinationFailurePath = FindFailedDestination(directory_, diagnostic);
+		const bool hasInputAction = detail.starts_with(kInputActionPrefix);
+		const auto sceneDiagnostic =
+		    hasInputAction ? diagnostic : std::string_view(crashError);
+		run.destinationFailurePath = FindFailedDestination(directory_, sceneDiagnostic);
 		if (run.launchFailurePath.empty() && run.destinationFailurePath.empty()) {
-			run.runningSceneFailurePath = FindFailedRunningScene(directory_, diagnostic);
+			run.runningSceneFailurePath = FindFailedRunningScene(directory_, sceneDiagnostic);
 		}
 		const bool hasObjectDetails =
 		    run.destinationFailurePath.empty() && run.runningSceneFailurePath.empty()
 		        ? heading.starts_with(kStartupPrepareError)
 		        : !heading.starts_with(kDestinationLoadError);
 		if (hasObjectDetails) {
-			auto details = std::string_view(crashError);
-			auto last = TakeLastDiagnosticDetail(details);
-			if (last.starts_with(kInputActionPrefix)) {
-				last = TakeLastDiagnosticDetail(details);
-			}
-			run.failedSourceObject = ReadSourceObjectId(last);
+			run.failedSourceObject = ReadSourceObjectId(
+			    hasInputAction ? TakeLastDiagnosticDetail(diagnostic) : detail);
 		}
 		jumpToBeginning = true;
 		return true;
