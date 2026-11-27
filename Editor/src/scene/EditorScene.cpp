@@ -2124,7 +2124,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 
 	case EditorAction::OPEN_PATH:
 	case EditorAction::OPEN_SCENE_CHECK_REFERENCE:
-	case EditorAction::OPEN_PLAY_SOURCE:
 	case EditorAction::OPEN_EXPORT_ISSUE:
 	case EditorAction::OPEN_EXPORTED_SOURCE_SCENE:
 		pendingOpenObject_ = openObject;
@@ -2498,10 +2497,6 @@ void EditorScene::ConfirmSceneChanges() {
 			destination = PathUtils::ToUtf8(recoveryDialog_.GetRequestedProject());
 			cancelLabel = "Back to Scene Recovery";
 			break;
-		case EditorAction::OPEN_PLAY_SOURCE:
-			destination = PathUtils::ToUtf8(pendingOpenPath_);
-			cancelLabel = "Back to Play";
-			break;
 		case EditorAction::OPEN_EXPORTED_SOURCE_SCENE:
 			destination = PathUtils::ToUtf8(pendingOpenPath_);
 			cancelLabel = "Back to Export Result";
@@ -2645,8 +2640,7 @@ void EditorScene::ExecutePendingAction() {
 		}
 		return;
 	case EditorAction::OPEN_PATH:
-	case EditorAction::OPEN_SCENE_CHECK_REFERENCE:
-	case EditorAction::OPEN_PLAY_SOURCE: {
+	case EditorAction::OPEN_SCENE_CHECK_REFERENCE: {
 		const auto object = std::exchange(pendingOpenObject_, SceneObjectId{0});
 		if (!failedRestoredScene_.empty() && pendingOpenPath_ == failedRestoredScene_) {
 			std::error_code status;
@@ -2661,10 +2655,6 @@ void EditorScene::ExecutePendingAction() {
 			}
 		}
 		if (OpenScene(pendingOpenPath_, false)) {
-			if (action == EditorAction::OPEN_PLAY_SOURCE) {
-				playMode_.Stop();
-				ClearPlaySelection();
-			}
 			SaveEditorSession();
 			if (object != 0) {
 				RevealReferenceObject(object);
@@ -4357,8 +4347,7 @@ void EditorScene::UpdateDialogs() {
 						pendingOpenPath_ = std::move(path);
 						const auto retry = std::exchange(failedSceneCheckReference_, false)
 						                       ? EditorAction::OPEN_SCENE_CHECK_REFERENCE
-						                       : playMode_.IsPlaying() ? EditorAction::OPEN_PLAY_SOURCE
-						                                               : EditorAction::OPEN_PATH;
+						                       : EditorAction::OPEN_PATH;
 						StartAction(retry, object);
 					}
 					return;
