@@ -281,20 +281,20 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					}
 					ImGui::EndPopup();
 				}
-			} else if ((script || sceneFile) && assetExists()) {
-				openAsset = ui.Button(openLabel);
-				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
-				if (ImGui::BeginPopupContextItem("SceneIssueAssetOptions")) {
-					revealAsset = ui.MenuItem("Show in Explorer");
-					ImGui::SetItemTooltip("%s", path.c_str());
-					ImGui::EndPopup();
-				}
 			} else {
-				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.\n%s",
-				                      path.c_str());
+				const bool canOpenAsset = (script || sceneFile) && assetExists();
+				if (canOpenAsset) {
+					openAsset = ui.Button(openLabel);
+					ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
+				} else {
+					ImGui::SetItemTooltip("Right-click to show the asset in Explorer.\n%s",
+					                      path.c_str());
+				}
 				ImGui::OpenPopupOnItemClick("SceneIssueAssetOptions");
 				if (ImGui::BeginPopup("SceneIssueAssetOptions")) {
 					revealAsset = ui.MenuItem("Show in Explorer");
+					if (canOpenAsset)
+						ImGui::SetItemTooltip("%s", path.c_str());
 					ImGui::EndPopup();
 				}
 			}
