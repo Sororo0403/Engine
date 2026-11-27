@@ -259,7 +259,9 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				flags |= ImGuiTreeNodeFlags_Leaf;
 			if (selection.Contains(id))
 				flags |= ImGuiTreeNodeFlags_Selected;
-			ImGui::SetNextItemOpen(!collapsed_.contains(id), ImGuiCond_Always);
+			if (branch) {
+				ImGui::SetNextItemOpen(!collapsed_.contains(id), ImGuiCond_Always);
+			}
 			const bool open = ImGui::TreeNodeEx(label.c_str(), flags);
 
 			if (branch && ImGui::IsItemToggledOpen()) {
