@@ -16,6 +16,8 @@ class SceneGrid {
 		float spacing = 1.0f;
 		float height = 0.0f;
 
+		bool IsValid() const;
+
 		/// <summary>
 		/// 設定の値がすべて一致するか確認する
 		/// </summary>

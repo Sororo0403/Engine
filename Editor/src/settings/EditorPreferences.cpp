@@ -803,9 +803,7 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 			loaded.grid.height = settings.value("height", 0.0f);
 		}
 
-		SceneGrid gridValidator;
-
-		if (!gridValidator.SetSettings(loaded.grid)) {
+		if (!loaded.grid.IsValid()) {
 			throw std::runtime_error("グリッドの設定が無効です。");
 		}
 
@@ -966,14 +964,12 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 	try {
 		TransformGizmo validator;
 		EditorCameraController cameraValidator;
-		SceneGrid gridValidator;
-
 		if (!validator.SetSnapSettings(snap) ||
 		    !validator.SetOperation(operation) || !validator.SetSpace(space) ||
 		    !validator.SetPivotMode(pivotMode) ||
 		    !cameraValidator.SetSettings(camera) ||
 		    !sceneProjection.IsValid() ||
-		    !gridValidator.SetSettings(grid) || !gameExport.IsValid() ||
+		    !grid.IsValid() || !gameExport.IsValid() ||
 		    (!lastProject.empty() &&
 		     (!lastProject.is_absolute() ||
 		      lastProject.native().find(L'\0') != std::wstring::npos))) {

@@ -5,11 +5,13 @@
 
 #include <cmath>
 
+bool SceneGrid::Settings::IsValid() const {
+	return std::isfinite(height) && std::abs(height) <= kMaximumHeight &&
+	       std::isfinite(spacing) && spacing > 0.0f && spacing <= kMaximumSpacing;
+}
+
 bool SceneGrid::SetSettings(const Settings &settings) {
-	if (!std::isfinite(settings.height) ||
-	    std::abs(settings.height) > kMaximumHeight ||
-	    !std::isfinite(settings.spacing) || settings.spacing <= 0.0f ||
-	    settings.spacing > kMaximumSpacing) {
+	if (!settings.IsValid()) {
 		return false;
 	}
 
