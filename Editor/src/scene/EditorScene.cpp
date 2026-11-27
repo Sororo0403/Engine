@@ -4675,24 +4675,6 @@ void EditorScene::UpdateDialogs() {
 				}
 				ui_.SameLine();
 			}
-			if (errorReplayPath_ && !playMode_.IsPlaying()) {
-				const bool retry = ui_.Button("Play Scene Again");
-				ImGui::SetItemTooltip(
-				    "Start Play in %s.",
-				    errorReplayPath_->empty()
-				        ? "the editing scene"
-				        : PathUtils::ToUtf8(*errorReplayPath_).c_str());
-				if (retry) {
-					auto path = *errorReplayPath_;
-					const auto camera = errorReplayCameraOverride_;
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					CancelPendingAction();
-					StartPlay(path, camera, true);
-					return;
-				}
-				ui_.SameLine();
-			}
 			const bool canShowPlayLog = errorPlayLogId_ != 0;
 			const bool showPlayError = canShowPlayLog && ui_.Button("Show in Console");
 			if (canShowPlayLog) {
