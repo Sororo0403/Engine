@@ -17,7 +17,7 @@ bool SetMaterialPath(EditorHistory &history, SceneObjectId id,
                      const std::filesystem::path &path) {
 	auto edited = renderer;
 	edited.materials.SetPath(slot, path);
-	return history.SetMeshRenderer(id, edited);
+	return history.SetMeshRenderer(id, std::move(edited));
 }
 } // namespace
 
@@ -201,7 +201,7 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			auto reset = *object.meshRenderer;
 			reset.uvScale = MeshRendererComponent::kDefaultUvScale;
 			reset.uvOffset = MeshRendererComponent::kDefaultUvOffset;
-			changed |= history.SetMeshRenderer(id, reset);
+			changed |= history.SetMeshRenderer(id, std::move(reset));
 		}
 
 		if (ui.MenuItem("Copy UV", nullptr, object.meshRenderer->IsValid())) {
