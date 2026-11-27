@@ -71,10 +71,6 @@ bool Mesh::Initialize(ID3D12Device *device, std::span<const Vertex> vertices,
 
 	indexCount_ = static_cast<UINT>(indices.size());
 
-	Logger::Info(
-	    std::format("Meshを初期化しました。頂点数={}、インデックス数={}",
-	                vertices.size(), indices.size()));
-
 	return true;
 }
 

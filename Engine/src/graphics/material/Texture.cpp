@@ -107,9 +107,6 @@ bool Texture::LoadFromMemory(ID3D12Device *device,
 		return false;
 	}
 
-	Logger::Info(std::format("メモリ上の画像を読み込みました。{}x{}",
-	                         GetWidth(), GetHeight()));
-
 	return true;
 }
 
@@ -190,9 +187,6 @@ bool Texture::CreateFromRGBA(ID3D12Device *device,
 		                          error.what()));
 		return false;
 	}
-
-	Logger::Info(std::format("RGBAテクスチャを作成しました。{}x{}", GetWidth(),
-	                         GetHeight()));
 
 	return true;
 }
