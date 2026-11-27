@@ -136,13 +136,6 @@ class Model {
 	std::size_t GetMaterialMeshCount(std::size_t materialIndex) const;
 
 	/// <summary>
-	/// モデルに設定されている材質の初期値を取得する
-	/// </summary>
-	/// <param name="materialIndex">0以上、GetMaterialCount()未満の材質番号</param>
-	/// <returns>材質の初期値への読み取り専用参照</returns>
-	const MaterialData &GetDefaultMaterialData(std::size_t materialIndex) const;
-
-	/// <summary>
 	/// 読み込み時の既定材質への共有参照を取得する
 	/// </summary>
 	/// <param name="materialIndex">モデル内の材質スロット番号</param>

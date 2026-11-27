@@ -33,10 +33,10 @@ bool ModelInstance::Initialize(ConstantBufferPool &pool, const Model &model) {
 		materialData_.resize(materialCount);
 
 		for (std::size_t i = 0; i < materialCount; ++i) {
-			materialData_[i] = model.GetDefaultMaterialData(i);
+			const auto &resource = model.GetDefaultMaterial(i);
+			materialData_[i] = resource->GetData();
 
-			if (!materials_[i].Initialize(pool,
-			                              model.GetDefaultMaterial(i)) ||
+			if (!materials_[i].Initialize(pool, resource) ||
 			    !materials_[i].Update(materialData_[i])) {
 				Logger::Error(std::format(
 				    "ModelInstance: 材質{}の初期化に失敗しました。", i));

@@ -184,11 +184,6 @@ std::size_t Model::GetMaterialMeshCount(std::size_t materialIndex) const {
 	           : 0;
 }
 
-const MaterialData &
-Model::GetDefaultMaterialData(std::size_t materialIndex) const {
-	return defaultMaterials_.at(materialIndex)->GetData();
-}
-
 const std::shared_ptr<const MaterialResource> &
 Model::GetDefaultMaterial(std::size_t materialIndex) const {
 	return defaultMaterials_.at(materialIndex);
