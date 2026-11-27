@@ -128,8 +128,7 @@ struct TriggerAction {
 		       (scenePath.empty() ||
 		        (scenePath.native().find(L'\0') == std::wstring::npos &&
 		         (!scenePath.has_root_path() || scenePath.is_absolute()) &&
-		         PathUtils::HasExtension(scenePath, ".json") &&
-		         PathUtils::HasExtension(scenePath.stem(), ".scene"))) &&
+		         PathUtils::HasTypedJsonExtension(scenePath, ".scene"))) &&
 		       (contact == Contact::ANY || contact == Contact::CHARACTER ||
 		        contact == Contact::DYNAMIC_BODY) &&
 		       (event == Event::ENTER || event == Event::EXIT ||
