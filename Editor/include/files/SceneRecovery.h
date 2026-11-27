@@ -42,7 +42,6 @@ class SceneRecovery {
 		AssetSources assets;
 		GameConfig game;
 		std::filesystem::path sourceFile;
-		std::string capturedUtc;
 		std::optional<EditorCameraController::ViewState> view;
 		std::optional<std::vector<SceneObjectId>> selection;
 	};

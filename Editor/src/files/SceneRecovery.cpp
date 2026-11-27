@@ -358,7 +358,6 @@ bool SceneRecovery::Read(const std::filesystem::path &path, Snapshot &snapshot,
 		auto data = ReadDocument(candidatePath);
 		Snapshot candidate;
 		candidate.sourceFile = SourceFile(data);
-		candidate.capturedUtc = data.at("capturedUtc").get<std::string>();
 		if (!SceneSerializer::Deserialize(candidate.scene,
 		                                  data.at("scene").dump()) ||
 		    !candidate.game.Deserialize(data.at("game").dump(), error)) {
@@ -403,7 +402,6 @@ bool SceneRecovery::Read(const std::filesystem::path &path, Snapshot &snapshot,
 		snapshot.assets = std::move(candidate.assets);
 		snapshot.game = std::move(candidate.game);
 		snapshot.sourceFile.swap(candidate.sourceFile);
-		snapshot.capturedUtc.swap(candidate.capturedUtc);
 		snapshot.view = candidate.view;
 		snapshot.selection = std::move(candidate.selection);
 		error.clear();
