@@ -347,9 +347,8 @@ bool InspectorPanel::Draw(
 		object = scene.FindObject(inspectedObjectId);
 	}
 
-	ui.Text(SceneActivity::IsActive(scene, inspectedObjectId)
-	            ? "Active in Hierarchy: Yes"
-	            : "Active in Hierarchy: No");
+	if (object->active && !SceneActivity::IsActive(scene, inspectedObjectId))
+		ui.Text("Inactive in Hierarchy");
 	ui.Text(std::format("ID: {}", inspectedObjectId));
 	ui.Separator();
 
@@ -1041,9 +1040,8 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	if (!object->tag.empty())
 		ui.Text(std::format("Tag: {}", object->tag));
 	ui.Text(object->active ? "Active: Yes" : "Active: No");
-	ui.Text(SceneActivity::IsActive(scene, selectedObjectId)
-	            ? "Active in Hierarchy: Yes"
-	            : "Active in Hierarchy: No");
+	if (object->active && !SceneActivity::IsActive(scene, selectedObjectId))
+		ui.Text("Inactive in Hierarchy");
 	ui.Text(std::format("ID: {}", selectedObjectId));
 
 	std::optional<Transform> copied;

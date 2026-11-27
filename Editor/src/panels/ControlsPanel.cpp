@@ -862,8 +862,9 @@ void ControlsPanel::Draw() {
 	        {"Inspector > Active",
 	         "Enable or disable an object's drawing, collision, Trigger "
 	         "detection and gameplay components. The object also needs every "
-	         "ancestor enabled: Active in Hierarchy shows that effective "
-	         "state. Disabling a parent keeps each child's own checkbox. "
+	         "ancestor enabled. Inactive in Hierarchy appears when the object "
+	         "is enabled but an ancestor disables it. Disabling a parent keeps "
+	         "each child's own checkbox. "
 	         "Inactive objects remain editable in Hierarchy and Inspector; "
 	         "Scene clicks and rectangle selection skip them. Explicit frame "
 	         "requests can use their Collider or origin, and selected debug "
