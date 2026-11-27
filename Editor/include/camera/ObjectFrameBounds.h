@@ -36,7 +36,6 @@ class ObjectFrameBounds {
 	static bool Get(const Scene &scene, SceneObjectId id, Corners &corners,
 	                bool missingModel = false);
 
-  private:
 	/// <summary>
 	/// 指定したワールド行列から、Colliderまたは固定サイズの原点範囲を組み立てる
 	/// </summary>
@@ -48,5 +47,6 @@ class ObjectFrameBounds {
 	static bool Get(const SceneObject &object, const DirectX::XMFLOAT4X4 &world,
 	                Corners &corners, bool missingModel);
 
+  private:
 	static constexpr float kOriginHalfExtent = 0.5f;
 };

@@ -29,16 +29,23 @@ bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) 
 			return false;
 		}
 
+		const bool renderable = object.IsRenderable();
+		if (!object.collider && !renderable)
+			continue;
+
+		SceneWorldTransform world;
+		if (!SceneHierarchy::GetWorldTransform(scene, id, world))
+			return false;
+
 		if (object.collider) {
 			Corners corners;
-
-			if (!ObjectFrameBounds::Get(scene, id, corners, true) || !include(corners)) {
+			if (!ObjectFrameBounds::Get(object, world.matrix, corners, true) || !include(corners)) {
 				return false;
 			}
 			hasBounds = true;
 		}
 
-		if (object.IsRenderable()) {
+		if (renderable) {
 			const auto model = models.Load(object.mesh->modelPath);
 			Corners corners;
 
@@ -46,9 +53,6 @@ bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) 
 				return false;
 			}
 
-			SceneWorldTransform world;
-			if (!SceneHierarchy::GetWorldTransform(scene, id, world))
-				return false;
 			const auto matrix = DirectX::XMLoadFloat4x4(&world.matrix);
 
 			for (auto &point : corners) {
