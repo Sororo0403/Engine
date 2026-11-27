@@ -160,6 +160,23 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 	std::vector<SceneObjectId> order;
 	if (!SceneHierarchy::GetEvaluationOrder(scene, order))
 		return false;
+	struct MovingPath {
+		SceneObjectId id;
+		State &state;
+		double duration;
+	};
+	std::vector<MovingPath> movingPaths;
+	for (const auto id : order) {
+		const auto found = states_.find(id);
+		if (found == states_.end() || found->second.playback == Playback::PAUSE ||
+		    !SceneActivity::IsActive(scene, id))
+			continue;
+		const auto *object = scene.FindObject(id);
+		const auto duration = object->motionPath ? object->motionPath->GetDuration() : 0.0;
+		if (duration == 0)
+			return false;
+		movingPaths.push_back({id, found->second, duration});
+	}
 	std::map<SceneObjectId, std::vector<SceneObjectId>> characterBranches;
 	for (const auto &[id, controller] : controllers)
 		if (!SceneHierarchy::GetSubtree(scene, id, characterBranches[id]))
@@ -169,28 +186,22 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 	while (remaining > 0) {
 		double step = (std::min)(remaining, kMaximumStep);
 		// 曲がり角や往復端で移動を区切り、角を横切る近道を作らない。
-		for (const auto &[id, state] : states_) {
-			if (state.playback == Playback::PAUSE ||
-			    !SceneActivity::IsActive(scene, id))
+		for (const auto &moving : movingPaths) {
+			const auto &state = moving.state;
+			if (state.playback == Playback::PAUSE)
 				continue;
-			const auto &path = *scene.FindObject(id)->motionPath;
+			const auto &path = *scene.FindObject(moving.id)->motionPath;
 			const double boundary = path.GetTimeToBoundary(
 			    state.seconds, state.playback == Playback::REVERSE);
 			if (boundary > 1e-10)
 				step = (std::min)(step, boundary);
 		}
 
-		for (const auto id : order) {
-			auto found = states_.find(id);
-			if (found == states_.end() ||
-			    found->second.playback == Playback::PAUSE ||
-			    !SceneActivity::IsActive(scene, id))
+		for (const auto &[id, savedState, duration] : movingPaths) {
+			if (savedState.playback == Playback::PAUSE)
 				continue;
 			const auto &settings = *scene.FindObject(id)->motionPath;
-			const auto duration = settings.GetDuration();
-			if (duration == 0)
-				return false;
-			auto state = found->second;
+			auto state = savedState;
 			const bool reverse = state.playback == Playback::REVERSE;
 			const double nextTime = state.seconds + (reverse ? -step : step);
 
@@ -214,7 +225,7 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 
 			if (position.x == current.x && position.y == current.y &&
 			    position.z == current.z) {
-				found->second = state;
+				savedState = state;
 				continue;
 			}
 
@@ -340,7 +351,7 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 
 			scene.CopyFrom(candidate);
 			controllers.swap(passengers);
-			found->second = state;
+			savedState = state;
 		}
 
 		remaining = (std::max)(0.0, remaining - step);
