@@ -152,11 +152,13 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		return {};
 	}
 
-	bool resultsOutdated =
+	const bool resultsOutdated =
 	    checked_ && (checkedEditStateId_ != editStateId ||
 	                 !std::ranges::equal(checkedBindings_, bindings));
-	if (ui.Button(resultsOutdated ? "Recheck Scene" : "Check Scene") ||
-	    checkRequested_) {
+	const bool checkClicked = ui.Button(resultsOutdated ? "Recheck Scene" : "Check Scene");
+	if (resultsOutdated)
+		ImGui::SetItemTooltip("Scene or input bindings changed.");
+	if (checkClicked || checkRequested_) {
 		checkRequested_ = false;
 
 		try {
@@ -164,7 +166,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			Check(scene, fallback, bindings);
 			checkedBindings_.swap(currentBindings);
 			checkedEditStateId_ = editStateId;
-			resultsOutdated = false;
 		} catch (const std::exception &error) {
 			error_ = error.what();
 		}
@@ -174,9 +175,6 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		ImGui::TextWrapped("%s", error_.c_str());
 	} else if (checked_) {
 		ui.Text(std::format("Last check: {} issue(s)", issues_.size()));
-		if (resultsOutdated) {
-			ui.Text("Scene or input bindings changed. Recheck to update results.");
-		}
 	}
 	if (!assetActionError_.empty()) {
 		ImGui::TextWrapped("%s", assetActionError_.c_str());
