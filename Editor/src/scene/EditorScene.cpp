@@ -1563,13 +1563,13 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		const bool hasSelection = HasSelection();
 		const bool objectEnabled =
 		    enabled && !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
-		    !ImGui::IsMouseDown(ImGuiMouseButton_Middle) && hasSelection;
+		    !ImGui::IsMouseDown(ImGuiMouseButton_Middle);
 
 		if (ui_.MenuItem("Select All", "Ctrl+A", enabled)) {
 			action = EditorAction::SELECT_ALL;
 		}
 
-		if (HasSelection() &&
+		if (hasSelection &&
 		    ui_.MenuItem("Reveal Active in Hierarchy", nullptr, objectEnabled)) {
 			action = EditorAction::REVEAL_ACTIVE;
 		}
