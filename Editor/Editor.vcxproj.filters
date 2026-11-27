@@ -671,8 +671,6 @@
     <ClCompile Include="src\dialogs\SceneImportDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
     <ClInclude Include="include\dialogs\GameExportResultDialog.h"><Filter>include\dialogs</Filter></ClInclude>
     <ClCompile Include="src\dialogs\GameExportResultDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
-    <ClInclude Include="include\dialogs\ModelImportDialog.h"><Filter>include\dialogs</Filter></ClInclude>
-    <ClCompile Include="src\dialogs\ModelImportDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
     <ClInclude Include="include\files\SceneRecovery.h"><Filter>include\files</Filter></ClInclude>
     <ClInclude Include="include\files\OutputDirectory.h"><Filter>include\files</Filter></ClInclude>
     <ClCompile Include="src\files\SceneRecovery.cpp"><Filter>src\files</Filter></ClCompile>
@@ -697,8 +695,8 @@
   <ItemGroup>
     <ClInclude Include="include\assets\AudioImporter.h"><Filter>include\assets</Filter></ClInclude>
     <ClCompile Include="src\assets\AudioImporter.cpp"><Filter>src\assets</Filter></ClCompile>
-    <ClInclude Include="include\dialogs\MediaImportDialog.h"><Filter>include\dialogs</Filter></ClInclude>
-    <ClCompile Include="src\dialogs\MediaImportDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
+    <ClInclude Include="include\dialogs\AssetImportDialog.h"><Filter>include\dialogs</Filter></ClInclude>
+    <ClCompile Include="src\dialogs\AssetImportDialog.cpp"><Filter>src\dialogs</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>

@@ -800,36 +800,21 @@ bool EditorScene::Update(float deltaTime) {
 			}
 		}
 
-		if (assetsPanel_.IsModelImportRequested() && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			try {
-				FinishEdit();
-				modelImportDialog_.Show(assets_,
-				                        assetsPanel_.GetOpenDirectory());
-				stage_ = DialogStage::IMPORT_MODEL;
-			} catch (const std::exception &exception) {
-				Logger::Error(std::format("EditorScene::ImportModel: {}",
-				                          exception.what()));
-				ShowError(
-				    "Could not open model import. See the log for details.");
-			}
-		}
-
+		const bool importModel = assetsPanel_.IsModelImportRequested();
 		const bool importTexture = assetsPanel_.IsTextureImportRequested();
-		if ((importTexture || assetsPanel_.IsAudioImportRequested()) && !IsBusy() &&
-		    action == EditorAction::NONE &&
+		if ((importModel || importTexture || assetsPanel_.IsAudioImportRequested()) &&
+		    !IsBusy() && action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
 			try {
 				FinishEdit();
-				mediaImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory(),
-				                        !importTexture);
-				stage_ = DialogStage::IMPORT_MEDIA;
+				const auto kind = importModel ? AssetImportDialog::Kind::MODEL
+				                : importTexture ? AssetImportDialog::Kind::TEXTURE
+				                                : AssetImportDialog::Kind::AUDIO;
+				assetImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory(), kind);
+				stage_ = DialogStage::IMPORT_ASSET;
 			} catch (const std::exception &error) {
-				Logger::Error(std::format("EditorScene::ImportMedia: {}", error.what()));
-				ShowError(importTexture
-				              ? "Could not open image import. See the log for details."
-				              : "Could not open audio import. See the log for details.");
+				Logger::Error(std::format("EditorScene::ImportAsset: {}", error.what()));
+				ShowError("Could not open asset import. See the log for details.");
 			}
 		}
 
@@ -4099,30 +4084,15 @@ void EditorScene::UpdateDialogs() {
 		return;
 	}
 
-	case DialogStage::IMPORT_MODEL: {
-		const auto result = modelImportDialog_.Draw(ui_, models_);
+	case DialogStage::IMPORT_ASSET: {
+		const auto result = assetImportDialog_.Draw(ui_, models_);
 
-		if (result == ModelImportResult::ACCEPTED) {
+		if (result == AssetImportResult::ACCEPTED) {
 			stage_ = DialogStage::IDLE;
 
 			assets_.Refresh();
-			assetsPanel_.RequestReveal(modelImportDialog_.GetImportedPath());
-		} else if (result == ModelImportResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		}
-
-		return;
-	}
-
-	case DialogStage::IMPORT_MEDIA: {
-		const auto result = mediaImportDialog_.Draw(ui_);
-
-		if (result == MediaImportResult::ACCEPTED) {
-			stage_ = DialogStage::IDLE;
-
-			assets_.Refresh();
-			assetsPanel_.RequestReveal(mediaImportDialog_.GetImportedPath());
-		} else if (result == MediaImportResult::CANCELLED) {
+			assetsPanel_.RequestReveal(assetImportDialog_.GetImportedPath());
+		} else if (result == AssetImportResult::CANCELLED) {
 			stage_ = DialogStage::IDLE;
 		}
 

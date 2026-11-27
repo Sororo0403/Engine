@@ -399,8 +399,6 @@ exit /b 0</Command>
     <ClCompile Include="src\dialogs\SceneImportDialog.cpp" />
     <ClInclude Include="include\dialogs\GameExportResultDialog.h" />
     <ClCompile Include="src\dialogs\GameExportResultDialog.cpp" />
-    <ClInclude Include="include\dialogs\ModelImportDialog.h" />
-    <ClCompile Include="src\dialogs\ModelImportDialog.cpp" />
     <ClInclude Include="include\files\SceneRecovery.h" />
     <ClInclude Include="include\files\OutputDirectory.h" />
     <ClCompile Include="src\files\SceneRecovery.cpp" />
@@ -423,8 +421,8 @@ exit /b 0</Command>
   <ItemGroup>
     <ClInclude Include="include\assets\AudioImporter.h" />
     <ClCompile Include="src\assets\AudioImporter.cpp" />
-    <ClInclude Include="include\dialogs\MediaImportDialog.h" />
-    <ClCompile Include="src\dialogs\MediaImportDialog.cpp" />
+    <ClInclude Include="include\dialogs\AssetImportDialog.h" />
+    <ClCompile Include="src\dialogs\AssetImportDialog.cpp" />
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>

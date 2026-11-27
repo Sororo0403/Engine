@@ -4,27 +4,30 @@
 #include <vector>
 class AssetDatabase;
 class ImGuiSystem;
+class ModelManager;
 
-enum class MediaImportResult { NONE, CANCELLED, ACCEPTED };
+enum class AssetImportResult { NONE, CANCELLED, ACCEPTED };
 
 /// <summary>
-/// 外部の画像・WAV音声の選択と、Assets内の取り込み先・ファイル名の指定を行う
+/// 外部のモデル・画像・WAV音声の選択と、Assets内の取り込み先・ファイル名の指定を行う
 /// </summary>
-class MediaImportDialog {
+class AssetImportDialog {
   public:
+	enum class Kind { MODEL, TEXTURE, AUDIO };
+
 	/// <summary>
 	/// 現在のAssetsフォルダを初期値として、取り込み画面の表示を予約する
 	/// </summary>
 	/// <param name="assets">検索先と既存フォルダの一覧</param>
 	/// <param name="folder">検索先を基準にした初期フォルダ。空は検索先自身</param>
-	void Show(const AssetDatabase &assets, const std::filesystem::path &folder, bool audio);
+	void Show(const AssetDatabase &assets, const std::filesystem::path &folder, Kind kind);
 
 	/// <summary>
-	/// 画像・WAV音声選択と取り込みを表示する。失敗時は画面と入力値を保持する
+	/// モデル・画像・WAV音声選択と取り込みを表示する。失敗時は画面と入力値を保持する
 	/// </summary>
 	/// <param name="ui">フレーム開始済みのUI</param>
 	/// <returns>入力中・取消・取り込み完了</returns>
-	MediaImportResult Draw(const ImGuiSystem &ui);
+	AssetImportResult Draw(const ImGuiSystem &ui, ModelManager &models);
 
 	/// <summary>
 	/// 最後に取り込んだ素材の参照を取得する
@@ -33,8 +36,8 @@ class MediaImportDialog {
 	const std::filesystem::path &GetImportedPath() const;
 
   private:
-	bool audio_ = false;
-	std::filesystem::path source_, assetRoot_, folder_;
+	Kind kind_ = Kind::MODEL;
+	std::filesystem::path source_, sourceRoot_, assetRoot_, folder_;
 	FileDialog picker_;
 	std::vector<std::filesystem::path> folders_;
 	std::filesystem::path imported_;
