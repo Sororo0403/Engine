@@ -205,7 +205,7 @@ void ControlsPanel::Draw() {
 	         "Search combines with the filters under Options, including "
 	         "during Play. Range selection and Select All Visible use the "
 	         "filtered list. Filtering keeps the current selection."},
-	        {"Inspector > Mesh Renderer > Texture Slots",
+	        {"Inspector > Mesh Renderer > Material Asset / Texture Override",
 	         "Material Asset assigns a shared material. Choose New Material "
 	         "to create and assign one, or Model Default to use the model "
 	         "material. Save Shared Material updates every slot using the asset. "
@@ -219,8 +219,9 @@ void ControlsPanel::Draw() {
 	         "sampling position. Values apply to all texture slots of this "
 	         "object without changing shared images or model geometry. Zero "
 	         "tiling samples a fixed coordinate. Each drag is one Undo/Redo "
-	         "operation. Right-click UV to restore tiling 1,1 and offset 0,0. "
-		         "Play shows these values read-only. Game export preserves them."},
+	         "operation. If the values differ from the defaults, right-click "
+	         "UV to restore tiling 1,1 and offset 0,0. "
+	         "Play shows these values read-only. Game export preserves them."},
 	        {"Hierarchy > Scene Picking",
 	         "Right-click objects and Disable Scene Picking to exclude them "
 	         "from Scene clicks and box selection while keeping them visible. "
