@@ -63,7 +63,6 @@ bool MotionPathInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		changed |= history.SetMotionPath(id, edited);
 	if (ImGui::Checkbox("Smooth", &edited.smooth))
 		changed |= history.SetMotionPath(id, edited);
-	ui.Text("Point 0: 0, 0, 0");
 	std::size_t remove = edited.points.size();
 
 	for (std::size_t i = 1; i < edited.points.size(); ++i) {
