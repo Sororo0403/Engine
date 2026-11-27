@@ -68,7 +68,7 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 		bool preferredListener = false;
 
 		for (const auto &[id, object] : scene.GetObjects()) {
-			if (!active.at(id))
+			if ((!object.audioListener && !object.audioSource) || !active.at(id))
 				continue;
 			current = id;
 
