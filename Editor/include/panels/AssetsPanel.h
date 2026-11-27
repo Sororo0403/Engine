@@ -91,7 +91,7 @@ class AssetsPanel {
 	/// <summary>
 	/// Assets基準のフォルダを開く。一覧取得に成功し、フォルダが消えていれば親へ戻る
 	/// </summary>
-	void RestoreDirectory(std::filesystem::path folder, const AssetDatabase &assets);
+	void RestoreDirectory(const std::filesystem::path &requested, const AssetDatabase &assets);
 
 	/// <summary>
 	/// 開いているAssetsフォルダを取得する

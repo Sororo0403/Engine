@@ -188,16 +188,17 @@ void AssetsPanel::OpenDirectory(std::filesystem::path directory) {
 	scrollToTop_ = true;
 }
 
-void AssetsPanel::RestoreDirectory(std::filesystem::path folder,
+void AssetsPanel::RestoreDirectory(const std::filesystem::path &requested,
                                    const AssetDatabase &assets) {
 	// 検索失敗中はフォルダの有無を確定できないため、次の更新まで場所を保つ。
-	if (!assets.GetError().empty()) {
-		if (folder != currentDirectory_) {
-			OpenDirectory(std::move(folder));
+	if (requested.empty() || !assets.GetError().empty()) {
+		if (requested != currentDirectory_) {
+			OpenDirectory(requested);
 		}
 		return;
 	}
 
+	auto folder = requested;
 	const auto &root = assets.GetRootDirectory();
 	const auto &directories = assets.GetDirectories();
 	folder.make_preferred();
