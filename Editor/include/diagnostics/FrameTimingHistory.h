@@ -14,7 +14,6 @@ class FrameTimingHistory {
 	struct Summary {
 		std::size_t sampleCount = 0;
 		double framesPerSecond = 0.0;
-		double meanMilliseconds = 0.0;
 		double maximumMilliseconds = 0.0;
 		double percentile95Milliseconds = 0.0;
 	};
