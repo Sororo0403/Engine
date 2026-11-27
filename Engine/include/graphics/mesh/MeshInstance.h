@@ -7,12 +7,13 @@
 
 #include <d3d12.h>
 
-class Camera;
 class Mesh;
 class Material;
+class ModelInstance;
 
 class MeshInstance {
   private:
+	friend class ModelInstance;
 	/// <summary>
 	/// GPUへ渡す、頂点位置と法線の変換行列
 	/// </summary>
@@ -21,6 +22,7 @@ class MeshInstance {
 		DirectX::XMFLOAT4X4 worldInverseTranspose;
 		DirectX::XMFLOAT4X4 world;
 	};
+	bool UpdateTransform(const TransformationConstants &constants);
 
   public:
 	/// <summary>
@@ -34,14 +36,6 @@ class MeshInstance {
 	bool Initialize(ConstantBufferPool &pool, const Mesh &mesh,
 	                const Material &material,
 	                const D3D12_VERTEX_BUFFER_VIEW *weights = nullptr);
-
-	/// <summary>
-	/// 頂点位置と法線の変換行列を定数バッファへ書き込む
-	/// </summary>
-	/// <param name="camera">更新済みのカメラ</param>
-	/// <param name="world">親子階層を合成した有限な可逆アフィン行列</param>
-	/// <returns>true:成功 false:未初期化、または行列が無効</returns>
-	bool Update(const Camera &camera, const DirectX::XMFLOAT4X4 &world);
 
 	/// <summary>
 	/// 使用するメッシュを取得する

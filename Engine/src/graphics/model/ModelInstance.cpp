@@ -5,6 +5,7 @@
 #include "graphics/camera/Camera.h"
 #include "graphics/model/Model.h"
 #include "graphics/render/MeshRenderer.h"
+#include "math/MathUtils.h"
 #include "math/TransformUtils.h"
 
 #include <exception>
@@ -115,10 +116,23 @@ bool ModelInstance::Update(const Camera &camera,
 		}
 	}
 
-	// モデルを構成する全メッシュに、同じ変形を適用する
+	using namespace DirectX;
+	MeshInstance::TransformationConstants constants{};
+	constants.world = world;
+	XMStoreFloat4x4(&constants.worldViewProjection,
+	                XMLoadFloat4x4(&world) * XMLoadFloat4x4(&camera.GetViewMatrix()) *
+	                    XMLoadFloat4x4(&camera.GetProjectionMatrix()));
+	XMStoreFloat4x4(&constants.worldInverseTranspose,
+	                XMMatrixTranspose(XMLoadFloat4x4(&inverse)));
+	if (!MathUtils::IsFinite(constants.worldViewProjection)) {
+		Logger::Error("ModelInstance::Update: 投影結果を有限値で表現できません。");
+		return false;
+	}
+
+	// モデルを構成する全メッシュに、同じ変形を適用する。
 	for (auto &instance :
 	     animationPose_ ? animatedInstances_ : meshInstances_) {
-		if (!instance.Update(camera, world)) {
+		if (!instance.UpdateTransform(constants)) {
 			return false;
 		}
 	}
