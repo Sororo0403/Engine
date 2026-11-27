@@ -34,6 +34,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 	std::vector<Entry> entries;
 	entries.push_back(std::move(startup));
 	std::map<std::filesystem::path, std::size_t> loadedTargets;
+	std::map<std::filesystem::path, std::filesystem::path> resolvedPaths;
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {
 		std::vector<std::pair<std::filesystem::path, SceneObjectId>> targets;
@@ -50,7 +51,11 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 		for (auto &[id, object] : entries[i].objects) {
 			const auto addTarget = [&](std::filesystem::path &path) {
 				try {
-					path = resolve(path);
+					auto cached = resolvedPaths.find(path);
+					if (cached == resolvedPaths.end()) {
+						cached = resolvedPaths.emplace(path, resolve(path)).first;
+					}
+					path = cached->second;
 				} catch (const std::bad_alloc &) {
 					throw;
 				} catch (const std::exception &error) {
