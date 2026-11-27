@@ -8,6 +8,8 @@
 /// GPUへ渡す平行光源の情報
 /// </summary>
 struct DirectionalLightData {
+	static constexpr float kMaxIntensity = 16.0f;
+
 	DirectX::XMFLOAT3 direction{1.0f, -1.0f, 1.0f};
 	float intensity = 0.8f;
 

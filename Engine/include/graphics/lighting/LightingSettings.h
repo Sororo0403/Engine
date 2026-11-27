@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics/lighting/DirectionalLightData.h"
 #include "graphics/lighting/ShadowSettings.h"
 #include <DirectXMath.h>
 #include <cmath>
@@ -8,7 +9,7 @@
 /// ゲーム全体に共通する平行光源と環境光の設定
 /// </summary>
 struct LightingSettings {
-	static constexpr float kMaxIntensity = 16.0f;
+	static constexpr float kMaxIntensity = DirectionalLightData::kMaxIntensity;
 	DirectX::XMFLOAT3 direction{1.0f, -1.0f, 1.0f};
 	float intensity = 0.8f;
 	DirectX::XMFLOAT3 color{1.0f, 1.0f, 1.0f};

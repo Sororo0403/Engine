@@ -1,6 +1,7 @@
 #pragma once
 
-#include "graphics/lighting/LightingSettings.h"
+#include "graphics/lighting/DirectionalLightData.h"
+#include "graphics/lighting/ShadowSettings.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -21,7 +22,7 @@ struct DirectionalLightComponent {
 			       return std::isfinite(value) && value >= 0 && value <= 1;
 		       }) &&
 		       std::isfinite(intensity) && intensity >= 0 &&
-		       intensity <= LightingSettings::kMaxIntensity && shadows.IsValid();
+		       intensity <= DirectionalLightData::kMaxIntensity && shadows.IsValid();
 	}
 
 	bool operator==(const DirectionalLightComponent &) const = default;

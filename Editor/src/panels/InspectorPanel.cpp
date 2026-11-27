@@ -779,7 +779,7 @@ bool InspectorPanel::Draw(
 			auto &draft = directionalLightDraft_;
 			ImGui::ColorEdit3("Light Color", draft.color.data());
 			ImGui::SliderFloat("Light Intensity", &draft.intensity, 0.0f,
-			                   LightingSettings::kMaxIntensity);
+			                   DirectionalLightData::kMaxIntensity);
 			DrawDirectionalShadows(draft.shadows);
 
 			const bool changedLight = draft != *object->directionalLight;
