@@ -71,7 +71,7 @@ class SceneAudioPlayer {
 	/// <summary>
 	/// 音源一覧を検証・読み込みし、必要な差分を所有再生へ反映する
 	/// </summary>
-	/// <param name="frame">収集済みの有効な音源と姿勢</param>
+	/// <param name="camera">リスナーがない場合に使う描画カメラの姿勢</param>
 	/// <param name="paused">一時停止状態</param>
 	/// <param name="restart">以前の再生を引き継がず最初から始めるか</param>
 	/// <param name="error">失敗理由</param>
@@ -89,5 +89,4 @@ class SceneAudioPlayer {
 	std::uint64_t deviceRevision_ = 0;
 	std::optional<std::uint64_t> actionRevision_;
 	bool started_ = false;
-	bool paused_ = false;
 };

@@ -217,7 +217,6 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		}
 
 		deviceRevision_ = audio_.GetDeviceRevision();
-		paused_ = paused;
 		actionRevision_ = actions.revision;
 		return true;
 	} catch (const std::exception &exception) {
