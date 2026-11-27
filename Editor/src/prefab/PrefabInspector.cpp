@@ -21,7 +21,7 @@ PrefabInspector::Request PrefabInspector::Draw(const ImGuiSystem &ui,
 	if (editable) {
 		ImGui::SetItemTooltip("Right-click for more Prefab actions.");
 		if (ImGui::BeginPopupContextItem("PrefabInstanceActions")) {
-			if (ui.MenuItem("Select Prefab Root")) {
+			if (member != root && ui.MenuItem("Select Prefab Root")) {
 				request.action = Action::SELECT_ROOT;
 			}
 			if (ui.MenuItem("Reveal Prefab Asset")) {
