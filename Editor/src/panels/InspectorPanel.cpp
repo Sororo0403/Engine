@@ -760,9 +760,11 @@ bool InspectorPanel::Draw(
 
 	std::optional<std::optional<DirectionalLightComponent>> directionalLightChange;
 	if (object->directionalLight) {
-		const bool editDirectionalLight = ui.Button("Edit Directional Light...");
+		ui.Text("Directional Light");
+		bool editDirectionalLight = false;
 		ImGui::SetItemTooltip("Right-click for directional light actions.");
 		if (ImGui::BeginPopupContextItem("DirectionalLightActions")) {
+			editDirectionalLight = ui.MenuItem("Edit Directional Light...");
 			if (ui.MenuItem("Remove Directional Light")) {
 				directionalLightChange.emplace(std::nullopt);
 			}

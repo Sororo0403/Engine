@@ -1551,7 +1551,7 @@ void ControlsPanel::Draw() {
 	         "speed 0-16 (exclusive of 0), 128 Lua operations per callback and "
 	         "1024 per step. "
 	         "Scene/Prefab save, cloning and game output retain the keys."},
-	        {"Inspector > Edit Directional Light",
+	        {"Inspector > Right-click Directional Light > Edit Directional Light",
 	         "Enable Shadows uses a camera-centered shadow map for the first active "
 	         "directional light with shadows enabled. Extent is half the covered "
 	         "width in world units. Depth Bias and Normal Bias reduce self-shadowing, "
