@@ -15,7 +15,7 @@ class HierarchyFilter {
 	/// </summary>
 	enum class Component {
 		ALL,
-		BOX_COLLIDER,
+		COLLIDER,
 		CHARACTER,
 		CAMERA,
 		FOLLOW_CAMERA,

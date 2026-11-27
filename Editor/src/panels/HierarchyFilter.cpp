@@ -49,7 +49,7 @@ bool HierarchyFilter::Matches(SceneObjectId id,
 	switch (component) {
 	case Component::ALL:
 		return true;
-	case Component::BOX_COLLIDER:
+	case Component::COLLIDER:
 		return object.collider.has_value();
 	case Component::CHARACTER:
 		return object.character.has_value();
