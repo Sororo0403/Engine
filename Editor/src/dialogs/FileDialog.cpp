@@ -348,14 +348,11 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			folderSearchSubmitted = ImGui::InputText(
 			    "Search Folders", &search_, ImGuiInputTextFlags_EnterReturnsTrue);
 			ImGui::SetItemTooltip("Press Enter when the search matches one project or game export.");
-		} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
-			ui.InputText("Search Files", search_);
+			if (ImGui::IsItemEdited()) {
+				ImGui::SetNextWindowScroll({-1.0f, 0.0f});
+			}
 		}
-		if ((searchFolders || mode_ != FileDialogMode::SELECT_DIRECTORY) &&
-		    ImGui::IsItemEdited()) {
-			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
-		}
-		const auto search = StringConversion::Utf8ToWide(search_);
+		const auto search = searchFolders ? StringConversion::Utf8ToWide(search_) : std::wstring{};
 		std::filesystem::path nextDirectory;
 		std::filesystem::path openFile;
 		std::filesystem::path openFolder;
@@ -369,13 +366,12 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			for (std::size_t i = 0; i < entries_.size(); ++i) {
 				const Entry &entry = entries_[i];
 				const auto displayPath = entry.path.filename();
-				if (searchFolders || !entry.directory) {
+				if (searchFolders && !search_.empty()) {
 					const auto native = displayPath.generic_wstring();
-					if (!search_.empty() &&
-					    (search.empty() ||
-					     FindStringOrdinal(FIND_FROMSTART, native.c_str(),
-					                       static_cast<int>(native.size()), search.c_str(),
-					                       static_cast<int>(search.size()), TRUE) < 0)) {
+					if (search.empty() ||
+					    FindStringOrdinal(FIND_FROMSTART, native.c_str(),
+					                      static_cast<int>(native.size()), search.c_str(),
+					                      static_cast<int>(search.size()), TRUE) < 0) {
 						continue;
 					}
 					matchingEntry = true;
@@ -429,8 +425,8 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 
 				ui.PopID();
 			}
-			if (!search_.empty() && !matchingEntry) {
-				ui.Text(searchFolders ? "No matching folders." : "No matching files.");
+			if (searchFolders && !search_.empty() && !matchingEntry) {
+				ui.Text("No matching folders.");
 			}
 			if (folderSearchSubmitted && !search_.empty()) {
 				if (searchMatch && !multipleMatches) {
