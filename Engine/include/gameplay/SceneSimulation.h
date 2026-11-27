@@ -58,16 +58,6 @@ class SceneSimulation {
 	}
 
 	/// <summary>
-	/// 実行時のクリップ・速度・時刻・再生指定を取得する
-	/// </summary>
-	/// <param name="id">再生物体ID</param>
-	/// <returns>再生状態。対象なしはnullopt</returns>
-	std::optional<AnimatorPlaybackState>
-	GetAnimatorState(SceneObjectId id) const {
-		return animators_.GetState(id);
-	}
-
-	/// <summary>
 	/// 現在適用中の骨・ノード姿勢を描画用の共有参照で取得する
 	/// </summary>
 	/// <param name="poses">成功時だけ置き換える物体と姿勢の一覧</param>
@@ -76,16 +66,6 @@ class SceneSimulation {
 	bool GetAnimatorPoses(std::vector<AnimatorDrawPose> &poses,
 	                      std::string &error) const {
 		return animators_.Snapshot(scene_, poses, error);
-	}
-
-	/// <summary>
-	/// 発生元の時計・生存数・発生指定を取得する
-	/// </summary>
-	/// <param name="id">再生シーンの物体</param>
-	/// <returns>状態。発生元なし・シミュレーション停止中はnullopt</returns>
-	std::optional<ParticlePlaybackState>
-	GetParticleState(SceneObjectId id) const {
-		return particles_.GetState(id);
 	}
 
 	/// <summary>

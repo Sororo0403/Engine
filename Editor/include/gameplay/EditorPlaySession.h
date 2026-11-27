@@ -35,16 +35,6 @@ class EditorPlaySession {
 	}
 
 	/// <summary>
-	/// 実行中のモデル内クリップと再生指定を取得する
-	/// </summary>
-	/// <param name="id">再生物体ID</param>
-	/// <returns>状態。対象なしはnullopt</returns>
-	std::optional<AnimatorPlaybackState>
-	GetAnimatorState(SceneObjectId id) const {
-		return simulation_.GetAnimatorState(id);
-	}
-
-	/// <summary>
 	/// SceneとGameに同じ骨・ノード姿勢を渡す
 	/// </summary>
 	/// <param name="poses">成功時だけ置き換える一覧</param>
@@ -64,16 +54,6 @@ class EditorPlaySession {
 	bool GetParticles(std::vector<ParticleDrawBatch> &batches,
 	                  std::string &error) const {
 		return simulation_.GetParticles(batches, error);
-	}
-
-	/// <summary>
-	/// 発生元の時計と生存数を取得する
-	/// </summary>
-	/// <param name="id">再生物体ID</param>
-	/// <returns>状態。対象なしはnullopt</returns>
-	std::optional<ParticlePlaybackState>
-	GetParticleState(SceneObjectId id) const {
-		return simulation_.GetParticleState(id);
 	}
 
 	/// <summary>
