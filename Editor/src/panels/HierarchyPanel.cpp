@@ -210,7 +210,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 		for (std::size_t row = 0; row < visibleIds.size(); ++row) {
 			const auto id = visibleIds[row];
-			const SceneObject &object = objects.at(id);
+			const SceneObject &object = rows.empty() ? objects.at(id) : *rows[row].object;
 			const std::string_view name = object.name.empty()
 			                                  ? std::string_view{"Object"}
 			                                  : std::string_view{object.name};
@@ -507,18 +507,20 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 		return ids;
 	}
 
-	std::map<SceneObjectId, std::vector<SceneObjectId>> children;
-	for (const auto &[id, object] : scene.GetObjects()) {
+	using ObjectEntry = std::map<SceneObjectId, SceneObject>::value_type;
+	std::map<SceneObjectId, std::vector<const ObjectEntry *>> children;
+	for (const auto &objectEntry : scene.GetObjects()) {
+		const auto &object = objectEntry.second;
 		const auto parent = object.GetParentId();
 		const auto [entry, inserted] = children.try_emplace(parent);
-		entry->second.push_back(id);
+		entry->second.push_back(&objectEntry);
 		if (hasChildren && inserted && parent != 0) {
 			hasChildren->insert(parent);
 		}
 	}
 
 	struct PendingNode {
-		SceneObjectId id;
+		const ObjectEntry *entry;
 		bool visible;
 		std::size_t depth;
 		bool parentActive;
@@ -531,14 +533,15 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 	std::size_t visited = 0;
 
 	while (!stack.empty()) {
-		const auto [id, visible, depth, parentActive] = stack.back();
+		const auto [entry, visible, depth, parentActive] = stack.back();
 		stack.pop_back();
 		++visited;
-		const bool active = rows && visible && parentActive && scene.GetObjects().at(id).active;
+		const auto &[id, object] = *entry;
+		const bool active = rows && visible && parentActive && object.active;
 		if (visible) {
 			ids.push_back(id);
 			if (rows)
-				rows->push_back({depth, active});
+				rows->push_back({&object, depth, active});
 		}
 
 		if (const auto found = children.find(id); found != children.end()) {

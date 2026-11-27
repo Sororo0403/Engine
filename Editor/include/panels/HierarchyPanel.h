@@ -94,6 +94,7 @@ class HierarchyPanel {
 
   private:
 	struct RowState {
+		const SceneObject *object;
 		std::size_t depth;
 		bool active;
 	};
