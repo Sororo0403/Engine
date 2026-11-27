@@ -615,30 +615,29 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		                         static_cast<int>(text.size()), search.c_str(),
 		                         static_cast<int>(search.size()), TRUE) >= 0;
 	};
-	std::vector<const std::filesystem::path *> visibleEntries;
+	std::vector<std::pair<AssetType, const std::filesystem::path *>> visibleEntries;
 
 	for (const auto &directory : directories) {
 		if (visiblePath(directory)) {
-			visibleEntries.push_back(&directory);
+			visibleEntries.emplace_back(AssetType::FOLDER, &directory);
 		}
 	}
 
 	const auto visibleFolderCount = visibleEntries.size();
-	std::vector<std::pair<AssetType, const std::filesystem::path *>> visibleFiles;
 	for (const auto &group : filesByType) {
 		if (!mixedTypes && group.type != type_) {
 			continue;
 		}
 		for (const auto &path : group.paths) {
 			if (visiblePath(path)) {
-				visibleEntries.push_back(&path);
-				visibleFiles.emplace_back(group.type, &path);
+				visibleEntries.emplace_back(group.type, &path);
 			}
 		}
 	}
 
+	const auto visibleFiles = std::span{visibleEntries}.subspan(visibleFolderCount);
 	auto visible = visibleEntries | std::views::transform(
-	    [](const auto *path) -> const auto & { return *path; });
+	    [](const auto &entry) -> const auto & { return *entry.second; });
 
 	const auto isSelected = [&](const std::filesystem::path &path) {
 		return std::ranges::find(selectedItems_, path) != selectedItems_.end();
