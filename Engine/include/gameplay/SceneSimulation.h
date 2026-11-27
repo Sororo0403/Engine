@@ -227,6 +227,10 @@ class SceneSimulation {
 	/// <returns>再生中の主人公の値。停止中、または主人公なしの場合はnullopt</returns>
 	std::optional<CharacterRuntimeState> GetCharacterState() const;
 
+	SceneObjectId GetInputCharacterObjectId() const {
+		return playing_ ? character_ : 0;
+	}
+
 	const CharacterSettings *GetInputCharacterSettings() const {
 		const auto *object = scene_.FindObject(character_);
 		return object && object->character ? &*object->character : nullptr;

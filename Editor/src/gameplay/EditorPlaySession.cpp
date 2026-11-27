@@ -174,9 +174,8 @@ bool EditorPlaySession::IsPaused() const {
 	return IsPlaying() && clock_.IsPaused();
 }
 
-std::optional<CharacterRuntimeState>
-EditorPlaySession::GetCharacterState() const {
-	return simulation_.GetCharacterState();
+SceneObjectId EditorPlaySession::GetInputCharacterObjectId() const {
+	return simulation_.GetInputCharacterObjectId();
 }
 
 const Scene &EditorPlaySession::GetScene() const {

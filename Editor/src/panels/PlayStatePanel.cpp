@@ -62,17 +62,11 @@ SceneObjectId PlayStatePanel::Draw(
 		}
 	};
 
-	if (const auto character = session.GetCharacterState()) {
+	const auto characterId = session.GetInputCharacterObjectId();
+	if (const auto *character = session.GetScene().FindObject(characterId)) {
 		ui.Separator();
-		const auto *object = session.GetScene().FindObject(character->objectId);
-		const auto label = std::format("Character: {} (ID {})",
-		    object && !object->name.empty() ? object->name : "Object",
-		    character->objectId);
-		if (object)
-			select(character->objectId, label);
-		else
-			ui.Text(label);
-		ui.Text(character->grounded ? "Grounded: Yes" : "Grounded: No");
+		select(characterId, std::format("Character: {} (ID {})",
+		    character->name.empty() ? "Object" : character->name, characterId));
 	}
 
 	ui.Separator();

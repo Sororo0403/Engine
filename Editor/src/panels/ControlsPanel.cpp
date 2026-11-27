@@ -958,10 +958,8 @@ void ControlsPanel::Draw() {
 	         "after fixing the save. To skip it for one run, right-click that button and choose "
 	         "Play Without Test Save."},
 	        {"View > Play State",
-	         "Inspect whether the live character is grounded. The panel is read-only and can be opened "
-	         "during Play. Pause freezes "
-	         "the values; Step shows the next simulated frame. Stop hides "
-	         "the panel until the next Play. "
+	         "Inspect the running scene and shared script data during Play. "
+		         "Stop hides the panel until the next Play. "
 	         "Click the Character or Camera row to reveal it in Hierarchy. "
 	         "Use Frame Selected (F) "
 	         "in Scene to frame it. Camera selection is unavailable for a fixed "

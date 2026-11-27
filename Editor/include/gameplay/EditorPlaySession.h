@@ -175,11 +175,7 @@ class EditorPlaySession {
 	/// <returns>true:再生中かつ一時停止 false:通常再生または停止中</returns>
 	bool IsPaused() const;
 
-	/// <summary>
-	/// 最後に確定した主人公の再生状態を取得する。一時停止中も値を保持する
-	/// </summary>
-	/// <returns>再生中の主人公の値。停止中、または主人公なしの場合はnullopt</returns>
-	std::optional<CharacterRuntimeState> GetCharacterState() const;
+	SceneObjectId GetInputCharacterObjectId() const;
 
 	const CharacterSettings *GetInputCharacterSettings() const {
 		return simulation_.GetInputCharacterSettings();
