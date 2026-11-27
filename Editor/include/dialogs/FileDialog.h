@@ -4,7 +4,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 class ImGuiSystem;
 
@@ -100,20 +99,6 @@ class FileDialog {
 
   private:
 	/// <summary>
-	/// 一覧に表示するフォルダまたはファイル
-	/// </summary>
-	struct Entry {
-		std::filesystem::path path;
-		bool directory = false;
-		bool openableFolder = false;
-	};
-
-	/// <summary>
-	/// 現在のフォルダの一覧を読み直す
-	/// </summary>
-	void Refresh(bool clearError = true);
-
-	/// <summary>
 	/// 表示するフォルダを変更する
 	/// </summary>
 	/// <param name="path">移動先の絶対パス</param>
@@ -157,7 +142,6 @@ class FileDialog {
 	std::string error_;
 	std::string title_;
 
-	std::vector<Entry> entries_;
 
 	enum class OpenRequest { NONE, WINDOWS, EDITOR };
 	OpenRequest openRequest_ = OpenRequest::NONE;

@@ -4,7 +4,6 @@
 #include "platform/windows/PathUtils.h"
 
 #include <Windows.h>
-#include <algorithm>
 #include <exception>
 #include <format>
 #include <imgui.h>
@@ -67,7 +66,6 @@ void FileDialog::Show(FileDialogMode mode,
 	failedProject_.clear();
 	offerPreviousProjectSession_ = false;
 	restorePreviousProjectSession_ = false;
-	entries_.clear();
 	error_.clear();
 	fileName_.clear();
 	directoryText_.clear();
@@ -123,14 +121,13 @@ void FileDialog::RetrySelection(std::string error,
                                 std::filesystem::path failedLocation) {
 	const bool selectingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
 	const auto folder = selectingFolder ? selectedPath_ : selectedPath_.parent_path();
-	const bool changedDirectory = !folder.empty() &&
-	                              folder != directory_ && ChangeDirectory(folder);
+	error_.clear();
+	if (!folder.empty() && folder != directory_)
+		ChangeDirectory(folder);
 	if (!selectingFolder && !selectedPath_.empty()) {
 		fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
 	}
 	selectedPath_.clear();
-	if (!changedDirectory)
-		Refresh();
 	if (!error.empty()) {
 		error_ = std::move(error);
 	}
@@ -239,12 +236,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 	    : mode_ == FileDialogMode::OPEN      ? "Open Scene###FileDialog"
 	                                         : "Save Scene###FileDialog";
 
-	const auto refreshVisibleList = [&] {
-		if (destinationExists_)
-			return;
-		Refresh(false);
-	};
-
 	const auto openRequest = std::exchange(openRequest_, OpenRequest::NONE);
 	if (openRequest != OpenRequest::NONE) {
 		if (openRequest == OpenRequest::WINDOWS) {
@@ -252,7 +243,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			if (result != FileDialogResult::NONE) {
 				return result;
 			}
-			refreshVisibleList();
 		}
 		ui.OpenPopup(title);
 	}
@@ -280,8 +270,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			if (PathUtils::FromPathInput(fileName_).is_absolute()) {
 				ChangeDirectory(selectedPath_.parent_path());
 				fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
-			} else {
-				Refresh(false);
 			}
 		}
 		if (!error_.empty()) {
@@ -295,28 +283,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
 			ImGui::SetItemTooltip("Paste the export folder or the full path to Game.exe or game.json.");
 		} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
-			ImGui::SetItemTooltip("Press Enter to show this folder.");
-		}
-
-		const bool choosingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
-		const bool goClicked = choosingFolder && ui.Button("Go");
-		if (goClicked || (folderSubmitted && !choosingFolder)) {
-			try {
-				ChangeDirectory(ReadFolderInput());
-			} catch (const std::exception &error) {
-				error_ = error.what();
-			}
-		}
-
-		if (choosingFolder) {
-			ui.SameLine();
-		}
-		const auto parent = directory_.parent_path();
-		if (!parent.empty() && parent != directory_) {
-			if (ui.Button("Up")) {
-				ChangeDirectory(parent);
-			}
-			ui.SameLine();
+			ImGui::SetItemTooltip("Enter the folder containing the file.");
 		}
 
 		if (ui.Button("Browse in Windows...")) {
@@ -326,85 +293,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 				ui.EndPopup();
 				return windowsResult;
 			}
-			if (windowsResult == FileDialogResult::NONE)
-				refreshVisibleList();
 		}
-		ui.SameLine();
-
-		if (ui.Button("Refresh")) {
-			Refresh();
-		}
-
-		const auto listedDirectory = PathUtils::ToUtf8(directory_);
-		if (directoryText_ != listedDirectory)
-			ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
-
-		const bool choosingProject = filter_ == FileDialogFilter::PROJECT;
-		std::filesystem::path nextDirectory;
-		std::filesystem::path openFile;
-		std::filesystem::path openFolder;
-
-		const bool drawEntries = ui.BeginChild("Files", 600.0f, 240.0f);
-
-		if (drawEntries) {
-			for (std::size_t i = 0; i < entries_.size(); ++i) {
-				const Entry &entry = entries_[i];
-				const auto displayPath = entry.path.filename();
-				const std::string name = PathUtils::ToUtf8(displayPath);
-
-				const char *folderLabel = entry.openableFolder
-				                              ? (choosingProject ? "[Project]" : "[Game Export]")
-				                              : "[Folder]";
-				const std::string label =
-				    entry.directory ? std::format("{} {}", folderLabel, name) : name;
-
-				ui.PushID(static_cast<int>(i));
-
-				const bool selected = entry.openableFolder
-				    ? directoryText_ == PathUtils::ToUtf8(entry.path)
-				    : !entry.directory && fileName_ == name;
-
-				const bool clicked = ui.Selectable(label.c_str(), selected);
-				if (entry.openableFolder) {
-					ImGui::SetItemTooltip(choosingProject
-					                          ? "Select this project. Double-click to open it."
-					                          : "Select this export folder. Double-click to open it.");
-					if (ImGui::IsItemHovered() &&
-					    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-						openFolder = entry.path;
-					}
-				}
-				if (!entry.directory && mode_ == FileDialogMode::OPEN &&
-				    ImGui::IsItemHovered() &&
-				    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-					openFile = entry.path;
-				}
-				if (clicked) {
-					if (entry.openableFolder) {
-						directoryText_ = PathUtils::ToUtf8(entry.path);
-						error_.clear();
-					} else if (entry.directory) {
-						nextDirectory = entry.path;
-					} else {
-						if (!selected)
-							error_.clear();
-						fileName_ = name;
-					}
-				}
-
-				ui.PopID();
-			}
-		}
-
-		ui.EndChild();
-
-		// 一覧を走査し終えてから表示フォルダを変更する
-		if (!openFolder.empty()) {
-			directoryText_ = PathUtils::ToUtf8(openFolder);
-		} else if (!nextDirectory.empty()) {
-			ChangeDirectory(nextDirectory);
-		}
-
 		bool fileSubmitted = false;
 
 		if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
@@ -433,7 +322,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			}
 		}
 
-		if (choosingProject && offerPreviousProjectSession_) {
+		if (filter_ == FileDialogFilter::PROJECT && offerPreviousProjectSession_) {
 			ui.Checkbox("Restore the previous scene and Assets folder",
 			            restorePreviousProjectSession_);
 		}
@@ -448,10 +337,7 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		                                                          : "Save";
 
 		const bool submitted = ui.Button(button);
-		if (!openFile.empty()) {
-			fileName_ = PathUtils::ToUtf8(openFile);
-		}
-		if ((submitted || fileSubmitted || !openFile.empty() || !openFolder.empty() ||
+		if ((submitted || fileSubmitted ||
 		     (folderSubmitted && mode_ == FileDialogMode::SELECT_DIRECTORY)) &&
 		    AcceptSelection()) {
 			result = FileDialogResult::ACCEPTED;
@@ -500,62 +386,6 @@ std::string_view FileDialog::GameExportOpenProblem(const std::filesystem::path &
 	return {};
 }
 
-void FileDialog::Refresh(bool clearError) {
-	entries_.clear();
-	if (clearError) {
-		error_.clear();
-	}
-
-	try {
-		std::error_code error;
-
-		std::filesystem::directory_iterator iterator(directory_, error);
-		const std::filesystem::directory_iterator end;
-
-		while (!error && iterator != end) {
-			const auto &entry = *iterator;
-
-			std::error_code typeError;
-			const bool directory = entry.is_directory(typeError);
-
-			if (!typeError) {
-				if (directory) {
-					const bool openableFolder =
-					    (filter_ == FileDialogFilter::PROJECT &&
-					     std::filesystem::is_regular_file(entry.path() / L"project.json", typeError)) ||
-					    (filter_ == FileDialogFilter::GAME_EXPORT &&
-					     GameExportOpenProblem(entry.path()).empty());
-					entries_.push_back({entry.path(), true, openableFolder});
-				} else if (mode_ != FileDialogMode::SELECT_DIRECTORY &&
-				           entry.is_regular_file(typeError) && !typeError &&
-				           MatchesFileFilter(entry.path(), filter_)) {
-					entries_.push_back({entry.path(), false});
-				}
-			}
-
-			iterator.increment(error);
-		}
-
-		if (error) {
-			entries_.clear();
-			error_ = error.message();
-			return;
-		}
-
-		std::sort(entries_.begin(), entries_.end(),
-		          [](const Entry &left, const Entry &right) {
-			          if (left.directory != right.directory) {
-				          return left.directory;
-			          }
-
-			          return left.path.filename() < right.path.filename();
-		          });
-	} catch (const std::exception &error) {
-		entries_.clear();
-		error_ = error.what();
-	}
-}
-
 bool FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 	try {
 		if (!path.is_absolute()) {
@@ -580,7 +410,7 @@ bool FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 			fileName_.clear();
 		}
 
-		Refresh();
+		error_.clear();
 		return true;
 	} catch (const std::exception &error) {
 		error_ = error.what();
