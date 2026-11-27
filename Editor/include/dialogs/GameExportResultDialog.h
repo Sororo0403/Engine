@@ -76,7 +76,7 @@ class GameExportResultDialog {
 	struct GameRun {
 		ShellUtils::ExecutableProcess process;
 		std::string status;
-		std::string crashError;
+		SceneObjectId failedSourceObject = 0;
 		std::filesystem::path startupScenePath;
 		std::filesystem::path launchFailurePath;
 		std::filesystem::path destinationFailurePath;

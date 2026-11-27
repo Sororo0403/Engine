@@ -426,7 +426,7 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	}
 	run.launchedPackageId = std::move(package.id);
 	auto launchError = packageSettingsError_;
-	run.crashError.clear();
+	run.failedSourceObject = 0;
 	run.startupScenePath.clear();
 	run.launchFailurePath.clear();
 	run.destinationFailurePath.clear();
@@ -499,10 +499,10 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 	run.status = std::format("Game exited with code 0x{:08X}.", *exitCode);
 	run.showLog = true;
 	if (run.logStart && OpenLogAtCrashCause()) {
-		run.crashError = LeadingLogError(log_);
+		const auto crashError = LeadingLogError(log_);
 		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
-		const auto lineEnd = run.crashError.find_first_of("\r\n");
-		const auto heading = LogLevelPrefix(std::string_view(run.crashError).substr(0, lineEnd));
+		const auto lineEnd = crashError.find_first_of("\r\n");
+		const auto heading = LogLevelPrefix(std::string_view(crashError).substr(0, lineEnd));
 		if (!run.startupScenePath.empty()) {
 			const auto startup = PathUtils::ToUtf8(run.startupScenePath);
 			if (heading == " [ERROR] Could not load startup scene: " + startup ||
@@ -510,14 +510,26 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 				run.launchFailurePath = ResolveLogScene(directory_, startup);
 			}
 		}
-		auto diagnostic = std::string_view(run.crashError);
+		auto diagnostic = std::string_view(crashError);
 		const auto detail = TakeLastDiagnosticDetail(diagnostic);
 		if (!detail.starts_with(kInputActionPrefix)) {
-			diagnostic = run.crashError;
+			diagnostic = crashError;
 		}
 		run.destinationFailurePath = FindFailedDestination(directory_, diagnostic);
 		if (run.launchFailurePath.empty() && run.destinationFailurePath.empty()) {
 			run.runningSceneFailurePath = FindFailedRunningScene(directory_, diagnostic);
+		}
+		const bool hasObjectDetails =
+		    run.destinationFailurePath.empty() && run.runningSceneFailurePath.empty()
+		        ? heading.starts_with(kStartupPrepareError)
+		        : !heading.starts_with(kDestinationLoadError);
+		if (hasObjectDetails) {
+			auto details = std::string_view(crashError);
+			auto last = TakeLastDiagnosticDetail(details);
+			if (last.starts_with(kInputActionPrefix)) {
+				last = TakeLastDiagnosticDetail(details);
+			}
+			run.failedSourceObject = ReadSourceObjectId(last);
 		}
 		jumpToBeginning = true;
 		return true;
@@ -608,18 +620,7 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				if (ui.Button("Open Source Scene")) {
 					openSource(sourcePath);
 					if (!requestedSourceScene_.empty()) {
-						auto diagnostic = std::string_view(run.crashError);
-						const auto heading = LogLevelPrefix(diagnostic.substr(0, diagnostic.find_first_of("\r\n")));
-						const bool hasObjectDetails = failedRuntimeScene.empty()
-						                                  ? heading.starts_with(kStartupPrepareError)
-						                                  : !heading.starts_with(kDestinationLoadError);
-						if (hasObjectDetails) {
-							auto detail = TakeLastDiagnosticDetail(diagnostic);
-							if (detail.starts_with(kInputActionPrefix)) {
-								detail = TakeLastDiagnosticDetail(diagnostic);
-							}
-							requestedSourceObject_ = ReadSourceObjectId(detail);
-						}
+						requestedSourceObject_ = run.failedSourceObject;
 					}
 				}
 				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(sourcePath).c_str());
