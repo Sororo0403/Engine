@@ -408,14 +408,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 				ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
 		}
 
-		if (!projectRoot_.empty() && !searchProjectScenes_ &&
-		    ui.Button("Search Project Scenes")) {
-			searchProjectScenes_ = true;
-			fileName_.clear();
-			error_.clear();
-			projectSceneRefreshRequested_ = true;
-			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
-		}
 		const bool choosingProject = filter_ == FileDialogFilter::PROJECT;
 		if (searchProjectScenes_ && !projectSceneRefreshError_.empty()) {
 			ImGui::TextWrapped("%s\n%s", projectScenes_.empty()
