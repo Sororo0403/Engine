@@ -410,7 +410,7 @@ void ControlsPanel::Draw() {
 	         "new object and Redo restores its placement."},
 	        {"Inspector > Mesh",
 	         "Drop a model from Assets onto the Mesh field to assign it. "
-	         "Click the assigned model to reveal it in Assets. Right-click "
+	         "Click the assigned model to reveal it in Assets. Use the Mesh context menu to toggle Preload on Scene Load. Right-click "
 	         "the Mesh heading to clear the reference or remove the component."},
 	    });
 

@@ -478,8 +478,15 @@ bool InspectorPanel::Draw(
 		meshOpen = ui.CollapsingHeader("Mesh");
 		ImGui::SetItemTooltip("Right-click for mesh actions.");
 		if (ImGui::BeginPopupContextItem("MeshActions")) {
-			if (!object->mesh->modelPath.empty() && ui.MenuItem("Clear Mesh Reference"))
-				modelRequest_ = {inspectedObjectId, {}};
+			if (!object->mesh->modelPath.empty()) {
+				if (ImGui::MenuItem("Preload on Scene Load", nullptr, object->mesh->preload)) {
+					auto mesh = *object->mesh;
+					mesh.preload = !mesh.preload;
+					changed |= history.SetMesh(inspectedObjectId, std::move(mesh));
+				}
+				if (ui.MenuItem("Clear Mesh Reference"))
+					modelRequest_ = {inspectedObjectId, {}};
+			}
 			if (ui.MenuItem("Remove Mesh"))
 				objectRequest_ = {ObjectAction::REMOVE_MESH, inspectedObjectId};
 			ImGui::EndPopup();
@@ -511,12 +518,6 @@ bool InspectorPanel::Draw(
 			    "%s\nClick to reveal in Assets. Drop a model "
 			    "here to replace it.",
 			    PathUtils::ToUtf8(object->mesh->modelPath).c_str());
-			bool preload = object->mesh->preload;
-			if (ImGui::Checkbox("Preload on Scene Load", &preload)) {
-				auto mesh = *object->mesh;
-				mesh.preload = preload;
-				changed |= history.SetMesh(inspectedObjectId, std::move(mesh));
-			}
 		}
 	}
 
