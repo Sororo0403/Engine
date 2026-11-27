@@ -366,23 +366,17 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			}
 		}
 	};
-	const auto trackExplorer = [&] {
-		refreshAfterExplorer_ = true;
-		explorerTookFocus_ = false;
-	};
-	if (refreshAfterExplorer_) {
+	if (explorerFocus_ != ExplorerFocus::IDLE) {
 		DWORD foregroundProcess = 0;
 		GetWindowThreadProcessId(GetForegroundWindow(), &foregroundProcess);
-		if (foregroundProcess != 0 && foregroundProcess != GetCurrentProcessId()) {
-			explorerTookFocus_ = true;
-		} else if (foregroundProcess == GetCurrentProcessId() && explorerTookFocus_) {
-			refreshAfterExplorer_ = false;
+		const auto editorProcess = GetCurrentProcessId();
+		if (foregroundProcess != 0 && foregroundProcess != editorProcess) {
+			explorerFocus_ = ExplorerFocus::WAITING_FOR_RETURN;
+		} else if (foregroundProcess == editorProcess &&
+		           explorerFocus_ == ExplorerFocus::WAITING_FOR_RETURN) {
+			explorerFocus_ = ExplorerFocus::IDLE;
+			refresh();
 		}
-	}
-	const bool returnedFromExplorer =
-	    !refreshAfterExplorer_ && std::exchange(explorerTookFocus_, false);
-	if (returnedFromExplorer) {
-		refresh();
 	}
 
 	if (!revealPath_.empty()) {
@@ -497,7 +491,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		if (ui.Button("Explorer")) {
 			unavailableRevealPath_.clear();
 			if (ShellUtils::OpenDirectory(explorerDirectory, revealMessage_))
-				trackExplorer();
+				explorerFocus_ = ExplorerFocus::WAITING_FOR_LEAVE;
 		}
 		ImGui::SetItemTooltip("Open in Explorer\nRight-click to refresh Assets.\n%s",
 		                      directoryLabel.c_str());
@@ -741,7 +735,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		if (ui.MenuItem("Show in Explorer")) {
 			unavailableRevealPath_.clear();
 			if (ShellUtils::RevealInExplorer(path, revealMessage_))
-				trackExplorer();
+				explorerFocus_ = ExplorerFocus::WAITING_FOR_LEAVE;
 		}
 		if (canManageFiles && !selectedItems_.empty()) {
 			ImGui::Separator();

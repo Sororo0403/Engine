@@ -223,8 +223,8 @@ class AssetsPanel {
 	void ClearNavigationRequests();
 
 	std::filesystem::path currentDirectory_;
-	bool refreshAfterExplorer_ = false;
-	bool explorerTookFocus_ = false;
+	enum class ExplorerFocus { IDLE, WAITING_FOR_LEAVE, WAITING_FOR_RETURN };
+	ExplorerFocus explorerFocus_ = ExplorerFocus::IDLE;
 	std::string filter_;
 	bool searchAllTypes_ = false;
 	std::filesystem::path revealPath_;
