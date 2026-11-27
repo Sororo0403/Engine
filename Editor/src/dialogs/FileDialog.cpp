@@ -2,7 +2,6 @@
 
 #include "graphics/ui/ImGuiSystem.h"
 #include "platform/windows/PathUtils.h"
-#include "platform/windows/StringConversion.h"
 
 #include <Windows.h>
 #include <algorithm>
@@ -72,7 +71,6 @@ void FileDialog::Show(FileDialogMode mode,
 	error_.clear();
 	fileName_.clear();
 	directoryText_.clear();
-	search_.clear();
 	destinationExists_ = false;
 	overwriteConfirmed_ = false;
 	openRequest_ = OpenRequest::WINDOWS;
@@ -342,17 +340,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::TextWrapped("Current folder: %s", listedDirectory.c_str());
 
 		const bool choosingProject = filter_ == FileDialogFilter::PROJECT;
-		const bool searchFolders = choosingProject || filter_ == FileDialogFilter::GAME_EXPORT;
-		bool folderSearchSubmitted = false;
-		if (searchFolders) {
-			folderSearchSubmitted = ImGui::InputText(
-			    "Search Folders", &search_, ImGuiInputTextFlags_EnterReturnsTrue);
-			ImGui::SetItemTooltip("Press Enter when the search matches one project or game export.");
-			if (ImGui::IsItemEdited()) {
-				ImGui::SetNextWindowScroll({-1.0f, 0.0f});
-			}
-		}
-		const auto search = searchFolders ? StringConversion::Utf8ToWide(search_) : std::wstring{};
 		std::filesystem::path nextDirectory;
 		std::filesystem::path openFile;
 		std::filesystem::path openFolder;
@@ -360,27 +347,9 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 		const bool drawEntries = ui.BeginChild("Files", 600.0f, 240.0f);
 
 		if (drawEntries) {
-			bool matchingEntry = false;
-			const Entry *searchMatch = nullptr;
-			bool multipleMatches = false;
 			for (std::size_t i = 0; i < entries_.size(); ++i) {
 				const Entry &entry = entries_[i];
 				const auto displayPath = entry.path.filename();
-				if (searchFolders && !search_.empty()) {
-					const auto native = displayPath.generic_wstring();
-					if (search.empty() ||
-					    FindStringOrdinal(FIND_FROMSTART, native.c_str(),
-					                      static_cast<int>(native.size()), search.c_str(),
-					                      static_cast<int>(search.size()), TRUE) < 0) {
-						continue;
-					}
-					matchingEntry = true;
-				}
-				if (folderSearchSubmitted && entry.openableFolder) {
-					multipleMatches |= searchMatch != nullptr;
-					searchMatch = &entry;
-				}
-
 				const std::string name = PathUtils::ToUtf8(displayPath);
 
 				const char *folderLabel = entry.openableFolder
@@ -424,17 +393,6 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 				}
 
 				ui.PopID();
-			}
-			if (searchFolders && !search_.empty() && !matchingEntry) {
-				ui.Text("No matching folders.");
-			}
-			if (folderSearchSubmitted && !search_.empty()) {
-				if (searchMatch && !multipleMatches) {
-					openFolder = searchMatch->path;
-				} else {
-					error_ = multipleMatches ? "Narrow the search to one result or select a folder."
-					                         : "No project or game export matches the search.";
-				}
 			}
 		}
 

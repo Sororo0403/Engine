@@ -153,7 +153,6 @@ class FileDialog {
 	bool restorePreviousProjectSession_ = false;
 
 	std::string directoryText_;
-	std::string search_;
 	std::string fileName_;
 	std::string error_;
 	std::string title_;
