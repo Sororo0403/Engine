@@ -243,10 +243,12 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		const bool filtered = IsFiltered();
 		std::set<SceneObjectId> hasChildren;
 
-		for (const auto &[id, object] : objects) {
-			(void)id;
-			if (object.GetParentId())
-				hasChildren.insert(object.GetParentId());
+		if (!filtered) {
+			for (const auto &[id, object] : objects) {
+				(void)id;
+				if (const auto parent = object.GetParentId())
+					hasChildren.insert(parent);
+			}
 		}
 
 		// 描画と範囲選択で同じ表示一覧を使用し、検索で隠れた項目を除く
@@ -592,8 +594,10 @@ HierarchyPanel::GetVisibleIds(const Scene &scene) const {
 		if (collapsed_.contains(id))
 			continue;
 
-		const auto &descendants = children[id];
-		stack.insert(stack.end(), descendants.rbegin(), descendants.rend());
+		if (const auto found = children.find(id); found != children.end()) {
+			const auto &descendants = found->second;
+			stack.insert(stack.end(), descendants.rbegin(), descendants.rend());
+		}
 	}
 
 	return result;
