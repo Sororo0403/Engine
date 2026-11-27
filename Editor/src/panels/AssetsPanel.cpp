@@ -770,8 +770,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	     primaryType == AssetType::PREFAB);
 	const bool drawEntries = ui.BeginChild(
 	    "AssetEntries", 0.0f, hasPrimaryAction ? -ImGui::GetFrameHeightWithSpacing() : 0.0f);
-	std::filesystem::path nextDirectory;
-	bool openRequested = false;
+	std::optional<std::filesystem::path> nextDirectory;
 
 	if (drawEntries) {
 		if (scrollToTop_) {
@@ -801,7 +800,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			    !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift) {
 				selectRow(directory, false);
 				nextDirectory = relative;
-				openRequested = true;
 			}
 
 			acceptFolder(directory);
@@ -897,13 +895,13 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	ui.EndChild();
 
-	if (openRequested) {
-		OpenDirectory(std::move(nextDirectory));
+	if (nextDirectory) {
+		OpenDirectory(std::move(*nextDirectory));
 	}
 
 	const auto &io = ImGui::GetIO();
 
-	if (!openRequested &&
+	if (!nextDirectory &&
 	    ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows |
 	                           ImGuiFocusedFlags_NoPopupHierarchy) &&
 	    !io.AppFocusLost && !ui.IsTextInputActive() && !ImGui::IsAnyItemActive() &&
