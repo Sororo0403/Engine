@@ -606,16 +606,16 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	const bool mixedTypes = absoluteSearch ||
 	                        (!filter_.empty() && searchAllTypes_);
 	const auto visiblePath = [&](const std::filesystem::path &path) {
-		const auto relative = path.lexically_relative(assets.GetRootDirectory());
-		if (filter_.empty()) {
-			return relative.parent_path() == currentDirectory_;
-		}
-		const auto text = relative.generic_wstring();
 		if (absoluteSearch) {
 			const auto absolute = PathUtils::ResolveFromExecutable(path).generic_wstring();
 			return CompareStringOrdinal(absolute.c_str(), -1, search.c_str(), -1,
 			                            TRUE) == CSTR_EQUAL;
 		}
+		const auto relative = path.lexically_relative(assets.GetRootDirectory());
+		if (filter_.empty()) {
+			return relative.parent_path() == currentDirectory_;
+		}
+		const auto text = relative.generic_wstring();
 		return !search.empty() &&
 		       FindStringOrdinal(FIND_FROMSTART, text.data(),
 		                         static_cast<int>(text.size()), search.c_str(),
