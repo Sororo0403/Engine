@@ -1829,12 +1829,6 @@ void EditorScene::DrawGridSettings() {
 	    "Height", &settings.height, 0.01f, -SceneGrid::kMaximumHeight,
 	    SceneGrid::kMaximumHeight, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 
-	const SceneGrid::Settings defaults{};
-	if (settings != defaults && ImGui::Button("Restore Defaults")) {
-		settings = defaults;
-		changed = true;
-	}
-
 	if (changed) {
 		sceneGrid_.SetSettings(settings);
 	}

@@ -1290,8 +1290,8 @@ void ControlsPanel::Draw() {
 	         "outside the visible ray range keeps the existing near-ray "
 	         "placement. These are Editor settings, saved across sessions; "
 	         "they do not change scene objects, physics or game output. "
-	         "Position snapping uses world-origin intervals. Restore Defaults resets the "
-	         "height to zero."},
+	         "Position snapping uses world-origin intervals. The default "
+	         "spacing is 1 and the default height is 0."},
 	        {"Load Scene > Arrival Tag",
 	         "Right-click Destination Scene to open it or show it in Explorer. "
 	         "Set a unique tag on an active marker in the destination scene. "
