@@ -230,8 +230,7 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 				       reference.native().find(L'\0') == std::wstring::npos;
 			};
 			const bool script = PathUtils::HasExtension(issue.assetPath, ".lua");
-			const bool sceneFile = PathUtils::HasExtension(issue.assetPath, ".json") &&
-			                       PathUtils::HasExtension(issue.assetPath.stem(), ".scene");
+			const bool sceneFile = PathUtils::HasTypedJsonExtension(issue.assetPath, ".scene");
 			const auto assetExists = [&] {
 				std::error_code status;
 				return std::filesystem::is_regular_file(

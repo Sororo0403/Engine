@@ -32,8 +32,7 @@ std::vector<std::filesystem::path> ReadProjectScenes(const std::filesystem::path
 
 	for (const auto &entry : entries) {
 		const auto &path = entry.path();
-		if (entry.is_regular_file() && PathUtils::HasExtension(path, ".json") &&
-		    PathUtils::HasExtension(path.stem(), ".scene")) {
+		if (entry.is_regular_file() && PathUtils::HasTypedJsonExtension(path, ".scene")) {
 			scenes.push_back(path);
 		}
 	}
@@ -143,13 +142,11 @@ bool AssetDatabase::Refresh() {
 				}
 
 				// 一覧の検索ではJSONを読み込まず、標準の名前を持つ候補だけを扱う。
-				if (PathUtils::HasExtension(path, ".json") &&
-				    PathUtils::HasExtension(path.stem(), ".scene")) {
+				if (PathUtils::HasTypedJsonExtension(path, ".scene")) {
 					scenes.push_back(reference(path));
 				}
 
-				if (PathUtils::HasExtension(path, ".json") &&
-				    PathUtils::HasExtension(path.stem(), ".settings")) {
+				if (PathUtils::HasTypedJsonExtension(path, ".settings")) {
 					gameConfigurations.push_back(reference(path));
 				}
 

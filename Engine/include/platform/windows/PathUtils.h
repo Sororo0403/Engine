@@ -81,6 +81,10 @@ std::filesystem::path DecodeRelativeUri(std::string_view uri);
 bool HasExtension(const std::filesystem::path &path,
                   std::string_view extension);
 
+/// JSONの拡張子と、その直前の種別拡張子を確認する。
+bool HasTypedJsonExtension(const std::filesystem::path &path,
+                           std::string_view typeExtension);
+
 /// <summary>
 /// 対応する画像テクスチャの拡張子か、大文字・小文字を区別せず確認する
 /// </summary>

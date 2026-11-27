@@ -145,6 +145,11 @@ bool PathUtils::HasExtension(const std::filesystem::path &path,
 	return true;
 }
 
+bool PathUtils::HasTypedJsonExtension(const std::filesystem::path &path,
+                                      std::string_view typeExtension) {
+	return HasExtension(path, ".json") && HasExtension(path.stem(), typeExtension);
+}
+
 std::filesystem::path PathUtils::DecodeRelativeUri(std::string_view uri) {
 	const auto hex = [](char value) -> int {
 		if (value >= '0' && value <= '9') {

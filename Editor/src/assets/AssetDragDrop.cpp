@@ -62,11 +62,9 @@ bool Matches(const std::filesystem::path &path, AssetDragDrop::Kind kind) {
 	case AssetDragDrop::Kind::PREFAB:
 		return PrefabAsset::IsPrefabPath(path);
 	case AssetDragDrop::Kind::SCENE:
-		return PathUtils::HasExtension(path, ".json") &&
-		       PathUtils::HasExtension(path.stem(), ".scene");
+		return PathUtils::HasTypedJsonExtension(path, ".scene");
 	case AssetDragDrop::Kind::GAME_SETTINGS:
-		return PathUtils::HasExtension(path, ".json") &&
-		       PathUtils::HasExtension(path.stem(), ".settings");
+		return PathUtils::HasTypedJsonExtension(path, ".settings");
 	case AssetDragDrop::Kind::ANIMATION_CLIP:
 		return AnimationClipAsset::IsPath(path);
 	case AssetDragDrop::Kind::MATERIAL:
