@@ -524,8 +524,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			ui.SameLine();
 		if (ui.Button("Up"))
 			OpenDirectory(currentDirectory_.parent_path());
-		else
-			acceptFolder(assets.GetRootDirectory() / currentDirectory_.parent_path());
 		ui.SameLine();
 		const auto folder = PathUtils::ToUtf8(currentDirectory_.filename());
 		ImGui::TextUnformatted(folder.c_str());
