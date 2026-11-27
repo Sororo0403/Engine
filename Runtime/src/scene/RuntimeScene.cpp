@@ -140,6 +140,8 @@ void RuntimeScene::SaveScriptSettings() {
 
 bool RuntimeScene::Update(float seconds) {
 	const bool inputActive = input_.IsActive();
+	const auto &keys = input_.GetKeyboard();
+	const auto &mouse = input_.GetMouse();
 	const auto &rawGamepad = input_.GetGamepad();
 	const auto tunedGamepad = rawGamepad.IsConnected()
 	    ? std::optional{rawGamepad.WithDeadZones(
@@ -147,7 +149,7 @@ bool RuntimeScene::Update(float seconds) {
 	    : std::nullopt;
 	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
-	    config_.actions, input_.GetKeyboard(), &input_.GetMouse(),
+	    config_.actions, keys, &mouse,
 	    gamepad,
 	    inputActive, config_.input.axisPressThreshold,
 	    config_.input.axisReleaseThreshold);
@@ -167,8 +169,6 @@ bool RuntimeScene::Update(float seconds) {
 	};
 
 	if (inputActive) {
-		const auto &keys = input_.GetKeyboard();
-
 		const auto characterInput = CharacterInputReader::Read(
 		    keys, config_.input,
 		    config_.cameraRelativeMovement ? &simulation_.GetCameraPose()
@@ -177,13 +177,13 @@ bool RuntimeScene::Update(float seconds) {
 
 		const auto size = render_.GetWindowSize();
 		const auto uiInput = UIInputReader::Read(
-		    keys, &input_.GetMouse(),
+		    keys, &mouse,
 		    gamepad, size[0],
 		    size[1], true, true, config_.input.ui);
 		if (!simulation_.Update(
 		        GameConfig::LimitFrameTime(seconds, config_.frameTimeLimit), characterInput,
 		        OrbitCameraInputReader::Read(
-		            &input_.GetMouse(),
+		            &mouse,
 		            gamepad, config_.input.camera),
 		        uiInput, actions, &invalidObject,
 		        std::span<const GameActionBinding>{config_.actions})) {
