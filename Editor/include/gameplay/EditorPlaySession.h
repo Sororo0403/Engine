@@ -241,6 +241,7 @@ class EditorPlaySession {
 	}
 
   private:
+	void StartPlaybackClock(bool paused);
 	SceneSimulation simulation_;
 	std::unique_ptr<Scene> initialScene_;
 	CameraPose initialFallback_{};

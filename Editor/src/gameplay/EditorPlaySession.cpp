@@ -65,8 +65,7 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 		initialScene_ = std::move(snapshot);
 		initialFallback_ = fallbackPose;
 		initialScriptData_ = std::move(initialScriptData);
-		clock_.Start();
-		firstFrame_ = true;
+		StartPlaybackClock(false);
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
@@ -100,7 +99,11 @@ bool EditorPlaySession::Restart(std::string &error,
 		return false;
 	}
 
-	const bool paused = clock_.IsPaused();
+	StartPlaybackClock(clock_.IsPaused());
+	return true;
+}
+
+void EditorPlaySession::StartPlaybackClock(bool paused) {
 	clock_.Start(paused);
 
 	if (paused) {
@@ -108,7 +111,6 @@ bool EditorPlaySession::Restart(std::string &error,
 	}
 
 	firstFrame_ = true;
-	return true;
 }
 
 void EditorPlaySession::Stop() {
