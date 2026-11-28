@@ -1663,16 +1663,20 @@ bool EditorHistory::SetCharacter(SceneObjectId id,
 	return true;
 }
 
-bool EditorHistory::BeginCharacter(SceneObjectId id) {
+template <auto Member>
+bool EditorHistory::BeginComponentEdit(SceneObjectId id) {
 	CommitEdit();
 	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->character) {
+	if (!object || !(object->*Member)) {
 		return false;
 	}
 
-	pending_ = PendingEdit{id, object->character};
+	pending_ = PendingEdit{id, object->*Member};
 	return true;
+}
+
+bool EditorHistory::BeginCharacter(SceneObjectId id) {
+	return BeginComponentEdit<&SceneObject::character>(id);
 }
 
 bool EditorHistory::SetFollowCamera(SceneObjectId id,
@@ -1707,15 +1711,7 @@ bool EditorHistory::SetFollowCamera(SceneObjectId id,
 }
 
 bool EditorHistory::BeginFollowCamera(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->followCamera) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->followCamera};
-	return true;
+	return BeginComponentEdit<&SceneObject::followCamera>(id);
 }
 
 template <class T, std::optional<T> SceneObject::*Member>
@@ -1751,15 +1747,7 @@ bool EditorHistory::SetRespawn(SceneObjectId id,
 }
 
 bool EditorHistory::BeginRespawn(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->respawn) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->respawn};
-	return true;
+	return BeginComponentEdit<&SceneObject::respawn>(id);
 }
 
 bool EditorHistory::SetColorTint(SceneObjectId id,
@@ -1769,27 +1757,11 @@ bool EditorHistory::SetColorTint(SceneObjectId id,
 }
 
 bool EditorHistory::BeginMeshRenderer(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->meshRenderer) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->meshRenderer};
-	return true;
+	return BeginComponentEdit<&SceneObject::meshRenderer>(id);
 }
 
 bool EditorHistory::BeginColorTint(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->colorTint) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->colorTint};
-	return true;
+	return BeginComponentEdit<&SceneObject::colorTint>(id);
 }
 
 bool EditorHistory::SetCamera(SceneObjectId id,
@@ -1872,15 +1844,7 @@ bool EditorHistory::SetCamera(SceneObjectId id,
 }
 
 bool EditorHistory::BeginCamera(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->camera) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->camera};
-	return true;
+	return BeginComponentEdit<&SceneObject::camera>(id);
 }
 
 bool EditorHistory::SetTexturePath(SceneObjectId id, std::uint32_t slot,
@@ -1991,15 +1955,7 @@ bool EditorHistory::SetPointLight(SceneObjectId id,
 }
 
 bool EditorHistory::BeginPointLight(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->pointLight) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->pointLight};
-	return true;
+	return BeginComponentEdit<&SceneObject::pointLight>(id);
 }
 
 bool EditorHistory::SetAudioSource(SceneObjectId id,
@@ -2060,15 +2016,7 @@ bool EditorHistory::SetAudioListener(
 }
 
 bool EditorHistory::BeginAudioSource(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->audioSource) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->audioSource};
-	return true;
+	return BeginComponentEdit<&SceneObject::audioSource>(id);
 }
 
 bool EditorHistory::SetSpotLight(SceneObjectId id,
@@ -2078,15 +2026,7 @@ bool EditorHistory::SetSpotLight(SceneObjectId id,
 }
 
 bool EditorHistory::BeginSpotLight(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->spotLight) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->spotLight};
-	return true;
+	return BeginComponentEdit<&SceneObject::spotLight>(id);
 }
 
 bool EditorHistory::SetMotionPath(SceneObjectId id,
@@ -2096,15 +2036,7 @@ bool EditorHistory::SetMotionPath(SceneObjectId id,
 }
 
 bool EditorHistory::BeginMotionPath(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->motionPath) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->motionPath};
-	return true;
+	return BeginComponentEdit<&SceneObject::motionPath>(id);
 }
 
 bool EditorHistory::SetTransformAnimation(
@@ -2114,15 +2046,7 @@ bool EditorHistory::SetTransformAnimation(
 }
 
 bool EditorHistory::BeginTransformAnimation(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->transformAnimation) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->transformAnimation};
-	return true;
+	return BeginComponentEdit<&SceneObject::transformAnimation>(id);
 }
 
 bool EditorHistory::SetParticleEmitter(
@@ -2132,15 +2056,7 @@ bool EditorHistory::SetParticleEmitter(
 }
 
 bool EditorHistory::BeginParticleEmitter(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->particleEmitter) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->particleEmitter};
-	return true;
+	return BeginComponentEdit<&SceneObject::particleEmitter>(id);
 }
 
 bool EditorHistory::SetAnimator(SceneObjectId id,
@@ -2150,15 +2066,7 @@ bool EditorHistory::SetAnimator(SceneObjectId id,
 }
 
 bool EditorHistory::BeginAnimator(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->animator) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->animator};
-	return true;
+	return BeginComponentEdit<&SceneObject::animator>(id);
 }
 
 bool EditorHistory::ApplySceneChanges(
@@ -2240,15 +2148,7 @@ bool EditorHistory::SetCanvas(SceneObjectId id,
 }
 
 bool EditorHistory::BeginCanvas(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->canvas) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->canvas};
-	return true;
+	return BeginComponentEdit<&SceneObject::canvas>(id);
 }
 
 bool EditorHistory::SetRectTransform(
@@ -2258,15 +2158,7 @@ bool EditorHistory::SetRectTransform(
 }
 
 bool EditorHistory::BeginRectTransform(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->rectTransform) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->rectTransform};
-	return true;
+	return BeginComponentEdit<&SceneObject::rectTransform>(id);
 }
 
 bool EditorHistory::SetText(SceneObjectId id,
@@ -2276,15 +2168,7 @@ bool EditorHistory::SetText(SceneObjectId id,
 }
 
 bool EditorHistory::BeginText(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->text) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->text};
-	return true;
+	return BeginComponentEdit<&SceneObject::text>(id);
 }
 
 bool EditorHistory::SetImage(SceneObjectId id,
@@ -2294,15 +2178,7 @@ bool EditorHistory::SetImage(SceneObjectId id,
 }
 
 bool EditorHistory::BeginImage(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->image) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->image};
-	return true;
+	return BeginComponentEdit<&SceneObject::image>(id);
 }
 
 bool EditorHistory::SetButton(SceneObjectId id,
@@ -2312,15 +2188,7 @@ bool EditorHistory::SetButton(SceneObjectId id,
 }
 
 bool EditorHistory::BeginButton(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->button) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->button};
-	return true;
+	return BeginComponentEdit<&SceneObject::button>(id);
 }
 
 bool EditorHistory::SetRigidBody(SceneObjectId id,
@@ -2330,13 +2198,5 @@ bool EditorHistory::SetRigidBody(SceneObjectId id,
 }
 
 bool EditorHistory::BeginRigidBody(SceneObjectId id) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || !object->rigidBody) {
-		return false;
-	}
-
-	pending_ = PendingEdit{id, object->rigidBody};
-	return true;
+	return BeginComponentEdit<&SceneObject::rigidBody>(id);
 }
