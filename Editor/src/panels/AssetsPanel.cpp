@@ -537,40 +537,35 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	auto search = NormalizeSearch(filter_);
 	auto searchPath = FullSearchPath(search);
 	if (hasAssetRoot) {
-		const float filterWidth = ImGui::GetContentRegionAvail().x;
-		const bool searchingAllTypes = !filter_.empty() && searchAllTypes_;
 		bool scopeChanged = false;
-		ImGui::SetNextItemWidth(filterWidth * .42f);
-		const auto typePreview = searchingAllTypes || !searchPath.empty() ? "All Asset Types"
-		    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
-		ui.BeginDisabled(!searchPath.empty());
-		if (ImGui::BeginCombo("##AssetType", typePreview)) {
-			if (!filter_.empty() && ui.Selectable("All Asset Types", searchingAllTypes) &&
-			    !searchingAllTypes) {
-				searchAllTypes_ = true;
-				scopeChanged = true;
-			}
-			for (const auto &group : filesByType) {
-				if (ui.Selectable(group.label, !searchingAllTypes && type_ == group.type)) {
-					SetAssetType(group.type);
-					if (searchingAllTypes) {
-						searchAllTypes_ = false;
-						scopeChanged = true;
+		if (searchPath.empty()) {
+			const bool searchingAllTypes = !filter_.empty() && searchAllTypes_;
+			const auto typePreview = searchingAllTypes ? "All Asset Types"
+			    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .42f);
+			if (ImGui::BeginCombo("##AssetType", typePreview)) {
+				if (!filter_.empty() && ui.Selectable("All Asset Types", searchingAllTypes) &&
+				    !searchingAllTypes) {
+					searchAllTypes_ = true;
+					scopeChanged = true;
+				}
+				for (const auto &group : filesByType) {
+					if (ui.Selectable(group.label, !searchingAllTypes && type_ == group.type)) {
+						SetAssetType(group.type);
+						if (searchingAllTypes) {
+							searchAllTypes_ = false;
+							scopeChanged = true;
+						}
 					}
 				}
+
+				ImGui::EndCombo();
 			}
-
-			ImGui::EndCombo();
+			ui.SameLine();
 		}
-		ui.EndDisabled();
-		if (!searchPath.empty() &&
-		    ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-			ImGui::SetTooltip("Full paths are searched across all asset types.");
-
-		ui.SameLine();
 		ImGui::SetNextItemWidth(-1.f);
 		const bool searchChanged = ImGui::InputTextWithHint("##AssetSearch", "Search", &filter_);
-		ImGui::SetItemTooltip("Search by name or paste a file or folder path.");
+		ImGui::SetItemTooltip("Search by name, or paste a full path to search all asset types.");
 		if (searchChanged) {
 			search = NormalizeSearch(filter_);
 			searchPath = FullSearchPath(search);
