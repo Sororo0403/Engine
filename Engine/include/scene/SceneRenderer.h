@@ -120,6 +120,9 @@ class SceneRenderer {
 	/// <returns>true:成功 false:未初期化、または設定が無効</returns>
 	bool SetCameraSettings(const CameraSettings &settings);
 
+	/// 一つのカメラの姿勢と投影設定を順に反映する。
+	bool SetCamera(const CameraPose &pose, const CameraSettings &settings);
+
 	/// <summary>
 	/// 画像内の位置から、最も近くで交差するシーン上の物体を取得する
 	/// </summary>

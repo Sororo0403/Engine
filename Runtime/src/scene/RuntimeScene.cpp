@@ -227,8 +227,7 @@ bool RuntimeScene::UpdateRendering(std::string &error) {
 
 	const bool renderReady =
 	       renderer_.SetUIButtonVisuals(simulation_.GetUI().GetVisuals()) &&
-	       renderer_.SetCameraPose(simulation_.GetCameraPose()) &&
-	       renderer_.SetCameraSettings(simulation_.GetCameraSettings()) &&
+	       renderer_.SetCamera(simulation_.GetCameraPose(), simulation_.GetCameraSettings()) &&
 	       renderer_.Update();
 	if (!renderReady) {
 		error = "Could not prepare the scene for rendering.";

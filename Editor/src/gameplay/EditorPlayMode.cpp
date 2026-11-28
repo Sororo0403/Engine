@@ -483,8 +483,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return false;
 	if (!renderer_.SetUIButtonVisuals(session_.GetUI().GetVisuals()) ||
 	    !renderer_.SetFallbackAmbient(fallbackAmbient_) ||
-	    !renderer_.SetCameraPose(session_.GetCameraPose()) ||
-	    !renderer_.SetCameraSettings(session_.GetCameraSettings()) ||
+	    !renderer_.SetCamera(session_.GetCameraPose(), session_.GetCameraSettings()) ||
 	    !renderer_.Update(texture_->GetWidth(), texture_->GetHeight())) {
 		return false;
 	}
@@ -510,8 +509,7 @@ bool EditorPlayMode::UpdatePreview(const Scene &scene,
 	preview_.Prepare(scene, fallback);
 
 	if (!previewRenderer_.SetFallbackAmbient(fallbackAmbient_) ||
-	    !previewRenderer_.SetCameraPose(preview_.GetPose()) ||
-	    !previewRenderer_.SetCameraSettings(preview_.GetSettings()) ||
+	    !previewRenderer_.SetCamera(preview_.GetPose(), preview_.GetSettings()) ||
 	    !previewRenderer_.Update(texture_->GetWidth(), texture_->GetHeight())) {
 		return false;
 	}

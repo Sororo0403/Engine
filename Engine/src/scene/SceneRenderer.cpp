@@ -626,6 +626,11 @@ bool SceneRenderer::SetCameraSettings(const CameraSettings &settings) {
 	return world_ && world_->SetCameraSettings(settings);
 }
 
+bool SceneRenderer::SetCamera(const CameraPose &pose,
+                              const CameraSettings &settings) {
+	return SetCameraPose(pose) && SetCameraSettings(settings);
+}
+
 bool SceneRenderer::ReloadCanvasImage(const std::filesystem::path &path,
                                       std::string &error) {
 	if (canvas_)
