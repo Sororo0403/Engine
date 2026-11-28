@@ -486,6 +486,24 @@ class DiscardedJsonOutput final : public std::streambuf {
 	}
 };
 
+SceneHierarchy::WorldTransforms ValidateSceneHierarchy(const Scene &scene) {
+	SceneHierarchy::WorldTransforms transforms;
+	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms)) {
+		throw std::runtime_error("親子関係または合成後の変形が無効です。");
+	}
+	return transforms;
+}
+
+void ValidateWorldCollider(const SceneObject &object, SceneObjectId id,
+                           const SceneHierarchy::WorldTransforms &transforms,
+                           const char *error) {
+	AxisAlignedBox bounds;
+	if (object.collider &&
+	    !ColliderUtils::GetWorldBounds(*object.collider, transforms.at(id).matrix, bounds)) {
+		throw std::runtime_error(error);
+	}
+}
+
 void ValidateGameplayComponents(const SceneObject &object) {
 	if ((object.camera && !object.camera->IsValid()) ||
 	    (object.character && !object.character->IsValid()) ||
@@ -1112,11 +1130,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error, Json *documentOutput) {
 	try {
-		SceneHierarchy::WorldTransforms transforms;
-
-		if (!SceneHierarchy::BuildWorldTransforms(scene, transforms)) {
-			throw std::runtime_error("親子関係または合成後の変形が無効です。");
-		}
+		const auto transforms = ValidateSceneHierarchy(scene);
 
 		ValidatePrefabLinks(scene);
 		Json objects = Json::array();
@@ -1136,14 +1150,7 @@ bool SerializeScene(const Scene &scene, std::string *text,
 				throw std::runtime_error("色の設定が無効です。");
 			}
 
-			if (object.collider) {
-				AxisAlignedBox bounds;
-
-				if (!ColliderUtils::GetWorldBounds(
-				        *object.collider, transforms.at(id).matrix, bounds)) {
-					throw std::runtime_error("衝突用ボックスが無効です。");
-				}
-			}
+			ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
 
 			if (!SceneObject::IsValidTag(object.tag)) {
 				throw std::runtime_error("ゲーム用コンポーネントの設定が無効です。");
@@ -1587,21 +1594,11 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 			}
 		}
 
-		SceneHierarchy::WorldTransforms transforms;
-
-		if (!SceneHierarchy::BuildWorldTransforms(candidate, transforms)) {
-			throw std::runtime_error("親子関係または合成後の変形が無効です。");
-		}
+		const auto transforms = ValidateSceneHierarchy(candidate);
 
 		for (const auto &[id, object] : candidate.GetObjects()) {
-			AxisAlignedBox bounds;
-
-			if (object.collider &&
-			    !ColliderUtils::GetWorldBounds(
-			        *object.collider, transforms.at(id).matrix, bounds)) {
-				throw std::runtime_error(
-				    "親子合成後の衝突用ボックスが無効です。");
-			}
+			ValidateWorldCollider(object, id, transforms,
+			                      "親子合成後の衝突用ボックスが無効です。");
 		}
 
 		if (!projectRoot.empty()) {
