@@ -41,8 +41,8 @@ class ShadowMap {
 	/// <summary>
 	/// 深度を読み取り状態へ戻す。呼び出し側は次の描画先と範囲を設定する
 	/// </summary>
-	/// <param name="commands">Beginを実行したコマンドリスト</param>
-	void End(ID3D12GraphicsCommandList *commands) const;
+	/// <param name="commands">Beginが成功したコマンドリスト</param>
+	void End(ID3D12GraphicsCommandList &commands) const;
 
 	/// <summary>
 	/// 光源行列と補正の定数バッファを取得する

@@ -708,7 +708,7 @@ void RenderWorld::DrawShadows(MeshRenderer &renderer) const {
 				renderer.DrawShadow(commands, mesh, impl_->shadows_);
 	}
 
-	impl_->shadows_.End(commands);
+	impl_->shadows_.End(*commands);
 }
 
 bool RenderWorld::SetAnimationPose(RenderObjectHandle handle,

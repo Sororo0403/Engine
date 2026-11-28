@@ -141,15 +141,13 @@ bool ShadowMap::Begin(ID3D12GraphicsCommandList *commands) const {
 	return true;
 }
 
-void ShadowMap::End(ID3D12GraphicsCommandList *commands) const {
-	if (!commands || !enabled_ || !depth_)
-		return;
+void ShadowMap::End(ID3D12GraphicsCommandList &commands) const {
 	D3D12_RESOURCE_BARRIER barrier{};
 	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 	barrier.Transition = {depth_.Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
 	                      D3D12_RESOURCE_STATE_DEPTH_WRITE,
 	                      D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE};
-	commands->ResourceBarrier(1, &barrier);
+	commands.ResourceBarrier(1, &barrier);
 }
 
 D3D12_GPU_VIRTUAL_ADDRESS ShadowMap::GetConstantBufferAddress() const {
