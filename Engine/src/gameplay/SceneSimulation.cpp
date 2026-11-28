@@ -676,64 +676,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		}
 
 		if (pendingScene_.restart || !pendingScene_.path.empty()) {
-			Scene destination;
-			std::string error;
-
-			if (!pendingScene_.restart) {
-				failedDestination_.emplace();
-				if (!SceneSerializer::Load(destination, pendingScene_.path, &error)) {
-					lastUpdateError_ = "Could not load destination scene: " +
-					                   PathUtils::ToUtf8(pendingScene_.path) + "\n" + error;
-					return false;
-				}
-
-				const auto issues =
-				    SceneValidation::InspectInputs(destination, destinationBindings);
-				if (!issues.empty()) {
-					const auto &issue = issues.front();
-					failedDestination_->objectId = issue.objectId;
-					lastUpdateError_ = issue.message + "\nDestination scene: " +
-					                   PathUtils::ToUtf8(pendingScene_.path);
-					return false;
-				}
-
-				if (!PlaceSceneArrival(destination, pendingScene_.arrivalTag,
-				                       error, failedDestination_->objectId)) {
-					lastUpdateError_ = std::move(error) + "\nDestination scene: " +
-					                   PathUtils::ToUtf8(pendingScene_.path);
-					return false;
-				}
-			}
-
-			const auto &source =
-			    pendingScene_.restart ? *restartSource_ : destination;
-			SceneSimulation destinationSimulation;
-			destinationSimulation.CopyFrom(*this);
-			if (!pendingScene_.restart) {
-				destinationSimulation.loadedScenePath_ =
-				    std::make_shared<const std::filesystem::path>(pendingScene_.path);
-			}
-
-			SceneObjectId destinationObject = 0;
-			if (!destinationSimulation.StartScene(source, error, fallbackPose_,
-			                                      &destinationObject, true)) {
-				if (failedDestination_ &&
-				    destination.Contains(destinationObject)) {
-					failedDestination_->objectId = destinationObject;
-					failedDestination_->scriptPath =
-					    SceneScripts::FindFailedScript(destination, destinationObject,
-					                                   error);
-				}
-				lastUpdateError_ = std::move(error);
-				if (failedDestination_) {
-					lastUpdateError_ += "\nDestination scene: " +
-					                    PathUtils::ToUtf8(pendingScene_.path);
-				}
-				return false;
-			}
-
-			Adopt(destinationSimulation);
-			return true;
+			return ApplyPendingScene(destinationBindings);
 		}
 
 		SceneSimulation working;
@@ -843,6 +786,68 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		lastUpdateError_ = exception.what();
 		return false;
 	}
+}
+
+bool SceneSimulation::ApplyPendingScene(
+    std::span<const GameActionBinding> destinationBindings) {
+	Scene destination;
+	std::string error;
+
+	if (!pendingScene_.restart) {
+		failedDestination_.emplace();
+		if (!SceneSerializer::Load(destination, pendingScene_.path, &error)) {
+			lastUpdateError_ = "Could not load destination scene: " +
+			                   PathUtils::ToUtf8(pendingScene_.path) + "\n" + error;
+			return false;
+		}
+
+		const auto issues =
+		    SceneValidation::InspectInputs(destination, destinationBindings);
+		if (!issues.empty()) {
+			const auto &issue = issues.front();
+			failedDestination_->objectId = issue.objectId;
+			lastUpdateError_ = issue.message + "\nDestination scene: " +
+			                   PathUtils::ToUtf8(pendingScene_.path);
+			return false;
+		}
+
+		if (!PlaceSceneArrival(destination, pendingScene_.arrivalTag,
+		                       error, failedDestination_->objectId)) {
+			lastUpdateError_ = std::move(error) + "\nDestination scene: " +
+			                   PathUtils::ToUtf8(pendingScene_.path);
+			return false;
+		}
+	}
+
+	const auto &source =
+	    pendingScene_.restart ? *restartSource_ : destination;
+	SceneSimulation destinationSimulation;
+	destinationSimulation.CopyFrom(*this);
+	if (!pendingScene_.restart) {
+		destinationSimulation.loadedScenePath_ =
+		    std::make_shared<const std::filesystem::path>(pendingScene_.path);
+	}
+
+	SceneObjectId destinationObject = 0;
+	if (!destinationSimulation.StartScene(source, error, fallbackPose_,
+	                                      &destinationObject, true)) {
+		if (failedDestination_ &&
+		    destination.Contains(destinationObject)) {
+			failedDestination_->objectId = destinationObject;
+			failedDestination_->scriptPath =
+			    SceneScripts::FindFailedScript(destination, destinationObject,
+			                                   error);
+		}
+		lastUpdateError_ = std::move(error);
+		if (failedDestination_) {
+			lastUpdateError_ += "\nDestination scene: " +
+			                    PathUtils::ToUtf8(pendingScene_.path);
+		}
+		return false;
+	}
+
+	Adopt(destinationSimulation);
+	return true;
 }
 
 bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
