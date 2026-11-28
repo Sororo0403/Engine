@@ -56,6 +56,24 @@ bool SceneAudioPlayer::Update(const CameraPose &camera, bool paused,
 	return Synchronize(camera, paused, false, error, invalidObject, actions);
 }
 
+bool SceneAudioPlayer::LoadEntry(const SceneAudioSource &source, Entry &entry,
+                                 std::string &error) {
+	entry.clipPath = source.clipPath;
+	entry.loop = source.playback.loop;
+	entry.spatial = source.playback.spatial;
+	entry.clip = clips_.Load(source.clipPath, error);
+	if (!entry.clip) {
+		error = std::format("Audio Source object ID {}: {}", source.id, error);
+		return false;
+	}
+	if (entry.spatial && entry.clip.GetChannels() != 1) {
+		error = "Spatial Audio Source needs a mono WAV clip.";
+		return false;
+	}
+	entry.pending = source.playOnStart;
+	return true;
+}
+
 bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
                                    bool restart, std::string &error,
                                    SceneObjectId *invalidObject,
@@ -100,27 +118,12 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			}
 
 			Entry entry;
-			entry.clipPath = source.clipPath;
-			entry.loop = source.playback.loop;
-			entry.spatial = source.playback.spatial;
-			entry.clip = clips_.Load(source.clipPath, error);
-
-			if (!entry.clip) {
-				if (invalidObject)
-					*invalidObject = current;
-				error = std::format("Audio Source object ID {}: {}", current,
-				                    error);
-				return false;
-			}
-
-			if (source.playback.spatial && entry.clip.GetChannels() != 1) {
-				error = "Spatial Audio Source needs a mono WAV clip.";
+			if (!LoadEntry(source, entry, error)) {
 				if (invalidObject)
 					*invalidObject = current;
 				return false;
 			}
 
-			entry.pending = source.playOnStart;
 			next.emplace(source.id, std::move(entry));
 		}
 

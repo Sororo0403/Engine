@@ -68,6 +68,9 @@ class SceneAudioPlayer {
 		bool pending = false;
 	};
 
+	bool LoadEntry(const SceneAudioSource &source, Entry &entry,
+	               std::string &error);
+
 	/// <summary>
 	/// 音源一覧を検証・読み込みし、必要な差分を所有再生へ反映する
 	/// </summary>
