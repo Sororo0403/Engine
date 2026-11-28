@@ -135,15 +135,16 @@ void ValidateScript(const fs::path &path) {
 }
 
 /// <summary>
-/// 制限内のシーンファイルを読み、途中の切り詰めや追加を検出する
+/// 制限内のパッケージJSONを読み、途中の切り詰めや追加を検出する
 /// </summary>
 /// <param name="file">読み込む通常ファイル</param>
 /// <returns>読み取ったバイト列。読み込み失敗や制限超過は例外</returns>
-std::string ReadScene(const fs::path &file) {
+std::string ReadPackageJson(const fs::path &file) {
 	const auto size = fs::file_size(file);
 
 	if (size > SceneImporter::kMaximumSceneBytes) {
-		throw std::runtime_error("The scene exceeds the import size limit.");
+		throw std::runtime_error("The file exceeds the import size limit: " +
+		                         PathUtils::ToUtf8(file));
 	}
 
 	std::ifstream input(file, std::ios::binary);
@@ -151,7 +152,8 @@ std::string ReadScene(const fs::path &file) {
 	if (!input ||
 	    !input.read(text.data(), static_cast<std::streamsize>(text.size())) ||
 	    input.peek() != std::char_traits<char>::eof()) {
-		throw std::runtime_error("Could not read a complete scene file.");
+		throw std::runtime_error("Could not read the complete file: " +
+		                         PathUtils::ToUtf8(file));
 	}
 	return text;
 }
@@ -235,22 +237,17 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		const auto sourceRoot = source.parent_path();
 		PackageFile(sourceRoot, source);
 
-		if (fs::file_size(source) > kMaximumSceneBytes) {
-			throw std::runtime_error(
-			    "The game configuration exceeds the import size limit.");
-		}
-
 		GameConfig config;
 		std::string problem;
 
-		if (!config.Load(source, problem)) {
+		if (!config.Deserialize(ReadPackageJson(source), problem)) {
 			throw std::runtime_error(problem);
 		}
 
 		const auto sceneFile = PackageFile(sourceRoot, config.scenePath);
 		const auto loadScene = [&](const fs::path &path, Scene &scene,
 		                           const char *errorMessage) {
-			auto document = Json::parse(ReadScene(path));
+			auto document = Json::parse(ReadPackageJson(path));
 			ResolveReferences(document, sourceRoot);
 			if (!SceneSerializer::Deserialize(scene, document.dump()))
 				throw std::runtime_error(errorMessage);
@@ -305,7 +302,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 			    loadScene(path, loaded, "Could not read an imported destination scene.");
 		    },
 		    [&](const auto &path, Scene &loaded, SceneObjectId &counter) {
-			    auto document = Json::parse(ReadScene(path));
+			    auto document = Json::parse(ReadPackageJson(path));
 			    ResolveReferences(document.at("scene"), sourceRoot,
 			                      path.parent_path());
 			    if (!PrefabSerializer::Deserialize(document.dump(), path,
