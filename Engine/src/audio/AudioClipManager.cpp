@@ -64,7 +64,3 @@ AudioClipHandle AudioClipManager::Load(const std::filesystem::path &path,
 		return {};
 	}
 }
-
-void AudioClipManager::Clear() {
-	impl_->cache.clear();
-}

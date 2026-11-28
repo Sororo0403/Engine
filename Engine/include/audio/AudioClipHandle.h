@@ -7,7 +7,7 @@ class AudioClipManager;
 class AudioSystem;
 
 /// <summary>
-/// 読み込み済み音声への共有参照。キャッシュの解除やデバイスの終了後もデータを保持する
+/// 読み込み済み音声への共有参照。管理側や再生デバイスの終了後もデータを保持する
 /// </summary>
 class AudioClipHandle {
   public:

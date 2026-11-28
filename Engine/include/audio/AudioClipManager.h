@@ -23,11 +23,6 @@ class AudioClipManager {
 	/// <returns>成功:音声の共有参照 失敗:空</returns>
 	AudioClipHandle Load(const std::filesystem::path &path, std::string &error);
 
-	/// <summary>
-	/// ファイルキャッシュを解除する。取得済みの共有参照と再生中の音は保持する
-	/// </summary>
-	void Clear();
-
   private:
 	struct Impl;
 	std::unique_ptr<Impl> impl_;
