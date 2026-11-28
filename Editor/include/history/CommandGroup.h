@@ -57,5 +57,7 @@ class CommandGroup {
 	void RewriteObjects(const SceneAssetReferences::ObjectRewrite &rewrite);
 
   private:
+	bool Apply(Scene &scene, bool undo) const;
+
 	std::vector<Command> commands_;
 };

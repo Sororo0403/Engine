@@ -20,45 +20,30 @@ void CommandGroup::RewriteObjects(
 }
 
 bool CommandGroup::Undo(Scene &scene) const {
-	if (commands_.empty()) {
-		return true;
-	}
-
-	return scene.ApplyTransaction([this](Scene &working) {
-		for (auto it = commands_.rbegin(); it != commands_.rend(); ++it) {
-			const bool succeeded = std::visit(
-			    [&working](const auto &command) {
-				    return command.Undo(working);
-			    },
-			    *it);
-
-			if (!succeeded) {
-				return false;
-			}
-		}
-
-		return true;
-	});
+	return Apply(scene, true);
 }
 
 bool CommandGroup::Redo(Scene &scene) const {
+	return Apply(scene, false);
+}
+
+bool CommandGroup::Apply(Scene &scene, bool undo) const {
 	if (commands_.empty()) {
 		return true;
 	}
 
-	return scene.ApplyTransaction([this](Scene &working) {
-		for (const auto &entry : commands_) {
+	return scene.ApplyTransaction([this, undo](Scene &working) {
+		for (std::size_t step = 0; step < commands_.size(); ++step) {
+			const auto index = undo ? commands_.size() - 1 - step : step;
 			const bool succeeded = std::visit(
-			    [&working](const auto &command) {
-				    return command.Redo(working);
+			    [&working, undo](const auto &command) {
+				    return undo ? command.Undo(working) : command.Redo(working);
 			    },
-			    entry);
-
+			    commands_[index]);
 			if (!succeeded) {
 				return false;
 			}
 		}
-
 		return true;
 	});
 }
