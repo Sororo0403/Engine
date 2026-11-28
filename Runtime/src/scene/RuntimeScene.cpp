@@ -111,28 +111,24 @@ void RuntimeScene::SaveScriptSettings() {
 	if (now < nextScriptSettingsWrite_)
 		return;
 	auto settings = config_.SelectScriptSettings(current);
-	if (settings == savedScriptSettings_) {
-		observedScriptData_ = current;
-		// 保存前の値に戻った場合は保留していた再試行を取り消す。
-		nextScriptSettingsWrite_ = {};
-		return;
+	if (settings != savedScriptSettings_) {
+		std::error_code directoryError;
+		std::filesystem::create_directories(scriptSettingsPath_.parent_path(),
+		                                    directoryError);
+		std::string writeError;
+		if (directoryError ||
+		    !FileUtils::WriteTextAtomically(scriptSettingsPath_, settings,
+		                                    writeError)) {
+			Logger::Warning("Could not save game script settings: " +
+			                PathUtils::ToUtf8(scriptSettingsPath_) + "\n" +
+			                (directoryError ? directoryError.message()
+			                                : writeError), scriptSettingsPath_);
+			nextScriptSettingsWrite_ = now + std::chrono::seconds(1);
+			return;
+		}
+		savedScriptSettings_ = std::move(settings);
 	}
-
-	std::error_code directoryError;
-	std::filesystem::create_directories(scriptSettingsPath_.parent_path(),
-	                                    directoryError);
-	std::string writeError;
-	if (directoryError ||
-	    !FileUtils::WriteTextAtomically(scriptSettingsPath_, settings,
-	                                    writeError)) {
-		Logger::Warning("Could not save game script settings: " +
-		                PathUtils::ToUtf8(scriptSettingsPath_) + "\n" +
-		                (directoryError ? directoryError.message()
-		                                : writeError), scriptSettingsPath_);
-		nextScriptSettingsWrite_ = now + std::chrono::seconds(1);
-		return;
-	}
-	savedScriptSettings_ = std::move(settings);
+	// 保存成功時と保存済みの値に戻った場合に、保留中の再試行を取り消す。
 	observedScriptData_ = current;
 	nextScriptSettingsWrite_ = {};
 }
