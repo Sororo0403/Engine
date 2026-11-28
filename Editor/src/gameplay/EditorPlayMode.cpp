@@ -350,14 +350,13 @@ bool EditorPlayMode::UpdateAudio(bool suspended, std::string &error,
 
 UIInput EditorPlayMode::ReadGameViewUIInput(const InputSystem &input,
                                            const Gamepad *gamepad,
-                                           bool inputBlocked) const {
+                                           bool enabled) const {
 	auto uiInput = UIInputReader::Read(
 	    input.GetKeyboard(), nullptr,
 	    gamepad,
 	    texture_ ? texture_->GetWidth() : gameWidth_,
 	    texture_ ? texture_->GetHeight() : gameHeight_,
-	    !inputBlocked && visible_ && viewport_.applicationFocused &&
-	        !viewport_.widgetActive && !ImGui::GetIO().WantTextInput,
+	    enabled,
 	    viewport_.windowFocused, inputBindings_.ui);
 	if (uiInput.enabled) {
 		uiInput.pointerValid = viewport_.imagePositionValid;
@@ -405,9 +404,10 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 
 	lastUpdateError_.clear();
 	inputBlocked = inputBlocked || suspended;
-	const bool gameViewInputEnabled =
-	    !inputBlocked && viewport_.windowFocused && viewport_.applicationFocused &&
+	const bool gameInputAllowed =
+	    !inputBlocked && viewport_.applicationFocused &&
 	    !viewport_.widgetActive && !ImGui::GetIO().WantTextInput;
+	const bool gameViewInputEnabled = gameInputAllowed && viewport_.windowFocused;
 	const bool actionsEnabled =
 	    gameViewInputEnabled && visible_ && input.IsActive() &&
 	    !ImGui::GetIO().AppFocusLost;
@@ -460,7 +460,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		              viewport_.imageHovered ? &input.GetMouse() : nullptr,
 		              gamepad, inputBindings_.camera)
 		        : OrbitCameraInput{};
-		const auto uiInput = ReadGameViewUIInput(input, gamepad, inputBlocked);
+		const auto uiInput = ReadGameViewUIInput(input, gamepad, gameInputAllowed && visible_);
 
 		if (!session_.Update(seconds, controls, cameraControls, uiInput, actions,
 		                            invalidObject, std::span<const GameActionBinding>{actionBindings_}, frameTimeLimit_)) {
