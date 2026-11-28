@@ -329,14 +329,20 @@ void RewriteProjectReferences(
 	}
 }
 
-bool SerializeScene(const Scene &scene, std::string *text,
-                    const Scene *validated, std::string *error = nullptr,
-                    Json *documentOutput = nullptr);
+bool SerializeScene(const Scene &scene, const Scene *validated,
+                    auto output, std::string *error = nullptr);
 
 std::string FormatSceneDocument(const Json &document) {
 	auto text = document.dump(2);
 	text += '\n';
 	return text;
+}
+
+bool SerializeSceneText(const Scene &scene, std::string &text,
+                        std::string *error = nullptr) {
+	return SerializeScene(scene, nullptr, [&](const Json &document) {
+		text = FormatSceneDocument(document);
+	}, error);
 }
 
 /// <summary>
@@ -347,7 +353,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
                         const std::filesystem::path &projectRoot,
                         std::string *error = nullptr) {
 	if (projectRoot.empty()) {
-		return SerializeScene(scene, &text, nullptr, error);
+		return SerializeSceneText(scene, text, error);
 	}
 
 	const auto root = std::filesystem::weakly_canonical(projectRoot);
@@ -355,7 +361,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 	const auto target = parent / file.filename();
 
 	if (RelativeProjectPath(root, target).empty()) {
-		return SerializeScene(scene, &text, nullptr, error);
+		return SerializeSceneText(scene, text, error);
 	}
 
 	Scene snapshot;
@@ -365,7 +371,9 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 	});
 
 	Json document;
-	if (!SerializeScene(snapshot, nullptr, nullptr, error, &document)) {
+	if (!SerializeScene(snapshot, nullptr, [&](Json value) {
+		    document = std::move(value);
+	    }, error)) {
 		return false;
 	}
 
@@ -1330,21 +1338,10 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 	return document;
 }
 
-bool SerializeScene(const Scene &scene, std::string *text,
-                    const Scene *validated, std::string *error, Json *documentOutput) {
+bool SerializeScene(const Scene &scene, const Scene *validated,
+                    auto output, std::string *error) {
 	try {
-		auto document = BuildSceneDocument(scene, validated);
-
-		if (documentOutput) {
-			*documentOutput = std::move(document);
-		} else if (text) {
-			*text = FormatSceneDocument(document);
-		} else {
-			DiscardedJsonOutput buffer;
-			std::ostream output(&buffer);
-			output << document;
-		}
-
+		output(BuildSceneDocument(scene, validated));
 		return true;
 	} catch (const std::exception &exception) {
 		if (error) {
@@ -1356,22 +1353,30 @@ bool SerializeScene(const Scene &scene, std::string *text,
 	}
 }
 
+void ValidateJsonOutput(const Json &document) {
+	DiscardedJsonOutput buffer;
+	std::ostream output(&buffer);
+	output << document;
+}
+
 } // namespace
 
 bool SceneSerializer::Serialize(const Scene &scene, std::string &text) {
-	return SerializeScene(scene, &text, nullptr);
+	return SerializeSceneText(scene, text);
 }
 
 bool EmbeddedSceneDocument::Write(const Scene &scene, nlohmann::json &document) {
-	return SerializeScene(scene, nullptr, nullptr, nullptr, &document);
+	return SerializeScene(scene, nullptr, [&](Json value) {
+		document = std::move(value);
+	});
 }
 
 bool SceneSerializer::Validate(const Scene &scene) {
-	return SerializeScene(scene, nullptr, nullptr);
+	return SerializeScene(scene, nullptr, ValidateJsonOutput);
 }
 
 bool SceneSerializer::ValidateChanges(const Scene &scene, const Scene &validated) {
-	return SerializeScene(scene, nullptr, &validated);
+	return SerializeScene(scene, &validated, ValidateJsonOutput);
 }
 
 bool SceneSerializer::SerializeForFile(
