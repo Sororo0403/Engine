@@ -160,6 +160,50 @@ ColliderHierarchy InspectColliderHierarchy(const Scene &scene, const SceneObject
 	return result;
 }
 
+RigidBodyDescription DescribeCollider(SceneObjectId id, const SceneObject &o,
+                                      const DirectX::XMFLOAT4X4 &matrix) {
+	RigidBodyDescription d;
+	d.object = id;
+	d.collider = *o.collider;
+	d.rigidBody = o.rigidBody;
+	const bool decomposed = TransformUtils::TryFromWorldMatrix(
+	    matrix, d.transform);
+	if (d.collider.shape != Collider::Shape::BOX) {
+		AxisAlignedBox bounds;
+		if (!decomposed ||
+		    !ColliderUtils::GetWorldBounds(
+		        *o.collider, matrix, bounds))
+			throw std::runtime_error("Round Collider requires uniform "
+			                         "world scale without shear.");
+		auto &scale = d.transform.scale;
+		d.collider.center.x *= scale.x < 0 ? -1.f : 1.f;
+		d.collider.center.y *= scale.y < 0 ? -1.f : 1.f;
+		d.collider.center.z *= scale.z < 0 ? -1.f : 1.f;
+		scale = {std::abs(scale.x), std::abs(scale.x), std::abs(scale.x)};
+	}
+
+	if ((o.character && d.collider.shape == Collider::Shape::BOX) ||
+	    !decomposed || d.transform.scale.x <= 0 ||
+	    d.transform.scale.y <= 0 || d.transform.scale.z <= 0) {
+		AxisAlignedBox bounds;
+		if (!ColliderUtils::GetWorldBounds(
+		        *o.collider, matrix, bounds))
+			throw std::runtime_error(
+			    "Physics collider cannot be represented in world space.");
+		d.transform = {};
+		d.transform.translation = {
+		    (bounds.minimum.x + bounds.maximum.x) * .5f,
+		    (bounds.minimum.y + bounds.maximum.y) * .5f,
+		    (bounds.minimum.z + bounds.maximum.z) * .5f};
+		d.collider.center = {};
+		d.collider.halfExtents = {
+		    (bounds.maximum.x - bounds.minimum.x) * .5f,
+		    (bounds.maximum.y - bounds.minimum.y) * .5f,
+		    (bounds.maximum.z - bounds.minimum.z) * .5f};
+	}
+	return d;
+}
+
 /// 有効な剛体と同じワールドで衝突する固体を集め、姿勢を外部から受け取る物体を記録する。
 SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &active,
                                const SceneHierarchy::WorldTransforms &transforms,
@@ -183,45 +227,7 @@ SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &
 			throw std::runtime_error(
 			    "A solid Collider below a Rigid Body needs its own Rigid Body; "
 			    "compound colliders are not supported yet.");
-		RigidBodyDescription d;
-		d.object = id;
-		d.collider = *o.collider;
-		d.rigidBody = o.rigidBody;
-		const bool decomposed = TransformUtils::TryFromWorldMatrix(
-		    transforms.at(id).matrix, d.transform);
-		if (d.collider.shape != Collider::Shape::BOX) {
-			AxisAlignedBox bounds;
-			if (!decomposed ||
-			    !ColliderUtils::GetWorldBounds(
-			        *o.collider, transforms.at(id).matrix, bounds))
-				throw std::runtime_error("Round Collider requires uniform "
-				                         "world scale without shear.");
-			auto &scale = d.transform.scale;
-			d.collider.center.x *= scale.x < 0 ? -1.f : 1.f;
-			d.collider.center.y *= scale.y < 0 ? -1.f : 1.f;
-			d.collider.center.z *= scale.z < 0 ? -1.f : 1.f;
-			scale = {std::abs(scale.x), std::abs(scale.x), std::abs(scale.x)};
-		}
-
-		if ((character && d.collider.shape == Collider::Shape::BOX) ||
-		    !decomposed || d.transform.scale.x <= 0 ||
-		    d.transform.scale.y <= 0 || d.transform.scale.z <= 0) {
-			AxisAlignedBox bounds;
-			if (!ColliderUtils::GetWorldBounds(
-			        *o.collider, transforms.at(id).matrix, bounds))
-				throw std::runtime_error(
-				    "Physics collider cannot be represented in world space.");
-			d.transform = {};
-			d.transform.translation = {
-			    (bounds.minimum.x + bounds.maximum.x) * .5f,
-			    (bounds.minimum.y + bounds.maximum.y) * .5f,
-			    (bounds.minimum.z + bounds.maximum.z) * .5f};
-			d.collider.center = {};
-			d.collider.halfExtents = {
-			    (bounds.maximum.x - bounds.minimum.x) * .5f,
-			    (bounds.maximum.y - bounds.minimum.y) * .5f,
-			    (bounds.maximum.z - bounds.minimum.z) * .5f};
-		}
+		auto d = DescribeCollider(id, o, transforms.at(id).matrix);
 		if (character || (hierarchy.drivenByMotion &&
 		                  (!d.rigidBody || !d.rigidBody->enabled ||
 		                   d.rigidBody->isKinematic))) {
