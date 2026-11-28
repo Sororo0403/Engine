@@ -831,14 +831,16 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 			if (!GameConfig::IsValidFrameTimeLimit(loaded.gameExport.frameTimeLimit))
 				throw std::runtime_error("Invalid simulation frame time limit.");
 
-			if (settings.contains("input")) {
+			const auto bindings = settings.find("input");
+			const bool hasGamepadBindings =
+			    bindings != settings.end() && bindings->contains("moveStick");
+			if (bindings != settings.end() && !hasGamepadBindings) {
 				loaded.gameExport.input.arrowMovement =
-				    settings.at("input").value("arrowMovement", false);
+				    bindings->value("arrowMovement", false);
 
 				for (const auto &action : GameInputBindings::kActions) {
 					const auto key =
-					    GameInputBindings::FromName(settings.at("input")
-					                                    .at(action.name)
+					    GameInputBindings::FromName(bindings->at(action.name)
 					                                    .get<std::string>());
 
 					if (!key) {
@@ -851,8 +853,6 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 			}
 
 			const bool hasGravity = settings.contains("rigidBodyGravity");
-			const bool hasGamepadBindings = settings.contains("input") &&
-			                                settings.at("input").contains("moveStick");
 			if (settings.contains("lighting") || settings.contains("actions") || hasGamepadBindings || hasGravity) {
 				std::string text, error;
 
@@ -864,7 +864,7 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 				if (hasGravity)
 					configuration["rigidBodyGravity"] = settings.at("rigidBodyGravity");
 				if (hasGamepadBindings)
-					configuration["input"] = settings.at("input");
+					configuration["input"] = *bindings;
 
 				if (settings.contains("lighting"))
 					configuration["lighting"] = settings.at("lighting");
