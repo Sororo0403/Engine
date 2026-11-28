@@ -180,11 +180,11 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 
 void AudioInspector::DrawReadOnly(const ImGuiSystem &ui,
                                   const SceneObject &object) const {
-	if (object.audioSource && ui.CollapsingHeader("Audio Source")) {
+	if (object.audioSource) {
 		const auto &v = *object.audioSource;
 		if (v.clipPath.empty()) {
-			ui.Text("No audio clip");
-		} else {
+			ui.Text("Audio Source (no clip)");
+		} else if (ui.CollapsingHeader("Audio Source")) {
 			ui.Text(PathUtils::ToUtf8(v.clipPath));
 			ui.Text(std::format("Volume: {:.3f} | Loop: {} | Play on Start: {}",
 			                    v.volume, v.loop ? "Yes" : "No",
