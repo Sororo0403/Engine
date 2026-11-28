@@ -382,6 +382,10 @@ class SceneSimulation {
 	/// <param name="source">確定する作業結果</param>
 	void Adopt(SceneSimulation &source);
 
+	bool UpdateFrame(float seconds, const CharacterInput &input,
+	                 const OrbitCameraInput &cameraInput, const UIInput &uiInput,
+	                 std::span<const GameActionState> actions, SceneObjectId *invalidObject);
+
 	bool ApplyPendingScene(std::span<const GameActionBinding> destinationBindings);
 
 	bool AdvanceAndCollectCollisions(float seconds, const CharacterInput &input,

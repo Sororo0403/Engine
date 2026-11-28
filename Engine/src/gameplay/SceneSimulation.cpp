@@ -689,65 +689,8 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 			return false;
 		}
 
-		std::string uiError;
-
-		if (!working.ui_.Update(working.scene_, uiInput, uiError)) {
-			lastUpdateError_ = std::move(uiError);
-			return false;
-		}
-
-		const bool paused = working.gamePaused_;
-		const bool navigationCaptured = uiInput.capturesGameplay && working.ui_.ConsumesNavigation();
-		const bool pointerCaptured = uiInput.capturesGameplay && working.ui_.ConsumesPointer();
-		const auto controls = paused || navigationCaptured
-		                          ? CharacterInput{}
-		                          : input;
-		const auto orbit =
-		    (navigationCaptured || pointerCaptured)
-		        ? OrbitCameraInput{}
-		        : cameraInput;
-		if (paused) {
-			working.frameEvents_.clear();
-			working.collisions_.ClearEvents();
-		} else if (!working.AdvanceAndCollectCollisions(seconds, controls, orbit)) {
+		if (!working.UpdateFrame(seconds, input, cameraInput, uiInput, actions, invalidObject)) {
 			lastUpdateError_ = std::move(working.lastUpdateError_);
-			return false;
-		}
-
-		std::string error;
-		const bool uiConsumesInput =
-		    navigationCaptured || pointerCaptured;
-		if (!working.ApplyTriggerActions(error, nullptr,
-		                                 controls.interactPressed, actions,
-		                                 seconds, uiConsumesInput)) {
-			lastUpdateError_ = std::move(error);
-			return false;
-		}
-
-		std::vector<GameActionState> scriptActions(actions.begin(),
-		                                           actions.end());
-		if (uiConsumesInput) {
-			for (auto &action : scriptActions) {
-				action.down = action.pressed = action.released = false;
-				action.value = 0;
-			}
-		}
-
-		auto scriptViewport = uiInput;
-		// UIがポインターを使用した更新では、同じクリックを3D操作へ渡さない。
-		scriptViewport.pointerValid &= !pointerCaptured;
-		SceneObjectId scriptObject = 0;
-		if (!working.ApplyScripts(paused ? 0.f : seconds, controls, false,
-		                          error, &scriptObject, scriptActions,
-		                          &scriptViewport)) {
-			if (invalidObject) {
-				*invalidObject = scriptObject;
-			}
-			lastUpdateError_ = std::move(error);
-			return false;
-		}
-		if (!working.ui_.Refresh(working.scene_, error)) {
-			lastUpdateError_ = std::move(error);
 			return false;
 		}
 
@@ -760,6 +703,69 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		lastUpdateError_ = exception.what();
 		return false;
 	}
+}
+
+bool SceneSimulation::UpdateFrame(
+    float seconds, const CharacterInput &input, const OrbitCameraInput &cameraInput,
+    const UIInput &uiInput, std::span<const GameActionState> actions,
+    SceneObjectId *invalidObject) {
+	std::string uiError;
+
+	if (!ui_.Update(scene_, uiInput, uiError)) {
+		lastUpdateError_ = std::move(uiError);
+		return false;
+	}
+
+	const bool paused = gamePaused_;
+	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
+	const bool pointerCaptured = uiInput.capturesGameplay && ui_.ConsumesPointer();
+	const auto controls = paused || navigationCaptured
+	                          ? CharacterInput{}
+	                          : input;
+	const auto orbit =
+	    (navigationCaptured || pointerCaptured)
+	        ? OrbitCameraInput{}
+	        : cameraInput;
+	if (paused) {
+		frameEvents_.clear();
+		collisions_.ClearEvents();
+	} else if (!AdvanceAndCollectCollisions(seconds, controls, orbit)) {
+		return false;
+	}
+
+	std::string error;
+	const bool uiConsumesInput = navigationCaptured || pointerCaptured;
+	if (!ApplyTriggerActions(error, nullptr, controls.interactPressed, actions, seconds, uiConsumesInput)) {
+		lastUpdateError_ = std::move(error);
+		return false;
+	}
+
+	std::vector<GameActionState> scriptActions(actions.begin(), actions.end());
+	if (uiConsumesInput) {
+		for (auto &action : scriptActions) {
+			action.down = action.pressed = action.released = false;
+			action.value = 0;
+		}
+	}
+
+	auto scriptViewport = uiInput;
+	// UIがポインターを使用した更新では、同じクリックを3D操作へ渡さない。
+	scriptViewport.pointerValid &= !pointerCaptured;
+	SceneObjectId scriptObject = 0;
+	if (!ApplyScripts(paused ? 0.f : seconds, controls, false,
+	                          error, &scriptObject, scriptActions,
+	                          &scriptViewport)) {
+		if (invalidObject) {
+			*invalidObject = scriptObject;
+		}
+		lastUpdateError_ = std::move(error);
+		return false;
+	}
+	if (!ui_.Refresh(scene_, error)) {
+		lastUpdateError_ = std::move(error);
+		return false;
+	}
+	return true;
 }
 
 bool SceneSimulation::ApplyPendingScene(
