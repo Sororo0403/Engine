@@ -56,6 +56,16 @@ void BlendFollowPose(CameraPose &pose, const CameraPose &desired,
 	}
 }
 
+void ResolveFollowObstacles(SceneCameraUtils::FollowObstacleCache &obstacles,
+                            SceneObjectId id, const CameraPose &previous,
+                            CameraPose &pose) {
+	if (obstacles.AvoidObstacles(id, pose))
+		return;
+	pose.position = previous.position;
+	if (!Camera::IsValidPose(pose))
+		pose = previous;
+}
+
 std::string AddDestinationContext(std::string error,
                                   const std::filesystem::path &path) {
 	error += "\nDestination scene: " + PathUtils::ToUtf8(path);
@@ -1020,11 +1030,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				BlendFollowPose(pose, desired.pose, settings.smoothing, seconds,
 				                respawned.contains(settings.target), desired.orbiting);
 
-				if (!cameraObstacles.AvoidObstacles(id, pose)) {
-					pose.position = previous.position;
-					if (!Camera::IsValidPose(pose))
-						pose = previous;
-				}
+				ResolveFollowObstacles(cameraObstacles, id, previous, pose);
 
 				if (!SceneCameraUtils::ApplyWorldPose(working, id, pose))
 					return false;
