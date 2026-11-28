@@ -8,7 +8,6 @@ class SceneAnimators;
 #include <span>
 
 #include "gameplay/ScenePrefabs.h"
-#include "gameplay/ScriptComponent.h"
 #include "physics/CollisionEvent.h"
 #include "physics/TriggerEvent.h"
 #include "scripting/LuaScript.h"
