@@ -2304,19 +2304,12 @@ void EditorScene::CheckGameExport(bool continueFromIssue) {
 	std::vector<GameExportIssue> issues;
 	GameExporter::CheckSummary summary;
 	const auto *scene = PrepareGameExport(startup, options, error, issues);
-	const auto describeSettings = [&](const std::filesystem::path &destination) {
-		return std::format("Output folder: {}\nGame window: {} ({} × {})\nStartup scene: {}",
-		                   destination.empty() ? "(unspecified)" : PathUtils::ToUtf8(destination),
-		                   options.config.title, options.config.width, options.config.height,
-		                   options.startupScenePath.empty() ? "Untitled"
-		                                                    : PathUtils::ToUtf8(options.startupScenePath));
-	};
 	if (scene && GameExporter::Check(*scene, options, error, &issues, &summary)) {
 		constexpr double kBytesPerMiB = 1024.0 * 1024.0;
 		const auto &includedScenes = summary.includedScenes;
-		auto report = std::format("Export check passed. No files were written.\n\n{}\n"
+		auto report = std::format("Export check passed. No files were written.\nOutput folder: {}\n"
 		                          "Estimated output: {:.1f} MiB ({} files)",
-		                          describeSettings(summary.destination),
+		                          PathUtils::ToUtf8(summary.destination),
 		                          static_cast<double>(summary.contentBytes) / kBytesPerMiB,
 		                          summary.fileCount);
 		if (includedScenes.size() > 1) {
@@ -2333,8 +2326,8 @@ void EditorScene::CheckGameExport(bool continueFromIssue) {
 	if (issues.empty()) {
 		issues.push_back({error});
 	}
-	auto report = std::format("Export check failed ({} issues). No files were written.\n\n{}",
-	                          issues.size(), describeSettings(options.destination));
+	auto report = std::format("Export check failed ({} issues). No files were written.",
+	                          issues.size());
 	exportDialog_.SetCheckResult(std::move(report),
 	                             std::move(issues), continueFromIssue);
 }
