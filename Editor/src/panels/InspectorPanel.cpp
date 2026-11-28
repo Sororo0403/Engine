@@ -1092,25 +1092,21 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	TriggerActionsInspector{}.DrawReadOnly(ui, scene, *object);
 
 	if (object->character && ui.CollapsingHeader("Character Controller")) {
-		auto settings = *object->character;
-		ui.BeginDisabled(true);
-		ImGui::DragFloat("Move Speed", &settings.moveSpeed);
-		ImGui::DragFloat("Jump Speed", &settings.jumpSpeed);
-		ImGui::DragFloat("Gravity", &settings.gravity);
-		ImGui::DragFloat("Terminal Speed", &settings.terminalSpeed);
-		ImGui::DragFloat("Coyote Time (s)", &settings.coyoteTime);
-		ImGui::DragFloat("Jump Buffer Time (s)", &settings.jumpBufferTime);
-		ui.EndDisabled();
+		const auto &settings = *object->character;
+		ImGui::Text("Move Speed: %.3f", settings.moveSpeed);
+		ImGui::Text("Jump Speed: %.3f", settings.jumpSpeed);
+		ImGui::Text("Gravity: %.3f", settings.gravity);
+		ImGui::Text("Terminal Speed: %.3f", settings.terminalSpeed);
+		ImGui::Text("Coyote Time: %.3f s", settings.coyoteTime);
+		ImGui::Text("Jump Buffer Time: %.3f s", settings.jumpBufferTime);
 	}
 
 	if (object->camera && ui.CollapsingHeader("Camera")) {
-		auto camera = *object->camera;
-		ui.BeginDisabled(true);
-		ui.Checkbox("Primary", camera.primary);
-		ImGui::DragFloat("Vertical FOV", &camera.settings.verticalFovDegrees);
-		ImGui::DragFloat("Near Clip", &camera.settings.nearClip);
-		ImGui::DragFloat("Far Clip", &camera.settings.farClip);
-		ui.EndDisabled();
+		const auto &camera = *object->camera;
+		ui.Text(camera.primary ? "Primary: Yes" : "Primary: No");
+		ImGui::Text("Vertical FOV: %.3f", camera.settings.verticalFovDegrees);
+		ImGui::Text("Near Clip: %.3f", camera.settings.nearClip);
+		ImGui::Text("Far Clip: %.3f", camera.settings.farClip);
 	}
 
 	if (object->colorTint && ui.CollapsingHeader("Color Tint")) {
@@ -1147,20 +1143,18 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	}
 
 	if (object->respawn && ui.CollapsingHeader("Respawn")) {
-		auto settings = *object->respawn;
-		ui.BeginDisabled(true);
-		int axis = static_cast<int>(settings.axis);
-		ImGui::Combo("Fall Axis", &axis, "X\0Y\0Z\0");
-		ui.Checkbox("Respawn Above Boundary", settings.whenAbove);
-		ImGui::DragFloat("Fall Boundary", &settings.threshold);
-		ui.Checkbox("Use Start Position", settings.useStartPosition);
-
-		if (!settings.useStartPosition) {
-			ui.DragFloat3("Respawn Position", settings.position, 0.01f, 0.0f,
-			              0.0f);
+		const auto &settings = *object->respawn;
+		using Axis = RespawnSettings::Axis;
+		const char *axis = settings.axis == Axis::X ? "X" : settings.axis == Axis::Y ? "Y" : "Z";
+		ImGui::Text("Fall Axis: %s", axis);
+		ImGui::Text("Fall Boundary: %.3f (%s)", settings.threshold,
+		            settings.whenAbove ? "above" : "below");
+		if (settings.useStartPosition) {
+			ui.Text("Respawn Position: Start Position");
+		} else {
+			ImGui::Text("Respawn Position: %.2f, %.2f, %.2f", settings.position.x,
+			            settings.position.y, settings.position.z);
 		}
-
-		ui.EndDisabled();
 	}
 
 	ui.EndWindow();
