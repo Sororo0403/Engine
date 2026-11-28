@@ -313,10 +313,9 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 				}
 			}
 
-			ui.Text(std::format("[{}] {}", selected->timestamp,
-			                    LevelName(selected->level)));
 			if (retainedError && selected == &*retainedError) {
-				ui.Text("Play error (outside recent messages)");
+				ui.Text(std::format("[{}] {} (outside recent messages)",
+				                    selected->timestamp, LevelName(selected->level)));
 			}
 			if (!selected->sourcePath.empty()) {
 				auto location = PathUtils::ToUtf8(sourcePath);
