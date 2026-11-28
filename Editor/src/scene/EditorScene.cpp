@@ -2675,7 +2675,14 @@ void EditorScene::StartSave(bool saveAs) {
 			recentScenes_.Add(document_.GetFilePath());
 			SaveEditorSession();
 			ClearRecovery();
-			assets_.Refresh();
+			const auto &savedPath = document_.GetFilePath();
+			const auto &scenes = assets_.GetScenes();
+			const auto &targets = assets_.GetSceneTargets();
+			if (!assets_.GetError().empty() ||
+			    (std::ranges::find(scenes, savedPath) == scenes.end() &&
+			     std::ranges::find(targets, savedPath) == targets.end())) {
+				assets_.Refresh();
+			}
 			ExecutePendingAction();
 		} else {
 			ShowSceneSaveError();
