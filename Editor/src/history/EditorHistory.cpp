@@ -535,14 +535,7 @@ bool EditorHistory::SetCollider(SceneObjectId objectId,
 }
 
 bool EditorHistory::BeginCollider(SceneObjectId objectId) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(objectId);
-
-	if (!object || !object->collider)
-		return false;
-
-	pending_ = PendingEdit{objectId, object->collider};
-	return true;
+	return BeginComponentEdit<&SceneObject::collider>(objectId, "Edit Collider");
 }
 
 bool EditorHistory::SetMesh(SceneObjectId id,
@@ -748,8 +741,6 @@ bool EditorHistory::HasPendingChanges() const {
 			    return !TransformUtils::AreEqual(edit, object->transform);
 		    } else if constexpr (std::is_same_v<Edit, std::string>) {
 			    return edit != object->name;
-		    } else if constexpr (std::is_same_v<Edit, std::optional<Collider>>) {
-			    return edit != object->collider;
 		    } else {
 			    return edit.before != object->*Edit::member;
 		    }
@@ -848,7 +839,7 @@ void EditorHistory::CommitEdit() {
 		return;
 	}
 
-	if (std::holds_alternative<std::optional<Collider>>(pending_->before) &&
+	if (std::holds_alternative<ComponentEdit<&SceneObject::collider>>(pending_->before) &&
 	    object->collider) {
 		AxisAlignedBox bounds;
 
@@ -903,9 +894,6 @@ void EditorHistory::CommitEdit() {
 		    } else if constexpr (std::is_same_v<Edit, std::string>) {
 			    return {RenameCommand{objectId, edit, object->name},
 			            "Rename Object"};
-		    } else if constexpr (std::is_same_v<Edit, std::optional<Collider>>) {
-			    return {ColliderCommand{objectId, edit, object->collider},
-			            "Edit Collider"};
 		    } else {
 			    return {typename Edit::EditCommand{
 			                objectId, edit.before, object->*Edit::member},

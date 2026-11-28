@@ -718,7 +718,7 @@ class EditorHistory {
 	struct PendingEdit {
 		SceneObjectId objectId = 0;
 		std::variant<
-		    Transform, std::string, std::optional<Collider>,
+		    Transform, std::string, ComponentEdit<&SceneObject::collider>,
 		    ComponentEdit<&SceneObject::character>,
 		    ComponentEdit<&SceneObject::followCamera>,
 		    ComponentEdit<&SceneObject::camera>,
