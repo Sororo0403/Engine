@@ -16,6 +16,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -83,9 +84,13 @@ SceneCameraUtils::FollowObstacleCache::GetWorld(SceneObjectId target) {
 		return nullptr;
 	}
 
-	auto ignored = ignored_;
-	if (target)
-		ignored.push_back(target);
+	std::span<const SceneObjectId> ignored = ignored_;
+	std::vector<SceneObjectId> ignoredWithTarget;
+	if (target) {
+		ignoredWithTarget = ignored_;
+		ignoredWithTarget.push_back(target);
+		ignored = ignoredWithTarget;
+	}
 	CollisionWorld world;
 	if (!world.Rebuild(scene_, transforms_, active_, ignored))
 		return nullptr;
