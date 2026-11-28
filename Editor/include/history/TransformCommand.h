@@ -40,6 +40,9 @@ class TransformCommand {
 	bool Redo(Scene &scene) const;
 
   private:
+	bool Apply(Scene &scene, const Transform &expected,
+	           const Transform &value) const;
+
 	SceneObjectId objectId_ = 0;
 
 	Transform before_;

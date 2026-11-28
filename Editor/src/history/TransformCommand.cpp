@@ -14,23 +14,21 @@ bool TransformCommand::HasChanges() const {
 }
 
 bool TransformCommand::Undo(Scene &scene) const {
-	SceneObject *object = scene.FindObject(objectId_);
-
-	if (!object || !TransformUtils::AreEqual(object->transform, after_)) {
-		return false;
-	}
-
-	object->transform = before_;
-	return true;
+	return Apply(scene, after_, before_);
 }
 
 bool TransformCommand::Redo(Scene &scene) const {
+	return Apply(scene, before_, after_);
+}
+
+bool TransformCommand::Apply(Scene &scene, const Transform &expected,
+                             const Transform &value) const {
 	SceneObject *object = scene.FindObject(objectId_);
 
-	if (!object || !TransformUtils::AreEqual(object->transform, before_)) {
+	if (!object || !TransformUtils::AreEqual(object->transform, expected)) {
 		return false;
 	}
 
-	object->transform = after_;
+	object->transform = value;
 	return true;
 }
