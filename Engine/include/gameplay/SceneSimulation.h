@@ -489,6 +489,9 @@ class SceneSimulation {
 	bool ResetMovedFollowCameras(const Scene &working, SceneSimulation &next,
 	                             std::string &error) const;
 
+	bool CollectTeleportedObjects(const Scene &after, std::span<const SceneObjectId> transformed,
+	                             std::set<SceneObjectId> &teleported, std::string &error) const;
+
 	void RemapTriggerHistory(const Scene &working, SceneSimulation &next) const;
 
 	/// <summary>

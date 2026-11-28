@@ -941,6 +941,31 @@ bool SceneSimulation::ResetMovedFollowCameras(const Scene &working,
 	return true;
 }
 
+bool SceneSimulation::CollectTeleportedObjects(
+    const Scene &after, std::span<const SceneObjectId> transformed,
+    std::set<SceneObjectId> &teleported, std::string &error) const {
+	for (const auto id : transformed) {
+		std::vector<SceneObjectId> subtree;
+
+		if (!SceneHierarchy::GetSubtree(scene_, id, subtree)) {
+			error = "Teleport hierarchy is invalid.";
+			return false;
+		}
+
+		teleported.insert(subtree.begin(), subtree.end());
+	}
+
+	// 追従で移動したColliderとキャラクターも瞬間移動として扱う。
+	for (const auto &[id, object] : after.GetObjects()) {
+		if (!object.collider || teleported.contains(id))
+			continue;
+		if (WorldTransformChanged(scene_, after, id).value_or(false)) {
+			teleported.insert(id);
+		}
+	}
+	return true;
+}
+
 bool SceneSimulation::SynchronizeSceneChanges(
     const Scene &working, std::span<const SceneObjectId> transformed,
     std::string &error, SceneObjectId *invalidObject,
@@ -968,25 +993,8 @@ bool SceneSimulation::SynchronizeSceneChanges(
 		return !working.Contains(signal.receiver);
 	});
 	std::set<SceneObjectId> teleported;
-
-	for (const auto id : transformed) {
-		std::vector<SceneObjectId> subtree;
-
-		if (!SceneHierarchy::GetSubtree(scene_, id, subtree)) {
-			error = "Teleport hierarchy is invalid.";
-			return false;
-		}
-
-		teleported.insert(subtree.begin(), subtree.end());
-	}
-
-	// 追従で移動したColliderとキャラクターも瞬間移動として扱う。
-	for (const auto &[id, object] : next.scene_.GetObjects()) {
-		if (!object.collider || teleported.contains(id))
-			continue;
-		if (WorldTransformChanged(scene_, next.scene_, id).value_or(false)) {
-			teleported.insert(id);
-		}
+	if (!CollectTeleportedObjects(next.scene_, transformed, teleported, error)) {
+		return false;
 	}
 
 	for (auto &[id, controller] : next.controllers_) {
