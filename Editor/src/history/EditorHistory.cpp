@@ -791,39 +791,43 @@ bool EditorHistory::BeginTransform(SceneObjectId objectId,
 	return true;
 }
 
-void EditorHistory::CommitEdit() {
-	if (pendingTransforms_) {
-		std::vector<CommandGroup::Command> commands;
-		commands.reserve(pendingTransforms_->size());
+void EditorHistory::CommitTransformGroup() {
+	std::vector<CommandGroup::Command> commands;
+	commands.reserve(pendingTransforms_->size());
 
-		for (const auto &snapshot : *pendingTransforms_) {
-			const SceneObject *object = scene_.FindObject(snapshot.objectId);
+	for (const auto &snapshot : *pendingTransforms_) {
+		const SceneObject *object = scene_.FindObject(snapshot.objectId);
 
-			if (!object || !TransformUtils::IsValid(object->transform)) {
-				Invalidate();
-				return;
-			}
-
-			if (TransformUtils::AreEqual(snapshot.before, object->transform)) {
-				continue;
-			}
-
-			commands.emplace_back(TransformCommand{
-			    snapshot.objectId, snapshot.before, object->transform});
-		}
-
-		// 元の位置へ戻った場合は履歴へ追加しない
-		if (commands.empty()) {
-			pendingTransforms_.reset();
+		if (!object || !TransformUtils::IsValid(object->transform)) {
+			Invalidate();
 			return;
 		}
 
-		Command command{CommandGroup{std::move(commands)}};
-		const std::uint64_t next = PrepareAppend();
-		AppendPrepared(std::move(command), next,
-		               pendingTransforms_->size() == 1 ? "Transform Object"
-		                                               : "Transform Objects");
+		if (TransformUtils::AreEqual(snapshot.before, object->transform)) {
+			continue;
+		}
+
+		commands.emplace_back(TransformCommand{
+		    snapshot.objectId, snapshot.before, object->transform});
+	}
+
+	// 元の位置へ戻った場合は履歴へ追加しない
+	if (commands.empty()) {
 		pendingTransforms_.reset();
+		return;
+	}
+
+	Command command{CommandGroup{std::move(commands)}};
+	const std::uint64_t next = PrepareAppend();
+	AppendPrepared(std::move(command), next,
+	               pendingTransforms_->size() == 1 ? "Transform Object"
+	                                               : "Transform Objects");
+	pendingTransforms_.reset();
+}
+
+void EditorHistory::CommitEdit() {
+	if (pendingTransforms_) {
+		CommitTransformGroup();
 		return;
 	}
 
