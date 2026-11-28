@@ -949,15 +949,9 @@ bool EditorScene::Update(float deltaTime) {
 
 	if (cameraInput.leftPressed && input_.GetKeyboard().IsDown(Key::ALT)) {
 		if (selection_.GetCount() == 1) {
-			if (const auto *object =
-			        scene.FindObject(selection_.GetActiveId())) {
-				SceneWorldTransform world;
-
-				if (SceneHierarchy::GetWorldTransform(
-				        scene, selection_.GetActiveId(), world)) {
-					orbitTransform.translation = world.GetPosition();
-					orbitTarget = &orbitTransform.translation;
-				}
+			if (SceneHierarchy::GetWorldPosition(
+			        scene, selection_.GetActiveId(), orbitTransform.translation)) {
+				orbitTarget = &orbitTransform.translation;
 			}
 		} else if (SelectionPivot::Make(scene, selection_,
 		                                SelectionPivot::Mode::CENTER,
@@ -2797,18 +2791,9 @@ void EditorScene::SetCameraView(CameraView view) {
 	DirectX::XMFLOAT3 center{};
 
 	if (selection_.GetCount() == 1) {
-		const auto *object =
-		    document_.GetScene().FindObject(selection_.GetActiveId());
-
-		if (!object) {
+		if (!SceneHierarchy::GetWorldPosition(document_.GetScene(),
+		                                      selection_.GetActiveId(), center))
 			return;
-		}
-
-		SceneWorldTransform world;
-		if (!SceneHierarchy::GetWorldTransform(document_.GetScene(),
-		                                       selection_.GetActiveId(), world))
-			return;
-		center = world.GetPosition();
 	} else if (selection_.GetCount() > 1) {
 		Transform pivot;
 
@@ -5584,10 +5569,9 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 	}
 
 	const auto &runtime = playMode_.GetSession().GetScene();
-	SceneWorldTransform activeWorld;
-	const bool hasActive = SceneHierarchy::GetWorldTransform(
-	    runtime, playSelection_.GetActiveId(), activeWorld);
-	const auto activePosition = activeWorld.GetPosition();
+	DirectX::XMFLOAT3 activePosition;
+	const bool hasActive = SceneHierarchy::GetWorldPosition(
+	    runtime, playSelection_.GetActiveId(), activePosition);
 	cameraController_.Update(input_, viewport, deltaTime,
 	                         hasActive ? &activePosition : nullptr);
 	auto *target = sceneViewPanel_.GetRenderTexture();
