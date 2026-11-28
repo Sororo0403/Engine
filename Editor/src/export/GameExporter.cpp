@@ -1168,19 +1168,20 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		}
 
 		for (const auto &entry : fs::directory_iterator(runtimeRoot)) {
-			const auto name = entry.path().filename().native();
+			const auto filename = entry.path().filename();
+			const auto &name = filename.native();
+			if (!(name.starts_with(L"msvcp140") || name.starts_with(L"vcruntime140") ||
+			      name == L"concrt140.dll" || name == L"vccorlib140.dll") ||
+			    !PathUtils::HasExtension(filename, ".dll")) {
+				continue;
+			}
 			if (std::ranges::any_of(kRuntimeBinaries, [&](const wchar_t *required) {
 				    return name == required;
 			    })) {
 				continue;
 			}
 
-			if (PathUtils::HasExtension(entry.path(), ".dll") &&
-			    (name.starts_with(L"msvcp140") ||
-			     name.starts_with(L"vcruntime140") ||
-			     name == L"concrt140.dll" || name == L"vccorlib140.dll")) {
-				plan.File(entry.path(), entry.path().filename());
-			}
+			plan.File(entry.path(), filename);
 		}
 
 		const auto engineResources = runtimeRoot / L"resources" / L"engine";
