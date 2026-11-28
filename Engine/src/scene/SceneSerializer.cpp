@@ -1192,6 +1192,19 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	return encoded;
 }
 
+Json WriteLighting(const LightingSettings &lighting) {
+	// バージョン89の読み込みに必要なキーを保持する。
+	return {{"direction", {1.0f, -1.0f, 1.0f}},
+	        {"color", {1.0f, 1.0f, 1.0f}},
+	        {"intensity", 0.8f},
+	        {"ambient", lighting.ambient},
+	        {"shadows", WriteShadows(ShadowSettings{})}};
+}
+
+LightingSettings ReadLighting(const Json &value) {
+	return LightingSettings{value.at("ambient").get<float>()};
+}
+
 Json WriteFog(const FogSettings &fog) {
 	return {{"enabled", fog.enabled}, {"color", ToJson(fog.color)},
 	        {"start", fog.start}, {"end", fog.end}, {"strength", fog.strength}};
@@ -1263,13 +1276,7 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 	};
 
 	if (const auto &lighting = scene.GetLighting()) {
-		// Keep the required lighting keys for existing version 89 readers.
-		document["lighting"] = {
-		    {"direction", {1.0f, -1.0f, 1.0f}},
-		    {"color", {1.0f, 1.0f, 1.0f}},
-		    {"intensity", 0.8f},
-		    {"ambient", lighting->ambient},
-		    {"shadows", WriteShadows(ShadowSettings{})}};
+		document["lighting"] = WriteLighting(*lighting);
 	}
 
 	if (const auto &fog = scene.GetFog(); fog != FogSettings{}) {
@@ -1633,11 +1640,8 @@ void ReadValidatedScene(Scene &candidate, const Json &document,
 	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
 
-	if (document.contains("lighting")) {
-		const auto &value = document.at("lighting");
-		const LightingSettings lighting{value.at("ambient").get<float>()};
-
-		if (!candidate.SetLighting(lighting)) {
+	if (const auto it = document.find("lighting"); it != document.end()) {
+		if (!candidate.SetLighting(ReadLighting(*it))) {
 			throw std::runtime_error("シーンの照明設定が無効です。");
 		}
 	}
