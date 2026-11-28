@@ -755,6 +755,9 @@ class EditorHistory {
 	};
 
   private:
+	bool ApplyCommandGroup(std::vector<CommandGroup::Command> commands,
+	                       std::string_view description);
+
 	std::uint64_t StateAt(std::size_t index) const noexcept;
 
 	bool ApplyCommandAtCursor(Scene &scene, std::size_t cursor, bool undo) const;

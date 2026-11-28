@@ -69,13 +69,7 @@ bool EditorHistory::SetParent(std::span<const SceneObjectId> ids,
 	SceneHierarchy::WorldTransforms transforms;
 	if (!SceneHierarchy::BuildWorldTransforms(working, transforms))
 		return false;
-	CommandGroup group{std::move(commands)};
-	const auto next = PrepareAppend();
-	if (!group.Redo(scene_))
-		return false;
-	AppendPrepared(Command{std::move(group)}, next,
-	               parent == 0 ? "Unparent Objects" : "Parent Objects");
-	return true;
+	return ApplyCommandGroup(std::move(commands), parent == 0 ? "Unparent Objects" : "Parent Objects");
 }
 
 bool EditorHistory::BeginRename(SceneObjectId objectId) {
@@ -171,18 +165,7 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 		                                    ObjectCommand::Kind::DELETE});
 	}
 
-	CommandGroup group{std::move(commands)};
-
-	// シーンを変更する前に、履歴を記録する領域を確保する
-	const std::uint64_t next = PrepareAppend();
-
-	if (!group.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(group)}, next,
-	               objectIds.size() == 1 ? "Delete Object" : "Delete Objects");
-	return true;
+	return ApplyCommandGroup(std::move(commands), objectIds.size() == 1 ? "Delete Object" : "Delete Objects");
 }
 
 std::vector<SceneObjectId>
@@ -639,16 +622,7 @@ bool EditorHistory::SetVisibility(std::span<const SceneObjectId> objectIds,
 		return true;
 	}
 
-	CommandGroup group{std::move(commands)};
-	const auto next = PrepareAppend();
-
-	if (!group.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(group)}, next,
-	               visible ? "Show Models" : "Hide Models");
-	return true;
+	return ApplyCommandGroup(std::move(commands), visible ? "Show Models" : "Hide Models");
 }
 
 bool EditorHistory::SetActive(std::span<const SceneObjectId> objectIds,
@@ -679,16 +653,7 @@ bool EditorHistory::SetActive(std::span<const SceneObjectId> objectIds,
 		return true;
 	}
 
-	CommandGroup group{std::move(commands)};
-	const auto next = PrepareAppend();
-
-	if (!group.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(group)}, next,
-	               active ? "Enable Objects" : "Disable Objects");
-	return true;
+	return ApplyCommandGroup(std::move(commands), active ? "Enable Objects" : "Disable Objects");
 }
 
 bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
@@ -759,16 +724,7 @@ bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
 		return true;
 	}
 
-	CommandGroup group{std::move(commands)};
-	const auto next = PrepareAppend();
-
-	if (!group.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(group)}, next,
-	               "Align Camera to Scene View");
-	return true;
+	return ApplyCommandGroup(std::move(commands), "Align Camera to Scene View");
 }
 
 bool EditorHistory::SetTransform(SceneObjectId objectId,
@@ -1207,6 +1163,17 @@ std::uint64_t EditorHistory::PrepareAppend() {
 	return AllocateState();
 }
 
+bool EditorHistory::ApplyCommandGroup(std::vector<CommandGroup::Command> commands,
+                                      std::string_view description) {
+	CommandGroup group{std::move(commands)};
+	const auto next = PrepareAppend();
+	if (!group.Redo(scene_)) {
+		return false;
+	}
+	AppendPrepared(Command{std::move(group)}, next, description);
+	return true;
+}
+
 void EditorHistory::AppendPrepared(Command command, std::uint64_t nextState,
                                    std::string_view description) noexcept {
 	assert(cursor_ < entries_.capacity());
@@ -1258,13 +1225,7 @@ bool EditorHistory::SetPreferredComponent(
 		return true;
 	}
 
-	CommandGroup group{std::move(commands)};
-	const auto next = PrepareAppend();
-	if (!group.Redo(scene_)) {
-		return false;
-	}
-	AppendPrepared(Command{std::move(group)}, next, description);
-	return true;
+	return ApplyCommandGroup(std::move(commands), description);
 }
 
 bool EditorHistory::SetCharacter(SceneObjectId id,
@@ -1423,18 +1384,10 @@ bool EditorHistory::SetCamera(SceneObjectId id,
 			return true;
 		}
 
-		CommandGroup group{std::move(commands)};
-		const auto next = PrepareAppend();
-
-		if (!group.Redo(scene_)) {
-			return false;
-		}
-
-		AppendPrepared(Command{std::move(group)}, next,
-		               adding                       ? "Add Camera"
-		               : activating || clearedOther ? "Set Primary Camera"
-		                                            : "Edit Camera");
-		return true;
+		return ApplyCommandGroup(std::move(commands),
+		    adding                       ? "Add Camera"
+		    : activating || clearedOther ? "Set Primary Camera"
+		    : "Edit Camera");
 	}
 
 	return ApplyComponentChange<CameraComponent, &SceneObject::camera>(
