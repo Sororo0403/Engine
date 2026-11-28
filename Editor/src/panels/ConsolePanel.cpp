@@ -170,8 +170,9 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	}
 
 	const auto content = ui.GetContentSize();
+	const bool splitDetails = selectedId_ != 0;
 	const bool drawMessages = ui.BeginChild("ConsoleMessages", 0.0f,
-	                                        (std::max)(1.0f, content.y * 0.6f));
+	                                        splitDetails ? (std::max)(1.0f, content.y * 0.6f) : 0.0f);
 
 	if (drawMessages) {
 		const bool wasAtBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
@@ -255,7 +256,12 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 	const LogEntry *selected = selectedId_ == 0 ? nullptr : findError(selectedId_);
 	if (!selected || !MatchesFilter(*selected, searchPath)) {
 		selectedId_ = 0;
-		selected = nullptr;
+		ImGui::End();
+		return {};
+	}
+	if (!splitDetails) {
+		ImGui::End();
+		return {};
 	}
 
 	const bool drawDetails = ImGui::BeginChild(
@@ -264,76 +270,72 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 
 	Request request;
 	if (drawDetails) {
-		if (selected) {
-			const bool canRetry = retryPlayLogId != 0 && selected->id == retryPlayLogId;
-			const auto &sourcePath = canRetry && !retryScript.empty()
-			                             ? retryScript : selected->sourcePath;
-			const bool isLua = PathUtils::HasExtension(selected->sourcePath, ".lua");
-			const bool hasLuaDiagnostic = isLua && selected->level == LogLevel::LOG_ERROR;
-			if (isLua && canEditScript) {
-				if (ui.Button(stopPlayToEdit ? "Stop and Edit Script" : "Edit Script")) {
-					request.path = sourcePath;
-					if (hasLuaDiagnostic) {
-						request.diagnostic = selected->message;
-						request.diagnosticPath = selected->sourcePath;
-					}
-				}
-				ImGui::SetItemTooltip("%s",
-				                      PathUtils::ToUtf8(sourcePath).c_str());
-			}
-
-			if (canRetry) {
-				if (failedScene) {
-					if (ui.Button(failedScene->empty() ? "Select Failed Object" : "Open Failed Scene")) {
-						request.logId = selected->id;
-						request.openFailedScene = true;
-					}
-					if (!failedScene->empty()) {
-						ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(*failedScene).c_str());
-					}
-				}
-				if (ui.Button("Play Scene Again")) {
-					request.logId = selected->id;
-					request.retryPlay = true;
-				}
-				ImGui::SetItemTooltip(failedTestSave ? "Start Play in %s. Right-click for retry options." : "Start Play in %s.",
-				                      retryScene.empty() ? "the editing scene"
-				                                         : PathUtils::ToUtf8(retryScene).c_str());
-				if (failedTestSave) {
-					ImGui::OpenPopupOnItemClick("ConsoleRetryPlayOptions");
-					if (ImGui::BeginPopup("ConsoleRetryPlayOptions")) {
-						if (ui.MenuItem("Play Without Test Save")) {
-							request.logId = selected->id;
-							request.retryPlay = true;
-							request.playWithoutTestSave = true;
-						}
-						ImGui::SetItemTooltip("Retry the same scene without loading the test save for this run.");
-						ImGui::EndPopup();
-					}
-				}
-			}
-
-			if (retainedError && selected == &*retainedError) {
-				ui.Text(std::format("[{}] {} (outside recent messages)",
-				                    selected->timestamp, LevelName(selected->level)));
-			}
-			if (!selected->sourcePath.empty()) {
-				auto location = PathUtils::ToUtf8(sourcePath);
+		const bool canRetry = retryPlayLogId != 0 && selected->id == retryPlayLogId;
+		const auto &sourcePath = canRetry && !retryScript.empty()
+		                             ? retryScript : selected->sourcePath;
+		const bool isLua = PathUtils::HasExtension(selected->sourcePath, ".lua");
+		const bool hasLuaDiagnostic = isLua && selected->level == LogLevel::LOG_ERROR;
+		if (isLua && canEditScript) {
+			if (ui.Button(stopPlayToEdit ? "Stop and Edit Script" : "Edit Script")) {
+				request.path = sourcePath;
 				if (hasLuaDiagnostic) {
-					auto absolute = PathUtils::ResolveFromExecutable(selected->sourcePath);
-					absolute.make_preferred();
-					const auto line = LuaScript::FindErrorLine(
-					    PathUtils::ToUtf8(absolute), selected->message);
-					if (line > 0) {
-						location += std::format(":{}", line);
-					}
+					request.diagnostic = selected->message;
+					request.diagnosticPath = selected->sourcePath;
 				}
-				ui.Text(location);
 			}
-			ui.Text(selected->message);
-		} else {
-			ui.Text("Select a message to read its full text.");
+			ImGui::SetItemTooltip("%s",
+			                      PathUtils::ToUtf8(sourcePath).c_str());
 		}
+
+		if (canRetry) {
+			if (failedScene) {
+				if (ui.Button(failedScene->empty() ? "Select Failed Object" : "Open Failed Scene")) {
+					request.logId = selected->id;
+					request.openFailedScene = true;
+				}
+				if (!failedScene->empty()) {
+					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(*failedScene).c_str());
+				}
+			}
+			if (ui.Button("Play Scene Again")) {
+				request.logId = selected->id;
+				request.retryPlay = true;
+			}
+			ImGui::SetItemTooltip(failedTestSave ? "Start Play in %s. Right-click for retry options." : "Start Play in %s.",
+			                      retryScene.empty() ? "the editing scene"
+			                                         : PathUtils::ToUtf8(retryScene).c_str());
+			if (failedTestSave) {
+				ImGui::OpenPopupOnItemClick("ConsoleRetryPlayOptions");
+				if (ImGui::BeginPopup("ConsoleRetryPlayOptions")) {
+					if (ui.MenuItem("Play Without Test Save")) {
+						request.logId = selected->id;
+						request.retryPlay = true;
+						request.playWithoutTestSave = true;
+					}
+					ImGui::SetItemTooltip("Retry the same scene without loading the test save for this run.");
+					ImGui::EndPopup();
+				}
+			}
+		}
+
+		if (retainedError && selected == &*retainedError) {
+			ui.Text(std::format("[{}] {} (outside recent messages)",
+			                    selected->timestamp, LevelName(selected->level)));
+		}
+		if (!selected->sourcePath.empty()) {
+			auto location = PathUtils::ToUtf8(sourcePath);
+			if (hasLuaDiagnostic) {
+				auto absolute = PathUtils::ResolveFromExecutable(selected->sourcePath);
+				absolute.make_preferred();
+				const auto line = LuaScript::FindErrorLine(
+				    PathUtils::ToUtf8(absolute), selected->message);
+				if (line > 0) {
+					location += std::format(":{}", line);
+				}
+			}
+			ui.Text(location);
+		}
+		ui.Text(selected->message);
 	}
 
 	ImGui::EndChild();
