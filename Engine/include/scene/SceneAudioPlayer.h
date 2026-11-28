@@ -73,6 +73,7 @@ class SceneAudioPlayer {
 	bool PrepareEntries(const SceneAudioFrame &frame, bool restart,
 	                    std::map<SceneObjectId, Entry> &next,
 	                    SceneObjectId &current, std::string &error);
+	void ReplaceEntries(std::map<SceneObjectId, Entry> &next);
 	bool UpdatePlayback(AudioPlaybackHandle handle, float volume, bool paused,
 	                    std::string &error);
 	bool UpdateSpatialState(const SceneAudioFrame &frame, std::string &error);

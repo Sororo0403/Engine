@@ -183,6 +183,15 @@ bool SceneAudioPlayer::PrepareEntries(const SceneAudioFrame &frame, bool restart
 	return true;
 }
 
+void SceneAudioPlayer::ReplaceEntries(std::map<SceneObjectId, Entry> &next) {
+	for (const auto &[id, entry] : entries_) {
+		const auto kept = next.find(id);
+		if (kept == next.end() || kept->second.handle != entry.handle)
+			audio_.Stop(entry.handle);
+	}
+	entries_.swap(next);
+}
+
 bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
                                    bool restart, std::string &error,
                                    SceneObjectId *invalidObject,
@@ -230,14 +239,7 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			}
 		}
 
-		// 新しい全参照を確認してから、無効化・削除・再設定された音だけを破棄する。
-		for (const auto &[id, entry] : entries_) {
-			const auto kept = next.find(id);
-			if (kept == next.end() || kept->second.handle != entry.handle)
-				audio_.Stop(entry.handle);
-		}
-
-		entries_.swap(next);
+		ReplaceEntries(next);
 		if (!UpdateSpatialState(frame, error))
 			return false;
 
