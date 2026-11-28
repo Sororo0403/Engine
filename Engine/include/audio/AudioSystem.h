@@ -41,11 +41,6 @@ class AudioSystem {
 	bool Update(std::string &error);
 
 	/// <summary>
-	/// 再生中の音を先に停止・破棄してからデバイスを解放する
-	/// </summary>
-	void Finalize();
-
-	/// <summary>
 	/// 現在音を出せるデバイスがあるか確認する
 	/// </summary>
 	/// <returns>true:出力可能 false:未初期化・無音・デバイス障害</returns>

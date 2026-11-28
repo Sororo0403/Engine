@@ -63,6 +63,7 @@ struct AudioSystem::Impl {
 	};
 
 	const std::uint64_t id = AllocateSystemId();
+	// 再生中のVoiceをデバイスより先に破棄する。
 	std::unique_ptr<DirectX::AudioEngine> engine;
 	std::vector<Slot> slots;
 	AudioListenerPose listener{};
@@ -118,9 +119,7 @@ struct AudioSystem::Impl {
 AudioSystem::AudioSystem() : impl_(std::make_unique<Impl>()) {
 }
 
-AudioSystem::~AudioSystem() {
-	Finalize();
-}
+AudioSystem::~AudioSystem() = default;
 
 bool AudioSystem::Initialize(std::string &error) {
 	error.clear();
@@ -168,13 +167,6 @@ bool AudioSystem::Update(std::string &error) {
 		error = exception.what();
 		return false;
 	}
-}
-
-void AudioSystem::Finalize() {
-	impl_->ReleaseAll();
-	impl_->engine.reset();
-	impl_->suspended = false;
-	impl_->listener = AudioListenerPose{};
 }
 
 bool AudioSystem::IsAvailable() const {

@@ -78,7 +78,6 @@ struct Engine::Impl {
 
 		// 参照している側から順に終了する
 		sceneManager_.Finalize();
-		audio_.Finalize();
 		models_.Finalize();
 		render_.GetMaterials().Finalize();
 
