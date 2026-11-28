@@ -434,8 +434,7 @@ void FileDialog::ChangeDirectory(const std::filesystem::path &path) {
 	}
 }
 
-std::filesystem::path FileDialog::ReadFilePath() const {
-	const auto input = PathUtils::FromPathInput(fileName_);
+std::filesystem::path FileDialog::ReadFilePath(const std::filesystem::path &input) const {
 	const bool absoluteInput = input.is_absolute();
 	auto name = absoluteInput ? input.filename() : input;
 
@@ -445,10 +444,9 @@ std::filesystem::path FileDialog::ReadFilePath() const {
 
 	if (IsSaveMode(mode_) && !name.has_extension()) {
 		name += filter_ == FileDialogFilter::GAME_CONFIG ? ".json" : ".scene.json";
-	}
-
-	if (!PathUtils::IsValidFileName(name)) {
-		throw std::invalid_argument("The complete file name is too long or invalid.");
+		if (!PathUtils::IsValidFileName(name)) {
+			throw std::invalid_argument("The complete file name is too long or invalid.");
+		}
 	}
 
 	if (!MatchesFileFilter(name, filter_)) {
@@ -484,7 +482,8 @@ bool FileDialog::AcceptSelection() {
 			return true;
 		}
 
-		const auto path = ReadFilePath();
+		const auto input = PathUtils::FromPathInput(fileName_);
+		const auto path = ReadFilePath(input);
 		if (choosingJson) {
 			// 親フォルダが消えている場合も、入力されたパスをエラー画面で確認できるようにする。
 			failedProject_ = path;
@@ -516,7 +515,7 @@ bool FileDialog::AcceptSelection() {
 		}
 
 		if (IsSaveMode(mode_) && exists) {
-			if (PathUtils::FromPathInput(fileName_).is_absolute()) {
+			if (input.is_absolute()) {
 				ChangeDirectory(selectedPath_.parent_path());
 				fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
 			}

@@ -114,7 +114,8 @@ class FileDialog {
 	/// <summary>
 	/// 入力したファイル名とフォルダからパスを組み立てる。ファイルの存在は確認しない
 	/// </summary>
-	std::filesystem::path ReadFilePath() const;
+	/// <param name="input">ファイル名欄から変換した名前か絶対パス</param>
+	std::filesystem::path ReadFilePath(const std::filesystem::path &input) const;
 
 	/// <summary>
 	/// フォルダ欄を読み取る。プロジェクトと配布版では指定されたファイルの親も受け付ける
