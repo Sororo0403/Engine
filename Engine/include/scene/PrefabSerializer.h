@@ -14,7 +14,7 @@ class PrefabSerializer {
 	/// <summary>
 	/// 呼び出し側で取得・検証したPrefabのバイト列を読み込み、素材パスを保存先基準で解決する
 	/// </summary>
-	/// <param name="text">Prefab形式v1またはv2のJSON</param>
+	/// <param name="text">現行のPrefab形式v2のJSON</param>
 	/// <param name="path">素材パスの基準になるPrefabファイル名</param>
 	/// <param name="result">成功時だけ置き換える階層</param>
 	/// <param name="error">成功時は空、失敗時は理由</param>
