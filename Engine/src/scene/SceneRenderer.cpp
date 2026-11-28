@@ -93,13 +93,14 @@ bool SceneRenderer::PreparePrefabResources(
 		if (!canvas_)
 			throw std::runtime_error(
 			    "Initialize the renderer before preparing Prefabs.");
-		auto next = preparedPrefabs_;
 		std::vector<std::filesystem::path> images, particleImages;
 
-		for (const auto &scene : prefabs) {
+		for (auto it = prefabs.begin(); it != prefabs.end(); ++it) {
+			const auto &scene = *it;
 			if (!scene)
 				throw std::runtime_error("Prefab scene is missing.");
-			if (std::ranges::find(next, scene) != next.end())
+			if (std::ranges::find(preparedPrefabs_, scene) != preparedPrefabs_.end() ||
+			    std::find(prefabs.begin(), it, scene) != it)
 				continue;
 			for (const auto &[id, o] : scene->GetObjects()) {
 				(void)id;
@@ -138,8 +139,6 @@ bool SceneRenderer::PreparePrefabResources(
 				if (o.image && !o.image->texture.empty())
 					images.push_back(o.image->texture);
 			}
-
-			next.push_back(scene);
 		}
 
 		if (!canvas_->PrepareImages(images, error) ||
