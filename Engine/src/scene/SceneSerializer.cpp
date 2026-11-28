@@ -1176,65 +1176,69 @@ FogSettings ReadFog(const Json &value) {
 	return fog;
 }
 
+Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
+	const auto transforms = ValidateSceneHierarchy(scene);
+
+	ValidatePrefabLinks(scene);
+	Json objects = Json::array();
+
+	for (const auto &[id, object] : scene.GetObjects()) {
+		if (!TransformUtils::IsValid(object.transform)) {
+			throw std::runtime_error("Transformが無効です。");
+		}
+
+		if ((object.mesh && !object.mesh->IsValid()) ||
+		    (object.meshRenderer && !object.meshRenderer->IsValid())) {
+			throw std::runtime_error(
+			    "MeshまたはMesh Rendererの設定が無効です。");
+		}
+
+		if (object.colorTint && !object.colorTint->IsValid()) {
+			throw std::runtime_error("色の設定が無効です。");
+		}
+
+		ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
+
+		if (!SceneObject::IsValidTag(object.tag)) {
+			throw std::runtime_error("ゲーム用コンポーネントの設定が無効です。");
+		}
+		ValidateGameplayComponents(object);
+
+		if (validated) {
+			const auto *previous = validated->FindObject(id);
+			if (previous && *previous == object)
+				continue;
+		}
+
+		objects.push_back(WriteSceneObject(id, object));
+	}
+
+	Json document{
+	    {"format", "EngineScene"},
+	    {"version", SceneSerializer::kCurrentVersion},
+	    {"objects", std::move(objects)},
+	};
+
+	if (const auto &lighting = scene.GetLighting()) {
+		// Keep the required lighting keys for existing version 89 readers.
+		document["lighting"] = {
+		    {"direction", {1.0f, -1.0f, 1.0f}},
+		    {"color", {1.0f, 1.0f, 1.0f}},
+		    {"intensity", 0.8f},
+		    {"ambient", lighting->ambient},
+		    {"shadows", WriteShadows(ShadowSettings{})}};
+	}
+
+	if (const auto &fog = scene.GetFog(); fog != FogSettings{}) {
+		document["fog"] = WriteFog(fog);
+	}
+	return document;
+}
+
 bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error, Json *documentOutput) {
 	try {
-		const auto transforms = ValidateSceneHierarchy(scene);
-
-		ValidatePrefabLinks(scene);
-		Json objects = Json::array();
-
-		for (const auto &[id, object] : scene.GetObjects()) {
-			if (!TransformUtils::IsValid(object.transform)) {
-				throw std::runtime_error("Transformが無効です。");
-			}
-
-			if ((object.mesh && !object.mesh->IsValid()) ||
-			    (object.meshRenderer && !object.meshRenderer->IsValid())) {
-				throw std::runtime_error(
-				    "MeshまたはMesh Rendererの設定が無効です。");
-			}
-
-			if (object.colorTint && !object.colorTint->IsValid()) {
-				throw std::runtime_error("色の設定が無効です。");
-			}
-
-			ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
-
-			if (!SceneObject::IsValidTag(object.tag)) {
-				throw std::runtime_error("ゲーム用コンポーネントの設定が無効です。");
-			}
-			ValidateGameplayComponents(object);
-
-			if (validated) {
-				const auto *previous = validated->FindObject(id);
-				if (previous && *previous == object)
-					continue;
-			}
-
-			objects.push_back(WriteSceneObject(id, object));
-		}
-
-		Json document{
-		    {"format", "EngineScene"},
-		    {"version", SceneSerializer::kCurrentVersion},
-		    {"objects", std::move(objects)},
-		};
-
-
-		if (const auto &lighting = scene.GetLighting()) {
-			// Keep the required lighting keys for existing version 89 readers.
-			document["lighting"] = {
-			    {"direction", {1.0f, -1.0f, 1.0f}},
-			    {"color", {1.0f, 1.0f, 1.0f}},
-			    {"intensity", 0.8f},
-			    {"ambient", lighting->ambient},
-			    {"shadows", WriteShadows(ShadowSettings{})}};
-		}
-
-		if (const auto &fog = scene.GetFog(); fog != FogSettings{}) {
-			document["fog"] = WriteFog(fog);
-		}
+		auto document = BuildSceneDocument(scene, validated);
 
 		if (documentOutput) {
 			*documentOutput = std::move(document);
