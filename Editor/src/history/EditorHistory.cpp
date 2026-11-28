@@ -29,6 +29,23 @@ bool IsValidColliderEdit(const Scene &scene, SceneObjectId id,
 	AxisAlignedBox bounds;
 	return !collider || ColliderUtils::GetWorldBounds(*collider, scene, id, bounds);
 }
+
+bool CollectSelectionCommands(
+    const Scene &scene, std::span<const SceneObjectId> ids,
+    std::vector<CommandGroup::Command> &commands, auto appendCommand) {
+	if (ids.empty())
+		return false;
+
+	std::set<SceneObjectId> seen;
+	commands.reserve(ids.size());
+	for (const auto id : ids) {
+		const auto *object = scene.FindObject(id);
+		if (!object || !seen.insert(id).second)
+			return false;
+		appendCommand(id, *object);
+	}
+	return true;
+}
 }
 
 EditorHistory::EditorHistory(Scene &scene) noexcept : scene_(scene) {
@@ -559,63 +576,35 @@ bool EditorHistory::SetVisibility(std::span<const SceneObjectId> objectIds,
                                   bool visible) {
 	CommitEdit();
 
-	if (objectIds.empty()) {
-		return false;
-	}
-
-	std::set<SceneObjectId> seen;
 	std::vector<CommandGroup::Command> commands;
-	commands.reserve(objectIds.size());
-
-	for (const auto id : objectIds) {
-		const auto *object = scene_.FindObject(id);
-
-		if (!object || !seen.insert(id).second) {
-			return false;
-		}
-
-		if (object->meshRenderer && object->meshRenderer->visible != visible) {
+	const auto append = [&](SceneObjectId id, const SceneObject &object) {
+		if (object.meshRenderer && object.meshRenderer->visible != visible) {
 			commands.emplace_back(
-			    VisibilityCommand{id, object->meshRenderer->visible, visible});
+			    VisibilityCommand{id, object.meshRenderer->visible, visible});
 		}
-	}
+	};
+	if (!CollectSelectionCommands(scene_, objectIds, commands, append))
+		return false;
 
-	if (commands.empty()) {
-		return true;
-	}
-
-	return ApplyCommandGroup(std::move(commands), visible ? "Show Models" : "Hide Models");
+	return commands.empty() ||
+	       ApplyCommandGroup(std::move(commands), visible ? "Show Models" : "Hide Models");
 }
 
 bool EditorHistory::SetActive(std::span<const SceneObjectId> objectIds,
                               bool active) {
 	CommitEdit();
 
-	if (objectIds.empty()) {
-		return false;
-	}
-
-	std::set<SceneObjectId> seen;
 	std::vector<CommandGroup::Command> commands;
-	commands.reserve(objectIds.size());
-
-	for (const auto id : objectIds) {
-		const auto *object = scene_.FindObject(id);
-
-		if (!object || !seen.insert(id).second) {
-			return false;
+	const auto append = [&](SceneObjectId id, const SceneObject &object) {
+		if (object.active != active) {
+			commands.emplace_back(ActiveCommand{id, object.active, active});
 		}
+	};
+	if (!CollectSelectionCommands(scene_, objectIds, commands, append))
+		return false;
 
-		if (object->active != active) {
-			commands.emplace_back(ActiveCommand{id, object->active, active});
-		}
-	}
-
-	if (commands.empty()) {
-		return true;
-	}
-
-	return ApplyCommandGroup(std::move(commands), active ? "Enable Objects" : "Disable Objects");
+	return commands.empty() ||
+	       ApplyCommandGroup(std::move(commands), active ? "Enable Objects" : "Disable Objects");
 }
 
 bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
