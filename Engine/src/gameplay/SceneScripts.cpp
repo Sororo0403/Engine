@@ -43,6 +43,20 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 		auto programs =
 		    preserve ? programs_
 		             : std::map<std::filesystem::path, LuaScriptProgram>{};
+		const auto prepareProgram = [&](const std::filesystem::path &asset)
+		    -> const LuaScriptProgram & {
+			auto path = PathUtils::ResolveFromExecutable(asset);
+			path.make_preferred();
+			if (const auto program = programs.find(path); program != programs.end())
+				return program->second;
+
+			std::string source;
+			LuaScriptProgram compiled;
+			if (!LuaScript::Read(path, source, error) ||
+			    !LuaScript::Compile(source, PathUtils::ToUtf8(path), compiled, error))
+				throw std::runtime_error(error);
+			return programs.emplace(std::move(path), std::move(compiled)).first->second;
+		};
 		auto prefabs = preserve ? prefabs_ : ScenePrefabs{};
 		const auto preparedPrefabCount = prefabs.GetScenes().size();
 		if (!prefabs.Configure(scene, preserve, error))
@@ -51,19 +65,8 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 		for (const auto &source : prefabs.GetScenes().subspan(preparedPrefabCount))
 			for (const auto &[id, o] : source->GetObjects()) {
 				(void)id;
-				if (!o.script || o.script->asset.empty())
-					continue;
-				auto path = PathUtils::ResolveFromExecutable(o.script->asset);
-				path.make_preferred();
-				if (programs.contains(path))
-					continue;
-				std::string text;
-				LuaScriptProgram compiled;
-				if (!LuaScript::Read(path, text, error) ||
-				    !LuaScript::Compile(text, PathUtils::ToUtf8(path), compiled,
-				                        error))
-					throw std::runtime_error(error);
-				programs.emplace(path, std::move(compiled));
+				if (o.script && !o.script->asset.empty())
+					prepareProgram(o.script->asset);
 			}
 		for (auto i = instances.begin(); i != instances.end();) {
 			const auto *object = scene.FindObject(i->first);
@@ -87,24 +90,9 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 				throw std::runtime_error("Lua Script settings are invalid.");
 			if (instances.size() >= kMaximumInstances)
 				throw std::runtime_error("Lua Script instance limit exceeded.");
-			auto path = PathUtils::ResolveFromExecutable(object.script->asset);
-			path.make_preferred();
-			auto program = programs.find(path);
-
-			if (program == programs.end()) {
-				std::string source;
-				if (!LuaScript::Read(path, source, error))
-					throw std::runtime_error(error);
-				LuaScriptProgram compiled;
-				if (!LuaScript::Compile(source, PathUtils::ToUtf8(path),
-				                        compiled, error))
-					throw std::runtime_error(error);
-				program = programs.emplace(path, std::move(compiled)).first;
-			}
-
 			Instance instance;
+			instance.program = prepareProgram(object.script->asset);
 			instance.settings = *object.script;
-			instance.program = program->second;
 			if (!LuaScript::NormalizeState(object.script->initialState,
 			                               instance.state, error))
 				throw std::runtime_error(error);
