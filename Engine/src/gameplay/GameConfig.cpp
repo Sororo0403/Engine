@@ -17,6 +17,15 @@
 namespace {
 constexpr std::array<std::string_view, 3> kStickNames{"None", "Left", "Right"};
 
+std::optional<Key> ReadOptionalKey(const nlohmann::json &value, const char *error) {
+	if (value.is_null())
+		return std::nullopt;
+	const auto key = GameActionBinding::FromKeyName(value.get_ref<const std::string &>());
+	if (!key)
+		throw std::runtime_error(error);
+	return key;
+}
+
 template <typename Option, std::size_t Size>
 std::optional<decltype(Option::button)> ReadButton(
     const nlohmann::json &value, const std::array<Option, Size> &options,
@@ -428,14 +437,6 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 				return ReadButton(value, GameActionBinding::kMouseOptions,
 				                  "Unsupported mouse button.");
 			};
-			const auto readKey = [](const nlohmann::json &value) -> std::optional<Key> {
-				if (value.is_null())
-					return std::nullopt;
-				const auto key = GameActionBinding::FromKeyName(value.get<std::string>());
-				if (!key)
-					throw std::runtime_error("Unsupported UI key.");
-				return key;
-			};
 			{
 				const auto &settings = bindings.at("camera");
 				auto &camera = candidate.input.camera;
@@ -453,12 +454,13 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 				if (!keys.is_array() || !buttons.is_array() ||
 				    keys.size() != GameInputBindings::UI::COUNT || buttons.size() != keys.size())
 					throw std::runtime_error("Invalid UI bindings.");
+				constexpr auto keyError = "Unsupported UI key.";
 				for (std::size_t i = 0; i < keys.size(); ++i) {
-					ui.keys[i] = readKey(keys[i]);
+					ui.keys[i] = ReadOptionalKey(keys[i], keyError);
 					ui.buttons[i] = readGamepad(buttons[i]);
 				}
-				ui.next = readKey(settings.at("next"));
-				ui.alternateSubmit = readKey(settings.at("alternateSubmit"));
+				ui.next = ReadOptionalKey(settings.at("next"), keyError);
+				ui.alternateSubmit = ReadOptionalKey(settings.at("alternateSubmit"), keyError);
 				ui.pointer = readMouse(settings.at("pointer"));
 				ui.capturesGameplay = settings.at("capturesGameplay").get<bool>();
 				const auto &name = settings.at("reverseModifier").get_ref<const std::string &>();
@@ -500,14 +502,7 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			for (const auto &entry : entries) {
 				GameActionBinding action;
 				action.name = entry.at("name").get<std::string>();
-				const auto &key = entry.at("keyboard");
-
-				if (!key.is_null()) {
-					action.keyboard =
-					    GameActionBinding::FromKeyName(key.get<std::string>());
-					if (!action.keyboard)
-						throw std::runtime_error("Unsupported action key.");
-				}
+				action.keyboard = ReadOptionalKey(entry.at("keyboard"), "Unsupported action key.");
 
 				constexpr auto buttonError = "Unsupported action button or axis.";
 				action.mouse = ReadButton(entry.at("mouse"), GameActionBinding::kMouseOptions, buttonError);
