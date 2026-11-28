@@ -159,6 +159,30 @@ bool SceneAudioPlayer::UpdateSources(const SceneAudioFrame &frame, bool paused,
 	return true;
 }
 
+bool SceneAudioPlayer::PrepareEntries(const SceneAudioFrame &frame, bool restart,
+                                      std::map<SceneObjectId, Entry> &next,
+                                      SceneObjectId &current, std::string &error) {
+	for (const auto &source : frame.sources) {
+		current = source.id;
+		const auto old = entries_.find(source.id);
+		if (!restart && old != entries_.end() &&
+		    old->second.clipPath == source.clipPath &&
+		    old->second.loop == source.playback.loop &&
+		    old->second.spatial == source.playback.spatial) {
+			next.emplace(source.id, old->second);
+			continue;
+		}
+
+		Entry entry;
+		if (!LoadEntry(source, entry, error)) {
+			return false;
+		}
+
+		next.emplace(source.id, std::move(entry));
+	}
+	return true;
+}
+
 bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
                                    bool restart, std::string &error,
                                    SceneObjectId *invalidObject,
@@ -191,25 +215,10 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 
 		std::map<SceneObjectId, Entry> next;
 
-		for (const auto &source : frame.sources) {
-			current = source.id;
-			const auto old = entries_.find(source.id);
-			if (!restart && old != entries_.end() &&
-			    old->second.clipPath == source.clipPath &&
-			    old->second.loop == source.playback.loop &&
-			    old->second.spatial == source.playback.spatial) {
-				next.emplace(source.id, old->second);
-				continue;
-			}
-
-			Entry entry;
-			if (!LoadEntry(source, entry, error)) {
-				if (invalidObject)
-					*invalidObject = current;
-				return false;
-			}
-
-			next.emplace(source.id, std::move(entry));
+		if (!PrepareEntries(frame, restart, next, current, error)) {
+			if (invalidObject)
+				*invalidObject = current;
+			return false;
 		}
 
 		// 先に最終要求を候補へ反映し、同じ更新内で停止する音を一瞬でも開始しない。
