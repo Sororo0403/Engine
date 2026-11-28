@@ -390,6 +390,35 @@ PrefabLinkComponent ReadPrefabLink(const Json &value) {
 /// Prefabの根・元ID・保存済み対応表と、再帰を含まない基準シーンを検証する
 /// </summary>
 /// <param name="scene">保存または読み込むシーン</param>
+void ValidatePrefabRoot(const PrefabLinkComponent &link) {
+	if (!PathUtils::HasTypedJsonExtension(link.asset, ".prefab") ||
+	    (link.asset.has_root_path() && !link.asset.is_absolute())) {
+		throw std::runtime_error("Prefab asset path is invalid.");
+	}
+	Scene original;
+	if (!ReadPrefabBaseline(original, link.baseline) ||
+	    !original.Contains(link.source) ||
+	    original.FindObject(link.source)->GetParentId() != 0 ||
+	    original.GetObjects().size() != link.objects.size()) {
+		throw std::runtime_error(
+		    "Prefab baseline or source map is invalid.");
+	}
+	std::vector<SceneObjectId> ids;
+
+	if (!SceneHierarchy::GetSubtree(original, link.source, ids) ||
+	    ids.size() != original.GetObjects().size()) {
+		throw std::runtime_error("Prefab baseline must be one hierarchy.");
+	}
+
+	for (const auto &[source, value] : original.GetObjects()) {
+		if (!link.ContainsSource(source) ||
+		    SceneObjectReferences::HasExternal(value, ids)) {
+			throw std::runtime_error(
+			    "Prefab baseline contains an external reference.");
+		}
+	}
+}
+
 void ValidatePrefabLinks(const Scene &scene) {
 	std::map<SceneObjectId, std::set<SceneObjectId>> members;
 
@@ -428,32 +457,7 @@ void ValidatePrefabLinks(const Scene &scene) {
 			continue;
 		}
 
-		if (!PathUtils::HasTypedJsonExtension(link.asset, ".prefab") ||
-		    (link.asset.has_root_path() && !link.asset.is_absolute())) {
-			throw std::runtime_error("Prefab asset path is invalid.");
-		}
-		Scene original;
-		if (!ReadPrefabBaseline(original, link.baseline) ||
-		    !original.Contains(link.source) ||
-		    original.FindObject(link.source)->GetParentId() != 0 ||
-		    original.GetObjects().size() != link.objects.size()) {
-			throw std::runtime_error(
-			    "Prefab baseline or source map is invalid.");
-		}
-		std::vector<SceneObjectId> ids;
-
-		if (!SceneHierarchy::GetSubtree(original, link.source, ids) ||
-		    ids.size() != original.GetObjects().size()) {
-			throw std::runtime_error("Prefab baseline must be one hierarchy.");
-		}
-
-		for (const auto &[source, value] : original.GetObjects()) {
-			if (!link.ContainsSource(source) ||
-			    SceneObjectReferences::HasExternal(value, ids)) {
-				throw std::runtime_error(
-				    "Prefab baseline contains an external reference.");
-			}
-		}
+		ValidatePrefabRoot(link);
 	}
 }
 
