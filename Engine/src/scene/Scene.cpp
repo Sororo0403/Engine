@@ -103,17 +103,15 @@ void Scene::Clear() {
 void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
 	SceneObjectId nextId = nextObjectId_;
 
-	for (const auto &entry : objects) {
-		const SceneObjectId id = entry.first;
-
-		if (id == 0 || id == (std::numeric_limits<SceneObjectId>::max)()) {
+	if (!objects.empty()) {
+		const auto largestId = objects.rbegin()->first;
+		if (objects.begin()->first == 0 ||
+		    largestId == (std::numeric_limits<SceneObjectId>::max)()) {
 			throw std::invalid_argument(
 			    "Scene::ReplaceObjects: 物体のIDが無効です。");
 		}
 
-		if (id >= nextId) {
-			nextId = id + 1;
-		}
+		nextId = (std::max)(nextId, largestId + 1);
 	}
 
 	Scene candidate;
