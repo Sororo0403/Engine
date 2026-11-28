@@ -18,6 +18,24 @@
 #include <string_view>
 
 namespace {
+bool SynchronizeCharacterCollisions(
+    const Scene &scene, std::map<SceneObjectId, CharacterController> &controllers,
+    const RigidBodyWorld *physics, SceneObjectId inputCharacter,
+    CollisionWorld &scratch, CollisionWorld &inputWorld) {
+	for (auto &[id, controller] : controllers) {
+		SceneWorldTransform transform;
+		if (!scratch.RebuildExcludingSubtree(scene, id, nullptr, physics) ||
+		    !SceneHierarchy::GetWorldTransform(scene, id, transform) ||
+		    !controller.SynchronizeWorldMatrix(transform.matrix, scratch)) {
+			return false;
+		}
+		if (id == inputCharacter) {
+			inputWorld = std::move(scratch);
+		}
+	}
+	return inputCharacter || inputWorld.Rebuild(scene, {}, nullptr, physics);
+}
+
 void ClearPrefabLinks(Scene &scene) {
 	for (const auto &entry : scene.GetObjects())
 		scene.FindObject(entry.first)->prefabLink.reset();
@@ -1037,19 +1055,11 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			return false;
 		}
 
-		// 移動後の姿勢と接触を同期し、操作対象の衝突ワールドを保持する。
 		CollisionWorld inputWorld;
-		for (auto &[id, controller] : controllers) {
-			SceneWorldTransform transform;
-			if (!world.RebuildExcludingSubtree(working, id, nullptr, physics.GetWorld()) ||
-			    !SceneHierarchy::GetWorldTransform(working, id, transform) ||
-			    !controller.SynchronizeWorldMatrix(transform.matrix, world))
-				return false;
-			if (id == character_)
-				inputWorld = std::move(world);
-		}
-		if (!character_ && !inputWorld.Rebuild(working, {}, nullptr, physics.GetWorld()))
+		if (!SynchronizeCharacterCollisions(working, controllers, physics.GetWorld(),
+		                                    character_, world, inputWorld)) {
 			return false;
+		}
 
 		// 落下復帰の瞬間移動経路は検知せず、終点の接触だけ処理する。
 		if (seconds > 0 && !triggers->Update(working, respawnedBranches))
