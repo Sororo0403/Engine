@@ -18,6 +18,20 @@
 #include <string_view>
 
 namespace {
+struct FrameRespawns {
+	std::set<SceneObjectId> characters;
+	std::vector<SceneObjectId> movedSubtrees;
+
+	bool Record(const Scene &scene, SceneObjectId id) {
+		std::vector<SceneObjectId> subtree;
+		if (!SceneHierarchy::GetSubtree(scene, id, subtree))
+			return false;
+		characters.insert(id);
+		movedSubtrees.insert(movedSubtrees.end(), subtree.begin(), subtree.end());
+		return true;
+	}
+};
+
 struct FollowTargetPose {
 	CameraPose pose;
 	bool orbiting;
@@ -1004,8 +1018,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 		}
 
 		auto world = world_;
-		std::vector<SceneObjectId> respawnedBranches;
-		std::set<SceneObjectId> respawned;
+		FrameRespawns respawns;
 		SceneCameraUtils::FollowObstacleCache cameraObstacles(working);
 		// 親と追従対象を先に更新する。カメラを親にしたキャラクターも同じ依存順で処理する。
 		for (const auto id : updateOrder_) {
@@ -1033,14 +1046,10 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				    !next.Update(seconds, id == character_ ? input : CharacterInput{}, world))
 					return false;
 				if (object->respawn && object->respawn->HasCrossed(next.GetPosition())) {
-					if (!next.Teleport(spawns_.at(id), world))
-						return false;
-					std::vector<SceneObjectId> ignored;
-					if (!SceneHierarchy::GetSubtree(working, id, ignored)) {
+					if (!next.Teleport(spawns_.at(id), world) ||
+					    !respawns.Record(working, id)) {
 						return false;
 					}
-					respawned.insert(id);
-					respawnedBranches.insert(respawnedBranches.end(), ignored.begin(), ignored.end());
 				}
 				if (!SceneHierarchy::SetWorldPosition(working, id, next.GetPosition()))
 					return false;
@@ -1048,7 +1057,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			}
 
 			if (object->followCamera &&
-			    !UpdateFollowCamera(working, id, *object, seconds, respawned,
+			    !UpdateFollowCamera(working, id, *object, seconds, respawns.characters,
 			                        orbits, follows, cameraObstacles))
 				return false;
 		}
@@ -1082,7 +1091,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 		}
 
 		// 落下復帰の位置を剛体にも反映し、次のフレームで復帰距離を速度に変換しない。
-		if (!respawned.empty() && physics.GetWorld() &&
+		if (!respawns.characters.empty() && physics.GetWorld() &&
 		    !physics.Configure(working, true, lastUpdateError_)) {
 			return false;
 		}
@@ -1094,7 +1103,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 		}
 
 		// 落下復帰の瞬間移動経路は検知せず、終点の接触だけ処理する。
-		if (seconds > 0 && !triggers->Update(working, respawnedBranches))
+		if (seconds > 0 && !triggers->Update(working, respawns.movedSubtrees))
 			return false;
 
 		auto particles = particles_;
@@ -1125,7 +1134,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 		pose_ = pose;
 		cameraTransition_ = transition;
 
-		if (respawned.contains(character_)) {
+		if (respawns.characters.contains(character_)) {
 			++respawnCount_;
 		}
 
