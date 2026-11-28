@@ -89,17 +89,15 @@ bool ApplyScenePoses(RigidBodyWorld &world,
 	return true;
 }
 
-/// <summary>
-/// 有効な剛体と、同じ物理ワールドで衝突する固体の定義を集める
-/// </summary>
-/// <param name="scene">姿勢とコンポーネントの参照元</param>
-/// <param name="bodies">成功時に設定する箱。剛体がなければ空</param>
-/// <param name="driven">経路やキャラクターから姿勢を受け取る箱</param>
-/// <param name="invalid">失敗した物体ID</param>
-void Collect(const Scene &scene, const SceneActivity::States &active,
-             const SceneHierarchy::WorldTransforms &transforms,
-             std::vector<RigidBodyDescription> &bodies,
-             std::set<SceneObjectId> &driven, SceneObjectId &invalid) {
+struct SceneBodies {
+	std::vector<RigidBodyDescription> descriptions;
+	std::set<SceneObjectId> driven;
+};
+
+/// 有効な剛体と同じワールドで衝突する固体を集め、姿勢を外部から受け取る物体を記録する。
+SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &active,
+                               const SceneHierarchy::WorldTransforms &transforms,
+                               SceneObjectId &invalid) {
 	bool enabled = false;
 
 	for (const auto &[id, o] : scene.GetObjects()) {
@@ -143,9 +141,10 @@ void Collect(const Scene &scene, const SceneActivity::States &active,
 
 	if (!enabled) {
 		invalid = 0;
-		return;
+		return {};
 	}
 
+	SceneBodies result;
 	for (const auto &[id, o] : scene.GetObjects()) {
 		if (!active.at(id) || !o.collider || o.collider->isTrigger)
 			continue;
@@ -215,26 +214,27 @@ void Collect(const Scene &scene, const SceneActivity::States &active,
 			d.rigidBody->isKinematic = true;
 			d.rigidBody->linearVelocity = {};
 			d.rigidBody->angularVelocity = {};
-			driven.insert(id);
+			result.driven.insert(id);
 		}
 
-		bodies.push_back(d);
+		result.descriptions.push_back(d);
 	}
 
-	if (bodies.size() > RigidBodyWorld::kMaximumBodies)
+	if (result.descriptions.size() > RigidBodyWorld::kMaximumBodies)
 		throw std::runtime_error(
 		    "A scene with Rigid Body supports at most 1024 solid Colliders.");
 	invalid = 0;
+	return result;
 }
-void Collect(const Scene &scene, std::vector<RigidBodyDescription> &bodies,
-             std::set<SceneObjectId> &driven, SceneObjectId &invalid) {
+
+SceneBodies CollectSceneBodies(const Scene &scene, SceneObjectId &invalid) {
 	SceneActivity::States active;
 	SceneHierarchy::WorldTransforms transforms;
 	if (!SceneActivity::BuildStates(scene, active) ||
 	    !SceneHierarchy::BuildWorldTransforms(scene, transforms))
 		throw std::runtime_error(
 		    "Rigid Body hierarchy or world transform is invalid.");
-	Collect(scene, active, transforms, bodies, driven, invalid);
+	return CollectSceneBodies(scene, active, transforms, invalid);
 }
 
 } // namespace
@@ -245,9 +245,7 @@ bool ScenePhysics::Validate(const Scene &scene, std::string &error,
 	if (invalidObject)
 		*invalidObject = 0;
 	try {
-		std::vector<RigidBodyDescription> bodies;
-		std::set<SceneObjectId> driven;
-		Collect(scene, bodies, driven, invalid);
+		CollectSceneBodies(scene, invalid);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
@@ -265,9 +263,7 @@ bool ScenePhysics::Validate(const Scene &scene, const SceneActivity::States &act
 	if (invalidObject)
 		*invalidObject = 0;
 	try {
-		std::vector<RigidBodyDescription> bodies;
-		std::set<SceneObjectId> driven;
-		Collect(scene, active, transforms, bodies, driven, invalid);
+		CollectSceneBodies(scene, active, transforms, invalid);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
@@ -284,9 +280,7 @@ bool ScenePhysics::Configure(const Scene &scene, bool preserve,
 	if (invalidObject)
 		*invalidObject = 0;
 	try {
-		std::vector<RigidBodyDescription> descriptions;
-		std::set<SceneObjectId> driven;
-		Collect(scene, descriptions, driven, invalid);
+		auto [descriptions, driven] = CollectSceneBodies(scene, invalid);
 		ScenePhysics next{gravity_};
 
 		if (descriptions.empty()) {
@@ -364,10 +358,8 @@ bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 		}
 
 		auto next = *this;
-		std::vector<RigidBodyDescription> current;
-		std::set<SceneObjectId> driven;
 		SceneObjectId invalid = 0;
-		Collect(scene, current, driven, invalid);
+		const auto [current, driven] = CollectSceneBodies(scene, invalid);
 
 		// 拡縮で形状が変わったときだけ作り直す。姿勢だけの変更はMoveKinematicで速度を持たせる。
 		const bool same = SameDefinitions(next.definitions_, current);
