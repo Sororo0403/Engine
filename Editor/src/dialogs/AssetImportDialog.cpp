@@ -50,7 +50,8 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 		selecting_ = true;
 	}
 
-	ui.Text(PathUtils::ToUtf8(source_));
+	if (!source_.empty())
+		ui.Text(PathUtils::ToUtf8(source_));
 	if (model && !source_.empty()) {
 		const auto sourceLabel = PathUtils::ToUtf8(sourceRoot_);
 		if (ImGui::BeginCombo("Source Folder", sourceLabel.c_str())) {
@@ -75,7 +76,8 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 	                                         : PathUtils::ToUtf8(folder_);
 	ImGui::TextWrapped("Import Folder: %s", destination.c_str());
 
-	ui.InputText(model ? "Model Folder Name" : audio ? "Audio Name" : "Image Name", name_);
+	if (!source_.empty())
+		ui.InputText(model ? "Model Folder Name" : audio ? "Audio Name" : "Image Name", name_);
 	ui.EndDisabled();
 
 	if (!error_.empty()) {
@@ -83,27 +85,29 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 	}
 
 	AssetImportResult result = AssetImportResult::NONE;
-	ui.BeginDisabled(selecting_ || source_.empty());
+	if (!source_.empty()) {
+		ui.BeginDisabled(selecting_);
 
-	if (ui.Button("Import")) {
-		try {
-			const auto fileName = PathUtils::FromUtf8(name_);
-			const bool imported = model
-			    ? ModelImporter::Import({source_, sourceRoot_, assetRoot_, folder_, fileName},
-			                            models, imported_, error_)
-			    : audio
-			    ? AudioImporter::Import({source_, assetRoot_, folder_, fileName}, imported_, error_)
-			    : TextureImporter::Import({source_, assetRoot_, folder_, fileName}, imported_, error_);
-			if (imported) {
-				result = AssetImportResult::ACCEPTED;
+		if (ui.Button("Import")) {
+			try {
+				const auto fileName = PathUtils::FromUtf8(name_);
+				const bool imported = model
+				    ? ModelImporter::Import({source_, sourceRoot_, assetRoot_, folder_, fileName},
+				                            models, imported_, error_)
+				    : audio
+				    ? AudioImporter::Import({source_, assetRoot_, folder_, fileName}, imported_, error_)
+				    : TextureImporter::Import({source_, assetRoot_, folder_, fileName}, imported_, error_);
+				if (imported) {
+					result = AssetImportResult::ACCEPTED;
+				}
+			} catch (const std::exception &exception) {
+				error_ = exception.what();
 			}
-		} catch (const std::exception &exception) {
-			error_ = exception.what();
 		}
-	}
 
-	ui.EndDisabled();
-	ui.SameLine();
+		ui.EndDisabled();
+		ui.SameLine();
+	}
 	ui.BeginDisabled(selecting_);
 
 	if (ui.Button("Cancel") ||
