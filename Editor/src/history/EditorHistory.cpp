@@ -852,86 +852,16 @@ bool EditorHistory::HasPendingChanges() const {
 	}
 
 	return std::visit(
-	    [object](const auto &before) {
-		    using Before = std::decay_t<decltype(before)>;
-
-		    if constexpr (std::is_same_v<Before, Transform>) {
-			    return !TransformUtils::AreEqual(before, object->transform);
-		    } else if constexpr (std::is_same_v<Before,
-		                                        std::optional<Collider>>) {
-			    return before != object->collider;
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<CameraComponent>>) {
-			    return before != object->camera;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<AudioSourceComponent>>) {
-			    return before != object->audioSource;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<PointLightComponent>>) {
-			    return before != object->pointLight;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<SpotLightComponent>>) {
-			    return before != object->spotLight;
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<ButtonComponent>>) {
-			    return before != object->button;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<RigidBodySettings>>) {
-			    return before != object->rigidBody;
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<CanvasComponent>>) {
-			    return before != object->canvas;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<RectTransformComponent>>) {
-			    return before != object->rectTransform;
-		    } else if constexpr (std::is_same_v<Before,
-		                                        std::optional<TextComponent>>) {
-			    return before != object->text;
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<ImageComponent>>) {
-			    return before != object->image;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<MotionPathComponent>>) {
-			    return before != object->motionPath;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<
-		                                 TransformAnimationComponent>>) {
-			    return before != object->transformAnimation;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<ParticleEmitterComponent>>) {
-			    return before != object->particleEmitter;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<AnimatorComponent>>) {
-			    return before != object->animator;
-		    } else if constexpr (std::is_same_v<Before,
-		                                        std::optional<ColorTint>>) {
-			    return before != object->colorTint;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<MeshRendererComponent>>) {
-			    return before != object->meshRenderer;
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<RespawnSettings>>) {
-			    return before != object->respawn;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<FollowCameraSettings>>) {
-			    return before != object->followCamera;
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<CharacterSettings>>) {
-			    return before != object->character;
+	    [object](const auto &edit) {
+		    using Edit = std::decay_t<decltype(edit)>;
+		    if constexpr (std::is_same_v<Edit, Transform>) {
+			    return !TransformUtils::AreEqual(edit, object->transform);
+		    } else if constexpr (std::is_same_v<Edit, std::string>) {
+			    return edit != object->name;
+		    } else if constexpr (std::is_same_v<Edit, std::optional<Collider>>) {
+			    return edit != object->collider;
 		    } else {
-			    return before != object->name;
+			    return edit.before != object->*Edit::member;
 		    }
 	    },
 	    pending_->before);
@@ -1039,128 +969,18 @@ void EditorHistory::CommitEdit() {
 		}
 	}
 
-	if (std::holds_alternative<std::optional<CharacterSettings>>(
-	        pending_->before) &&
-	    object->character && !object->character->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<FollowCameraSettings>>(
-	        pending_->before) &&
-	    object->followCamera && !object->followCamera->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<RespawnSettings>>(
-	        pending_->before) &&
-	    object->respawn && !object->respawn->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<AudioSourceComponent>>(
-	        pending_->before) &&
-	    object->audioSource && !object->audioSource->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<PointLightComponent>>(
-	        pending_->before) &&
-	    object->pointLight && !object->pointLight->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<SpotLightComponent>>(
-	        pending_->before) &&
-	    object->spotLight && !object->spotLight->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<ButtonComponent>>(
-	        pending_->before) &&
-	    object->button && !object->button->IsValid()) {
-		Invalidate();
-		return;
-	}
-	if (std::holds_alternative<std::optional<RigidBodySettings>>(
-	        pending_->before) &&
-	    object->rigidBody && !object->rigidBody->IsValid()) {
-		Invalidate();
-		return;
-	}
-	if (std::holds_alternative<std::optional<CanvasComponent>>(
-	        pending_->before) &&
-	    object->canvas && !object->canvas->IsValid()) {
-		Invalidate();
-		return;
-	}
-	if (std::holds_alternative<std::optional<RectTransformComponent>>(
-	        pending_->before) &&
-	    object->rectTransform && !object->rectTransform->IsValid()) {
-		Invalidate();
-		return;
-	}
-	if (std::holds_alternative<std::optional<TextComponent>>(
-	        pending_->before) &&
-	    object->text && !object->text->IsValid()) {
-		Invalidate();
-		return;
-	}
-	if (std::holds_alternative<std::optional<ImageComponent>>(
-	        pending_->before) &&
-	    object->image && !object->image->IsValid()) {
-		Invalidate();
-		return;
-	}
-	if (std::holds_alternative<std::optional<MotionPathComponent>>(
-	        pending_->before) &&
-	    object->motionPath && !object->motionPath->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<TransformAnimationComponent>>(
-	        pending_->before) &&
-	    object->transformAnimation && !object->transformAnimation->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<ParticleEmitterComponent>>(
-	        pending_->before) &&
-	    object->particleEmitter && !object->particleEmitter->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<AnimatorComponent>>(
-	        pending_->before) &&
-	    object->animator && !object->animator->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<ColorTint>>(pending_->before) &&
-	    object->colorTint && !object->colorTint->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<MeshRendererComponent>>(
-	        pending_->before) &&
-	    object->meshRenderer && !object->meshRenderer->IsValid()) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<std::optional<CameraComponent>>(
-	        pending_->before) &&
-	    object->camera && !object->camera->IsValid()) {
+	const bool valid = std::visit(
+	    [object](const auto &edit) {
+		    using Edit = std::decay_t<decltype(edit)>;
+		    if constexpr (requires { Edit::member; }) {
+			    const auto &value = object->*Edit::member;
+			    return !value || value->IsValid();
+		    } else {
+			    return true;
+		    }
+	    },
+	    pending_->before);
+	if (!valid) {
 		Invalidate();
 		return;
 	}
@@ -1183,187 +1003,28 @@ void EditorHistory::CommitEdit() {
 	const SceneObjectId objectId = pending_->objectId;
 
 	// 記録内容の作成に成功してから、履歴へ追加する
-	Command command = std::visit(
-	    [objectId, object](const auto &before) -> Command {
-		    using Before = std::decay_t<decltype(before)>;
-
-		    if constexpr (std::is_same_v<Before, Transform>) {
-			    return Command{TransformCommand{
-			        objectId,
-			        before,
-			        object->transform,
-			    }};
-		    } else if constexpr (std::is_same_v<Before,
-		                                        std::optional<Collider>>) {
-			    return Command{
-			        ColliderCommand{objectId, before, object->collider}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<AudioSourceComponent>>) {
-			    return Command{
-			        AudioSourceCommand{objectId, before, object->audioSource}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<PointLightComponent>>) {
-			    return Command{
-			        PointLightCommand{objectId, before, object->pointLight}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<SpotLightComponent>>) {
-			    return Command{
-			        SpotLightCommand{objectId, before, object->spotLight}};
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<ButtonComponent>>) {
-			    return Command{ButtonCommand{objectId, before, object->button}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<RigidBodySettings>>) {
-			    return Command{
-			        RigidBodyCommand{objectId, before, object->rigidBody}};
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<CanvasComponent>>) {
-			    return Command{CanvasCommand{objectId, before, object->canvas}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<RectTransformComponent>>) {
-			    return Command{RectTransformCommand{objectId, before,
-			                                        object->rectTransform}};
-		    } else if constexpr (std::is_same_v<Before,
-		                                        std::optional<TextComponent>>) {
-			    return Command{TextCommand{objectId, before, object->text}};
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<ImageComponent>>) {
-			    return Command{ImageCommand{objectId, before, object->image}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<MotionPathComponent>>) {
-			    return Command{
-			        MotionPathCommand{objectId, before, object->motionPath}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<
-		                                 TransformAnimationComponent>>) {
-			    return Command{TransformAnimationCommand{
-			        objectId, before, object->transformAnimation}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<ParticleEmitterComponent>>) {
-			    return Command{ParticleEmitterCommand{objectId, before,
-			                                          object->particleEmitter}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<AnimatorComponent>>) {
-			    return Command{
-			        AnimatorCommand{objectId, before, object->animator}};
-		    } else if constexpr (std::is_same_v<Before,
-		                                        std::optional<ColorTint>>) {
-			    return Command{
-			        ColorTintCommand{objectId, before, object->colorTint}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<MeshRendererComponent>>) {
-			    return Command{MeshRendererCommand{objectId, before,
-			                                       object->meshRenderer}};
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<RespawnSettings>>) {
-			    return Command{
-			        RespawnCommand{objectId, before, object->respawn}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<FollowCameraSettings>>) {
-			    return Command{FollowCameraCommand{objectId, before,
-			                                       object->followCamera}};
-		    } else if constexpr (std::is_same_v<
-		                             Before,
-		                             std::optional<CharacterSettings>>) {
-			    return Command{
-			        CharacterCommand{objectId, before, object->character}};
-		    } else if constexpr (std::is_same_v<
-		                             Before, std::optional<CameraComponent>>) {
-			    return Command{CameraCommand{objectId, before, object->camera}};
+	using DescribedCommand = std::pair<Command, std::string_view>;
+	auto [command, description] = std::visit(
+	    [objectId, object](const auto &edit) -> DescribedCommand {
+		    using Edit = std::decay_t<decltype(edit)>;
+		    if constexpr (std::is_same_v<Edit, Transform>) {
+			    return {TransformCommand{objectId, edit, object->transform},
+			            "Transform Object"};
+		    } else if constexpr (std::is_same_v<Edit, std::string>) {
+			    return {RenameCommand{objectId, edit, object->name},
+			            "Rename Object"};
+		    } else if constexpr (std::is_same_v<Edit, std::optional<Collider>>) {
+			    return {ColliderCommand{objectId, edit, object->collider},
+			            "Edit Collider"};
 		    } else {
-			    return Command{RenameCommand{
-			        objectId,
-			        before,
-			        object->name,
-			    }};
+			    return {typename Edit::EditCommand{
+			                objectId, edit.before, object->*Edit::member},
+			            edit.description};
 		    }
 	    },
 	    pending_->before);
 
 	const std::uint64_t next = PrepareAppend();
-
-	const auto description = std::visit(
-	    [](const auto &before) -> std::string_view {
-		    using T = std::decay_t<decltype(before)>;
-
-		    if constexpr (std::is_same_v<T, Transform>) {
-			    return "Transform Object";
-		    } else if constexpr (std::is_same_v<T, std::string>) {
-			    return "Rename Object";
-		    } else if constexpr (std::is_same_v<T, std::optional<Collider>>) {
-			    return "Edit Collider";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<CharacterSettings>>) {
-			    return "Edit Character Controller";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<FollowCameraSettings>>) {
-			    return "Edit Follow Camera";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<CameraComponent>>) {
-			    return "Edit Camera";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<AudioSourceComponent>>) {
-			    return "Edit Audio Source";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<PointLightComponent>>) {
-			    return "Edit Point Light";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<SpotLightComponent>>) {
-			    return "Edit Spot Light";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<ButtonComponent>>) {
-			    return "Edit UI Button";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<RigidBodySettings>>) {
-			    return "Edit Rigid Body";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<CanvasComponent>>) {
-			    return "Edit Canvas";
-		    } else if constexpr (std::is_same_v<
-		                             T,
-		                             std::optional<RectTransformComponent>>) {
-			    return "Edit Rect Transform";
-		    } else if constexpr (std::is_same_v<T,
-		                                        std::optional<TextComponent>>) {
-			    return "Edit UI Text";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<ImageComponent>>) {
-			    return "Edit UI Image";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<MotionPathComponent>>) {
-			    return "Edit Motion Path";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<
-		                                    TransformAnimationComponent>>) {
-			    return "Edit Transform Animation";
-		    } else if constexpr (std::is_same_v<
-		                             T,
-		                             std::optional<ParticleEmitterComponent>>) {
-			    return "Edit Particle Emitter";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<AnimatorComponent>>) {
-			    return "Edit Animator";
-		    } else if constexpr (std::is_same_v<T, std::optional<ColorTint>>) {
-			    return "Edit Color Tint";
-		    } else if constexpr (std::is_same_v<
-		                             T, std::optional<MeshRendererComponent>>) {
-			    return "Edit Mesh Renderer";
-		    } else {
-			    return "Edit Respawn";
-		    }
-	    },
-	    pending_->before);
 	AppendPrepared(std::move(command), next, description);
 	pending_.reset();
 }
@@ -1664,19 +1325,19 @@ bool EditorHistory::SetCharacter(SceneObjectId id,
 }
 
 template <auto Member>
-bool EditorHistory::BeginComponentEdit(SceneObjectId id) {
+bool EditorHistory::BeginComponentEdit(SceneObjectId id, std::string_view description) {
 	CommitEdit();
 	const auto *object = scene_.FindObject(id);
 	if (!object || !(object->*Member)) {
 		return false;
 	}
 
-	pending_ = PendingEdit{id, object->*Member};
+	pending_ = PendingEdit{id, ComponentEdit<Member>{object->*Member, description}};
 	return true;
 }
 
 bool EditorHistory::BeginCharacter(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::character>(id);
+	return BeginComponentEdit<&SceneObject::character>(id, "Edit Character Controller");
 }
 
 bool EditorHistory::SetFollowCamera(SceneObjectId id,
@@ -1711,7 +1372,7 @@ bool EditorHistory::SetFollowCamera(SceneObjectId id,
 }
 
 bool EditorHistory::BeginFollowCamera(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::followCamera>(id);
+	return BeginComponentEdit<&SceneObject::followCamera>(id, "Edit Follow Camera");
 }
 
 template <class T, std::optional<T> SceneObject::*Member>
@@ -1747,7 +1408,7 @@ bool EditorHistory::SetRespawn(SceneObjectId id,
 }
 
 bool EditorHistory::BeginRespawn(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::respawn>(id);
+	return BeginComponentEdit<&SceneObject::respawn>(id, "Edit Respawn");
 }
 
 bool EditorHistory::SetColorTint(SceneObjectId id,
@@ -1757,11 +1418,11 @@ bool EditorHistory::SetColorTint(SceneObjectId id,
 }
 
 bool EditorHistory::BeginMeshRenderer(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::meshRenderer>(id);
+	return BeginComponentEdit<&SceneObject::meshRenderer>(id, "Edit Mesh Renderer");
 }
 
 bool EditorHistory::BeginColorTint(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::colorTint>(id);
+	return BeginComponentEdit<&SceneObject::colorTint>(id, "Edit Color Tint");
 }
 
 bool EditorHistory::SetCamera(SceneObjectId id,
@@ -1844,7 +1505,7 @@ bool EditorHistory::SetCamera(SceneObjectId id,
 }
 
 bool EditorHistory::BeginCamera(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::camera>(id);
+	return BeginComponentEdit<&SceneObject::camera>(id, "Edit Camera");
 }
 
 bool EditorHistory::SetTexturePath(SceneObjectId id, std::uint32_t slot,
@@ -1955,7 +1616,7 @@ bool EditorHistory::SetPointLight(SceneObjectId id,
 }
 
 bool EditorHistory::BeginPointLight(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::pointLight>(id);
+	return BeginComponentEdit<&SceneObject::pointLight>(id, "Edit Point Light");
 }
 
 bool EditorHistory::SetAudioSource(SceneObjectId id,
@@ -2016,7 +1677,7 @@ bool EditorHistory::SetAudioListener(
 }
 
 bool EditorHistory::BeginAudioSource(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::audioSource>(id);
+	return BeginComponentEdit<&SceneObject::audioSource>(id, "Edit Audio Source");
 }
 
 bool EditorHistory::SetSpotLight(SceneObjectId id,
@@ -2026,7 +1687,7 @@ bool EditorHistory::SetSpotLight(SceneObjectId id,
 }
 
 bool EditorHistory::BeginSpotLight(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::spotLight>(id);
+	return BeginComponentEdit<&SceneObject::spotLight>(id, "Edit Spot Light");
 }
 
 bool EditorHistory::SetMotionPath(SceneObjectId id,
@@ -2036,7 +1697,7 @@ bool EditorHistory::SetMotionPath(SceneObjectId id,
 }
 
 bool EditorHistory::BeginMotionPath(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::motionPath>(id);
+	return BeginComponentEdit<&SceneObject::motionPath>(id, "Edit Motion Path");
 }
 
 bool EditorHistory::SetTransformAnimation(
@@ -2046,7 +1707,7 @@ bool EditorHistory::SetTransformAnimation(
 }
 
 bool EditorHistory::BeginTransformAnimation(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::transformAnimation>(id);
+	return BeginComponentEdit<&SceneObject::transformAnimation>(id, "Edit Transform Animation");
 }
 
 bool EditorHistory::SetParticleEmitter(
@@ -2056,7 +1717,7 @@ bool EditorHistory::SetParticleEmitter(
 }
 
 bool EditorHistory::BeginParticleEmitter(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::particleEmitter>(id);
+	return BeginComponentEdit<&SceneObject::particleEmitter>(id, "Edit Particle Emitter");
 }
 
 bool EditorHistory::SetAnimator(SceneObjectId id,
@@ -2066,7 +1727,7 @@ bool EditorHistory::SetAnimator(SceneObjectId id,
 }
 
 bool EditorHistory::BeginAnimator(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::animator>(id);
+	return BeginComponentEdit<&SceneObject::animator>(id, "Edit Animator");
 }
 
 bool EditorHistory::ApplySceneChanges(
@@ -2148,7 +1809,7 @@ bool EditorHistory::SetCanvas(SceneObjectId id,
 }
 
 bool EditorHistory::BeginCanvas(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::canvas>(id);
+	return BeginComponentEdit<&SceneObject::canvas>(id, "Edit Canvas");
 }
 
 bool EditorHistory::SetRectTransform(
@@ -2158,7 +1819,7 @@ bool EditorHistory::SetRectTransform(
 }
 
 bool EditorHistory::BeginRectTransform(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::rectTransform>(id);
+	return BeginComponentEdit<&SceneObject::rectTransform>(id, "Edit Rect Transform");
 }
 
 bool EditorHistory::SetText(SceneObjectId id,
@@ -2168,7 +1829,7 @@ bool EditorHistory::SetText(SceneObjectId id,
 }
 
 bool EditorHistory::BeginText(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::text>(id);
+	return BeginComponentEdit<&SceneObject::text>(id, "Edit UI Text");
 }
 
 bool EditorHistory::SetImage(SceneObjectId id,
@@ -2178,7 +1839,7 @@ bool EditorHistory::SetImage(SceneObjectId id,
 }
 
 bool EditorHistory::BeginImage(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::image>(id);
+	return BeginComponentEdit<&SceneObject::image>(id, "Edit UI Image");
 }
 
 bool EditorHistory::SetButton(SceneObjectId id,
@@ -2188,7 +1849,7 @@ bool EditorHistory::SetButton(SceneObjectId id,
 }
 
 bool EditorHistory::BeginButton(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::button>(id);
+	return BeginComponentEdit<&SceneObject::button>(id, "Edit UI Button");
 }
 
 bool EditorHistory::SetRigidBody(SceneObjectId id,
@@ -2198,5 +1859,5 @@ bool EditorHistory::SetRigidBody(SceneObjectId id,
 }
 
 bool EditorHistory::BeginRigidBody(SceneObjectId id) {
-	return BeginComponentEdit<&SceneObject::rigidBody>(id);
+	return BeginComponentEdit<&SceneObject::rigidBody>(id, "Edit Rigid Body");
 }

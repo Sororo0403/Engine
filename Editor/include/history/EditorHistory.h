@@ -705,30 +705,42 @@ class EditorHistory {
 		std::string_view description;
 	};
 
+	template <auto Member>
+	struct ComponentEdit {
+		using Value = std::remove_cvref_t<decltype(std::declval<SceneObject>().*Member)>;
+		using EditCommand = ComponentCommand<typename Value::value_type, Member>;
+		static constexpr auto member = Member;
+
+		Value before;
+		std::string_view description;
+	};
+
 	/// <summary>
 	/// 連続した編集を開始した時点の情報
 	/// </summary>
 	struct PendingEdit {
 		SceneObjectId objectId = 0;
-
-		// 変形・名前・各コンポーネントの編集開始時点の値
 		std::variant<
 		    Transform, std::string, std::optional<Collider>,
-		    std::optional<CharacterSettings>,
-		    std::optional<FollowCameraSettings>, std::optional<CameraComponent>,
-		    std::optional<RespawnSettings>, std::optional<ColorTint>,
-		    std::optional<PointLightComponent>,
-		    std::optional<SpotLightComponent>,
-		    std::optional<MotionPathComponent>,
-		    std::optional<TransformAnimationComponent>,
-		    std::optional<ParticleEmitterComponent>,
-		    std::optional<AnimatorComponent>, std::optional<CanvasComponent>,
-		    std::optional<ButtonComponent>, std::optional<RigidBodySettings>,
-		    std::optional<RectTransformComponent>, std::optional<TextComponent>,
-		    std::optional<ImageComponent>,
-
-		    std::optional<AudioSourceComponent>,
-		    std::optional<MeshRendererComponent>>
+		    ComponentEdit<&SceneObject::character>,
+		    ComponentEdit<&SceneObject::followCamera>,
+		    ComponentEdit<&SceneObject::camera>,
+		    ComponentEdit<&SceneObject::respawn>,
+		    ComponentEdit<&SceneObject::colorTint>,
+		    ComponentEdit<&SceneObject::pointLight>,
+		    ComponentEdit<&SceneObject::spotLight>,
+		    ComponentEdit<&SceneObject::motionPath>,
+		    ComponentEdit<&SceneObject::transformAnimation>,
+		    ComponentEdit<&SceneObject::particleEmitter>,
+		    ComponentEdit<&SceneObject::animator>,
+		    ComponentEdit<&SceneObject::canvas>,
+		    ComponentEdit<&SceneObject::button>,
+		    ComponentEdit<&SceneObject::rigidBody>,
+		    ComponentEdit<&SceneObject::rectTransform>,
+		    ComponentEdit<&SceneObject::text>,
+		    ComponentEdit<&SceneObject::image>,
+		    ComponentEdit<&SceneObject::audioSource>,
+		    ComponentEdit<&SceneObject::meshRenderer>>
 		    before;
 	};
 
@@ -748,7 +760,7 @@ class EditorHistory {
 	bool StepTo(std::size_t index);
 
 	template <auto Member>
-	bool BeginComponentEdit(SceneObjectId id);
+	bool BeginComponentEdit(SceneObjectId id, std::string_view description);
 
 	template <class T, std::optional<T> SceneObject::*Member>
 	bool SetComponent(SceneObjectId id, const std::optional<T> &value,
