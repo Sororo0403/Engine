@@ -401,12 +401,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\history\ColliderCommand.h">
-      <Filter>include\history</Filter>
-    </ClInclude>
-    <ClCompile Include="src\history\ColliderCommand.cpp">
-      <Filter>src\history</Filter>
-    </ClCompile>
     <ClInclude Include="include\physics\ColliderInspector.h">
       <Filter>include\physics</Filter>
     </ClInclude>

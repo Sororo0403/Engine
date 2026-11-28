@@ -3,7 +3,6 @@
 #include "graphics/camera/CameraPose.h"
 #include "graphics/lighting/LightingSettings.h"
 #include "history/ActiveCommand.h"
-#include "history/ColliderCommand.h"
 #include "history/CommandGroup.h"
 #include "history/ComponentCommand.h"
 #include "history/ObjectCommand.h"

@@ -95,6 +95,7 @@ class ComponentCommand {
 using CameraCommand = ComponentCommand<CameraComponent, &SceneObject::camera>;
 
 using MeshCommand = ComponentCommand<MeshComponent, &SceneObject::mesh>;
+using ColliderCommand = ComponentCommand<Collider, &SceneObject::collider>;
 
 using CharacterCommand =
     ComponentCommand<CharacterSettings, &SceneObject::character>;

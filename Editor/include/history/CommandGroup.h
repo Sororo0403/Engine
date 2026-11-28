@@ -2,7 +2,6 @@
 #include "scene/SceneAssetReferences.h"
 
 #include "history/ActiveCommand.h"
-#include "history/ColliderCommand.h"
 #include "history/ComponentCommand.h"
 #include "history/ObjectCommand.h"
 #include "history/ParentCommand.h"
