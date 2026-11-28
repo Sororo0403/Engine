@@ -204,6 +204,28 @@ void SceneSimulation::QueueOccupancySignals(
 	}
 }
 
+void SceneSimulation::CollectPendingActionSignals(float seconds,
+                                                  std::vector<ActionSignal> &signals) {
+	// 新しく予約する操作には、条件を満たすまでに使った今回の時間を引かない。
+	auto keep = delayedActions_.begin();
+	for (auto pending = delayedActions_.begin(); pending != delayedActions_.end();
+	     ++pending) {
+		pending->remaining -= seconds;
+		if (pending->remaining <= 0) {
+			signals.push_back(pending->signal);
+			continue;
+		}
+		if (keep != pending)
+			*keep = std::move(*pending);
+		++keep;
+	}
+	delayedActions_.erase(keep, delayedActions_.end());
+	signals.insert(signals.end(), pendingActionSignals_.begin(),
+	               pendingActionSignals_.end());
+	pendingActionSignals_.clear();
+	QueueActionSignals(frameEvents_, signals);
+}
+
 bool SceneSimulation::ApplyTriggerActions(
     std::string &error, SceneObjectId *invalidObject, bool interactPressed,
     std::span<const GameActionState> namedInputs, float seconds,
@@ -212,24 +234,7 @@ bool SceneSimulation::ApplyTriggerActions(
 	std::vector<ActionSignal> signals;
 
 	if (!gamePaused_) {
-		// 新しく予約する操作には、条件を満たすまでに使った今回の時間を引かない。
-		auto keep = delayedActions_.begin();
-		for (auto pending = delayedActions_.begin(); pending != delayedActions_.end();
-		     ++pending) {
-			pending->remaining -= seconds;
-			if (pending->remaining <= 0) {
-				signals.push_back(pending->signal);
-				continue;
-			}
-			if (keep != pending)
-				*keep = std::move(*pending);
-			++keep;
-		}
-		delayedActions_.erase(keep, delayedActions_.end());
-		signals.insert(signals.end(), pendingActionSignals_.begin(),
-		               pendingActionSignals_.end());
-		pendingActionSignals_.clear();
-		QueueActionSignals(frameEvents_, signals);
+		CollectPendingActionSignals(seconds, signals);
 	}
 
 	std::array<std::string_view, GameActionBinding::kMaximumCount> pressedNames;

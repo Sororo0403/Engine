@@ -418,6 +418,8 @@ class SceneSimulation {
 	    std::vector<ActionSignal> &signals,
 	    std::set<std::pair<SceneObjectId, std::size_t>> &occupied) const;
 
+	void CollectPendingActionSignals(float seconds, std::vector<ActionSignal> &signals);
+
 	/// <summary>
 	/// 予約済みの検知と今回の検知から操作を集め、有効設定を一括変更してから音声要求を確定する
 	/// </summary>
