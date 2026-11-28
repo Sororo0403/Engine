@@ -434,7 +434,7 @@ bool SceneRenderer::SynchronizeObjects() {
 			renderObject.unavailable = false;
 		}
 
-		const auto materialCount = world_->GetMaterialCount(renderObject.handle);
+		const auto materialCount = models_.GetMaterialCount(renderObject.model);
 		for (std::size_t slot = 0; slot < materialCount; ++slot) {
 			const auto *overridePath = object.meshRenderer->textures.FindPath(slot);
 			const auto *materialPath = object.meshRenderer->materials.FindPath(slot);

@@ -77,13 +77,6 @@ class RenderWorld {
 	                    const DirectX::XMFLOAT4X4 &matrix);
 
 	/// <summary>
-	/// 物体の材質数を取得する。無効なハンドルの場合は例外を送出する
-	/// </summary>
-	/// <param name="handle">物体のハンドル</param>
-	/// <returns>材質数</returns>
-	std::size_t GetMaterialCount(RenderObjectHandle handle) const;
-
-	/// <summary>
 	/// 描画物体の材質スロットに独立した共有材質を割り当てる。GPU完了後に呼び出す
 	/// </summary>
 	/// <param name="handle">このワールドの描画物体</param>

@@ -394,11 +394,6 @@ bool RenderWorld::SetWorldMatrix(RenderObjectHandle handle,
 	return true;
 }
 
-std::size_t RenderWorld::GetMaterialCount(RenderObjectHandle handle) const {
-	const Impl &impl = *impl_;
-	return impl.GetObject(handle).instance_.GetMaterialCount();
-}
-
 bool RenderWorld::SetColorTint(RenderObjectHandle handle,
                                const ColorTint &tint) {
 	if (!impl_->Contains(handle) || !tint.IsValid()) {

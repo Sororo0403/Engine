@@ -67,12 +67,6 @@ class ModelInstance {
 	          const MeshFogData &fog) const;
 
 	/// <summary>
-	/// 材質数を取得する
-	/// </summary>
-	/// <returns>材質数。未初期化の場合は0</returns>
-	std::size_t GetMaterialCount() const;
-
-	/// <summary>
 	/// 物体ごとのリソースを解放する。GPUの利用完了後、共有モデルより先に呼び出す
 	/// </summary>
 	void Finalize();

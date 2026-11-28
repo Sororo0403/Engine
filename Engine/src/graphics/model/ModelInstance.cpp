@@ -156,10 +156,6 @@ void ModelInstance::Draw(ID3D12GraphicsCommandList *commandList,
 	}
 }
 
-std::size_t ModelInstance::GetMaterialCount() const {
-	return materials_.size();
-}
-
 void ModelInstance::Finalize() {
 	// 材質を参照しているメッシュの描画情報から解放する
 	for (auto &instance : meshInstances_) {
