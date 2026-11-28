@@ -384,6 +384,9 @@ class SceneSimulation {
 
 	bool ApplyPendingScene(std::span<const GameActionBinding> destinationBindings);
 
+	bool AdvanceAndCollectCollisions(float seconds, const CharacterInput &input,
+	                                 const OrbitCameraInput &cameraInput);
+
 	/// <summary>
 	/// 操作の処理前に、物理・追従・復帰とTriggerの更新を行う
 	/// </summary>

@@ -709,35 +709,9 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		if (paused) {
 			working.frameEvents_.clear();
 			working.collisions_.ClearEvents();
-		} else {
-			if (!working.Advance(seconds, controls, orbit)) {
-				lastUpdateError_ =
-				    working.lastUpdateError_.empty()
-				        ? "Simulation update failed. Check active "
-				          "physics and camera settings."
-				        : working.lastUpdateError_;
-				return false;
-			}
-
-			// キャラクターや追従の最終姿勢で問い合わせる。実行中のKinematic速度は変えない。
-			auto contactPhysics = working.physics_;
-			std::string contactError;
-
-			if (!contactPhysics.Configure(working.scene_, true, contactError)) {
-				lastUpdateError_ = std::move(contactError);
-				return false;
-			}
-
-			const auto *physicalWorld = working.physics_.GetWorld();
-			const auto impacts = physicalWorld && seconds >= .000001f
-			                         ? physicalWorld->GetFrameContacts()
-			                         : std::span<const CollisionContact>{};
-			if (!working.collisions_.Update(
-			        working.scene_, contactPhysics.GetWorld(), impacts)) {
-				lastUpdateError_ = "Collision notification shapes or contact "
-				                   "count are invalid.";
-				return false;
-			}
+		} else if (!working.AdvanceAndCollectCollisions(seconds, controls, orbit)) {
+			lastUpdateError_ = std::move(working.lastUpdateError_);
+			return false;
 		}
 
 		std::string error;
@@ -847,6 +821,34 @@ bool SceneSimulation::ApplyPendingScene(
 	}
 
 	Adopt(destinationSimulation);
+	return true;
+}
+
+bool SceneSimulation::AdvanceAndCollectCollisions(
+    float seconds, const CharacterInput &input,
+    const OrbitCameraInput &cameraInput) {
+	if (!Advance(seconds, input, cameraInput)) {
+		if (lastUpdateError_.empty()) {
+			lastUpdateError_ =
+			    "Simulation update failed. Check active physics and camera settings.";
+		}
+		return false;
+	}
+
+	// キャラクターや追従の最終姿勢で問い合わせる。実行中のKinematic速度は変えない。
+	auto contactPhysics = physics_;
+	if (!contactPhysics.Configure(scene_, true, lastUpdateError_)) {
+		return false;
+	}
+
+	const auto *physicalWorld = physics_.GetWorld();
+	const auto impacts = physicalWorld && seconds >= .000001f
+	                         ? physicalWorld->GetFrameContacts()
+	                         : std::span<const CollisionContact>{};
+	if (!collisions_.Update(scene_, contactPhysics.GetWorld(), impacts)) {
+		lastUpdateError_ = "Collision notification shapes or contact count are invalid.";
+		return false;
+	}
 	return true;
 }
 
