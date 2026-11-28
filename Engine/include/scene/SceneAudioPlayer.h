@@ -86,6 +86,6 @@ class SceneAudioPlayer {
 	AudioClipManager &clips_;
 	AudioSystem &audio_;
 	std::map<SceneObjectId, Entry> entries_;
+	// 開始前と停止後は空。再生中は反映済みの音声アクションの版を保持する。
 	std::optional<std::uint64_t> actionRevision_;
-	bool started_ = false;
 };
