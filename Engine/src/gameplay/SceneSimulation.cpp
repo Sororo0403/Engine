@@ -24,6 +24,18 @@ std::string AddDestinationContext(std::string error,
 	return error;
 }
 
+std::string DescribeSceneStartFailure(
+    const Scene &destination, SceneObjectId objectId, std::string error,
+    std::optional<SceneSimulation::FailedSceneDestination> &failure) {
+	if (!failure)
+		return error;
+	if (destination.Contains(objectId)) {
+		failure->objectId = objectId;
+		failure->scriptPath = SceneScripts::FindFailedScript(destination, objectId, error);
+	}
+	return AddDestinationContext(std::move(error), failure->path);
+}
+
 void AppendFinalContactEvents(std::vector<TriggerEvent> &motionEvents,
                               const TriggerWorld &triggers) {
 	for (const auto &event : triggers.GetEvents()) {
@@ -842,16 +854,8 @@ bool SceneSimulation::ApplyPendingScene(
 	SceneObjectId destinationObject = 0;
 	if (!destinationSimulation.StartScene(source, error, fallbackPose_,
 	                                      &destinationObject, true)) {
-		if (failedDestination_ &&
-		    destination.Contains(destinationObject)) {
-			failedDestination_->objectId = destinationObject;
-			failedDestination_->scriptPath =
-			    SceneScripts::FindFailedScript(destination, destinationObject,
-			                                   error);
-		}
-		lastUpdateError_ = failedDestination_
-		                       ? AddDestinationContext(std::move(error), request.path)
-		                       : std::move(error);
+		lastUpdateError_ = DescribeSceneStartFailure(
+		    destination, destinationObject, std::move(error), failedDestination_);
 		return false;
 	}
 
