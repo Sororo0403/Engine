@@ -1083,8 +1083,8 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 
 	PointLightInspector{}.DrawReadOnly(ui, *object);
 	SpotLightInspector{}.DrawReadOnly(ui, *object);
-	if (object->directionalLight && ui.CollapsingHeader("Directional Light")) {
-		ImGui::Text("Intensity: %.2f", object->directionalLight->intensity);
+	if (object->directionalLight) {
+		ImGui::Text("Directional Light Intensity: %.2f", object->directionalLight->intensity);
 	}
 	MotionPathInspector{}.DrawReadOnly(ui, *object);
 	TransformAnimationInspector{}.DrawReadOnly(ui, *object);
