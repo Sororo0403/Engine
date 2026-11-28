@@ -744,6 +744,9 @@ class EditorHistory {
 	};
 
   private:
+	// Precondition: index is a valid neighbor of cursor_.
+	bool StepTo(std::size_t index);
+
 	bool ApplyTransform(SceneObjectId objectId, const Transform &transform,
 	                    std::string_view description);
 

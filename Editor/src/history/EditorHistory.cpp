@@ -1459,43 +1459,22 @@ bool EditorHistory::MoveTo(std::size_t index) {
 }
 
 bool EditorHistory::Undo() {
-	if (!CanUndo()) {
-		return false;
-	}
-
-	try {
-		const Entry &entry = entries_[cursor_ - 1];
-
-		const bool succeeded = std::visit(
-		    [this](const auto &command) { return command.Undo(scene_); },
-		    entry.command);
-
-		if (!succeeded) {
-			Invalidate();
-			return false;
-		}
-
-		currentState_ = entry.beforeState;
-		--cursor_;
-
-		return true;
-	} catch (const std::exception &error) {
-		// 復元時の確保失敗では、再試行できるよう履歴を保持する
-		Logger::Error(std::format("EditorHistory::Undo: {}", error.what()));
-		return false;
-	}
+	return CanUndo() && StepTo(cursor_ - 1);
 }
 
 bool EditorHistory::Redo() {
-	if (!CanRedo()) {
-		return false;
-	}
+	return CanRedo() && StepTo(cursor_ + 1);
+}
+
+bool EditorHistory::StepTo(std::size_t index) {
+	const bool undo = index < cursor_;
+	const Entry &entry = entries_[undo ? index : cursor_];
 
 	try {
-		const Entry &entry = entries_[cursor_];
-
 		const bool succeeded = std::visit(
-		    [this](const auto &command) { return command.Redo(scene_); },
+		    [this, undo](const auto &command) {
+			    return undo ? command.Undo(scene_) : command.Redo(scene_);
+		    },
 		    entry.command);
 
 		if (!succeeded) {
@@ -1503,12 +1482,13 @@ bool EditorHistory::Redo() {
 			return false;
 		}
 
-		currentState_ = entry.afterState;
-		++cursor_;
-
+		currentState_ = undo ? entry.beforeState : entry.afterState;
+		cursor_ = index;
 		return true;
 	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorHistory::Redo: {}", error.what()));
+		// 復元時の確保失敗では、再試行できるよう履歴を保持する
+		Logger::Error(std::format("EditorHistory::{}: {}",
+		                          undo ? "Undo" : "Redo", error.what()));
 		return false;
 	}
 }
