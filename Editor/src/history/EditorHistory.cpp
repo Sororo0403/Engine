@@ -673,8 +673,9 @@ bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
 	std::vector<CommandGroup::Command> commands;
 	commands.reserve(2);
 
-	if (!TransformUtils::AreEqual(object->transform, after)) {
-		commands.emplace_back(TransformCommand{id, object->transform, after});
+	TransformCommand transform{id, object->transform, after};
+	if (transform.HasChanges()) {
+		commands.emplace_back(std::move(transform));
 	}
 
 	if (object->followCamera != follow) {
@@ -707,11 +708,11 @@ bool EditorHistory::ApplyTransform(SceneObjectId objectId,
 		return false;
 	}
 
-	if (TransformUtils::AreEqual(object->transform, after)) {
+	TransformCommand command{objectId, object->transform, after};
+	if (!command.HasChanges()) {
 		return true;
 	}
 
-	TransformCommand command{objectId, object->transform, after};
 	return ApplyAndRecord(command, description);
 }
 
@@ -803,12 +804,10 @@ void EditorHistory::CommitTransformGroup() {
 			return;
 		}
 
-		if (TransformUtils::AreEqual(snapshot.before, object->transform)) {
-			continue;
+		TransformCommand command{snapshot.objectId, snapshot.before, object->transform};
+		if (command.HasChanges()) {
+			commands.emplace_back(std::move(command));
 		}
-
-		commands.emplace_back(TransformCommand{
-		    snapshot.objectId, snapshot.before, object->transform});
 	}
 
 	// 元の位置へ戻った場合は履歴へ追加しない
