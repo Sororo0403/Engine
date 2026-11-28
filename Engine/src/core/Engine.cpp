@@ -211,6 +211,7 @@ struct Engine::Impl {
 	int MainLoop() {
 		FrameTimer frameTimer;
 		std::string lastWindowTitle;
+		std::string lastAudioError;
 
 		const float clearColor[4] = {
 		    0.1f,
@@ -271,9 +272,9 @@ struct Engine::Impl {
 
 			if (audioInitialized_) {
 				std::string audioError;
-				if (!audio_.Update(audioError) && audioError != lastAudioError_)
+				if (!audio_.Update(audioError) && audioError != lastAudioError)
 					Logger::Warning(audioError);
-				lastAudioError_ = std::move(audioError);
+				lastAudioError = std::move(audioError);
 			}
 
 			auto title = sceneManager_.GetWindowTitle();
@@ -327,7 +328,6 @@ struct Engine::Impl {
 	std::unique_ptr<EngineContext> context_;
 	SceneManager sceneManager_;
 
-	std::string lastAudioError_;
 	bool audioInitialized_ = false;
 	bool graphicsInitialized_ = false;
 	bool uiEnabled_ = false;
