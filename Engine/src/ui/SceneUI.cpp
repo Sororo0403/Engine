@@ -188,16 +188,14 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 		if (!input.IsValid())
 			throw std::runtime_error(
 			    "UI input dimensions, position or navigation are invalid.");
-		auto next = *this;
-		next.clicks_.clear();
-		next.consumesPointer_ = next.consumesNavigation_ = false;
-
 		if (!input.enabled) {
-			next.Cancel();
-			*this = std::move(next);
+			Cancel();
 			error.clear();
 			return true;
 		}
+		auto next = *this;
+		next.clicks_.clear();
+		next.consumesPointer_ = next.consumesNavigation_ = false;
 
 		std::vector<UIElement> elements;
 		if (!CanvasLayout::Collect(scene, input.width, input.height, elements,
