@@ -15,7 +15,6 @@
 #endif
 #include <Windows.h>
 #include <algorithm>
-#include <iterator>
 #include <exception>
 #include <format>
 #include <imgui.h>
@@ -534,14 +533,13 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	    {AssetType::SCRIPT, "Scripts", assets.GetScripts()},
 	    {AssetType::ANIMATION_CLIP, "Animation Clips", assets.GetAnimationClips()},
 	    {AssetType::MATERIAL, "Materials", assets.GetMaterials()}};
-	const auto activeGroup = std::ranges::find(filesByType, type_, &AssetGroup::type);
-
 	auto search = NormalizeSearch(filter_);
 	auto searchPath = FullSearchPath(search);
 	if (hasAssetRoot) {
 		bool scopeChanged = false;
 		if (searchPath.empty()) {
 			const bool searchingAllTypes = !filter_.empty() && searchAllTypes_;
+			const auto activeGroup = std::ranges::find(filesByType, type_, &AssetGroup::type);
 			const auto typePreview = searchingAllTypes ? "All Asset Types"
 			    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
 			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .42f);
@@ -902,8 +900,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			selectionAnchor_ = visible.empty() ? std::filesystem::path{} : visible.front();
 			syncSingle();
 		} else if (!io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-			selectedItems_.clear();
-			selectionAnchor_.clear();
+			ClearSelection();
 			scrollToSelected_ = false;
 			syncSingle();
 		} else if (canManageFiles && io.KeyCtrl) {
