@@ -87,9 +87,6 @@ bool Model::Initialize(ID3D12Device *device, ID3D12CommandQueue *commandQueue,
 		return false;
 	}
 
-	Logger::Info(std::format("Modelを初期化しました。メッシュ数={}、材質数={}",
-	                         GetMeshCount(), GetMaterialCount()));
-
 	return true;
 }
 
