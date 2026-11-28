@@ -770,6 +770,11 @@ class EditorHistory {
 	                  std::string_view add, std::string_view edit,
 	                  std::string_view remove);
 
+	template <class T, std::optional<T> SceneObject::*Member>
+	bool ApplyComponentChange(SceneObjectId id, const std::optional<T> &before,
+	                          const std::optional<T> &value, std::string_view add,
+	                          std::string_view edit, std::string_view remove);
+
 	bool ApplyTransform(SceneObjectId objectId, const Transform &transform,
 	                    std::string_view description);
 

@@ -1265,24 +1265,9 @@ bool EditorHistory::SetCharacter(SceneObjectId id,
 		return true;
 	}
 
-	const bool adding = !object->character;
-	CharacterCommand command{id, object->character, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Character Controller"
-	               : adding ? "Add Character Controller"
-	                        : "Edit Character Controller");
-	return true;
+	return ApplyComponentChange<CharacterSettings, &SceneObject::character>(
+	    id, object->character, value, "Add Character Controller", "Edit Character Controller",
+	    "Remove Character Controller");
 }
 
 template <auto Member>
@@ -1312,24 +1297,9 @@ bool EditorHistory::SetFollowCamera(SceneObjectId id,
 		return false;
 	}
 
-	const bool adding = !object->followCamera;
-	FollowCameraCommand command{id, object->followCamera, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Follow Camera"
-	               : adding ? "Add Follow Camera"
-	                        : "Edit Follow Camera");
-	return true;
+	return ApplyComponentChange<FollowCameraSettings, &SceneObject::followCamera>(
+	    id, object->followCamera, value, "Add Follow Camera", "Edit Follow Camera",
+	    "Remove Follow Camera");
 }
 
 bool EditorHistory::BeginFollowCamera(SceneObjectId id) {
@@ -1346,7 +1316,13 @@ bool EditorHistory::SetComponent(SceneObjectId id, const std::optional<T> &value
 		return false;
 	}
 
-	const auto &before = object->*Member;
+	return ApplyComponentChange<T, Member>(id, object->*Member, value, add, edit, remove);
+}
+
+template <class T, std::optional<T> SceneObject::*Member>
+bool EditorHistory::ApplyComponentChange(
+    SceneObjectId id, const std::optional<T> &before, const std::optional<T> &value,
+    std::string_view add, std::string_view edit, std::string_view remove) {
 	const auto description = !value ? remove : (before ? edit : add);
 	ComponentCommand<T, Member> command{id, before, value};
 	if (!command.HasChanges()) {
@@ -1445,24 +1421,9 @@ bool EditorHistory::SetCamera(SceneObjectId id,
 		return true;
 	}
 
-	const bool adding = !object->camera;
-	CameraCommand command{id, object->camera, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Camera"
-	               : adding ? "Add Camera"
-	                        : "Edit Camera");
-	return true;
+	return ApplyComponentChange<CameraComponent, &SceneObject::camera>(
+	    id, object->camera, value, "Add Camera", "Edit Camera",
+	    "Remove Camera");
 }
 
 bool EditorHistory::BeginCamera(SceneObjectId id) {
@@ -1519,24 +1480,9 @@ bool EditorHistory::SetTriggerActions(
 		}
 	}
 
-	const bool adding = !object->triggerActions;
-	TriggerActionsCommand command{id, object->triggerActions, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Trigger Actions"
-	               : adding ? "Add Trigger Actions"
-	                        : "Edit Trigger Actions");
-	return true;
+	return ApplyComponentChange<TriggerActionsComponent, &SceneObject::triggerActions>(
+	    id, object->triggerActions, value, "Add Trigger Actions", "Edit Trigger Actions",
+	    "Remove Trigger Actions");
 }
 
 bool EditorHistory::SceneLightingCommand::Undo(Scene &scene) const {
@@ -1617,24 +1563,9 @@ bool EditorHistory::SetAudioListener(
 		return true;
 	}
 
-	const bool adding = !object->audioListener;
-	AudioListenerCommand command{id, object->audioListener, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Audio Listener"
-	               : adding ? "Add Audio Listener"
-	                        : "Edit Audio Listener");
-	return true;
+	return ApplyComponentChange<AudioListenerComponent, &SceneObject::audioListener>(
+	    id, object->audioListener, value, "Add Audio Listener", "Edit Audio Listener",
+	    "Remove Audio Listener");
 }
 
 bool EditorHistory::BeginAudioSource(SceneObjectId id) {
