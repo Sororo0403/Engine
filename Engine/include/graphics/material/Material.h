@@ -27,12 +27,6 @@ class Material {
 	bool Update(const MaterialData &data);
 
 	/// <summary>
-	/// 使用するテクスチャのSRVを取得する
-	/// </summary>
-	/// <returns>GPU側SRVハンドル。未初期化の場合はptrが0</returns>
-	D3D12_GPU_DESCRIPTOR_HANDLE GetTextureSrv() const;
-
-	/// <summary>
 	/// 材質用の定数バッファのGPUアドレスを取得する
 	/// </summary>
 	/// <returns>GPUアドレス。未初期化の場合は0</returns>

@@ -6,8 +6,7 @@ bool MeshInstance::Initialize(ConstantBufferPool &pool, const Mesh &mesh,
                               const Material &material,
                               const D3D12_VERTEX_BUFFER_VIEW *weights) {
 	if (constantBuffer_.IsInitialized() || mesh_ || material_ ||
-	    material.GetConstantBufferAddress() == 0 ||
-	    material.GetTextureSrv().ptr == 0) {
+	    material.GetConstantBufferAddress() == 0 || !material.GetResource()) {
 		Logger::Error(
 		    "MeshInstance::Initialize: 引数が無効、または初期化済みです。");
 		return false;

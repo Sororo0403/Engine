@@ -44,11 +44,6 @@ bool Material::Update(const MaterialData &data) {
 	return constantBuffer_.Update(data);
 }
 
-D3D12_GPU_DESCRIPTOR_HANDLE Material::GetTextureSrv() const {
-	return resource_ ? resource_->GetTextureSrv()
-	                 : D3D12_GPU_DESCRIPTOR_HANDLE{};
-}
-
 D3D12_GPU_VIRTUAL_ADDRESS
 Material::GetConstantBufferAddress() const {
 	return constantBuffer_.GetGPUVirtualAddress();
