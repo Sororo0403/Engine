@@ -86,18 +86,18 @@ bool RuntimeScene::Initialize() {
 
 	if (!simulation_.Start(source, error, config_.fallbackCamera, &invalidObject,
 	                       savedScriptSettings_) ||
-	    !renderer_.PrepareSceneModels(error, &invalidObject)) {
-		reportStartupError(error);
-		return false;
-	}
-
-	if (!audioPlayer_.Start(simulation_.GetCameraPose(),
-	                        simulation_.IsGamePaused(), error, &invalidObject,
-	                        simulation_.GetAudioActions())) {
+	    !PrepareScenePresentation(simulation_.IsGamePaused(), error, &invalidObject)) {
 		reportStartupError(error);
 		return false;
 	}
 	return true;
+}
+
+bool RuntimeScene::PrepareScenePresentation(bool paused, std::string &error,
+                                            SceneObjectId *invalidObject) {
+	return renderer_.PrepareSceneModels(error, invalidObject) &&
+	       audioPlayer_.Start(simulation_.GetCameraPose(), paused, error,
+	                          invalidObject, simulation_.GetAudioActions());
 }
 
 void RuntimeScene::SaveScriptSettings() {
@@ -197,16 +197,12 @@ bool RuntimeScene::Update(float seconds) {
 		simulation_.CancelUIInput();
 	std::string audioError;
 	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
-	if (sceneChanged && !renderer_.PrepareSceneModels(audioError, &invalidObject)) {
-		reportSceneError(audioError);
-		return false;
-	}
 	const auto &cameraPose = simulation_.GetCameraPose();
-	const auto &audioActions = simulation_.GetAudioActions();
 	const bool audioPaused = !inputActive || simulation_.IsGamePaused();
 	const bool audioReady = sceneChanged
-	    ? audioPlayer_.Start(cameraPose, audioPaused, audioError, &invalidObject, audioActions)
-	    : audioPlayer_.Update(cameraPose, audioPaused, audioError, &invalidObject, audioActions);
+	    ? PrepareScenePresentation(audioPaused, audioError, &invalidObject)
+	    : audioPlayer_.Update(cameraPose, audioPaused, audioError, &invalidObject,
+	                          simulation_.GetAudioActions());
 	if (!audioReady) {
 		reportSceneError(audioError);
 		return false;

@@ -51,6 +51,9 @@ class RuntimeScene final : public IScene {
 	bool IsCloseApproved() const override;
 
   private:
+	bool PrepareScenePresentation(bool paused, std::string &error,
+	                              SceneObjectId *invalidObject);
+
 	/// <summary>
 	/// 保存対象の共有データに変更があればユーザー設定を保存する
 	/// </summary>
