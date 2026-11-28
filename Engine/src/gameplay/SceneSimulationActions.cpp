@@ -11,6 +11,24 @@
 #include <utility>
 
 namespace {
+bool ResolveActionDestinations(
+    const Scene &scene, const std::map<SceneObjectId, SceneObjectId> &destinations,
+    std::map<SceneObjectId, DirectX::XMFLOAT3> &positions,
+    const char *diagnostic, std::string &error, SceneObjectId *invalidObject) {
+	for (const auto &[target, destination] : destinations) {
+		SceneWorldTransform transform;
+		if (!SceneHierarchy::GetWorldTransform(scene, destination, transform)) {
+			error = diagnostic;
+			if (invalidObject) {
+				*invalidObject = destination;
+			}
+			return false;
+		}
+		positions.emplace(target, transform.GetPosition());
+	}
+	return true;
+}
+
 bool CanReceiveActionEvent(const SceneObject &object, TriggerAction::Event event) {
 	using Event = TriggerAction::Event;
 	if (TriggerAction::IsAnimationClipEvent(event)) {
@@ -613,43 +631,19 @@ bool SceneSimulation::ApplyTriggerActions(
 	}
 
 	std::map<SceneObjectId, DirectX::XMFLOAT3> checkpointPositions;
-
-	for (const auto &[target, checkpoint] : checkpoints) {
-		SceneWorldTransform destination;
-
-		if (!SceneHierarchy::GetWorldTransform(scene_, checkpoint,
-		                                       destination)) {
-			error = "Checkpoint destination has an invalid world transform.";
-			if (invalidObject)
-				*invalidObject = checkpoint;
-			return false;
-		}
-
-		checkpointPositions[target] = destination.GetPosition();
+	if (!ResolveActionDestinations(scene_, checkpoints, checkpointPositions,
+	                               "Checkpoint destination has an invalid world transform.",
+	                               error, invalidObject)) {
+		return false;
 	}
 
 	if (!destinations.empty()) {
 		// 全移動先を変更前のシーンから取得し、親子や相互参照でも順序に依存させない。
 		std::map<SceneObjectId, DirectX::XMFLOAT3> positions;
-
-		for (const auto &[target, destination] : destinations) {
-			SceneWorldTransform transform;
-
-			if (!SceneHierarchy::GetWorldTransform(scene_, destination,
-			                                       transform)) {
-				error = "Teleport destination has an invalid world transform.";
-
-				if (invalidObject) {
-					*invalidObject = destination;
-				}
-
-				return false;
-			}
-
-			positions.emplace(target, transform.GetPosition());
-		}
-
-		if (!ApplyTeleports(positions, error, invalidObject)) {
+		if (!ResolveActionDestinations(scene_, destinations, positions,
+		                               "Teleport destination has an invalid world transform.",
+		                               error, invalidObject) ||
+		    !ApplyTeleports(positions, error, invalidObject)) {
 			return false;
 		}
 	}
