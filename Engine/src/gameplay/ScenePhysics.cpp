@@ -24,6 +24,15 @@ bool SameDefinition(const RigidBodyDescription &a,
 	       a.transform.scale.z == b.transform.scale.z;
 }
 
+bool SameDefinitions(const std::map<SceneObjectId, RigidBodyDescription> &previous,
+                     const std::vector<RigidBodyDescription> &current) {
+	return previous.size() == current.size() &&
+	       std::ranges::all_of(current, [&](const auto &body) {
+		       const auto found = previous.find(body.object);
+		       return found != previous.end() && SameDefinition(found->second, body);
+	       });
+}
+
 /// <summary>
 /// 親子変換の往復による微小誤差だけで、静止中の剛体を起こさない
 /// </summary>
@@ -36,6 +45,13 @@ bool SamePose(const Transform &a, const Transform &b) {
 	return std::abs(x.x - y.x) < .00001f && std::abs(x.y - y.y) < .00001f &&
 	       std::abs(x.z - y.z) < .00001f &&
 	       std::abs(std::abs(dot) - 1) < .00001;
+}
+
+bool SynchronizeBodyPose(RigidBodyWorld &world, const RigidBodyDescription &body,
+                         std::string &error) {
+	const auto state = world.GetState(body.object);
+	return state && (SamePose(state->transform, body.transform) ||
+	                 world.Teleport(body.object, body.transform, error));
 }
 
 /// <summary>
@@ -247,21 +263,12 @@ bool ScenePhysics::Configure(const Scene &scene, bool preserve,
 		for (const auto &d : descriptions)
 			next.definitions_.emplace(d.object, d);
 		next.driven_ = std::move(driven);
-		const bool same =
-		    preserve && world_ && definitions_.size() == descriptions.size() &&
-		    std::ranges::all_of(descriptions, [&](const auto &d) {
-			    auto f = definitions_.find(d.object);
-			    return f != definitions_.end() && SameDefinition(f->second, d);
-		    });
+		const bool same = preserve && world_ && SameDefinitions(definitions_, descriptions);
 		if (same) {
 			next.world_ = world_;
 
 			for (const auto &d : descriptions) {
-				const auto state = next.world_->GetState(d.object);
-
-				if (!state ||
-				    (!SamePose(state->transform, d.transform) &&
-				     !next.world_->Teleport(d.object, d.transform, error))) {
+				if (!SynchronizeBodyPose(*next.world_, d, error)) {
 					if (invalidObject)
 						*invalidObject = d.object;
 					return false;
@@ -322,13 +329,7 @@ bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 		Collect(scene, current, driven, invalid);
 
 		// 拡縮で形状が変わったときだけ作り直す。姿勢だけの変更はMoveKinematicで速度を持たせる。
-		const bool same = next.definitions_.size() == current.size() &&
-		                  std::ranges::all_of(current, [&](const auto &d) {
-			                  const auto found =
-			                      next.definitions_.find(d.object);
-			                  return found != next.definitions_.end() &&
-			                         SameDefinition(found->second, d);
-		                  });
+		const bool same = SameDefinitions(next.definitions_, current);
 		if (!same && !next.Configure(scene, true, error))
 			return false;
 		const float duration =
@@ -338,12 +339,9 @@ bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 				if (!next.world_->MoveKinematic(d.object, d.transform, duration,
 				                                error))
 					return false;
-			} else if (!d.rigidBody || !d.rigidBody->enabled) {
-				const auto state = next.world_->GetState(d.object);
-				if (!state ||
-				    (!SamePose(state->transform, d.transform) &&
-				     !next.world_->Teleport(d.object, d.transform, error)))
-					return false;
+			} else if ((!d.rigidBody || !d.rigidBody->enabled) &&
+			           !SynchronizeBodyPose(*next.world_, d, error)) {
+				return false;
 			}
 		}
 
