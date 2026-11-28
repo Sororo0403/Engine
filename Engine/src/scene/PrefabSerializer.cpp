@@ -78,10 +78,12 @@ SceneObjectId ValidateHierarchy(const Scene &scene) {
 void RewriteReferences(Scene &scene, const std::filesystem::path &base,
                        bool saving) {
 	SceneAssetReferences::Rewrite(scene, [&](const auto &path) {
-		const auto absolute = saving ? PathUtils::ResolveFromExecutable(path)
-		                             : (base / path).lexically_normal();
+		if (!saving) {
+			return (base / path).lexically_normal();
+		}
+		const auto absolute = PathUtils::ResolveFromExecutable(path);
 		const auto relative = absolute.lexically_relative(base);
-		return saving && !relative.empty() ? relative : absolute;
+		return relative.empty() ? absolute : relative;
 	});
 }
 
