@@ -2,7 +2,6 @@
 #include "camera/CameraFrustum.h"
 #include "scene/SceneActivity.h"
 #include "scene/SceneHierarchy.h"
-#include "scene/SceneLighting.h"
 #include "ui/UIObjects.h"
 
 #include "assets/AssetFolders.h"
@@ -2420,7 +2419,7 @@ bool EditorScene::SetStartupScene(const std::filesystem::path &path,
 
 	SceneDocument candidate;
 	const auto &config = project_.GetGameConfig();
-	if (!candidate.Open(path, &config.lighting)) {
+	if (!candidate.Open(path)) {
 		error = std::format("Could not set the startup scene: {}\n{}",
 		                    PathUtils::ToUtf8(path), candidate.GetError());
 		return false;
@@ -2623,7 +2622,7 @@ void EditorScene::ExecutePendingAction() {
 		return;
 
 	case EditorAction::OPEN:
-		if (OpenScene(openSceneDialog_.GetSelectedPath(), false, nullptr,
+		if (OpenScene(openSceneDialog_.GetSelectedPath(), false, false,
 		              locatedScenePreviousPath_)) {
 			locatedScenePreviousPath_.clear();
 			SaveEditorSession();
@@ -3052,7 +3051,7 @@ bool EditorScene::PlaceDroppedObjects(const std::filesystem::path &path,
 		std::string error;
 		const bool loaded =
 		    prefab ? PrefabSerializer::Load(path, source.GetScene(), error)
-		           : source.Open(path, nullptr);
+		           : source.Open(path);
 		auto sources = assetSources_;
 
 		if (prefab) {
@@ -3236,9 +3235,6 @@ void EditorScene::RestoreRecovery() {
 		        ? assetsPanel_.GetOpenDirectory() : std::filesystem::path{};
 		auto restoredPath = pendingRecoveryPath_;
 		SaveEditorSession();
-		SceneLighting::MigrateLegacyDirectionalLight(
-		    snapshot.scene, project_.GetRoot().empty() ? snapshot.game.lighting
-		                                               : exportConfig_.lighting);
 		document_.GetScene().AdoptValidated(snapshot.scene);
 		document_.SetUntitled();
 		if (playFailureReplay_ && playFailureReplay_->path.empty()) {
@@ -4557,7 +4553,7 @@ const Scene *EditorScene::GetStartupSceneForRun(SceneDocument &startup,
 		return &document_.GetScene();
 	}
 
-	if (!startup.Open(path, &exportConfig_.lighting)) {
+	if (!startup.Open(path)) {
 		if (reportError) {
 			ShowError("Could not load the project startup scene: " +
 			          startup.GetError());
@@ -4579,7 +4575,7 @@ void EditorScene::StartPlay(const std::filesystem::path &path,
 
 	SceneDocument startup;
 	const bool usesEditingScene = UsesEditingSceneForStartup(path);
-	if (!usesEditingScene && !startup.Open(path, &exportConfig_.lighting)) {
+	if (!usesEditingScene && !startup.Open(path)) {
 		auto error = "Could not load the play scene: " + PathUtils::ToUtf8(path) +
 		             "\n" + startup.GetError();
 		ShowError(std::move(error));
@@ -4830,7 +4826,7 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 		bool restored = false;
 		std::string lastError;
 		if (!last.empty() && !lastIsStartup) {
-			restored = OpenScene(last, false, &config.lighting, previousSceneLocation);
+			restored = OpenScene(last, false, true, previousSceneLocation);
 			if (!restored) {
 				unavailableLast = last;
 				lastError = document_.GetError();
@@ -4841,7 +4837,7 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 
 		if (!restored) {
 			if (!startup.empty() &&
-			    !OpenScene(startup, false, &config.lighting,
+			    !OpenScene(startup, false, true,
 			               lastIsStartup ? previousSceneLocation : std::filesystem::path{})) {
 				if (lastIsStartup) {
 					unavailableLast = last;
@@ -5007,12 +5003,11 @@ void EditorScene::SaveEditorSession(bool force,
 }
 
 bool EditorScene::OpenScene(const std::filesystem::path &path, bool reportError,
-                            const LightingSettings *projectLighting,
+                            bool switchingProject,
                             const std::filesystem::path &previousLocation) {
 	const auto previousPath = document_.GetFilePath();
 	SaveEditorSession();
-	const bool opened = document_.Open(
-	    path, projectLighting ? projectLighting : &exportConfig_.lighting);
+	const bool opened = document_.Open(path);
 
 	if (!opened) {
 		// 選び直しの画面では定期記録が止まるため、残った編集を記録する。
@@ -5024,7 +5019,7 @@ bool EditorScene::OpenScene(const std::filesystem::path &path, bool reportError,
 		return false;
 	}
 
-	if (!projectLighting && !failedRestoredScene_.empty() &&
+	if (!switchingProject && !failedRestoredScene_.empty() &&
 	    project_.CanUseAsStartupScene(document_.GetFilePath())) {
 		failedRestoredScene_.clear();
 	}
@@ -5046,7 +5041,7 @@ bool EditorScene::OpenScene(const std::filesystem::path &path, bool reportError,
 		// 場所を選び直したシーンに表示状態がなければ、移動前の記録を使う。
 		const bool usePreviousLocation =
 		    !previousLocation.empty() &&
-		    (projectLighting || project_.CanUseAsStartupScene(openedPath)) &&
+		    (switchingProject || project_.CanUseAsStartupScene(openedPath)) &&
 		    !preferences_.FindSceneView(openedPath) &&
 		    preferences_.LastSceneSelection(openedPath).empty();
 		RestoreSceneViewAndSelection(usePreviousLocation ? previousLocation : openedPath);

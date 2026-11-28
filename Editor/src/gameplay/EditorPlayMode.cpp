@@ -276,7 +276,6 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		}
 	}
 
-	session_.SetLegacyLighting(config.lighting);
 	session_.SetRigidBodyGravity(config.rigidBodyGravity);
 	if (!session_.Start(scene, error, fallbackPose, invalidObject,
 	                    cameraOverride, std::move(initialScriptData))) {

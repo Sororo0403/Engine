@@ -124,7 +124,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			}
 			loadedTargets.emplace(path, entries.size());
 			entries.push_back({path, std::move(target).TakeObjects(), prefab, counter,
-			                   target.GetLighting(), target.UsesLegacyDirectionalLight(),
+			                   target.GetLighting(),
 			                   target.GetFog(), {{i, referringId}}});
 		}
 	}

@@ -150,22 +150,9 @@ class Scene {
 	/// </summary>
 	bool SetFog(const FogSettings &fog);
 
-	/// <summary>
-	/// 旧形式の平行光がオブジェクトへの移行待ちか確認する
-	/// </summary>
-	bool UsesLegacyDirectionalLight() const { return legacyDirectionalLight_; }
-
-	/// <summary>
-	/// 旧形式の平行光をオブジェクトへ移行する必要があるか設定する
-	/// </summary>
-	void SetUseLegacyDirectionalLight(bool enabled) {
-		legacyDirectionalLight_ = enabled;
-	}
-
   private:
 	std::optional<LightingSettings> lighting_;
 	FogSettings fog_;
-	bool legacyDirectionalLight_ = false;
 	std::map<SceneObjectId, SceneObject> objects_;
 	SceneObjectId nextObjectId_ = 1;
 };

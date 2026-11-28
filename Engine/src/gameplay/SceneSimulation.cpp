@@ -7,7 +7,6 @@
 #include "physics/ColliderUtils.h"
 #include "scene/SceneActivity.h"
 #include "scene/SceneHierarchy.h"
-#include "scene/SceneLighting.h"
 #include "scene/SceneSerializer.h"
 #include <algorithm>
 #include <cmath>
@@ -177,7 +176,6 @@ bool SceneSimulation::StartScene(const Scene &source, std::string &error,
 			auto snapshot = std::make_shared<Scene>();
 			snapshot->CopyFrom(source);
 			ClearPrefabLinks(*snapshot);
-			SceneLighting::MigrateLegacyDirectionalLight(*snapshot, legacyLighting_);
 			initialScene = std::move(snapshot);
 		}
 
@@ -188,7 +186,6 @@ bool SceneSimulation::StartScene(const Scene &source, std::string &error,
 		}
 		working.preparePrefabResources_ = preparePrefabResources_;
 		working.loadAnimatorModel_ = loadAnimatorModel_;
-		working.legacyLighting_ = legacyLighting_;
 		working.rigidBodyGravity_ = rigidBodyGravity_;
 		working.sharedScriptData_ =
 		    preserveSharedData ? std::string_view(sharedScriptData_)

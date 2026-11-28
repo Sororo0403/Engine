@@ -10,7 +10,6 @@
 #include "platform/windows/PathUtils.h"
 #include "scene/PrefabSerializer.h"
 #include "scene/Scene.h"
-#include "scene/SceneLighting.h"
 #include "scene/SceneSerializer.h"
 #include "scripting/LuaScript.h"
 #include <Windows.h>
@@ -256,7 +255,6 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 			ResolveReferences(document, sourceRoot);
 			if (!SceneSerializer::Deserialize(scene, document.dump()))
 				throw std::runtime_error(errorMessage);
-			SceneLighting::MigrateLegacyDirectionalLight(scene, config.lighting);
 		};
 		Scene candidate;
 		loadScene(sceneFile, candidate,
@@ -302,7 +300,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		};
 		auto graph = SceneDependencyGraph::Read(
 		    {sceneFile, std::move(candidate).TakeObjects(), false, 0,
-		     candidate.GetLighting(), candidate.UsesLegacyDirectionalLight(), candidate.GetFog()},
+		     candidate.GetLighting(), candidate.GetFog()},
 		    [&](const auto &path) { return PackageFile(sourceRoot, path); },
 		    [&](const auto &path, Scene &loaded) {
 			    loadScene(path, loaded, "Could not read an imported destination scene.");
@@ -490,7 +488,6 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		imported.AdoptValidatedObjects(startup);
 		imported.SetLighting(graph.front().lighting);
 		imported.SetFog(graph.front().fog);
-		imported.SetUseLegacyDirectionalLight(false);
 		createdFolder.swap(folderReference);
 
 

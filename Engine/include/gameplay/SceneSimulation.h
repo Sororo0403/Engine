@@ -44,10 +44,7 @@ class SceneSimulation {
 		rigidBodyGravity_ = {gravity[0], gravity[1], gravity[2]};
 	}
 
-	/// <summary>旧シーンの移行に使うプロジェクト照明を設定する</summary>
-	void SetLegacyLighting(const LightingSettings &lighting) {
-		legacyLighting_ = lighting;
-	}
+
 
 	/// <summary>
 	/// モデルの所有側と同じ骨・クリップを読み込む処理を登録する。Stopでも保持する
@@ -502,7 +499,6 @@ class SceneSimulation {
 	SceneParticles particles_;
 	SceneAnimators animators_;
 	SceneAnimators::LoadModel loadAnimatorModel_;
-	LightingSettings legacyLighting_;
 	DirectX::XMFLOAT3 rigidBodyGravity_{0, -9.8f, 0};
 	ScenePhysics physics_;
 	SceneScripts scripts_;

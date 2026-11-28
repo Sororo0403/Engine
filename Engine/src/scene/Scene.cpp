@@ -98,7 +98,6 @@ void Scene::Clear() {
 	objects_.clear();
 	lighting_.reset();
 	fog_ = {};
-	legacyDirectionalLight_ = false;
 }
 
 void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
@@ -150,7 +149,6 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 	working.objects_ = objects_;
 	working.lighting_ = lighting_;
 	working.fog_ = fog_;
-	working.legacyDirectionalLight_ = legacyDirectionalLight_;
 
 	// 削除済み物体のIDも復元できるよう、発行済み番号を引き継ぐ
 	working.nextObjectId_ = nextObjectId_;
@@ -178,7 +176,6 @@ void Scene::CopyFrom(const Scene &source) {
 	objects_.swap(candidate.objects_);
 	lighting_ = source.lighting_;
 	fog_ = source.fog_;
-	legacyDirectionalLight_ = source.legacyDirectionalLight_;
 	nextObjectId_ = next;
 }
 
@@ -204,7 +201,6 @@ void Scene::Swap(Scene &other) noexcept {
 	objects_.swap(other.objects_);
 	lighting_.swap(other.lighting_);
 	std::swap(fog_, other.fog_);
-	std::swap(legacyDirectionalLight_, other.legacyDirectionalLight_);
 	std::swap(nextObjectId_, other.nextObjectId_);
 }
 

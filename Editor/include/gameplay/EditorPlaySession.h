@@ -22,9 +22,6 @@ class EditorPlaySession {
 		simulation_.SetRigidBodyGravity(gravity);
 	}
 
-	void SetLegacyLighting(const LightingSettings &lighting) {
-		simulation_.SetLegacyLighting(lighting);
-	}
 
 	/// <summary>
 	/// 描画と同じモデル内クリップを準備する処理を登録する

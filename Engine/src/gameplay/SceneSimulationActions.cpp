@@ -45,7 +45,6 @@ void SceneSimulation::CopyFrom(const SceneSimulation &source) {
 	animators_ = source.animators_;
 	loadAnimatorModel_ = source.loadAnimatorModel_;
 	rigidBodyGravity_ = source.rigidBodyGravity_;
-	legacyLighting_ = source.legacyLighting_;
 	physics_ = source.physics_;
 	scripts_ = source.scripts_;
 	ui_ = source.ui_;
@@ -92,7 +91,6 @@ void SceneSimulation::Adopt(SceneSimulation &source) {
 	particles_ = std::move(source.particles_);
 	animators_ = std::move(source.animators_);
 	loadAnimatorModel_ = std::move(source.loadAnimatorModel_);
-	legacyLighting_ = source.legacyLighting_;
 	rigidBodyGravity_ = source.rigidBodyGravity_;
 	physics_ = std::move(source.physics_);
 	scripts_ = std::move(source.scripts_);

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "graphics/lighting/DirectionalLightData.h"
-#include "graphics/lighting/LightingSettings.h"
 #include "graphics/lighting/PointLightData.h"
+#include "graphics/lighting/ShadowSettings.h"
 #include "scene/SceneActivity.h"
 #include "scene/SceneHierarchy.h"
 #include "graphics/lighting/SpotLightData.h"
@@ -13,12 +13,6 @@
 class Scene;
 
 namespace SceneLighting {
-/// <summary>
-/// 旧形式の平行光をオブジェクトへ移し、以後の互換フラグを解除する
-/// </summary>
-void MigrateLegacyDirectionalLight(Scene &scene, const LightingSettings &fallback);
-
-
 /// <summary>
 /// 有効な平行光を集め、シーンまたはプロジェクトの環境光を適用する
 /// </summary>

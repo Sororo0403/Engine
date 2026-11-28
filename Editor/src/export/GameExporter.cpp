@@ -13,7 +13,6 @@
 #include "platform/windows/TextRasterizer.h"
 #include "scene/PrefabSerializer.h"
 #include "scene/SceneAssetReferences.h"
-#include "scene/SceneLighting.h"
 #include "scene/SceneSerializer.h"
 #include "scripting/LuaScript.h"
 #include <Windows.h>
@@ -800,7 +799,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		};
 		auto graph = SceneDependencyGraph::Read(
 		    {options.startupScenePath, scene.GetObjects(), false, 0,
-		     scene.GetLighting(), scene.UsesLegacyDirectionalLight(), scene.GetFog()},
+		     scene.GetLighting(), scene.GetFog()},
 		    [&](const auto &path) {
 			    const auto absolute = resolveReference(path);
 			    auto resolved = ResourceFile(fs::canonical(absolute.parent_path()),
@@ -1213,7 +1212,6 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			snapshot.ReplaceObjects(entry.objects);
 			snapshot.SetLighting(entry.lighting);
 			snapshot.SetFog(entry.fog);
-			snapshot.SetUseLegacyDirectionalLight(entry.legacyDirectionalLight);
 			std::string text;
 
 			if (entry.prefab) {
@@ -1225,8 +1223,6 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				        problem, entry.nextSourceId))
 					throw std::runtime_error(problem);
 			} else {
-				SceneLighting::MigrateLegacyDirectionalLight(snapshot,
-				                                             options.config.lighting);
 				if (!SceneSerializer::Serialize(snapshot, text))
 					throw std::runtime_error("Could not serialize an exported scene.");
 			}

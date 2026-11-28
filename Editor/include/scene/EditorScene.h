@@ -312,7 +312,7 @@ class EditorScene final : public IScene {
 	/// <param name="previousLocation">場所を選び直したシーンの元のパス。未指定なら読み込み先の記録だけを参照する</param>
 	/// <returns>true:読み込み成功 false:現在のシーンを保持</returns>
 	bool OpenScene(const std::filesystem::path &path, bool reportError = true,
-	               const LightingSettings *projectLighting = nullptr,
+	               bool switchingProject = false,
 	               const std::filesystem::path &previousLocation = {});
 
 	/// <summary>

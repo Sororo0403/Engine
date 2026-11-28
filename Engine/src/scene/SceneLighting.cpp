@@ -3,46 +3,8 @@
 #include "scene/Scene.h"
 #include "scene/SceneActivity.h"
 #include "scene/SceneHierarchy.h"
-#include <algorithm>
 #include <cmath>
 #include <format>
-
-namespace {
-SceneObject CreateDirectionalLight(const LightingSettings &settings) {
-	SceneObject sun;
-	sun.name = "Directional Light";
-	sun.directionalLight = DirectionalLightComponent{
-	    {settings.color.x, settings.color.y, settings.color.z},
-	    settings.intensity, settings.shadows};
-
-	const auto &direction = settings.direction;
-	const float yaw = std::atan2(direction.x, direction.z);
-	const float pitch = static_cast<float>(std::atan2(
-	    -double(direction.y), std::hypot(double(direction.x), double(direction.z))));
-	DirectX::XMStoreFloat4(&sun.transform.rotation,
-	                      DirectX::XMQuaternionRotationRollPitchYaw(pitch, yaw, 0));
-	return sun;
-}
-} // namespace
-
-void SceneLighting::MigrateLegacyDirectionalLight(
-    Scene &scene, const LightingSettings &fallback) {
-	if (!scene.UsesLegacyDirectionalLight())
-		return;
-
-	const bool hasLight = std::ranges::any_of(
-	    scene.GetObjects(), [](const auto &entry) {
-		    return entry.second.directionalLight.has_value();
-	    });
-
-	if (!hasLight) {
-		const auto &settings = scene.GetLighting();
-		scene.CreateObject(
-		    CreateDirectionalLight(settings ? *settings : fallback));
-	}
-
-	scene.SetUseLegacyDirectionalLight(false);
-}
 
 bool SceneLighting::CollectDirectionalLights(
     const Scene &scene, const SceneHierarchy::WorldTransforms &transforms,

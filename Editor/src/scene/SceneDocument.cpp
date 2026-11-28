@@ -3,7 +3,6 @@
 #include "core/Logger.h"
 #include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
-#include "scene/SceneLighting.h"
 #include "scene/SceneSerializer.h"
 
 #include <exception>
@@ -101,7 +100,6 @@ void SceneDocument::SetUntitled() {
 }
 
 bool SceneDocument::Open(const std::filesystem::path &filePath,
-                         const LightingSettings *lighting,
                          const std::function<bool(const Scene &)> &validate) {
 	try {
 		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
@@ -125,9 +123,6 @@ bool SceneDocument::Open(const std::filesystem::path &filePath,
 			return false;
 		}
 
-		if (lighting) {
-			SceneLighting::MigrateLegacyDirectionalLight(candidate, *lighting);
-		}
 		if (validate && !validate(candidate)) {
 			error_ = "The scene did not pass validation.";
 			Logger::Error("SceneDocument::Open: シーンの事前確認に失敗しました。");

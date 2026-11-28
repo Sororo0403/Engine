@@ -936,9 +936,6 @@ bool SerializeScene(const Scene &scene, std::string *text,
 		    {"objects", std::move(objects)},
 		};
 
-		if (scene.UsesLegacyDirectionalLight()) {
-			document["legacyDirectionalLight"] = true;
-		}
 
 		if (const auto &lighting = scene.GetLighting()) {
 			document["lighting"] = {
@@ -1068,6 +1065,9 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 		if (document.contains("projectRoot") && projectRoot.empty()) {
 			throw std::runtime_error("The scene requires a valid project root.");
 		}
+
+		if (document.value("legacyDirectionalLight", false))
+			throw std::runtime_error("The scene requires legacy lighting migration.");
 
 		const Json &items = document.at("objects");
 
@@ -1903,8 +1903,6 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 		// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 		Scene candidate;
 		candidate.ReplaceObjects(std::move(objects));
-		candidate.SetUseLegacyDirectionalLight(
-		    document.value("legacyDirectionalLight", false));
 
 		if (document.contains("lighting")) {
 			const auto &value = document.at("lighting");
