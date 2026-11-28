@@ -77,7 +77,8 @@ class SceneUI {
 	/// </summary>
 	/// <param name="scene">描画するシーン</param>
 	/// <param name="elements">現在の配置</param>
-	void Synchronize(const Scene &scene, std::span<const UIElement> elements);
+	void Synchronize(const Scene &scene, std::span<const UIElement> elements,
+	                 SceneObjectId pointerButton);
 	SceneObjectId selected_ = 0, pressed_ = 0, hovered_ = 0;
 	SceneObjectId focusEntered_ = 0;
 	SceneObjectId pressedParent_ = 0, pressedCanvas_ = 0;

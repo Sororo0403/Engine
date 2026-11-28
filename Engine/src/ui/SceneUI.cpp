@@ -115,7 +115,8 @@ void SceneUI::Cancel() noexcept {
 }
 
 void SceneUI::Synchronize(const Scene &scene,
-                          std::span<const UIElement> elements) {
+                          std::span<const UIElement> elements,
+                          SceneObjectId pointerButton) {
 	if (selected_ && !Usable(scene, elements, last_, selected_, true)) {
 		selected_ = 0;
 		keyboardMode_ = false;
@@ -132,8 +133,7 @@ void SceneUI::Synchronize(const Scene &scene,
 			pressed_ = 0;
 	}
 
-	const auto hit = PointerHit(scene, elements, last_);
-	hovered_ = Usable(scene, elements, last_, hit.button) ? hit.button : 0;
+	hovered_ = Usable(scene, elements, last_, pointerButton) ? pointerButton : 0;
 	if (pressed_ && hovered_ != pressed_)
 		pressed_ = 0;
 	std::vector<UIButtonVisual> visuals;
@@ -170,7 +170,7 @@ bool SceneUI::Refresh(const Scene &scene, std::string &error) {
 			return scene.FindObject(element.canvas)->canvas->background;
 		});
 		auto next = *this;
-		next.Synchronize(scene, elements);
+		next.Synchronize(scene, elements, PointerHit(scene, elements, last_).button);
 		*this = std::move(next);
 		error.clear();
 		return true;
@@ -212,8 +212,8 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 		     input.pointerY != last_.pointerY))
 			next.keyboardMode_ = false;
 		next.last_ = input;
-		next.Synchronize(scene, elements);
 		const auto hit = PointerHit(scene, elements, input);
+		next.Synchronize(scene, elements, hit.button);
 		const auto click = [&](SceneObjectId id) {
 			if (Usable(scene, elements, input, id) &&
 			    std::ranges::find(next.clicks_, id) == next.clicks_.end())
@@ -331,7 +331,7 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 			    (next.keyboardMode_ && next.selected_ != 0);
 		}
 
-		next.Synchronize(scene, elements);
+		next.Synchronize(scene, elements, hit.button);
 
 		const auto previousFocus =
 		    initialSelection ? initialSelection : keyboardMode_ ? selected_ : hovered_;
