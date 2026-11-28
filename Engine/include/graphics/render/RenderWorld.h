@@ -126,11 +126,6 @@ class RenderWorld {
 	bool SetSpotLights(std::span<const SpotLightData> lights);
 
 	/// <summary>
-	/// 全物体を削除し、カメラとライト情報を戻す。GPUの利用完了後に呼び出す
-	/// </summary>
-	void Clear();
-
-	/// <summary>
 	/// 描画に使用するカメラの姿勢を設定する
 	/// </summary>
 	/// <param name="pose">設定する姿勢</param>

@@ -274,7 +274,8 @@ RenderWorld::RenderWorld(D3D12Graphics &graphics)
 
 RenderWorld::~RenderWorld() {
 	// 呼び出し側でGPUの利用完了を保証してから破棄する
-	Clear();
+	impl_->debugLineBatch_.Clear();
+	impl_->slots_.clear();
 	impl_->light_.Finalize();
 	impl_->pointLights_.Finalize();
 	impl_->spotLights_.Finalize();
@@ -418,24 +419,6 @@ void RenderWorld::SetFog(const FogSettings &fog) {
 	if (fog.IsValid()) {
 		impl_->fog_ = fog;
 	}
-}
-
-void RenderWorld::Clear() {
-	impl_->debugLines_.clear();
-	impl_->debugLineBatch_.Clear();
-	impl_->debugLinesUpdated_ = true;
-
-	for (auto &slot : impl_->slots_) {
-		impl_->ReleaseSlot(slot);
-	}
-
-	// スロットと世代番号は残し、古いハンドルを再び有効にしない
-	impl_->camera_ = Camera{};
-	impl_->lightData_ = {};
-	impl_->fog_ = {};
-	impl_->pointLightData_.clear();
-	impl_->spotLightData_.clear();
-	impl_->prepared_ = false;
 }
 
 bool RenderWorld::SetCameraPose(const CameraPose &pose) {
