@@ -204,7 +204,6 @@ bool SceneSimulation::StartScene(const Scene &source, std::string &error,
 				autoplay.push_back(id);
 		}
 
-		working.pendingActionSignals_.clear();
 		for (const auto id : autoplay) {
 			if (!working.PlayAnimationClip(id, error)) {
 				if (invalidObject)
