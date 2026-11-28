@@ -995,21 +995,22 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				    describe(inputIssue.objectId) + "\n" + inputIssue.message,
 				    entry, inputIssue.objectId);
 			}
-			SceneSimulation check;
-			check.SetRigidBodyGravity(options.config.rigidBodyGravity);
 			std::string issue;
 			SceneObjectId invalidObject = 0;
 			// 参照先が欠けている場合も、読めたシーンの入力設定と素材を検査する。
 			const bool canCheckSimulation =
 			    startupSettingsValid && !incompleteGraph && !entry.prefab;
-			if (canCheckSimulation &&
-			    !(&entry == &graph.front()
-			          ? check.Start(candidate, issue,
-			                        options.config.fallbackCamera,
-			                        &invalidObject)
-			          : SceneSimulation::Validate(
-			                candidate, issue, options.config.fallbackCamera,
-			                invalidObject))) {
+			const auto validateSimulation = [&] {
+				if (&entry != &graph.front()) {
+					return SceneSimulation::Validate(
+					    candidate, issue, options.config.fallbackCamera, invalidObject);
+				}
+				SceneSimulation check;
+				check.SetRigidBodyGravity(options.config.rigidBodyGravity);
+				return check.Start(candidate, issue, options.config.fallbackCamera,
+				                   &invalidObject);
+			};
+			if (canCheckSimulation && !validateSimulation()) {
 				auto scriptPath = SceneScripts::FindFailedScript(candidate, invalidObject, issue);
 				std::error_code status;
 				if (!scriptPath.empty()) {
