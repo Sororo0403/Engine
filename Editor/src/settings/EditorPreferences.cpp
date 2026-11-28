@@ -722,11 +722,12 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 					continue;
 				}
 				const auto root = PathUtils::FromUtf8(key);
-				for (auto it = values.rbegin(); it != values.rend(); ++it) {
-					if (it->is_string()) {
-						const auto &directory = it->get_ref<const std::string &>();
-						if (directory.find('\0') == std::string::npos) {
-							loaded.RememberOpenedGameExport(root, PathUtils::FromUtf8(directory));
+				for (const auto &value : values) {
+					if (value.is_string()) {
+						const auto &directory = value.get_ref<const std::string &>();
+						if (directory.find('\0') == std::string::npos &&
+						    loaded.RememberOpenedGameExport(root, PathUtils::FromUtf8(directory))) {
+							break;
 						}
 					}
 				}
