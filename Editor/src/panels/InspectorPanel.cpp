@@ -1003,16 +1003,16 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	}
 
 	if (transformOpen) {
-		auto transform = object->transform;
-		auto rotation = TransformUtils::RotationToEuler(transform.rotation);
-		rotation = {DirectX::XMConvertToDegrees(rotation.x),
+		const auto &transform = object->transform;
+		const auto rotation = TransformUtils::RotationToEuler(transform.rotation);
+		ImGui::Text("Position: %.3f, %.3f, %.3f", transform.translation.x,
+		            transform.translation.y, transform.translation.z);
+		ImGui::Text("Rotation: %.3f, %.3f, %.3f deg",
+		            DirectX::XMConvertToDegrees(rotation.x),
 		            DirectX::XMConvertToDegrees(rotation.y),
-		            DirectX::XMConvertToDegrees(rotation.z)};
-		ui.BeginDisabled(true);
-		ui.DragFloat3("Position", transform.translation, 0.01f, 0.0f, 0.0f);
-		ui.DragFloat3("Rotation", rotation, 0.1f, 0.0f, 0.0f);
-		ui.DragFloat3("Scale", transform.scale, 0.01f, 0.0f, 0.0f);
-		ui.EndDisabled();
+		            DirectX::XMConvertToDegrees(rotation.z));
+		ImGui::Text("Scale: %.3f, %.3f, %.3f", transform.scale.x,
+		            transform.scale.y, transform.scale.z);
 	}
 
 	PrefabInspector{}.Draw(ui, scene, selectedObjectId, false);
@@ -1023,12 +1023,8 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	}
 
 	if (object->meshRenderer && ui.CollapsingHeader("Mesh Renderer")) {
-		bool visible = object->meshRenderer->visible;
-		ui.BeginDisabled(true);
-		ui.Checkbox("Visible", visible);
-		ui.EndDisabled();
-
 		const auto &renderer = *object->meshRenderer;
+		ui.Text(renderer.visible ? "Visible: Yes" : "Visible: No");
 		if (renderer.HasUvTransform()) {
 			ui.Text(std::format("UV Tiling: {:.3f}, {:.3f}",
 			                    renderer.uvScale[0], renderer.uvScale[1]));
@@ -1042,18 +1038,17 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	}
 
 	if (object->collider && ui.CollapsingHeader("Collider")) {
-		auto collider = *object->collider;
-		ui.BeginDisabled(true);
-		ui.DragFloat3("Collider Center", collider.center, 0.01f, 0.0f, 0.0f);
+		const auto &collider = *object->collider;
+		ImGui::Text("Collider Center: %.3f, %.3f, %.3f", collider.center.x,
+		            collider.center.y, collider.center.z);
 		ui.Text(collider.shape == Collider::Shape::BOX      ? "Shape: Box"
 		        : collider.shape == Collider::Shape::SPHERE ? "Shape: Sphere"
 		                                                    : "Shape: Capsule");
 		if (collider.shape == Collider::Shape::BOX) {
-			double size[] = {double(collider.halfExtents.x) * 2,
-			                 double(collider.halfExtents.y) * 2,
-			                 double(collider.halfExtents.z) * 2};
-			ImGui::DragScalarN("Collider Size", ImGuiDataType_Double, size, 3,
-			                   0.01f, nullptr, nullptr, "%.2f");
+			ImGui::Text("Collider Size: %.2f, %.2f, %.2f",
+			            double(collider.halfExtents.x) * 2,
+			            double(collider.halfExtents.y) * 2,
+			            double(collider.halfExtents.z) * 2);
 		} else {
 			ui.Text(std::format("Radius: {:.3f}", collider.radius));
 			if (collider.shape == Collider::Shape::CAPSULE)
@@ -1061,7 +1056,6 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 				                    double(collider.halfHeight) * 2));
 		}
 
-		ui.EndDisabled();
 		if (collider.isTrigger)
 			ui.Text("Is Trigger: Yes");
 		if (collider.filter != CollisionFilter{}) {
@@ -1117,15 +1111,16 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	}
 
 	if (object->followCamera && ui.CollapsingHeader("Follow Camera")) {
-		auto settings = *object->followCamera;
+		const auto &settings = *object->followCamera;
 		const auto *target = scene.FindObject(settings.target);
 		ui.Text(std::format("Target: {} (ID {})",
 		                    target ? target->name : "None", settings.target));
-		ui.BeginDisabled(true);
-		ui.DragFloat3("Camera Offset", settings.offset, 0.01f, 0.0f, 0.0f);
-		ui.DragFloat3("Look Offset", settings.lookOffset, 0.01f, 0.0f, 0.0f);
-		ImGui::DragFloat("Follow Smoothing", &settings.smoothing);
-		ui.Checkbox("Orbit Input", settings.orbit.enabled);
+		ImGui::Text("Camera Offset: %.3f, %.3f, %.3f", settings.offset.x,
+		            settings.offset.y, settings.offset.z);
+		ImGui::Text("Look Offset: %.3f, %.3f, %.3f", settings.lookOffset.x,
+		            settings.lookOffset.y, settings.lookOffset.z);
+		ImGui::Text("Follow Smoothing: %.3f", settings.smoothing);
+		ui.Text(settings.orbit.enabled ? "Orbit Input: Yes" : "Orbit Input: No");
 
 		if (settings.orbit.enabled) {
 			ui.Text(std::format(
@@ -1139,7 +1134,6 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 			    settings.orbit.maximumDistance));
 		}
 
-		ui.EndDisabled();
 	}
 
 	if (object->respawn && ui.CollapsingHeader("Respawn")) {
