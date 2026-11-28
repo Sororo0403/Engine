@@ -1677,7 +1677,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		    ui_.MenuItem("Play State...", nullptr,
 		                 stage_ == DialogStage::IDLE && !exitQueued_)) {
 			playStatePanel_.Show();
-			windowFocusRequest_ = "Play State";
 		}
 
 		ui_.EndMenu();

@@ -16,7 +16,7 @@ class EditorPlaySession {
 
   public:
 	/// <summary>
-	/// 旧シーンの移行に使うプロジェクト照明を再生側へ渡す
+	/// 試遊中の剛体に適用する重力を設定する
 	/// </summary>
 	void SetRigidBodyGravity(const std::array<float, 3> &gravity) {
 		simulation_.SetRigidBodyGravity(gravity);
