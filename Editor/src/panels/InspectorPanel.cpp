@@ -1021,9 +1021,17 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 
 	PrefabInspector{}.Draw(ui, scene, selectedObjectId, false);
 
-	if (object->mesh && ui.CollapsingHeader("Mesh")) {
-		ui.Text(object->HasMesh() ? PathUtils::ToUtf8(object->mesh->modelPath)
-		                          : "None");
+	if (object->mesh) {
+		if (object->HasMesh()) {
+			const auto &path = object->mesh->modelPath;
+			ui.Text("Mesh: " + PathUtils::ToUtf8(path.filename()));
+			if (ImGui::BeginItemTooltip()) {
+				ImGui::TextUnformatted(PathUtils::ToUtf8(path).c_str());
+				ImGui::EndTooltip();
+			}
+		} else {
+			ui.Text("Mesh (no model)");
+		}
 	}
 
 	if (object->meshRenderer && ui.CollapsingHeader("Mesh Renderer")) {
