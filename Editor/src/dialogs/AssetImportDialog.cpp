@@ -50,8 +50,14 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 		selecting_ = true;
 	}
 
-	if (!source_.empty())
-		ui.Text(PathUtils::ToUtf8(source_));
+	if (!source_.empty()) {
+		ui.SameLine();
+		ImGui::TextWrapped("%s", PathUtils::ToUtf8(source_.filename()).c_str());
+		if (ImGui::BeginItemTooltip()) {
+			ImGui::TextUnformatted(PathUtils::ToUtf8(source_).c_str());
+			ImGui::EndTooltip();
+		}
+	}
 	if (model && !source_.empty()) {
 		const auto sourceLabel = PathUtils::ToUtf8(sourceRoot_);
 		if (ImGui::BeginCombo("Source Folder", sourceLabel.c_str())) {

@@ -39,8 +39,10 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 		selecting_ = true;
 	}
 
-	if (!options_.source.empty())
-		ui.Text(PathUtils::ToUtf8(options_.source));
+	if (!options_.source.empty()) {
+		ui.SameLine();
+		ImGui::TextWrapped("%s", PathUtils::ToUtf8(options_.source).c_str());
+	}
 	const auto destination = options_.folder.empty() ? std::string("Assets root")
 	                                                 : PathUtils::ToUtf8(options_.folder);
 	ImGui::TextWrapped("Import Folder: %s", destination.c_str());
