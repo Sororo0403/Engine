@@ -188,9 +188,6 @@ bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
 		return false;
 	}
 
-	transform_ = {};
-	transform_.translation = {worldMatrix._41, worldMatrix._42,
-	                          worldMatrix._43};
 	worldMatrix_ = worldMatrix;
 	collider_ = collider;
 	settings_ = settings;
@@ -229,8 +226,6 @@ bool CharacterController::Teleport(const DirectX::XMFLOAT3 &position,
 		return false;
 	}
 
-	candidate.transform_.scale = transform_.scale;
-	candidate.transform_.rotation = transform_.rotation;
 	*this = candidate;
 	return true;
 }
@@ -355,14 +350,8 @@ bool CharacterController::Step(const CharacterInput &input,
 	const bool stepped =
 	    grounded && settings_.stepHeight > 0 && movement.hitWall &&
 	    TryStepUp(world, horizontal, movement);
-	auto transform = transform_;
-	transform.translation.x += movement.displacement.x;
-	transform.translation.y += movement.displacement.y;
-	transform.translation.z += movement.displacement.z;
 	auto matrix = worldMatrix_;
-	matrix._41 = transform.translation.x;
-	matrix._42 = transform.translation.y;
-	matrix._43 = transform.translation.z;
+	Translate(matrix, movement.displacement);
 
 	// 直前まで床にいた場合だけ、移動後の位置から下方向の最初の面へ寄せる。
 	// Sweepで停止位置を得るため、斜面の横方向へは滑らせない。
@@ -380,7 +369,6 @@ bool CharacterController::Step(const CharacterInput &input,
 			               (std::max)(0.0, distance * floor.fraction -
 			                                   kGroundClearance));
 			const auto offset = Scale(up, -static_cast<float>(drop));
-			transform.translation = Add(transform.translation, offset);
 			Translate(matrix, offset);
 		}
 	}
@@ -389,7 +377,6 @@ bool CharacterController::Step(const CharacterInput &input,
 		return false;
 	}
 
-	transform_ = transform;
 	worldMatrix_ = matrix;
 
 	if (movement.grounded || movement.hitCeiling) {
@@ -411,8 +398,6 @@ bool CharacterController::SynchronizeWorldMatrix(
 	}
 
 	worldMatrix_ = worldMatrix;
-	transform_.translation = {worldMatrix._41, worldMatrix._42,
-	                          worldMatrix._43};
 	return true;
 }
 

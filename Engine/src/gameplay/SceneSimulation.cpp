@@ -937,13 +937,13 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				    !next.SynchronizeWorldMatrix(transform.matrix, world) ||
 				    !next.Update(seconds, id == character_ ? input : CharacterInput{}, world))
 					return false;
-				if (object->respawn && object->respawn->HasCrossed(next.GetTransform().translation)) {
+				if (object->respawn && object->respawn->HasCrossed(next.GetPosition())) {
 					if (!next.Teleport(spawns_.at(id), world))
 						return false;
 					respawned.insert(id);
 					respawnedBranches.insert(respawnedBranches.end(), ignored.begin(), ignored.end());
 				}
-				if (!SceneHierarchy::SetWorldPosition(working, id, next.GetTransform().translation))
+				if (!SceneHierarchy::SetWorldPosition(working, id, next.GetPosition()))
 					return false;
 				cameraObstacles.TransformChanged(id);
 			}

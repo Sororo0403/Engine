@@ -2,7 +2,6 @@
 
 #include "gameplay/CharacterInput.h"
 #include "gameplay/CharacterSettings.h"
-#include "math/Transform.h"
 #include "physics/Collider.h"
 #include "scene/SceneObjectId.h"
 
@@ -55,11 +54,10 @@ class CharacterController {
 	              const CollisionWorld &world);
 
 	/// <summary>
-	/// 現在位置を取得する。行列で初期化した場合、回転と拡縮は単位値で、描画にはシーンの合成行列を使う
+	/// ワールド座標の現在位置を取得する
 	/// </summary>
-	/// <returns>現在の姿勢</returns>
-	const Transform &GetTransform() const {
-		return transform_;
+	DirectX::XMFLOAT3 GetPosition() const {
+		return {worldMatrix_._41, worldMatrix_._42, worldMatrix_._43};
 	}
 
 	/// <summary>
@@ -129,7 +127,6 @@ class CharacterController {
 	/// <returns>true:成功 false:移動不能な状態</returns>
 	bool Step(const CharacterInput &input, const CollisionWorld &world);
 
-	Transform transform_{};
 	DirectX::XMFLOAT4X4 worldMatrix_{1, 0, 0, 0, 0, 1, 0, 0,
 	                                 0, 0, 1, 0, 0, 0, 0, 1};
 	Collider collider_{};
