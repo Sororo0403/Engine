@@ -45,11 +45,6 @@ class RuntimeScene final : public IScene {
 	void Draw() const override;
 
 	/// <summary>
-	/// GPUの利用完了後に実行・描画用データを解放する
-	/// </summary>
-	void Finalize() override;
-
-	/// <summary>
 	/// ゲームからの終了要求を確認する
 	/// </summary>
 	/// <returns>true:終了する false:継続する</returns>

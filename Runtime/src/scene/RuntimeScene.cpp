@@ -252,10 +252,6 @@ void RuntimeScene::Draw() const {
 		renderer_.Draw();
 }
 
-void RuntimeScene::Finalize() {
-	renderer_.Finalize();
-}
-
 bool RuntimeScene::IsCloseApproved() const {
 	return simulation_.IsQuitRequested();
 }

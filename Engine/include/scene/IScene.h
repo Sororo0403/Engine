@@ -28,9 +28,9 @@ class IScene {
 	virtual void Draw() const = 0;
 
 	/// <summary>
-	/// シーンのリソースを解放する。GPUの利用完了後に呼び出す
+	/// 破棄前に追加の終了処理が必要なシーンで使用する。GPUの利用完了後に呼び出す
 	/// </summary>
-	virtual void Finalize() = 0;
+	virtual void Finalize() {}
 
 	/// <summary>
 	/// アプリケーションの終了要求を受け取る。UIフレーム開始前に呼び出す
