@@ -419,24 +419,10 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	    viewport_.imageHovered ? &input.GetMouse() : nullptr,
 	    gamepad, actionsEnabled,
 	    inputBindings_);
-	const auto *movementCamera =
-	    cameraRelativeMovement_ ? &session_.GetCameraPose() : nullptr;
-	const auto controls =
-	    gameViewInputEnabled
-	        ? CharacterInputReader::Read(
-	              input.GetKeyboard(),
-	              inputBindings_, movementCamera, gamepad,
-	              session_.GetInputCharacterSettings())
-	        : CharacterInput{};
-
-	if (gameViewInputEnabled) {
-		const auto &keys = input.GetKeyboard();
-
-		if (keys.IsPressed(Key::ESCAPE) &&
-		    !GameActionBinding::UsesKey(actionBindings_, Key::ESCAPE)) {
-			Stop();
-			return true;
-		}
+	if (gameViewInputEnabled && input.GetKeyboard().IsPressed(Key::ESCAPE) &&
+	    !GameActionBinding::UsesKey(actionBindings_, Key::ESCAPE)) {
+		Stop();
+		return true;
 	}
 
 	// Sceneだけが表示されている間も再生し、アプリ全体のフォーカス喪失時は止める。
@@ -454,6 +440,14 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	if (suspended) {
 		session_.CancelUIInput();
 	} else {
+		const auto *movementCamera =
+		    cameraRelativeMovement_ ? &session_.GetCameraPose() : nullptr;
+		const auto controls =
+		    gameViewInputEnabled
+		        ? CharacterInputReader::Read(
+		              input.GetKeyboard(), inputBindings_, movementCamera, gamepad,
+		              session_.GetInputCharacterSettings())
+		        : CharacterInput{};
 		const auto cameraControls =
 		    gameViewInputEnabled
 		        ? OrbitCameraInputReader::Read(
