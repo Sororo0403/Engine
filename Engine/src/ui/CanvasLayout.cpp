@@ -1,6 +1,7 @@
 ﻿#include "ui/CanvasLayout.h"
 #include "scene/Scene.h"
 #include "scene/SceneHierarchy.h"
+#include "ui/UIInput.h"
 #include <algorithm>
 #include <cmath>
 #include <exception>
@@ -28,7 +29,7 @@ bool CanvasLayout::Collect(const Scene &scene, int width, int height,
 	if (invalidObject)
 		*invalidObject = 0;
 	try {
-		if (width < 1 || height < 1 || width > 16384 || height > 16384)
+		if (!UIInput::IsValidSize(width, height))
 			throw std::runtime_error("UI target dimensions are invalid.");
 		std::vector<SceneObjectId> order;
 		if (!SceneHierarchy::GetEvaluationOrder(scene, order))
