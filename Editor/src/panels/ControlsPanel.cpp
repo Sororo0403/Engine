@@ -447,9 +447,7 @@ void ControlsPanel::Draw() {
 	         "contents. External edits, including formatting changes, block "
 	         "overwriting it. Missing or unreadable active files also block "
 	         "Save. Your scene, destination and saved history point are kept. "
-	         "Use Save As to preserve your edits in a different file, or "
-	         "choose Save Copy and Reload to keep a copy before reading the "
-	         "external version."},
+	         "Use Save As to preserve your edits in a different file. See File > Reload Scene for reload options."},
 
 	        {"Inspector > Color Tint",
 	         "Add Color Tint from Add Component to multiply the model's "
