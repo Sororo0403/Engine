@@ -28,23 +28,15 @@ class Logger {
 	/// 通常の情報を出力する
 	/// </summary>
 	/// <param name="message">UTF-8のメッセージ</param>
-	static void Info(std::string_view message);
-
-	/// <summary>
-	/// 通常の情報と、その出力元のファイルを直近ログに記録する
-	/// </summary>
-	static void Info(std::string_view message, const std::filesystem::path &sourcePath);
+	/// <param name="sourcePath">指定時は出力元として直近ログに記録するファイル</param>
+	static void Info(std::string_view message, const std::filesystem::path &sourcePath = {});
 
 	/// <summary>
 	/// 警告を出力する
 	/// </summary>
 	/// <param name="message">UTF-8のメッセージ</param>
-	static void Warning(std::string_view message);
-
-	/// <summary>
-	/// 警告と、その原因を確認できるファイルを直近ログに記録する
-	/// </summary>
-	static void Warning(std::string_view message, const std::filesystem::path &sourcePath);
+	/// <param name="sourcePath">指定時は出力元として直近ログに記録するファイル</param>
+	static void Warning(std::string_view message, const std::filesystem::path &sourcePath = {});
 
 	/// <summary>
 	/// エラーを出力する
