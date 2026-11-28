@@ -465,15 +465,17 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	bool refreshRequested = false;
 	const auto currentFolder = currentDirectory_.empty() ? root : root / currentDirectory_;
-	const auto directoryLabel = PathUtils::ToUtf8(currentFolder);
 	if (hasAssetRoot) {
 		if (ui.Button("Explorer")) {
 			unavailableRevealPath_.clear();
 			if (ShellUtils::OpenDirectory(currentFolder, revealMessage_))
 				explorerFocus_ = ExplorerFocus::WAITING_FOR_LEAVE;
 		}
-		ImGui::SetItemTooltip("Open in Explorer\nRight-click to refresh Assets.\n%s",
-		                      directoryLabel.c_str());
+		if (ImGui::BeginItemTooltip()) {
+			ImGui::TextUnformatted("Open in Explorer\nRight-click to refresh Assets.");
+			ImGui::TextUnformatted(PathUtils::ToUtf8(currentFolder).c_str());
+			ImGui::EndTooltip();
+		}
 		if (ImGui::BeginPopupContextItem("AssetExplorerActions")) {
 			refreshRequested = ui.MenuItem("Refresh Assets");
 			ImGui::EndPopup();
@@ -742,8 +744,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	if (!revealMessage_.empty()) {
 		ImGui::TextWrapped("%s", revealMessage_.c_str());
-		if (!unavailableRevealPath_.empty()) {
-			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(unavailableRevealPath_).c_str());
+		if (!unavailableRevealPath_.empty() && ImGui::BeginItemTooltip()) {
+			ImGui::TextUnformatted(PathUtils::ToUtf8(unavailableRevealPath_).c_str());
+			ImGui::EndTooltip();
 		}
 	}
 
