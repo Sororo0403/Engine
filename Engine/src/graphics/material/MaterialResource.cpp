@@ -43,6 +43,7 @@ bool MaterialResource::Initialize(ID3D12Device *device,
 		                                  heap->GetCpuHandle(0));
 		heap_ = std::move(heap);
 		data_ = data;
+		device_ = device;
 		return true;
 	} catch (...) {
 		texture_.Finalize();
@@ -64,15 +65,10 @@ D3D12_GPU_DESCRIPTOR_HANDLE MaterialResource::GetTextureSrv() const {
 
 bool MaterialResource::CreateTextureView(
     ID3D12Device *device, D3D12_CPU_DESCRIPTOR_HANDLE destination) const {
-	if (!device || !destination.ptr || !texture_.GetResource())
+	auto *texture = texture_.GetResource();
+	if (!device || device != device_ || !destination.ptr || !texture)
 		return false;
-	Microsoft::WRL::ComPtr<ID3D12Device> owner;
-	if (FAILED(texture_.GetResource()->GetDevice(
-	        IID_PPV_ARGS(owner.GetAddressOf()))) ||
-	    owner.Get() != device)
-		return false;
-	DirectX::CreateShaderResourceView(device, texture_.GetResource(),
-	                                  destination);
+	DirectX::CreateShaderResourceView(device, texture, destination);
 	return true;
 }
 

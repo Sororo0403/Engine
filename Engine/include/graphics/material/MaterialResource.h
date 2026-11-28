@@ -57,6 +57,7 @@ class MaterialResource {
 	std::array<unsigned int, 2> GetTextureSize() const;
 
   private:
+	ID3D12Device *device_ = nullptr;
 	MaterialData data_;
 	Texture texture_;
 	std::unique_ptr<DirectX::DescriptorHeap> heap_;
