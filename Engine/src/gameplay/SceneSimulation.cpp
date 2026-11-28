@@ -18,6 +18,19 @@
 #include <string_view>
 
 namespace {
+struct FollowTargetPose {
+	CameraPose pose;
+	bool orbiting;
+};
+
+FollowTargetPose MakeFollowTargetPose(
+    const std::map<SceneObjectId, FollowCameraOrbit> &orbits, SceneObjectId id,
+    const DirectX::XMFLOAT3 &target, const FollowCameraSettings &settings) {
+	if (const auto orbit = orbits.find(id); orbit != orbits.end())
+		return {orbit->second.MakePose(target, settings), true};
+	return {SceneCameraUtils::MakeFollowPose(target, settings), false};
+}
+
 void BlendFollowPose(CameraPose &pose, const CameraPose &desired,
                      float smoothing, float seconds, bool snap, bool orbiting) {
 	const float blend = snap || smoothing == 0
@@ -422,15 +435,6 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 			}
 		}
 
-		const auto makeFollow = [&](SceneObjectId id,
-		                            const DirectX::XMFLOAT3 &target,
-		                            const FollowCameraSettings &settings) {
-			const auto orbit = orbits.find(id);
-			return orbit != orbits.end()
-			           ? orbit->second.MakePose(target, settings)
-			           : SceneCameraUtils::MakeFollowPose(target, settings);
-		};
-
 		if (!preserve) {
 			Scene resolved;
 			if (!SceneCameraUtils::ResolveInitialScene(working, resolved, error,
@@ -457,7 +461,7 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 					            "Follow Camera target transform is invalid.");
 				}
 
-				auto pose = makeFollow(id, target, *object.followCamera);
+				auto pose = MakeFollowTargetPose(orbits, id, target, *object.followCamera).pose;
 				if (!obstacles.AvoidObstacles(id, pose) ||
 				    !SceneCameraUtils::ApplyWorldPose(working, id, pose)) {
 					return fail(
@@ -570,7 +574,7 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 				return fail(id, "Follow Camera target transform is invalid.");
 			}
 
-			auto pose = makeFollow(id, target, *object.followCamera);
+			auto pose = MakeFollowTargetPose(orbits, id, target, *object.followCamera).pose;
 			if (!initialObstacles.AvoidObstacles(id, pose)) {
 				return fail(id, "Follow Camera pose is invalid.");
 			}
@@ -1010,15 +1014,11 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				if (!object->camera || found == follows.end() ||
 				    !SceneHierarchy::GetWorldPosition(working, settings.target, target))
 					return false;
-				const auto orbit = orbits.find(id);
-				const auto desired =
-				    orbit != orbits.end()
-				        ? orbit->second.MakePose(target, settings)
-				        : SceneCameraUtils::MakeFollowPose(target, settings);
+				const auto desired = MakeFollowTargetPose(orbits, id, target, settings);
 				auto &pose = found->second;
 				const auto previous = pose;
-				BlendFollowPose(pose, desired, settings.smoothing, seconds,
-				                respawned.contains(settings.target), orbit != orbits.end());
+				BlendFollowPose(pose, desired.pose, settings.smoothing, seconds,
+				                respawned.contains(settings.target), desired.orbiting);
 
 				if (!cameraObstacles.AvoidObstacles(id, pose)) {
 					pose.position = previous.position;
