@@ -17,6 +17,19 @@
 namespace {
 constexpr std::array<std::string_view, 3> kStickNames{"None", "Left", "Right"};
 
+template <typename Option, std::size_t Size>
+std::optional<decltype(Option::button)> ReadButton(
+    const nlohmann::json &value, const std::array<Option, Size> &options,
+    const char *error) {
+	if (value.is_null())
+		return std::nullopt;
+	for (const auto &option : options) {
+		if (value == option.name)
+			return option.button;
+	}
+	throw std::runtime_error(error);
+}
+
 GameInputBindings::MoveStick ReadStick(const nlohmann::json &value,
                                       const char *error) {
 	const auto &name = value.get_ref<const std::string &>();
@@ -417,24 +430,16 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			candidate.input.moveStick = ReadStick(bindings.at("moveStick"),
 			                                      "Unsupported gameplay move stick.");
 			candidate.input.dpadMovement = bindings.at("dpadMovement").get<bool>();
-			const auto readGamepad = [](const nlohmann::json &value) -> std::optional<GamepadButton> {
-				if (value.is_null())
-					return std::nullopt;
-				for (const auto &option : GameActionBinding::kGamepadOptions)
-					if (value == option.name)
-						return option.button;
-				throw std::runtime_error("Unsupported gameplay gamepad button.");
+			const auto readGamepad = [](const nlohmann::json &value) {
+				return ReadButton(value, GameActionBinding::kGamepadOptions,
+				                  "Unsupported gameplay gamepad button.");
 			};
 			candidate.input.gamepadJump = readGamepad(bindings.at("gamepadJump"));
 			candidate.input.gamepadInteract = readGamepad(bindings.at("gamepadInteract"));
 
-			const auto readMouse = [](const nlohmann::json &value) -> std::optional<MouseButton> {
-				if (value.is_null())
-					return std::nullopt;
-				for (const auto &option : GameActionBinding::kMouseOptions)
-					if (value == option.name)
-						return option.button;
-				throw std::runtime_error("Unsupported mouse button.");
+			const auto readMouse = [](const nlohmann::json &value) {
+				return ReadButton(value, GameActionBinding::kMouseOptions,
+				                  "Unsupported mouse button.");
 			};
 			const auto readKey = [](const nlohmann::json &value) -> std::optional<Key> {
 				if (value.is_null())
@@ -517,30 +522,10 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 						throw std::runtime_error("Unsupported action key.");
 				}
 
-				const auto readButton = [](const auto &value,
-				                           const auto &options,
-				                           auto &destination) {
-					if (value.is_null())
-						return;
-					const auto name = value.template get<std::string>();
-
-					for (const auto &option : options) {
-						if (name == option.name) {
-							destination = option.button;
-							return;
-						}
-					}
-
-					throw std::runtime_error(
-					    "Unsupported action button or axis.");
-				};
-				readButton(entry.at("mouse"), GameActionBinding::kMouseOptions,
-				           action.mouse);
-				readButton(entry.at("gamepad"),
-				           GameActionBinding::kGamepadOptions, action.gamepad);
-				readButton(entry.at("gamepadAxis"),
-				           GameActionBinding::kGamepadAxisOptions,
-				           action.gamepadAxis);
+				constexpr auto buttonError = "Unsupported action button or axis.";
+				action.mouse = ReadButton(entry.at("mouse"), GameActionBinding::kMouseOptions, buttonError);
+				action.gamepad = ReadButton(entry.at("gamepad"), GameActionBinding::kGamepadOptions, buttonError);
+				action.gamepadAxis = ReadButton(entry.at("gamepadAxis"), GameActionBinding::kGamepadAxisOptions, buttonError);
 				candidate.actions.push_back(std::move(action));
 			}
 		}
