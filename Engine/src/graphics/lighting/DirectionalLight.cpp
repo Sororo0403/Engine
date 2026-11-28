@@ -17,12 +17,7 @@ bool DirectionalLight::Initialize(ConstantBufferPool &pool) {
 	static_assert(sizeof(DirectionalLightsData) ==
 	              16 + 32 * DirectionalLightsData::kMaximumLights);
 
-	if (!constantBuffer_.Initialize(pool)) {
-		return false;
-	}
-
-	Logger::Info("平行光源を初期化しました。");
-	return true;
+	return constantBuffer_.Initialize(pool);
 }
 
 bool DirectionalLight::Update(const DirectionalLightsData &data) {

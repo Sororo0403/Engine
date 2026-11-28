@@ -26,7 +26,6 @@ bool DebugLineRenderer::Initialize(ID3D12Device *device, IDxcBlob *vertexShader,
 		return false;
 	}
 
-	Logger::Info("DebugLineRendererを初期化しました。");
 	return true;
 }
 

@@ -67,7 +67,6 @@ bool MeshRenderer::Initialize(ID3D12Device *device, IDxcBlob *vertexShader,
 		Finalize();
 		return false;
 	}
-	Logger::Info("MeshRendererを初期化しました。");
 	return true;
 }
 
