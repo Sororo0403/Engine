@@ -1071,14 +1071,22 @@ AudioSourceComponent ReadAudioSource(const Json &v) {
 	    v.at("maxDistance").get<float>()};
 }
 
+constexpr struct ColliderShapeName {
+	Collider::Shape shape;
+	std::string_view name;
+} kColliderShapes[]{
+    {Collider::Shape::BOX, "Box"},
+    {Collider::Shape::SPHERE, "Sphere"},
+    {Collider::Shape::CAPSULE, "Capsule"},
+};
+
 Json WriteCollider(const Collider &collider) {
+	const auto shape = std::ranges::find(kColliderShapes, collider.shape, &ColliderShapeName::shape);
+	if (shape == std::end(kColliderShapes))
+		throw std::runtime_error("Unknown Collider shape.");
 	return {
 	    {"center", ToJson(collider.center)},
-	    {"shape",
-	     collider.shape == Collider::Shape::BOX ? "Box"
-	     : collider.shape == Collider::Shape::SPHERE
-	         ? "Sphere"
-	         : "Capsule"},
+	    {"shape", shape->name},
 	    {"radius", collider.radius},
 	    {"halfHeight", collider.halfHeight},
 	    {"halfExtents", ToJson(collider.halfExtents)},
@@ -1091,15 +1099,11 @@ Json WriteCollider(const Collider &collider) {
 Collider ReadCollider(const Json &collider) {
 	Collider result{ReadFloat3(collider.at("center")),
 	             ReadFloat3(collider.at("halfExtents"))};
-	const auto shape = collider.at("shape").get<std::string>();
-	if (shape == "Box")
-		result.shape = Collider::Shape::BOX;
-	else if (shape == "Sphere")
-		result.shape = Collider::Shape::SPHERE;
-	else if (shape == "Capsule")
-		result.shape = Collider::Shape::CAPSULE;
-	else
+	const auto name = collider.at("shape").get<std::string>();
+	const auto shape = std::ranges::find(kColliderShapes, name, &ColliderShapeName::name);
+	if (shape == std::end(kColliderShapes))
 		throw std::runtime_error("Unknown Collider shape.");
+	result.shape = shape->shape;
 	if (!collider.at("radius").is_number() ||
 	    !collider.at("halfHeight").is_number())
 		throw std::runtime_error(
