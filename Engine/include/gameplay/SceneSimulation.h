@@ -466,6 +466,9 @@ class SceneSimulation {
 	ApplyTeleports(const std::map<SceneObjectId, DirectX::XMFLOAT3> &positions,
 	               std::string &error, SceneObjectId *invalidObject);
 
+	bool CanApplyScriptChangesWithoutSync(const Scene &candidate, bool startOnly,
+	                                      std::optional<CameraPose> &updatedPose) const;
+
 	/// <summary>
 	/// スクリプトの状態と候補の変更を実行し、物理・追従・接触をまとめて検証する
 	/// </summary>
