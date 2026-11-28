@@ -132,7 +132,7 @@ void CheckAnimationBindings(AnimationClipComponent player, const fs::path &path,
 /// Runtimeの確認情報を厳密に読み、構成と対応形式を照合する。不正な場合は再ビルドの案内を含む例外
 /// </summary>
 /// <param name="directory">正規化済みのRuntime取得元</param>
-bool RuntimeRequiresDebugLineShaders(const fs::path &directory) {
+void ValidateRuntimeBuild(const fs::path &directory) {
 	std::ifstream file(directory / L"Runtime.build.json", std::ios::binary);
 
 	if (!file) {
@@ -172,7 +172,12 @@ bool RuntimeRequiresDebugLineShaders(const fs::path &directory) {
 			    "\nRebuild Release x64 Runtime before exporting.");
 		}
 		const auto debugLines = build.find("requiresDebugLineShaders");
-		return debugLines == build.end() || !debugLines->is_boolean() || debugLines->get<bool>();
+		if (debugLines == build.end() || !debugLines->is_boolean() ||
+		    debugLines->get<bool>()) {
+			throw std::runtime_error(
+			    "Runtime must run without debug line shaders. Rebuild Release "
+			    "x64 Runtime before exporting.");
+		}
 	} catch (const nlohmann::json::exception &) {
 		throw std::runtime_error(
 		    "Runtime build information is invalid. Rebuild Release Runtime "
@@ -731,7 +736,6 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			       (!path.has_root_path() || path.is_absolute());
 		};
 		fs::path runtimeRoot;
-		bool requiresDebugLineShaders = true;
 		fs::path runtimeLocation;
 		try {
 			if (!validDirectoryPath(options.runtimeDirectory)) {
@@ -746,7 +750,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				    "Runtime before exporting.");
 			}
 			runtimeLocation = runtimeRoot / L"Runtime.build.json";
-			requiresDebugLineShaders = RuntimeRequiresDebugLineShaders(runtimeRoot);
+			ValidateRuntimeBuild(runtimeRoot);
 			runtimeLocation = runtimeRoot;
 			const auto checkRuntimeFile = [&](const fs::path &path) {
 				std::error_code status;
@@ -762,10 +766,6 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				checkRuntimeFile(runtimeRoot / name);
 			for (const auto *shader : kRuntimeShaders)
 				checkRuntimeFile(runtimeRoot / L"resources/engine" / shader);
-			if (requiresDebugLineShaders) {
-				for (const auto *shader : {L"DebugLine.VS.hlsl", L"DebugLine.PS.hlsl", L"DebugLine.hlsli"})
-					checkRuntimeFile(runtimeRoot / L"resources/engine/shaders/debug" / shader);
-			}
 			for (const auto *font : {L"MPLUS1p-Regular.ttf", L"MPLUS1p-Bold.ttf"})
 				checkRuntimeFile(runtimeRoot / L"resources/engine/fonts" / font);
 		} catch (const std::bad_alloc &) {
@@ -1178,7 +1178,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 
 		const auto engineResources = runtimeRoot / L"resources" / L"engine";
 		plan.Tree(engineResources, L"resources/engine",
-		          requiresDebugLineShaders ? fs::path{} : engineResources / L"shaders" / L"debug");
+		          engineResources / L"shaders" / L"debug");
 		plan.Tree(runtimeRoot / L"licenses", L"licenses");
 
 		for (const auto &[relative, file] : assets.Files()) {
