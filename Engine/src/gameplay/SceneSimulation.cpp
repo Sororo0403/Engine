@@ -18,6 +18,19 @@
 #include <string_view>
 
 namespace {
+void AppendFinalContactEvents(std::vector<TriggerEvent> &motionEvents,
+                              const TriggerWorld &triggers) {
+	for (const auto &event : triggers.GetEvents()) {
+		// 移動中に通知済みの接触には、フレーム終端の継続通知を重ねない。
+		if (event.type == TriggerEvent::Type::STAY &&
+		    std::ranges::any_of(motionEvents, [&](const auto &prior) {
+			    return prior.contact == event.contact;
+		    }))
+			continue;
+		motionEvents.push_back(event);
+	}
+}
+
 bool SynchronizeCharacterCollisions(
     const Scene &scene, std::map<SceneObjectId, CharacterController> &controllers,
     const RigidBodyWorld *physics, SceneObjectId inputCharacter,
@@ -1073,15 +1086,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			return false;
 
 		if (triggers) {
-			for (const auto &event : triggers->GetEvents()) {
-				if (event.type == TriggerEvent::Type::STAY &&
-				    std::ranges::any_of(motionEvents, [&](const auto &prior) {
-					    return prior.contact == event.contact;
-				    }))
-					continue;
-				motionEvents.push_back(event);
-			}
-
+			AppendFinalContactEvents(motionEvents, *triggers);
 			frameEvents_ = std::move(motionEvents);
 			triggers_ = std::move(*triggers);
 		}
