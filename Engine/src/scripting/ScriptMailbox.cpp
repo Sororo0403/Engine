@@ -53,11 +53,11 @@ std::vector<ScriptMessage> ScriptMailbox::BeginStep(bool deliver) {
 
 void ScriptMailbox::RemoveMissingReceivers(const Scene &scene) {
 	std::erase_if(pending_, [&](const auto &message) {
-		return !scene.Contains(message.receiver);
+		if (scene.Contains(message.receiver))
+			return false;
+		bytes_ -= message.name.size() + message.data.size();
+		return true;
 	});
-	bytes_ = 0;
-	for (const auto &message : pending_)
-		bytes_ += message.name.size() + message.data.size();
 }
 
 void ScriptMailbox::Clear() {
