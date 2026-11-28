@@ -69,6 +69,53 @@ void Validate(const SceneObject &object) {
 		throw std::runtime_error("UI component settings are invalid.");
 }
 
+Json WriteClipTracks(const AnimationClipComponent &timeline) {
+	Json tracks = Json::array();
+	for (const auto &track : timeline.tracks) {
+		Json keys = Json::array();
+		for (const auto &key : track.keys)
+			keys.push_back({{"time", key.seconds}, {"value", key.value}});
+		tracks.push_back({
+		    {"target", track.target},
+		    {"property", kTimelineProperties[static_cast<std::size_t>(track.property)]},
+		    {"interpolation", kTimelineInterpolation[static_cast<std::size_t>(track.interpolation)]},
+		    {"keys", std::move(keys)}});
+	}
+	return tracks;
+}
+
+AnimationClipComponent ReadClipContent(const Json &value) {
+	const auto &tracks = value.at("tracks");
+	if (!value.at("duration").is_number() || !tracks.is_array() ||
+	    tracks.size() > AnimationClipComponent::kMaximumTracks)
+		throw std::runtime_error("Animation Clip fields are invalid.");
+
+	AnimationClipComponent timeline;
+	timeline.duration = value.at("duration").get<float>();
+	for (const auto &entry : tracks) {
+		const auto &keys = entry.at("keys");
+		if (!entry.at("target").is_number_unsigned() || !keys.is_array() ||
+		    keys.size() > AnimationClipComponent::kMaximumKeys)
+			throw std::runtime_error("Animation Clip track is invalid.");
+
+		AnimationClipTrack track;
+		track.target = entry.at("target").get<SceneObjectId>();
+		track.property = static_cast<AnimationClipTrack::Property>(
+		    Choice(entry.at("property"), kTimelineProperties));
+		track.interpolation = static_cast<AnimationClipTrack::Interpolation>(
+		    Choice(entry.at("interpolation"), kTimelineInterpolation));
+		track.keys.clear();
+		for (const auto &key : keys) {
+			if (!key.at("time").is_number())
+				throw std::runtime_error("Animation Clip time must be numeric.");
+			const auto sample = ReadArray<4>(key.at("value"));
+			track.keys.push_back({key.at("time").get<float>(), sample});
+		}
+		timeline.tracks.push_back(std::move(track));
+	}
+	return timeline;
+}
+
 const std::array<const char *, 3> kHorizontal{"left", "center", "right"},
     kVertical{"top", "middle", "bottom"};
 const std::array<const char *, 4> kFillOrigins{"left", "right", "top",
@@ -89,21 +136,10 @@ void SceneUISerializer::Write(nlohmann::json &item, const SceneObject &object) {
 		                           {"bindings", std::move(bindings)}};
 	} else if (object.animationClip) {
 		const auto &timeline = *object.animationClip;
-		Json tracks = Json::array();
-		for (const auto &track : timeline.tracks) {
-			Json keys = Json::array();
-			for (const auto &key : track.keys)
-				keys.push_back({{"time", key.seconds}, {"value", key.value}});
-			tracks.push_back({
-			    {"target", track.target},
-			    {"property", kTimelineProperties[static_cast<std::size_t>(track.property)]},
-			    {"interpolation", kTimelineInterpolation[static_cast<std::size_t>(track.interpolation)]},
-			    {"keys", std::move(keys)}});
-		}
 		item["animationClip"] = {{"duration", timeline.duration},
 		                      {"playOnStart", timeline.playOnStart},
 		                      {"loop", timeline.loop},
-		                      {"tracks", std::move(tracks)}};
+		                      {"tracks", WriteClipTracks(timeline)}};
 	}
 
 	if (object.canvas) {
@@ -193,36 +229,9 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 		object.animationClip = std::move(player);
 	} else if (item.contains("animationClip")) {
 		const auto &value = item.at("animationClip");
-		const auto &tracks = value.at("tracks");
-		if (!value.at("duration").is_number() || !tracks.is_array() ||
-		    tracks.size() > AnimationClipComponent::kMaximumTracks)
-			throw std::runtime_error("Animation Clip fields are invalid.");
-
-		AnimationClipComponent timeline;
-		timeline.duration = value.at("duration").get<float>();
+		auto timeline = ReadClipContent(value);
 		timeline.playOnStart = value.at("playOnStart").get<bool>();
 		timeline.loop = value.value("loop", false);
-		for (const auto &entry : tracks) {
-			const auto &keys = entry.at("keys");
-			if (!entry.at("target").is_number_unsigned() || !keys.is_array() ||
-			    keys.size() > AnimationClipComponent::kMaximumKeys)
-				throw std::runtime_error("Animation Clip track is invalid.");
-
-			AnimationClipTrack track;
-			track.target = entry.at("target").get<SceneObjectId>();
-			track.property = static_cast<AnimationClipTrack::Property>(
-			    Choice(entry.at("property"), kTimelineProperties));
-			track.interpolation = static_cast<AnimationClipTrack::Interpolation>(
-			    Choice(entry.at("interpolation"), kTimelineInterpolation));
-			track.keys.clear();
-			for (const auto &key : keys) {
-				if (!key.at("time").is_number())
-					throw std::runtime_error("Animation Clip time must be numeric.");
-				const auto sample = ReadArray<4>(key.at("value"));
-				track.keys.push_back({key.at("time").get<float>(), sample});
-			}
-			timeline.tracks.push_back(std::move(track));
-		}
 		object.animationClip = std::move(timeline);
 	}
 
@@ -349,15 +358,12 @@ bool AnimationClipAsset::Load(const std::filesystem::path &path,
 		if (document.at("format") != "EngineAnimationClip" ||
 		    document.at("version") != 1)
 			throw std::runtime_error("Unsupported Animation Clip asset format.");
-		auto value = document.at("clip");
-		value["playOnStart"] = false;
-		value["loop"] = false;
-		SceneObject object;
-		SceneUISerializer::Read({{"animationClip", std::move(value)}},
-		                        object);
-		if (!object.animationClip || !ValidClipAsset(*object.animationClip))
+		auto loaded = ReadClipContent(document.at("clip"));
+		loaded.playOnStart = false;
+		loaded.loop = false;
+		if (!ValidClipAsset(loaded))
 			throw std::runtime_error("Animation Clip has invalid keys or slots.");
-		clip = std::move(*object.animationClip);
+		clip = std::move(loaded);
 		error.clear();
 		return true;
 	} catch (const std::exception &e) {
@@ -373,15 +379,9 @@ bool AnimationClipAsset::Save(const std::filesystem::path &path,
 		if (!IsPath(path) || !ValidClipAsset(clip))
 			throw std::runtime_error("Animation Clip has an invalid filename, keys or slots.");
 
-		SceneObject object;
-		object.animationClip = clip;
-		Json encoded;
-		SceneUISerializer::Write(encoded, object);
-		auto &value = encoded.at("animationClip");
-		value.erase("playOnStart");
-		value.erase("loop");
 		auto content = Json{{"format", "EngineAnimationClip"}, {"version", 1},
-		                    {"clip", std::move(value)}}.dump(2);
+		                    {"clip", {{"duration", clip.duration},
+		                              {"tracks", WriteClipTracks(clip)}}}}.dump(2);
 		content += '\n';
 		return FileUtils::WriteTextAtomically(path, content, error, overwrite);
 	} catch (const std::exception &e) {
