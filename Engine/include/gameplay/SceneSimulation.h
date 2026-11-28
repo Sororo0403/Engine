@@ -426,7 +426,7 @@ class SceneSimulation {
 	/// <param name="uiConsumesInput">UIが入力を消費し、範囲内の名前付きInteractを遮るか</param>
 	/// <returns>true:成功 false:設定や適用先の状態が無効</returns>
 	bool ApplyTriggerActions(std::string &error,
-	                         SceneObjectId *invalidObject = nullptr,
+	                         SceneObjectId *invalidObject,
 	                         bool interactPressed = false,
 	                         std::span<const GameActionState> namedInputs = {},
 	                         float seconds = 0, bool uiConsumesInput = false);
