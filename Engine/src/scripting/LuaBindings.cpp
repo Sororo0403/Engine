@@ -391,19 +391,15 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, const char *text,
 			    std::floor(height) != height)
 				throw std::runtime_error(
 				    "Viewport dimensions must be integers from 1 to 32768.");
-			SceneWorldTransform world;
 			Camera camera;
 			const bool transitioning =
 			    call.transitionView && call.transitionView->camera == id &&
 			    object->camera && object->camera->primary &&
 			    SceneActivity::IsActive(*call.scene, id);
+			CameraPose pose = transitioning ? call.transitionView->pose : CameraPose{};
 			if (!object->camera ||
-			    (!transitioning &&
-			     !SceneHierarchy::GetWorldTransform(*call.scene, id, world)) ||
-			    !camera.SetPose(
-			        transitioning
-			            ? call.transitionView->pose
-			            : SceneCameraUtils::FromWorldTransform(world)) ||
+			    (!transitioning && !SceneCameraUtils::GetWorldPose(*call.scene, id, pose)) ||
+			    !camera.SetPose(pose) ||
 			    !camera.SetSettings(object->camera->settings) ||
 			    !camera.Update(static_cast<int>(width),
 			                   static_cast<int>(height)))

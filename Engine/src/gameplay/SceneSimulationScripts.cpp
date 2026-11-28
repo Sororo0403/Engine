@@ -120,11 +120,9 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 		    if (!oldObject.HasSameSimulationSettings(compared))
 			    return false;
 		    if (standaloneCamera) {
-			    SceneWorldTransform transform;
-			    if (!SceneHierarchy::GetWorldTransform(candidate, camera_, transform))
-				    return false;
-			    const auto pose = SceneCameraUtils::FromWorldTransform(transform);
-			    if (!Camera::IsValidPose(pose))
+			    CameraPose pose;
+			    if (!SceneCameraUtils::GetWorldPose(candidate, camera_, pose) ||
+			        !Camera::IsValidPose(pose))
 				    return false;
 			    updatedPose = pose;
 		    }
