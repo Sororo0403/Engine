@@ -690,6 +690,88 @@ RespawnSettings ReadRespawn(const Json &v) {
 	return settings;
 }
 
+Json WriteScript(const ScriptComponent &script) {
+	Json references = Json::array();
+	for (const auto &[name, target] : script.references)
+		references.push_back({{"name", name}, {"target", target}});
+	const auto writePaths = [](const auto &paths) {
+		Json entries = Json::array();
+		for (const auto &[name, path] : paths) {
+			entries.push_back({{"name", name}, {"path", PathUtils::ToUtf8(path)}});
+		}
+		return entries;
+	};
+	return {
+	    {"asset", PathUtils::ToUtf8(script.asset)},
+	    {"enabled", script.enabled},
+	    {"state", Json::parse(script.initialState)},
+	    {"references", std::move(references)},
+	    {"prefabs", writePaths(script.prefabs)},
+	    {"scenes", writePaths(script.scenes)}};
+}
+
+ScriptComponent ReadScript(const Json &value) {
+	if (!value.at("asset").is_string() ||
+	    !value.at("enabled").is_boolean() ||
+	    !value.at("state").is_object() ||
+	    !value.at("references").is_array() ||
+	    value.at("references").size() >
+	        ScriptComponent::kMaximumReferences)
+		throw std::runtime_error("Lua Script fields are invalid.");
+	ScriptComponent script;
+	script.asset =
+	    PathUtils::FromUtf8(value.at("asset").get<std::string>());
+	script.enabled = value.at("enabled").get<bool>();
+	script.initialState = value.at("state").dump();
+
+	for (const auto &reference : value.at("references")) {
+		if (!reference.at("name").is_string() ||
+		    !reference.at("target").is_number_unsigned())
+			throw std::runtime_error(
+			    "Script object reference is invalid.");
+		script.references.emplace_back(
+		    reference.at("name").get<std::string>(),
+		    reference.at("target").get<SceneObjectId>());
+	}
+
+	const auto &prefabs = value.at("prefabs");
+	if (!prefabs.is_array() ||
+	    prefabs.size() > ScriptComponent::kMaximumPrefabs)
+		throw std::runtime_error(
+		    "Script Prefab fields are invalid.");
+	for (const auto &entry : prefabs) {
+		if (!entry.at("name").is_string() ||
+		    !entry.at("path").is_string())
+			throw std::runtime_error(
+			    "Script Prefab reference is invalid.");
+		script.prefabs.emplace_back(
+		    entry.at("name").get<std::string>(),
+		    PathUtils::FromUtf8(
+		        entry.at("path").get<std::string>()));
+	}
+
+	const auto &scenes = value.at("scenes");
+	if (!scenes.is_array() ||
+	    scenes.size() > ScriptComponent::kMaximumScenes)
+		throw std::runtime_error(
+		    "Script Scene fields are invalid.");
+	for (const auto &entry : scenes) {
+		if (!entry.at("name").is_string() ||
+		    !entry.at("path").is_string())
+			throw std::runtime_error(
+			    "Script Scene reference is invalid.");
+		script.scenes.emplace_back(
+		    entry.at("name").get<std::string>(),
+		    PathUtils::FromUtf8(
+		        entry.at("path").get<std::string>()));
+	}
+
+	if (!script.IsValid())
+		throw std::runtime_error(
+		    "Lua Script settings are invalid.");
+	return script;
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -772,25 +854,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	SceneRigidBodySerializer::Write(encoded, object);
 
 	if (object.script) {
-		const auto &script = *object.script;
-		Json references = Json::array();
-		for (const auto &[name, target] : script.references)
-			references.push_back({{"name", name}, {"target", target}});
-		Json prefabs = Json::array();
-		for (const auto &[name, path] : script.prefabs)
-			prefabs.push_back(
-			    {{"name", name}, {"path", PathUtils::ToUtf8(path)}});
-		Json scenes = Json::array();
-		for (const auto &[name, path] : script.scenes)
-			scenes.push_back(
-			    {{"name", name}, {"path", PathUtils::ToUtf8(path)}});
-		encoded["script"] = {
-		    {"asset", PathUtils::ToUtf8(script.asset)},
-		    {"enabled", script.enabled},
-		    {"state", Json::parse(script.initialState)},
-		    {"references", std::move(references)},
-		    {"prefabs", std::move(prefabs)},
-		    {"scenes", std::move(scenes)}};
+		encoded["script"] = WriteScript(*object.script);
 	}
 
 	if (object.animator) {
@@ -1217,66 +1281,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	SceneRigidBodySerializer::Read(item, object);
 
 	if (item.contains("script")) {
-		const auto &value = item.at("script");
-		if (!value.at("asset").is_string() ||
-		    !value.at("enabled").is_boolean() ||
-		    !value.at("state").is_object() ||
-		    !value.at("references").is_array() ||
-		    value.at("references").size() >
-		        ScriptComponent::kMaximumReferences)
-			throw std::runtime_error("Lua Script fields are invalid.");
-		ScriptComponent script;
-		script.asset =
-		    PathUtils::FromUtf8(value.at("asset").get<std::string>());
-		script.enabled = value.at("enabled").get<bool>();
-		script.initialState = value.at("state").dump();
-
-		for (const auto &reference : value.at("references")) {
-			if (!reference.at("name").is_string() ||
-			    !reference.at("target").is_number_unsigned())
-				throw std::runtime_error(
-				    "Script object reference is invalid.");
-			script.references.emplace_back(
-			    reference.at("name").get<std::string>(),
-			    reference.at("target").get<SceneObjectId>());
-		}
-
-		const auto &prefabs = value.at("prefabs");
-		if (!prefabs.is_array() ||
-		    prefabs.size() > ScriptComponent::kMaximumPrefabs)
-			throw std::runtime_error(
-			    "Script Prefab fields are invalid.");
-		for (const auto &entry : prefabs) {
-			if (!entry.at("name").is_string() ||
-			    !entry.at("path").is_string())
-				throw std::runtime_error(
-				    "Script Prefab reference is invalid.");
-			script.prefabs.emplace_back(
-			    entry.at("name").get<std::string>(),
-			    PathUtils::FromUtf8(
-			        entry.at("path").get<std::string>()));
-		}
-
-		const auto &scenes = value.at("scenes");
-		if (!scenes.is_array() ||
-		    scenes.size() > ScriptComponent::kMaximumScenes)
-			throw std::runtime_error(
-			    "Script Scene fields are invalid.");
-		for (const auto &entry : scenes) {
-			if (!entry.at("name").is_string() ||
-			    !entry.at("path").is_string())
-				throw std::runtime_error(
-				    "Script Scene reference is invalid.");
-			script.scenes.emplace_back(
-			    entry.at("name").get<std::string>(),
-			    PathUtils::FromUtf8(
-			        entry.at("path").get<std::string>()));
-		}
-
-		if (!script.IsValid())
-			throw std::runtime_error(
-			    "Lua Script settings are invalid.");
-		object.script = std::move(script);
+		object.script = ReadScript(item.at("script"));
 	}
 
 	if (item.contains("animator")) {
