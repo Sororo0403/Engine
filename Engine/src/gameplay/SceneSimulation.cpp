@@ -1042,9 +1042,6 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			return false;
 
 		// 落下復帰の瞬間移動経路は検知せず、終点の接触だけ処理する。
-		std::ranges::sort(respawnedBranches);
-		respawnedBranches.erase(std::unique(respawnedBranches.begin(), respawnedBranches.end()),
-		                       respawnedBranches.end());
 		if (seconds > 0 && !triggers->Update(working, respawnedBranches))
 			return false;
 
