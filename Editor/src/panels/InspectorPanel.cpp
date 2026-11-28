@@ -1117,8 +1117,8 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 		const auto &camera = *object->camera;
 		ui.Text(camera.primary ? "Primary: Yes" : "Primary: No");
 		ImGui::Text("Vertical FOV: %.3f", camera.settings.verticalFovDegrees);
-		ImGui::Text("Near Clip: %.3f", camera.settings.nearClip);
-		ImGui::Text("Far Clip: %.3f", camera.settings.farClip);
+		ImGui::Text("Clip Range: %.3f - %.3f", camera.settings.nearClip,
+		            camera.settings.farClip);
 	}
 
 	if (object->colorTint && ui.CollapsingHeader("Color Tint")) {
@@ -1156,8 +1156,7 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 		const auto &settings = *object->respawn;
 		using Axis = RespawnSettings::Axis;
 		const char *axis = settings.axis == Axis::X ? "X" : settings.axis == Axis::Y ? "Y" : "Z";
-		ImGui::Text("Fall Axis: %s", axis);
-		ImGui::Text("Fall Boundary: %.3f (%s)", settings.threshold,
+		ImGui::Text("Fall Boundary: %s %.3f (%s)", axis, settings.threshold,
 		            settings.whenAbove ? "above" : "below");
 		if (settings.useStartPosition) {
 			ui.Text("Respawn Position: Start Position");
