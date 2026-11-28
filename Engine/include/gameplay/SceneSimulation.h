@@ -486,6 +486,9 @@ class SceneSimulation {
 	                  std::span<const GameActionState> actions = {},
 	                  const UIInput *viewport = nullptr);
 
+	bool ResetMovedFollowCameras(const Scene &working, SceneSimulation &next,
+	                             std::string &error) const;
+
 	void RemapTriggerHistory(const Scene &working, SceneSimulation &next) const;
 
 	/// <summary>

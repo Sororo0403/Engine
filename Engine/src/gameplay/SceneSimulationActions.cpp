@@ -900,12 +900,9 @@ void SceneSimulation::RemapTriggerHistory(const Scene &working,
 		    {delayed.signal.receiver, *delayed.signal.actionIndex});
 }
 
-bool SceneSimulation::SynchronizeSceneChanges(
-    const Scene &working, std::span<const SceneObjectId> transformed,
-    std::string &error, SceneObjectId *invalidObject,
-    std::vector<TriggerEvent> *generated) {
-	SceneSimulation next;
-	next.CopyFrom(*this);
+bool SceneSimulation::ResetMovedFollowCameras(const Scene &working,
+                                               SceneSimulation &next,
+                                               std::string &error) const {
 	// 追従対象またはカメラの親が移動した場合は、補間せず到着先の姿勢へ同期する。
 	const auto moved = [&](SceneObjectId id) {
 		SceneWorldTransform before, after;
@@ -934,6 +931,18 @@ bool SceneSimulation::SynchronizeSceneChanges(
 
 			followMoved.insert(subtree.begin(), subtree.end());
 		}
+	}
+	return true;
+}
+
+bool SceneSimulation::SynchronizeSceneChanges(
+    const Scene &working, std::span<const SceneObjectId> transformed,
+    std::string &error, SceneObjectId *invalidObject,
+    std::vector<TriggerEvent> *generated) {
+	SceneSimulation next;
+	next.CopyFrom(*this);
+	if (!ResetMovedFollowCameras(working, next, error)) {
+		return false;
 	}
 
 	// 操作の添字を照合するため、設定処理の前のシーンを保持する。
