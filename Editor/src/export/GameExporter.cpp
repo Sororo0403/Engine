@@ -469,7 +469,7 @@ class Assets {
 	/// <returns>パッケージ基準の参照と登録済みの取得元</returns>
 	const RegisteredFile &AddFile(std::size_t index, const fs::path &path) {
 		// リンク検査を省略できるのは、同じ取得元と検査済みの生パスの組だけ。
-		const auto key = std::pair{index, path.native()};
+		auto key = std::pair{index, path.native()};
 		if (const auto found = registeredFiles_.find(key);
 		    found != registeredFiles_.end()) {
 			return found->second;
@@ -488,7 +488,7 @@ class Assets {
 		}
 
 		source.used = true;
-		return registeredFiles_.emplace(key, RegisteredFile{relative, found}).first->second;
+		return registeredFiles_.emplace(std::move(key), RegisteredFile{relative, found}).first->second;
 	}
 
 	std::vector<AssetSource> sources_;
