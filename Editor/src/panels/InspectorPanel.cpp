@@ -1080,9 +1080,15 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	}
 	MotionPathInspector{}.DrawReadOnly(ui, *object);
 	TransformAnimationInspector{}.DrawReadOnly(ui, *object);
-	if (object->animationClip && ui.CollapsingHeader("Animation Clip")) {
-		ImGui::Text("%.2f s  /  %zu tracks", object->animationClip->duration,
-		            object->animationClip->tracks.size());
+	if (object->animationClip) {
+		const auto &clip = *object->animationClip;
+		if (clip.usesAsset) {
+			const auto name = clip.asset.empty() ? "no clip" : PathUtils::ToUtf8(clip.asset.filename());
+			ui.Text("Animation Player (" + name + ")");
+		} else {
+			ui.Text("Legacy Animation Clip");
+			ImGui::SetItemTooltip("%.2f s  /  %zu tracks", clip.duration, clip.tracks.size());
+		}
 	}
 	ParticleEmitterInspector{}.DrawReadOnly(ui, *object);
 	AnimatorInspector{}.DrawReadOnly(ui, *object);
