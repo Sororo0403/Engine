@@ -46,14 +46,12 @@ bool CanvasLayout::Collect(const Scene &scene, int width, int height,
 		struct Entry {
 			UIElement element;
 			int sort;
-			std::size_t index;
 		};
 
 		std::map<SceneObjectId, Context> contexts;
 		std::vector<Entry> result;
 
-		for (std::size_t index = 0; index < order.size(); ++index) {
-			const auto id = order[index];
+		for (const auto id : order) {
 			current = id;
 			const auto &object = *scene.FindObject(id);
 			auto context =
@@ -170,13 +168,13 @@ bool CanvasLayout::Collect(const Scene &scene, int width, int height,
 			}
 
 			result.push_back({{id, context.canvas, rect, context.scale, context.transform},
-			                  context.sort,
-			                  index});
+			                  context.sort});
 		}
 
-		std::ranges::sort(result, [](const Entry &a, const Entry &b) {
-			return std::tie(a.sort, a.element.canvas, a.index) <
-			       std::tie(b.sort, b.element.canvas, b.index);
+		// 同じCanvas内は親子階層の評価順を保つ。
+		std::stable_sort(result.begin(), result.end(), [](const Entry &a, const Entry &b) {
+			return std::tie(a.sort, a.element.canvas) <
+			       std::tie(b.sort, b.element.canvas);
 		});
 		std::vector<UIElement> candidate;
 		candidate.reserve(result.size());
