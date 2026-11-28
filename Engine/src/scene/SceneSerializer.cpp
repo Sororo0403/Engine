@@ -1071,6 +1071,54 @@ AudioSourceComponent ReadAudioSource(const Json &v) {
 	    v.at("maxDistance").get<float>()};
 }
 
+Json WriteCollider(const Collider &collider) {
+	return {
+	    {"center", ToJson(collider.center)},
+	    {"shape",
+	     collider.shape == Collider::Shape::BOX ? "Box"
+	     : collider.shape == Collider::Shape::SPHERE
+	         ? "Sphere"
+	         : "Capsule"},
+	    {"radius", collider.radius},
+	    {"halfHeight", collider.halfHeight},
+	    {"halfExtents", ToJson(collider.halfExtents)},
+	    {"isTrigger", collider.isTrigger},
+	    {"filter",
+	     {{"layer", collider.filter.layer},
+	      {"mask", collider.filter.mask}}}};
+}
+
+Collider ReadCollider(const Json &collider) {
+	Collider result{ReadFloat3(collider.at("center")),
+	             ReadFloat3(collider.at("halfExtents"))};
+	const auto shape = collider.at("shape").get<std::string>();
+	if (shape == "Box")
+		result.shape = Collider::Shape::BOX;
+	else if (shape == "Sphere")
+		result.shape = Collider::Shape::SPHERE;
+	else if (shape == "Capsule")
+		result.shape = Collider::Shape::CAPSULE;
+	else
+		throw std::runtime_error("Unknown Collider shape.");
+	if (!collider.at("radius").is_number() ||
+	    !collider.at("halfHeight").is_number())
+		throw std::runtime_error(
+		    "Collider dimensions must be numbers.");
+	result.radius =
+	    collider.at("radius").get<float>();
+	result.halfHeight =
+	    collider.at("halfHeight").get<float>();
+
+	result.isTrigger =
+	    collider.at("isTrigger").get<bool>();
+
+	const auto &filter = collider.at("filter");
+	result.filter = {
+	    ReadCollisionValue(filter.at("layer")),
+	    ReadCollisionValue(filter.at("mask"))};
+	return result;
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -1160,20 +1208,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.collider) {
-		encoded["collider"] = {
-		    {"center", ToJson(object.collider->center)},
-		    {"shape",
-		     object.collider->shape == Collider::Shape::BOX ? "Box"
-		     : object.collider->shape == Collider::Shape::SPHERE
-		         ? "Sphere"
-		         : "Capsule"},
-		    {"radius", object.collider->radius},
-		    {"halfHeight", object.collider->halfHeight},
-		    {"halfExtents", ToJson(object.collider->halfExtents)},
-		    {"isTrigger", object.collider->isTrigger},
-		    {"filter",
-		     {{"layer", object.collider->filter.layer},
-		      {"mask", object.collider->filter.mask}}}};
+		encoded["collider"] = WriteCollider(*object.collider);
 	}
 
 	if (object.camera) {
@@ -1532,35 +1567,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("collider")) {
-		const auto &collider = item.at("collider");
-		object.collider =
-		    Collider{ReadFloat3(collider.at("center")),
-		             ReadFloat3(collider.at("halfExtents"))};
-		const auto shape = collider.at("shape").get<std::string>();
-		if (shape == "Box")
-			object.collider->shape = Collider::Shape::BOX;
-		else if (shape == "Sphere")
-			object.collider->shape = Collider::Shape::SPHERE;
-		else if (shape == "Capsule")
-			object.collider->shape = Collider::Shape::CAPSULE;
-		else
-			throw std::runtime_error("Unknown Collider shape.");
-		if (!collider.at("radius").is_number() ||
-		    !collider.at("halfHeight").is_number())
-			throw std::runtime_error(
-			    "Collider dimensions must be numbers.");
-		object.collider->radius =
-		    collider.at("radius").get<float>();
-		object.collider->halfHeight =
-		    collider.at("halfHeight").get<float>();
-
-		object.collider->isTrigger =
-		    collider.at("isTrigger").get<bool>();
-
-		const auto &filter = collider.at("filter");
-		object.collider->filter = {
-		    ReadCollisionValue(filter.at("layer")),
-		    ReadCollisionValue(filter.at("mask"))};
+		object.collider = ReadCollider(item.at("collider"));
 	}
 
 	if (item.contains("camera")) {
