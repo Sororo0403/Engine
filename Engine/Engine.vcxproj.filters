@@ -846,10 +846,16 @@
     <ClInclude Include="src\scene\SceneUISerializer.h">
       <Filter>src\scene</Filter>
     </ClInclude>
+    <ClInclude Include="src\scene\SceneTriggerActionsSerializer.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
     <ClInclude Include="src\scene\EmbeddedSceneDocument.h">
       <Filter>src\scene</Filter>
     </ClInclude>
     <ClCompile Include="src\scene\SceneUISerializer.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="src\scene\SceneTriggerActionsSerializer.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
     <ClInclude Include="include\platform\windows\TextRasterizer.h">
