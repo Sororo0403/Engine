@@ -32,6 +32,8 @@ class VisibilityCommand {
 	bool Redo(Scene &scene) const;
 
   private:
+	bool Apply(Scene &scene, bool expected, bool value) const;
+
 	SceneObjectId objectId_ = 0;
 	bool before_ = true;
 	bool after_ = true;

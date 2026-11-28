@@ -41,6 +41,8 @@ class RenameCommand {
 	bool Redo(Scene &scene) const;
 
   private:
+	bool Apply(Scene &scene, const std::string &expected, const std::string &value) const;
+
 	SceneObjectId objectId_ = 0;
 
 	std::string before_;

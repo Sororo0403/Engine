@@ -7,23 +7,20 @@ ActiveCommand::ActiveCommand(SceneObjectId objectId, bool before,
 }
 
 bool ActiveCommand::Undo(Scene &scene) const {
-	auto *object = scene.FindObject(objectId_);
-
-	if (!object || object->active != after_) {
-		return false;
-	}
-
-	object->active = before_;
-	return true;
+	return Apply(scene, after_, before_);
 }
 
 bool ActiveCommand::Redo(Scene &scene) const {
+	return Apply(scene, before_, after_);
+}
+
+bool ActiveCommand::Apply(Scene &scene, bool expected, bool value) const {
 	auto *object = scene.FindObject(objectId_);
 
-	if (!object || object->active != before_) {
+	if (!object || object->active != expected) {
 		return false;
 	}
 
-	object->active = after_;
+	object->active = value;
 	return true;
 }

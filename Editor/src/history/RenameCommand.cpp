@@ -15,28 +15,22 @@ bool RenameCommand::HasChanges() const {
 }
 
 bool RenameCommand::Undo(Scene &scene) const {
-	SceneObject *object = scene.FindObject(objectId_);
+	return Apply(scene, after_, before_);
+}
 
-	if (!object || object->name != after_) {
+bool RenameCommand::Redo(Scene &scene) const {
+	return Apply(scene, before_, after_);
+}
+
+bool RenameCommand::Apply(Scene &scene, const std::string &expected, const std::string &value) const {
+	auto *object = scene.FindObject(objectId_);
+
+	if (!object || object->name != expected) {
 		return false;
 	}
 
 	// コピーに成功してから、現在の名前を置き換える
-	std::string restored = before_;
+	std::string restored = value;
 	object->name.swap(restored);
-
-	return true;
-}
-
-bool RenameCommand::Redo(Scene &scene) const {
-	SceneObject *object = scene.FindObject(objectId_);
-
-	if (!object || object->name != before_) {
-		return false;
-	}
-
-	std::string restored = after_;
-	object->name.swap(restored);
-
 	return true;
 }

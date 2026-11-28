@@ -32,6 +32,8 @@ class ActiveCommand {
 	bool Redo(Scene &scene) const;
 
   private:
+	bool Apply(Scene &scene, bool expected, bool value) const;
+
 	SceneObjectId objectId_;
 	bool before_;
 	bool after_;

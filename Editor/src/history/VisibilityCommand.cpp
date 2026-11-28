@@ -8,25 +8,21 @@ VisibilityCommand::VisibilityCommand(SceneObjectId objectId, bool before,
 }
 
 bool VisibilityCommand::Undo(Scene &scene) const {
-	auto *object = scene.FindObject(objectId_);
-
-	if (!object || !object->meshRenderer ||
-	    object->meshRenderer->visible != after_) {
-		return false;
-	}
-
-	object->meshRenderer->visible = before_;
-	return true;
+	return Apply(scene, after_, before_);
 }
 
 bool VisibilityCommand::Redo(Scene &scene) const {
+	return Apply(scene, before_, after_);
+}
+
+bool VisibilityCommand::Apply(Scene &scene, bool expected, bool value) const {
 	auto *object = scene.FindObject(objectId_);
 
 	if (!object || !object->meshRenderer ||
-	    object->meshRenderer->visible != before_) {
+	    object->meshRenderer->visible != expected) {
 		return false;
 	}
 
-	object->meshRenderer->visible = after_;
+	object->meshRenderer->visible = value;
 	return true;
 }
