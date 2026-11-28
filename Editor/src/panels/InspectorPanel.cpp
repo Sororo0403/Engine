@@ -676,15 +676,16 @@ bool InspectorPanel::Draw(
 							binding->second = 0;
 						bool found = false;
 						for (const auto &[candidateId, candidate] : scene.GetObjects()) {
-							const auto name = std::format("{} (ID {})",
-							    candidate.name.empty() ? "Object" : candidate.name,
-							    candidateId);
-							if (!MatchesNameSearch(name, animationBindingSearch_))
-								continue;
 							if (!canBind(candidate))
 								continue;
+							const auto idText = std::to_string(candidateId);
+							const auto name = std::format("{} (ID {})",
+							    candidate.name.empty() ? "Object" : candidate.name,
+							    idText);
+							if (!MatchesNameSearch(name, animationBindingSearch_))
+								continue;
 							found = true;
-							const auto candidateLabel = name + "###" + std::to_string(candidateId);
+							const auto candidateLabel = name + "###" + idText;
 							if (ImGui::Selectable(candidateLabel.c_str(), candidateId == id)) {
 								if (binding == player.bindings.end())
 									player.bindings.emplace_back(slot, candidateId);
