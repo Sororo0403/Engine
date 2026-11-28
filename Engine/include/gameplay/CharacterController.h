@@ -116,6 +116,7 @@ class CharacterController {
 	static const FallingState fallingState_;
 
 	// The shared states are immutable so copies can still be updated transactionally.
+	// nullptr は未初期化。
 	const MovementState *movementState_ = nullptr;
 	void BeginJump(float speed);
 
@@ -135,7 +136,6 @@ class CharacterController {
 	double accumulatedTime_ = 0.0;
 	double coyoteRemaining_ = 0.0;
 	double jumpBufferRemaining_ = 0.0;
-	bool initialized_ = false;
 	bool jumpPending_ = false;
 
 	static constexpr double kFixedStepSeconds = 1.0 / 120.0;

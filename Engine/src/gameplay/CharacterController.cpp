@@ -202,7 +202,6 @@ bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
 	jumpPending_ = false;
 	coyoteRemaining_ = 0.0;
 	jumpBufferRemaining_ = 0.0;
-	initialized_ = true;
 	movementState_ = &fallingState_;
 	if (grounded) {
 		movementState_ = &groundedState_;
@@ -213,7 +212,7 @@ bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
 
 bool CharacterController::Teleport(const DirectX::XMFLOAT3 &position,
                                    const CollisionWorld &world) {
-	if (!initialized_) {
+	if (!movementState_) {
 		return false;
 	}
 
@@ -226,7 +225,7 @@ bool CharacterController::Teleport(const DirectX::XMFLOAT3 &position,
 
 bool CharacterController::Update(float deltaTime, const CharacterInput &input,
                                  const CollisionWorld &world) {
-	if (!initialized_ || !std::isfinite(deltaTime) || deltaTime < 0.0f ||
+	if (!movementState_ || !std::isfinite(deltaTime) || deltaTime < 0.0f ||
 	    !std::isfinite(input.moveX) || !std::isfinite(input.moveZ)) {
 		return false;
 	}
@@ -253,7 +252,7 @@ bool CharacterController::FindGroundObject(const CollisionWorld &world,
 	const auto up = settings_.GetUp();
 	CollisionSweepResult contact;
 
-	if (!initialized_ || !world.CanPlace(collider_, worldMatrix_) ||
+	if (!movementState_ || !world.CanPlace(collider_, worldMatrix_) ||
 	    !world.Sweep(collider_, worldMatrix_,
 	                 Scale(up, -kGroundProbeDistance), contact)) {
 		return false;
@@ -387,7 +386,7 @@ bool CharacterController::Step(const CharacterInput &input,
 
 bool CharacterController::SynchronizeWorldMatrix(
     const DirectX::XMFLOAT4X4 &worldMatrix, const CollisionWorld &world) {
-	if (!initialized_ || !world.CanPlace(collider_, worldMatrix)) {
+	if (!movementState_ || !world.CanPlace(collider_, worldMatrix)) {
 		return false;
 	}
 
@@ -399,7 +398,7 @@ bool CharacterController::RefreshContacts(const CollisionWorld &world) {
 	const auto up = settings_.GetUp();
 	CollisionMoveResult ground;
 
-	if (!initialized_ || !world.Move(collider_, worldMatrix_,
+	if (!movementState_ || !world.Move(collider_, worldMatrix_,
 	                                 Scale(up, -kGroundProbeDistance), ground, up)) {
 		return false;
 	}
@@ -417,7 +416,7 @@ bool CharacterController::RefreshContacts(const CollisionWorld &world) {
 }
 
 bool CharacterController::Launch(float speed) {
-	if (!initialized_ || !std::isfinite(speed) || speed <= 0 ||
+	if (!movementState_ || !std::isfinite(speed) || speed <= 0 ||
 	    speed > CharacterSettings::kMaximumSpeed)
 		return false;
 	BeginJump(speed);
@@ -427,7 +426,7 @@ bool CharacterController::Launch(float speed) {
 }
 
 bool CharacterController::SetSettings(const CharacterSettings &settings) {
-	if (!initialized_ || !settings.IsValid())
+	if (!movementState_ || !settings.IsValid())
 		return false;
 	settings_ = settings;
 	if (!settings_.inputEnabled) {
