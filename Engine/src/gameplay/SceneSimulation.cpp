@@ -106,19 +106,15 @@ bool PlaceSceneArrival(Scene &scene, std::string_view tag, std::string &error,
 	const auto character = SelectInputCharacter(scene);
 
 	for (const auto &[id, object] : scene.GetObjects()) {
-		if (!SceneActivity::IsActive(scene, id))
+		if (object.tag != tag || !SceneActivity::IsActive(scene, id))
 			continue;
-		if (object.tag == tag) {
-			if (arrival) {
-				error = std::format(
-				    "Arrival Tag '{}' matches multiple active objects.", tag);
-				invalidObject = id;
-				return false;
-			}
-
-			arrival = id;
+		if (arrival) {
+			error = std::format(
+			    "Arrival Tag '{}' matches multiple active objects.", tag);
+			invalidObject = id;
+			return false;
 		}
-
+		arrival = id;
 	}
 
 	if (!arrival) {
