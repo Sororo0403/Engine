@@ -129,15 +129,13 @@ bool PlaceSceneArrival(Scene &scene, std::string_view tag, std::string &error,
 		return false;
 	}
 
-	SceneWorldTransform world;
-
-	if (!SceneHierarchy::GetWorldTransform(scene, arrival, world)) {
+	DirectX::XMFLOAT3 position;
+	if (!SceneHierarchy::GetWorldPosition(scene, arrival, position)) {
 		error = "Could not resolve the world position of the Arrival Tag.";
 		invalidObject = arrival;
 		return false;
 	}
-	if (!SceneHierarchy::SetWorldPosition(scene, character,
-	                                      world.GetPosition())) {
+	if (!SceneHierarchy::SetWorldPosition(scene, character, position)) {
 		error = "The destination Character Controller cannot be placed at the "
 		        "Arrival Tag.";
 		invalidObject = character;
@@ -986,17 +984,15 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			if (object->followCamera) {
 				const auto &settings = *object->followCamera;
 				const auto found = follows.find(id);
-				SceneWorldTransform target;
+				DirectX::XMFLOAT3 target;
 				if (!object->camera || found == follows.end() ||
-				    !SceneHierarchy::GetWorldTransform(working, settings.target,
-				                                       target))
+				    !SceneHierarchy::GetWorldPosition(working, settings.target, target))
 					return false;
 				const auto orbit = orbits.find(id);
 				const auto desired =
 				    orbit != orbits.end()
-				        ? orbit->second.MakePose(target.GetPosition(), settings)
-				        : SceneCameraUtils::MakeFollowPose(target.GetPosition(),
-				                                           settings);
+				        ? orbit->second.MakePose(target, settings)
+				        : SceneCameraUtils::MakeFollowPose(target, settings);
 				const float blend = respawned.contains(settings.target) || settings.smoothing == 0
 				                        ? 1.0f
 				                        : static_cast<float>(-std::expm1(

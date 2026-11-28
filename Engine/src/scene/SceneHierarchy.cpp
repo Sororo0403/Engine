@@ -211,6 +211,15 @@ bool SceneHierarchy::BuildWorldTransforms(const Scene &scene,
 	return true;
 }
 
+bool SceneHierarchy::GetWorldPosition(const Scene &scene, SceneObjectId id,
+                                      DirectX::XMFLOAT3 &position) {
+	SceneWorldTransform transform;
+	if (!GetWorldTransform(scene, id, transform))
+		return false;
+	position = transform.GetPosition();
+	return true;
+}
+
 bool SceneHierarchy::GetWorldTransform(const Scene &scene, SceneObjectId id,
                                        SceneWorldTransform &transform) {
 	if (id == 0) {

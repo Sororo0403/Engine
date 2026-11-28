@@ -77,6 +77,10 @@ bool BuildWorldTransforms(const Scene &scene, WorldTransforms &transforms);
 bool GetWorldTransform(const Scene &scene, SceneObjectId id,
                        SceneWorldTransform &transform);
 
+/// 物体のワールド座標を取得する。失敗時は出力を保持する。
+bool GetWorldPosition(const Scene &scene, SceneObjectId id,
+                      DirectX::XMFLOAT3 &position);
+
 /// <summary>
 /// 循環を作らずに親を変更する。失敗時は親とローカル変形を保持する
 /// </summary>

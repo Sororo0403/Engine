@@ -26,15 +26,15 @@ bool ResolveActionDestinations(
     std::map<SceneObjectId, DirectX::XMFLOAT3> &positions,
     const char *diagnostic, std::string &error, SceneObjectId *invalidObject) {
 	for (const auto &[target, destination] : destinations) {
-		SceneWorldTransform transform;
-		if (!SceneHierarchy::GetWorldTransform(scene, destination, transform)) {
+		DirectX::XMFLOAT3 position;
+		if (!SceneHierarchy::GetWorldPosition(scene, destination, position)) {
 			error = diagnostic;
 			if (invalidObject) {
 				*invalidObject = destination;
 			}
 			return false;
 		}
-		positions.emplace(target, transform.GetPosition());
+		positions.emplace(target, position);
 	}
 	return true;
 }
