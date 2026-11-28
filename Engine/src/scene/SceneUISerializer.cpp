@@ -170,13 +170,8 @@ void SceneUISerializer::Write(nlohmann::json &item, const SceneObject &object) {
 	}
 }
 
-void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object,
-                             int version) {
-	if (version < 30)
-		return;
-
-	const bool legacyTimeline = version == 70 && item.contains("uiTimeline");
-	if (version >= 73 && item.contains("animationPlayer")) {
+void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
+	if (item.contains("animationPlayer")) {
 		const auto &value = item.at("animationPlayer");
 		const auto &bindings = value.at("bindings");
 		if (item.contains("animationClip") || !bindings.is_array() ||
@@ -196,8 +191,8 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object,
 			                             binding.at("target").get<SceneObjectId>());
 		}
 		object.animationClip = std::move(player);
-	} else if (legacyTimeline || (version >= 71 && item.contains("animationClip"))) {
-		const auto &value = item.at(legacyTimeline ? "uiTimeline" : "animationClip");
+	} else if (item.contains("animationClip")) {
+		const auto &value = item.at("animationClip");
 		const auto &tracks = value.at("tracks");
 		if (!value.at("duration").is_number() || !tracks.is_array() ||
 		    tracks.size() > AnimationClipComponent::kMaximumTracks)
@@ -206,7 +201,7 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object,
 		AnimationClipComponent timeline;
 		timeline.duration = value.at("duration").get<float>();
 		timeline.playOnStart = value.at("playOnStart").get<bool>();
-		timeline.loop = version >= 72 && value.value("loop", false);
+		timeline.loop = value.value("loop", false);
 		for (const auto &entry : tracks) {
 			const auto &keys = entry.at("keys");
 			if (!entry.at("target").is_number_unsigned() || !keys.is_array() ||
@@ -223,13 +218,7 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object,
 			for (const auto &key : keys) {
 				if (!key.at("time").is_number())
 					throw std::runtime_error("Animation Clip time must be numeric.");
-				std::array<float, 4> sample{};
-				if (legacyTimeline) {
-					const auto pair = ReadArray<2>(key.at("value"));
-					sample = {pair[0], pair[1], 0, 0};
-				} else {
-					sample = ReadArray<4>(key.at("value"));
-				}
+				const auto sample = ReadArray<4>(key.at("value"));
 				track.keys.push_back({key.at("time").get<float>(), sample});
 			}
 			timeline.tracks.push_back(std::move(track));
@@ -276,7 +265,6 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object,
 		if (!v.at("fontSize").is_number())
 			throw std::runtime_error("Text font size needs a number.");
 		t.enabled = v.at("enabled").get<bool>();
-		if (version >= 31)
 			t.raycastTarget = v.at("raycastTarget").get<bool>();
 		t.text = v.at("value").get<std::string>();
 		t.fontFamily = v.at("fontFamily").get<std::string>();
@@ -295,24 +283,22 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object,
 		const auto &v = item.at("image");
 		ImageComponent i;
 		i.enabled = v.at("enabled").get<bool>();
-		if (version >= 31)
 			i.raycastTarget = v.at("raycastTarget").get<bool>();
 		i.texture = PathUtils::FromUtf8(v.at("texture").get<std::string>());
 		i.color = ReadArray<4>(v.at("color"));
 		i.preserveAspect = v.at("preserveAspect").get<bool>();
 
-		if (version >= 55) {
-			i.fillOrigin = static_cast<ImageComponent::FillOrigin>(
-			    Choice(v.at("fillOrigin"), kFillOrigins));
-			if (!v.at("fillAmount").is_number())
-				throw std::runtime_error("UI image fill needs a number.");
-			i.fillAmount = v.at("fillAmount").get<float>();
-		}
+		i.fillOrigin = static_cast<ImageComponent::FillOrigin>(
+		    Choice(v.at("fillOrigin"), kFillOrigins));
+		if (!v.at("fillAmount").is_number())
+			throw std::runtime_error("UI image fill needs a number.");
+		i.fillAmount = v.at("fillAmount").get<float>();
+
 
 		object.image = std::move(i);
 	}
 
-	if (version >= 31 && item.contains("button")) {
+	if (item.contains("button")) {
 		const auto &v = item.at("button");
 		ButtonComponent b;
 		b.enabled = v.at("enabled").get<bool>();
@@ -368,7 +354,7 @@ bool AnimationClipAsset::Load(const std::filesystem::path &path,
 		value["loop"] = false;
 		SceneObject object;
 		SceneUISerializer::Read({{"animationClip", std::move(value)}},
-		                        object, 72);
+		                        object);
 		if (!object.animationClip || !ValidClipAsset(*object.animationClip))
 			throw std::runtime_error("Animation Clip has invalid keys or slots.");
 		clip = std::move(*object.animationClip);

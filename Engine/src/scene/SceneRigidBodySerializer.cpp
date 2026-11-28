@@ -43,8 +43,8 @@ void SceneRigidBodySerializer::Write(nlohmann::json &item,
 }
 
 void SceneRigidBodySerializer::Read(const nlohmann::json &item,
-                                    SceneObject &object, int version) {
-	if (version < 32 || !item.contains("rigidBody"))
+                                    SceneObject &object) {
+	if (!item.contains("rigidBody"))
 		return;
 	const auto &v = item.at("rigidBody");
 	for (const auto *field : {"enabled", "isKinematic"})

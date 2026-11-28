@@ -1,5 +1,4 @@
 #include "scene/SceneSerializer.h"
-#include "graphics/material/MaterialAsset.h"
 #include "SceneRigidBodySerializer.h"
 #include "SceneUISerializer.h"
 
@@ -179,9 +178,8 @@ DirectX::XMFLOAT4 ReadRotation(const Json &value) {
 /// 画像スロットの配列を読み込み、旧材質参照を画像へ移行して検証する
 /// </summary>
 /// <param name="bindings">スロット番号と参照パスの配列</param>
-/// <param name="version">シーン形式。10以前は旧材質JSONから画像だけを取得する</param>
 /// <returns>検証済みの画像割り当て。無効な場合は例外</returns>
-TextureBindings ReadBindings(const Json &bindings, int version, bool materialAssets = false) {
+TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) {
 	if (!bindings.is_array()) {
 		throw std::runtime_error("画像の割り当て配列が無効です。");
 	}
@@ -199,29 +197,6 @@ TextureBindings ReadBindings(const Json &bindings, int version, bool materialAss
 		}
 
 		auto path = PathUtils::FromUtf8(binding.at("path").get<std::string>());
-
-		if (version <= 10) {
-			if (path.empty() ||
-			    path.native().find(L'\0') != std::wstring::npos ||
-			    !PathUtils::HasTypedJsonExtension(path, ".material")) {
-				throw std::runtime_error("旧材質の参照先が無効です。");
-			}
-
-			MaterialAsset legacy;
-			std::string error;
-
-			if (!MaterialSerializer::Load(path, legacy, error)) {
-				throw std::runtime_error("旧材質の画像参照を移行できません: " +
-				                         error);
-			}
-
-			if (legacy.baseColorTexture.empty()) {
-				continue;
-			}
-
-			path = (path.parent_path() / legacy.baseColorTexture)
-			           .lexically_normal();
-		}
 
 		result.slots.emplace_back(slot.get<std::uint32_t>(), std::move(path));
 	}
@@ -1079,22 +1054,18 @@ namespace {
 /// 解析したシーンドキュメントを検証し、全件成功した場合だけ反映する
 /// </summary>
 /// <param name="scene">読み込み先</param>
-/// <param name="document">version 1からSceneSerializer::kCurrentVersionまでのJSON</param>
+/// <param name="document">現行形式のシーンJSON</param>
 /// <returns>true:成功 false:内容が無効</returns>
 bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
                         const std::filesystem::path &projectRoot, std::string *error) {
 	try {
 		if (!document.is_object() || document.at("format") != "EngineScene" ||
 		    !document.at("version").is_number_integer() ||
-		    (document.at("version") < 1 ||
-		     document.at("version") > SceneSerializer::kCurrentVersion)) {
+		    document.at("version") != SceneSerializer::kCurrentVersion) {
 			throw std::runtime_error("未対応のシーンファイル形式です。");
 		}
 
-		const int version = document.at("version").get<int>();
-
-		if (document.contains("projectRoot") &&
-		    (version < 66 || projectRoot.empty())) {
+		if (document.contains("projectRoot") && projectRoot.empty()) {
 			throw std::runtime_error("The scene requires a valid project root.");
 		}
 
@@ -1119,23 +1090,18 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 			SceneObject object;
 			SceneObjectId parentId = 0;
 
-			if (version >= 17) {
-				object.active = item.at("active").get<bool>();
+			object.active = item.at("active").get<bool>();
+
+			const auto &parent = item.at("parent");
+
+			if (!parent.is_number_unsigned()) {
+				throw std::runtime_error("親IDには0以上の整数が必要です。");
 			}
 
-			if (version >= 14) {
-				const auto &parent = item.at("parent");
-
-				if (!parent.is_number_unsigned()) {
-					throw std::runtime_error("親IDには0以上の整数が必要です。");
-				}
-
-				parentId = parent.get<SceneObjectId>();
-			}
+			parentId = parent.get<SceneObjectId>();
 
 			object.name = item.at("name").get<std::string>();
-			if (version >= 42)
-				object.tag = item.at("tag").get<std::string>();
+			object.tag = item.at("tag").get<std::string>();
 			if (!SceneObject::IsValidTag(object.tag))
 				throw std::runtime_error("物体のタグが無効です。");
 
@@ -1143,52 +1109,27 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				object.name = "Object";
 			}
 
-			if (version >= 9) {
-				if (item.contains("mesh")) {
-					const auto &mesh = item.at("mesh");
-					object.mesh = MeshComponent{PathUtils::FromUtf8(
-					    mesh.at("model").get<std::string>()),
-					                            mesh.value("preload", false)};
-				}
+			if (item.contains("mesh")) {
+				const auto &mesh = item.at("mesh");
+				object.mesh = MeshComponent{PathUtils::FromUtf8(
+				    mesh.at("model").get<std::string>()),
+				                            mesh.value("preload", false)};
+			}
 
-				if (item.contains("meshRenderer")) {
-					const auto &renderer = item.at("meshRenderer");
-					object.meshRenderer = MeshRendererComponent{
-					    renderer.at("visible").get<bool>(),
-					    ReadBindings(renderer.at(version >= 11 ? "textures"
-					                                           : "materials"),
-					                 version)};
+			if (item.contains("meshRenderer")) {
+				const auto &renderer = item.at("meshRenderer");
+				object.meshRenderer = MeshRendererComponent{
+				    renderer.at("visible").get<bool>(),
+				    ReadBindings(renderer.at("textures"))};
 
-					if (version >= 84 && renderer.contains("materials")) {
-						object.meshRenderer->materials = ReadBindings(renderer.at("materials"), version, true);
-					}
-					if (version >= 13) {
-						object.meshRenderer->uvScale =
-						    ReadFloat2(renderer.at("uvScale"));
-						object.meshRenderer->uvOffset =
-						    ReadFloat2(renderer.at("uvOffset"));
-					}
-					object.meshRenderer->receiveFog = renderer.value("receiveFog", true);
+				if (renderer.contains("materials")) {
+					object.meshRenderer->materials = ReadBindings(renderer.at("materials"), true);
 				}
-			} else {
-				const auto path =
-				    PathUtils::FromUtf8(item.at("model").get<std::string>());
-				const bool visible =
-				    version < 3 || item.at("visible").get<bool>();
-				const auto bindings =
-				    version >= 8 && item.contains("materials")
-				        ? ReadBindings(item.at("materials"), version)
-				        : TextureBindings{};
-
-				if (!path.empty()) {
-					object.mesh = MeshComponent{path};
-				}
-
-				// 形状がなくても、旧形式の非表示や材質の割り当てを失わない。
-				if (object.mesh || !visible || !bindings.slots.empty()) {
-					object.meshRenderer =
-					    MeshRendererComponent{visible, bindings};
-				}
+				object.meshRenderer->uvScale =
+				    ReadFloat2(renderer.at("uvScale"));
+				object.meshRenderer->uvOffset =
+				    ReadFloat2(renderer.at("uvOffset"));
+				object.meshRenderer->receiveFog = renderer.value("receiveFog", true);
 			}
 
 			if ((object.mesh && !object.mesh->IsValid()) ||
@@ -1197,7 +1138,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				    "MeshまたはMesh Rendererの設定が無効です。");
 			}
 
-			if (version >= 20 && item.contains("audioSource")) {
+			if (item.contains("audioSource")) {
 				const auto &v = item.at("audioSource");
 				for (const auto *key : {"volume", "minDistance", "maxDistance"})
 					if (!v.at(key).is_number())
@@ -1217,7 +1158,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				    v.at("maxDistance").get<float>()};
 			}
 
-			if (version >= 20 && item.contains("audioListener")) {
+			if (item.contains("audioListener")) {
 				if (!item.at("audioListener").is_object())
 					throw std::runtime_error(
 					    "Audio Listenerの設定にはオブジェクトが必要です。");
@@ -1225,7 +1166,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				    item.at("audioListener").value("preferred", false);
 			}
 
-			if (version >= 19 && item.contains("pointLight")) {
+			if (item.contains("pointLight")) {
 				const auto &light = item.at("pointLight");
 
 				if (!light.at("intensity").is_number() ||
@@ -1241,10 +1182,10 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				                        light.at("range").get<float>()};
 			}
 
-			SceneUISerializer::Read(item, object, version);
-			SceneRigidBodySerializer::Read(item, object, version);
+			SceneUISerializer::Read(item, object);
+			SceneRigidBodySerializer::Read(item, object);
 
-			if (version >= 29 && item.contains("script")) {
+			if (item.contains("script")) {
 				const auto &value = item.at("script");
 				if (!value.at("asset").is_string() ||
 				    !value.at("enabled").is_boolean() ||
@@ -1269,40 +1210,36 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 					    reference.at("target").get<SceneObjectId>());
 				}
 
-				if (version >= 33) {
-					const auto &prefabs = value.at("prefabs");
-					if (!prefabs.is_array() ||
-					    prefabs.size() > ScriptComponent::kMaximumPrefabs)
+				const auto &prefabs = value.at("prefabs");
+				if (!prefabs.is_array() ||
+				    prefabs.size() > ScriptComponent::kMaximumPrefabs)
+					throw std::runtime_error(
+					    "Script Prefab fields are invalid.");
+				for (const auto &entry : prefabs) {
+					if (!entry.at("name").is_string() ||
+					    !entry.at("path").is_string())
 						throw std::runtime_error(
-						    "Script Prefab fields are invalid.");
-					for (const auto &entry : prefabs) {
-						if (!entry.at("name").is_string() ||
-						    !entry.at("path").is_string())
-							throw std::runtime_error(
-							    "Script Prefab reference is invalid.");
-						script.prefabs.emplace_back(
-						    entry.at("name").get<std::string>(),
-						    PathUtils::FromUtf8(
-						        entry.at("path").get<std::string>()));
-					}
+						    "Script Prefab reference is invalid.");
+					script.prefabs.emplace_back(
+					    entry.at("name").get<std::string>(),
+					    PathUtils::FromUtf8(
+					        entry.at("path").get<std::string>()));
 				}
 
-				if (version >= 34) {
-					const auto &scenes = value.at("scenes");
-					if (!scenes.is_array() ||
-					    scenes.size() > ScriptComponent::kMaximumScenes)
+				const auto &scenes = value.at("scenes");
+				if (!scenes.is_array() ||
+				    scenes.size() > ScriptComponent::kMaximumScenes)
+					throw std::runtime_error(
+					    "Script Scene fields are invalid.");
+				for (const auto &entry : scenes) {
+					if (!entry.at("name").is_string() ||
+					    !entry.at("path").is_string())
 						throw std::runtime_error(
-						    "Script Scene fields are invalid.");
-					for (const auto &entry : scenes) {
-						if (!entry.at("name").is_string() ||
-						    !entry.at("path").is_string())
-							throw std::runtime_error(
-							    "Script Scene reference is invalid.");
-						script.scenes.emplace_back(
-						    entry.at("name").get<std::string>(),
-						    PathUtils::FromUtf8(
-						        entry.at("path").get<std::string>()));
-					}
+						    "Script Scene reference is invalid.");
+					script.scenes.emplace_back(
+					    entry.at("name").get<std::string>(),
+					    PathUtils::FromUtf8(
+					        entry.at("path").get<std::string>()));
 				}
 
 				if (!script.IsValid())
@@ -1311,7 +1248,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				object.script = std::move(script);
 			}
 
-			if (version >= 37 && item.contains("animator")) {
+			if (item.contains("animator")) {
 				const auto &v = item.at("animator");
 				if (!v.is_object() || !v.at("clip").is_string() ||
 				    !v.at("speed").is_number() || !v.at("loop").is_boolean() ||
@@ -1327,7 +1264,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				object.animator = std::move(value);
 			}
 
-			if (version >= 36 && item.contains("particleEmitter")) {
+			if (item.contains("particleEmitter")) {
 				const auto &v = item.at("particleEmitter");
 				ParticleEmitterComponent p;
 				for (auto field :
@@ -1397,7 +1334,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				object.particleEmitter = std::move(p);
 			}
 
-			if (version >= 35 && item.contains("transformAnimation")) {
+			if (item.contains("transformAnimation")) {
 				const auto &value = item.at("transformAnimation"),
 				           &keys = value.at("keys");
 				if (!keys.is_array() || keys.size() < 2 ||
@@ -1454,7 +1391,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				object.transformAnimation = std::move(animation);
 			}
 
-			if (version >= 27 && item.contains("motionPath")) {
+			if (item.contains("motionPath")) {
 				const auto &value = item.at("motionPath");
 				const auto &points = value.at("points");
 				if (!points.is_array() || points.size() < 2 ||
@@ -1473,22 +1410,18 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 
 				path.segmentSeconds = value.at("segmentSeconds").get<float>();
 
-				if (version >= 61) {
-					if (!value.at("waypointWaitSeconds").is_number())
-						throw std::runtime_error(
-						    "Motion Path waypoint wait is invalid.");
-					path.waypointWaitSeconds =
-					    value.at("waypointWaitSeconds").get<float>();
-				}
+				if (!value.at("waypointWaitSeconds").is_number())
+					throw std::runtime_error(
+					    "Motion Path waypoint wait is invalid.");
+				path.waypointWaitSeconds =
+				    value.at("waypointWaitSeconds").get<float>();
 
 				path.smooth = value.at("smooth").get<bool>();
 
-				if (version >= 44) {
-					if (!value.at("playOnStart").is_boolean())
-						throw std::runtime_error(
-						    "Motion Path Play on Start is invalid.");
-					path.playOnStart = value.at("playOnStart").get<bool>();
-				}
+				if (!value.at("playOnStart").is_boolean())
+					throw std::runtime_error(
+					    "Motion Path Play on Start is invalid.");
+				path.playOnStart = value.at("playOnStart").get<bool>();
 
 				const auto mode = value.at("mode").get<std::string>();
 				if (mode == "once")
@@ -1505,7 +1438,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				object.motionPath = std::move(path);
 			}
 
-			if (version >= 68 && item.contains("directionalLight")) {
+			if (item.contains("directionalLight")) {
 				const auto &light = item.at("directionalLight");
 				const auto color = ReadFloat3(light.at("color"));
 				object.directionalLight = DirectionalLightComponent{
@@ -1514,7 +1447,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				    ReadShadows(light.at("shadows"))};
 			}
 
-			if (version >= 22 && item.contains("spotLight")) {
+			if (item.contains("spotLight")) {
 				const auto &light = item.at("spotLight");
 
 				for (const auto *field :
@@ -1534,7 +1467,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				                       light.at("outerAngle").get<float>()};
 			}
 
-			if (version >= 7 && item.contains("colorTint")) {
+			if (item.contains("colorTint")) {
 				object.colorTint =
 				    ColorTint{ReadFloat3(item.at("colorTint").at("color"))};
 
@@ -1543,45 +1476,39 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				}
 			}
 
-			if (version >= 4 && item.contains("collider")) {
+			if (item.contains("collider")) {
 				const auto &collider = item.at("collider");
 				object.collider =
 				    Collider{ReadFloat3(collider.at("center")),
 				             ReadFloat3(collider.at("halfExtents"))};
-				if (version >= 38) {
-					const auto shape = collider.at("shape").get<std::string>();
-					if (shape == "Box")
-						object.collider->shape = Collider::Shape::BOX;
-					else if (shape == "Sphere")
-						object.collider->shape = Collider::Shape::SPHERE;
-					else if (shape == "Capsule")
-						object.collider->shape = Collider::Shape::CAPSULE;
-					else
-						throw std::runtime_error("Unknown Collider shape.");
-					if (!collider.at("radius").is_number() ||
-					    !collider.at("halfHeight").is_number())
-						throw std::runtime_error(
-						    "Collider dimensions must be numbers.");
-					object.collider->radius =
-					    collider.at("radius").get<float>();
-					object.collider->halfHeight =
-					    collider.at("halfHeight").get<float>();
-				}
+				const auto shape = collider.at("shape").get<std::string>();
+				if (shape == "Box")
+					object.collider->shape = Collider::Shape::BOX;
+				else if (shape == "Sphere")
+					object.collider->shape = Collider::Shape::SPHERE;
+				else if (shape == "Capsule")
+					object.collider->shape = Collider::Shape::CAPSULE;
+				else
+					throw std::runtime_error("Unknown Collider shape.");
+				if (!collider.at("radius").is_number() ||
+				    !collider.at("halfHeight").is_number())
+					throw std::runtime_error(
+					    "Collider dimensions must be numbers.");
+				object.collider->radius =
+				    collider.at("radius").get<float>();
+				object.collider->halfHeight =
+				    collider.at("halfHeight").get<float>();
 
-				if (version >= 16) {
-					object.collider->isTrigger =
-					    collider.at("isTrigger").get<bool>();
-				}
+				object.collider->isTrigger =
+				    collider.at("isTrigger").get<bool>();
 
-				if (version >= 15) {
-					const auto &filter = collider.at("filter");
-					object.collider->filter = {
-					    ReadCollisionValue(filter.at("layer")),
-					    ReadCollisionValue(filter.at("mask"))};
-				}
+				const auto &filter = collider.at("filter");
+				object.collider->filter = {
+				    ReadCollisionValue(filter.at("layer")),
+				    ReadCollisionValue(filter.at("mask"))};
 			}
 
-			if (version >= 6 && item.contains("camera")) {
+			if (item.contains("camera")) {
 				const auto &v = item.at("camera");
 
 				for (const auto *key :
@@ -1599,7 +1526,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				                   v.at("farClip").get<float>()}};
 			}
 
-			if (version >= 5 && item.contains("character")) {
+			if (item.contains("character")) {
 				const auto &v = item.at("character");
 
 				for (const auto *key :
@@ -1616,37 +1543,30 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				                      v.at("gravity").get<float>(),
 				                      v.at("terminalSpeed").get<float>()};
 
-				if (version >= 10) {
-					if (!v.at("coyoteTime").is_number() ||
-					    !v.at("jumpBufferTime").is_number()) {
-						throw std::runtime_error(
-						    "ジャンプ猶予には数値が必要です。");
-					}
-
-					object.character->coyoteTime =
-					    v.at("coyoteTime").get<float>();
-					object.character->jumpBufferTime =
-					    v.at("jumpBufferTime").get<float>();
+				if (!v.at("coyoteTime").is_number() ||
+				    !v.at("jumpBufferTime").is_number()) {
+					throw std::runtime_error(
+					    "ジャンプ猶予には数値が必要です。");
 				}
 
-				if (version >= 62) {
-					if (!v.at("groundSnapDistance").is_number())
-						throw std::runtime_error(
-						    "Character ground snap distance is invalid.");
-					object.character->groundSnapDistance =
-					    v.at("groundSnapDistance").get<float>();
-				}
+				object.character->coyoteTime =
+				    v.at("coyoteTime").get<float>();
+				object.character->jumpBufferTime =
+				    v.at("jumpBufferTime").get<float>();
 
-				if (version >= 63) {
-					if (!v.at("stepHeight").is_number())
-						throw std::runtime_error(
-						    "Character step height is invalid.");
-					object.character->stepHeight =
-					    v.at("stepHeight").get<float>();
-				}
+				if (!v.at("groundSnapDistance").is_number())
+					throw std::runtime_error(
+					    "Character ground snap distance is invalid.");
+				object.character->groundSnapDistance =
+				    v.at("groundSnapDistance").get<float>();
 
-				if (version >= 79)
-					object.character->inputEnabled = v.at("inputEnabled").get<bool>();
+				if (!v.at("stepHeight").is_number())
+					throw std::runtime_error(
+					    "Character step height is invalid.");
+				object.character->stepHeight =
+				    v.at("stepHeight").get<float>();
+
+				object.character->inputEnabled = v.at("inputEnabled").get<bool>();
 				if (v.contains("gravityDirection")) {
 					const auto direction = ReadFloat3(v.at("gravityDirection"));
 					object.character->gravityDirection = {direction.x, direction.y, direction.z};
@@ -1654,7 +1574,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				object.character->preferredInputTarget = v.value("preferredInputTarget", false);
 			}
 
-			if (version >= 5 && item.contains("followCamera")) {
+			if (item.contains("followCamera")) {
 				const auto &v = item.at("followCamera");
 
 				if (!v.at("target").is_number_unsigned() ||
@@ -1666,53 +1586,45 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				    v.at("target").get<SceneObjectId>(),
 				    ReadFloat3(v.at("offset")), ReadFloat3(v.at("lookOffset")),
 				    v.at("smoothing").get<float>()};
-				if (version >= 12) {
-					if (!v.at("avoidObstacles").is_boolean() ||
-					    !v.at("clearance").is_number()) {
-						throw std::runtime_error(
-						    "追従カメラの障害物回避設定が無効です。");
-					}
-
-					object.followCamera->avoidObstacles =
-					    v.at("avoidObstacles").get<bool>();
-					object.followCamera->clearance =
-					    v.at("clearance").get<float>();
+				if (!v.at("avoidObstacles").is_boolean() ||
+				    !v.at("clearance").is_number()) {
+					throw std::runtime_error(
+					    "追従カメラの障害物回避設定が無効です。");
 				}
 
-				if (version >= 24) {
-					const auto &orbit = v.at("orbit");
+				object.followCamera->avoidObstacles =
+				    v.at("avoidObstacles").get<bool>();
+				object.followCamera->clearance =
+				    v.at("clearance").get<float>();
 
-					if (!orbit.at("enabled").is_boolean()) {
-						throw std::runtime_error(
-						    "Orbit Cameraの有効設定が無効です。");
-					}
+				const auto &orbit = v.at("orbit");
 
-					for (const auto *field :
-					     {"mouseSensitivity", "stickSpeed", "zoomSensitivity",
-					      "minimumPitch", "maximumPitch", "minimumDistance",
-					      "maximumDistance"}) {
-						if (!orbit.at(field).is_number()) {
-							throw std::runtime_error(
-							    "Orbit Cameraの設定には数値が必要です。");
-						}
-					}
-					object.followCamera->orbit = {
-					    orbit.at("enabled").get<bool>(),
-					    orbit.at("mouseSensitivity").get<float>(),
-					    orbit.at("stickSpeed").get<float>(),
-					    orbit.at("zoomSensitivity").get<float>(),
-					    orbit.at("minimumPitch").get<float>(),
-					    orbit.at("maximumPitch").get<float>(),
-					    orbit.at("minimumDistance").get<float>(),
-					    orbit.at("maximumDistance").get<float>()};
+				if (!orbit.at("enabled").is_boolean()) {
+					throw std::runtime_error(
+					    "Orbit Cameraの有効設定が無効です。");
 				}
+
+				for (const auto *field :
+				     {"mouseSensitivity", "stickSpeed", "zoomSensitivity",
+				      "minimumPitch", "maximumPitch", "minimumDistance",
+				      "maximumDistance"}) {
+					if (!orbit.at(field).is_number()) {
+						throw std::runtime_error(
+						    "Orbit Cameraの設定には数値が必要です。");
+					}
+				}
+				object.followCamera->orbit = {
+				    orbit.at("enabled").get<bool>(),
+				    orbit.at("mouseSensitivity").get<float>(),
+				    orbit.at("stickSpeed").get<float>(),
+				    orbit.at("zoomSensitivity").get<float>(),
+				    orbit.at("minimumPitch").get<float>(),
+				    orbit.at("maximumPitch").get<float>(),
+				    orbit.at("minimumDistance").get<float>(),
+				    orbit.at("maximumDistance").get<float>()};
 			}
 
-			if (version <= 5 && object.followCamera) {
-				object.camera = CameraComponent{};
-			}
-
-			if (version >= 26 && item.contains("prefabLink")) {
+			if (item.contains("prefabLink")) {
 				const auto &value = item.at("prefabLink");
 				if (!value.at("root").is_number_unsigned() ||
 				    !value.at("source").is_number_unsigned() ||
@@ -1747,7 +1659,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				object.prefabLink = std::move(link);
 			}
 
-			if (version >= 18 && item.contains("triggerActions")) {
+			if (item.contains("triggerActions")) {
 				const auto &actions = item.at("triggerActions").at("actions");
 
 				if (!actions.is_array() ||
@@ -1760,68 +1672,59 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 
 				for (const auto &value : actions) {
 					auto event = value.at("event").get<std::string>();
-					if (version == 70 && event == "uiTimelineFinished")
-						event = "animationClipFinished";
+
 					auto operation = value.at("operation").get<std::string>();
-					if (version == 70 && operation == "playUITimeline")
-						operation = "playAnimationClip";
+
 					if ((event != "enter" && event != "exit" &&
-					     !(version >= 25 && event == "interact") &&
-					     !(version >= 46 &&
-					       (event == "firstEnter" || event == "lastExit")) &&
-					     !(version >= 56 && event == "buttonClick") &&
-					     !(version >= 77 && event == "buttonFocus") &&
-					     !(version >= 59 && event == "inputPressed") &&
-					     !(version >= 70 && event == "animationClipFinished") &&
-					     !(version >= 71 && event == "animationClipMarker")) ||
+					     event != "interact" &&
+					     event != "firstEnter" && event != "lastExit" &&
+					     event != "buttonClick" &&
+					     event != "buttonFocus" &&
+					     event != "inputPressed" &&
+					     event != "animationClipFinished" &&
+					     event != "animationClipMarker") ||
 					    (operation != "enable" && operation != "disable" &&
 					     operation != "toggle" &&
-					     !(version >= 70 && operation == "playAnimationClip") &&
-					     !(version >= 72 && (operation == "pauseAnimationClip" ||
-					                         operation == "resumeAnimationClip")) &&
-					     !(version >= 21 && (operation == "playAudio" ||
-					                         operation == "stopAudio")) &&
-					     !(version >= 23 && operation == "teleport") &&
-					     !(version >= 28 && operation == "loadScene") &&
-					     !(version >= 57 && operation == "quitGame") &&
-					     !(version >= 64 && operation == "launchCharacter") &&
-					     !(version >= 65 && operation == "respawnCharacter") &&
-					     !(version >= 58 && operation == "restartScene") &&
-					     !(version >= 60 && (operation == "pauseGame" ||
-					                         operation == "resumeGame" ||
-					                         operation == "togglePause")) &&
-					     !(version >= 39 && operation == "setCheckpoint") &&
-					     !(version >= 40 && operation == "setCamera") &&
-					     !(version >= 44 && (operation == "playMotionPath" ||
-					                         operation == "pauseMotionPath")) &&
-					     !(version >= 45 && operation == "reverseMotionPath") &&
-					     !(version >= 47 &&
-					       (operation == "playTransformAnimation" ||
-					        operation == "restartTransformAnimation" ||
-					        operation == "pauseTransformAnimation" ||
-					        operation == "stopTransformAnimation")) &&
-					     !(version >= 48 && operation == "emitParticles") &&
-					     !(version >= 50 && (operation == "playAnimator" ||
-					                         operation == "restartAnimator" ||
-					                         operation == "pauseAnimator" ||
-					                         operation == "stopAnimator")) &&
-					     !(version >= 51 &&
-					       operation == "sendScriptMessage")) ||
-					    (version >= 23 &&
-					     !value.at("destination").is_number_unsigned()) ||
+					     operation != "playAnimationClip" &&
+					     operation != "pauseAnimationClip" &&
+					     operation != "resumeAnimationClip" &&
+					     operation != "playAudio" &&
+					     operation != "stopAudio" &&
+					     operation != "teleport" &&
+					     operation != "loadScene" &&
+					     operation != "quitGame" &&
+					     operation != "launchCharacter" &&
+					     operation != "respawnCharacter" &&
+					     operation != "restartScene" &&
+					     operation != "pauseGame" &&
+					     operation != "resumeGame" &&
+					     operation != "togglePause" &&
+					     operation != "setCheckpoint" &&
+					     operation != "setCamera" &&
+					     operation != "playMotionPath" &&
+					     operation != "pauseMotionPath" &&
+					     operation != "reverseMotionPath" &&
+					     operation != "playTransformAnimation" &&
+					     operation != "restartTransformAnimation" &&
+					     operation != "pauseTransformAnimation" &&
+					     operation != "stopTransformAnimation" &&
+					     operation != "emitParticles" &&
+					     operation != "playAnimator" &&
+					     operation != "restartAnimator" &&
+					     operation != "pauseAnimator" &&
+					     operation != "stopAnimator" &&
+					     operation != "sendScriptMessage") ||
+					    !value.at("destination").is_number_unsigned() ||
 					    !value.at("target").is_number_unsigned() ||
 					    !value.at("once").is_boolean() ||
-					    (version >= 28 && !value.at("scene").is_string()) ||
-					    (version >= 52 &&
-					     !value.at("delaySeconds").is_number()) ||
-					    (version >= 53 &&
-					     !value.at("cameraBlendSeconds").is_number())) {
+					    !value.at("scene").is_string() ||
+					    !value.at("delaySeconds").is_number() ||
+					    !value.at("cameraBlendSeconds").is_number()) {
 						throw std::runtime_error(
 						    "Trigger Actionsの操作設定が無効です。");
 					}
 					const auto contact =
-					    version >= 41 ? value.at("contact").get<std::string>()
-					                  : "any";
+					    value.at("contact").get<std::string>();
 					if (contact != "any" && contact != "character" &&
 					    contact != "dynamicBody")
 						throw std::runtime_error(
@@ -1912,47 +1815,31 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 					         ? TriggerAction::Operation::RESPAWN_CHARACTER
 					         : TriggerAction::Operation::LOAD_SCENE,
 					     value.at("once").get<bool>(),
-					     version >= 23
-					         ? value.at("destination").get<SceneObjectId>()
-					         : 0,
-					     version >= 28
-					         ? PathUtils::FromUtf8(
-					               value.at("scene").get<std::string>())
-					         : std::filesystem::path{},
+					     value.at("destination").get<SceneObjectId>(),
+					     PathUtils::FromUtf8(
+					               value.at("scene").get<std::string>()),
 					     contact == "character"
 					         ? TriggerAction::Contact::CHARACTER
 					     : contact == "dynamicBody"
 					         ? TriggerAction::Contact::DYNAMIC_BODY
 					         : TriggerAction::Contact::ANY,
-					     version >= 43
-					         ? value.at("contactTag").get<std::string>()
-					         : std::string{},
-					     version >= 49
-					         ? value.at("inputAction").get<std::string>()
-					         : std::string{},
-					     version >= 51
-					         ? value.at("messageName").get<std::string>()
-					         : std::string{},
-					     version >= 52 ? value.at("delaySeconds").get<float>()
-					                   : 0.f,
-					     version >= 53
-					         ? value.at("cameraBlendSeconds").get<float>()
-					         : 0.f,
-					     version >= 54
-					         ? value.at("arrivalTag").get<std::string>()
-					         : std::string{},
-					     version >= 64 ? value.at("launchSpeed").get<float>()
-					                   : TriggerAction{}.launchSpeed,
-					     version >= 71 ? value.value("clipTime", 0.f) : 0.f});
+					     value.at("contactTag").get<std::string>(),
+					     value.at("inputAction").get<std::string>(),
+					     value.at("messageName").get<std::string>(),
+					     value.at("delaySeconds").get<float>(),
+					     value.at("cameraBlendSeconds").get<float>(),
+					     value.at("arrivalTag").get<std::string>(),
+					     value.at("launchSpeed").get<float>(),
+					     value.value("clipTime", 0.f)});
 				}
 
 				object.triggerActions = std::move(component);
 			}
 
-			if (version >= 5 && item.contains("respawn")) {
+			if (item.contains("respawn")) {
 				const auto &v = item.at("respawn");
 
-				const auto &threshold = v.at(version >= 88 ? "threshold" : "minimumY");
+				const auto &threshold = v.at("threshold");
 				if (!threshold.is_number()) {
 					throw std::runtime_error("落下高度には数値が必要です。");
 				}
@@ -1961,16 +1848,14 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 				    RespawnSettings{threshold.get<float>(),
 				                    v.at("useStartPosition").get<bool>(),
 				                    ReadFloat3(v.at("position"))};
-				if (version >= 88) {
-					const auto axis = v.at("axis").get<std::string>();
-					if (axis == "X")
-						object.respawn->axis = RespawnSettings::Axis::X;
-					else if (axis == "Z")
-						object.respawn->axis = RespawnSettings::Axis::Z;
-					else if (axis != "Y")
-						throw std::runtime_error("Invalid respawn axis.");
-					object.respawn->whenAbove = v.at("whenAbove").get<bool>();
-				}
+				const auto axis = v.at("axis").get<std::string>();
+				if (axis == "X")
+					object.respawn->axis = RespawnSettings::Axis::X;
+				else if (axis == "Z")
+					object.respawn->axis = RespawnSettings::Axis::Z;
+				else if (axis != "Y")
+					throw std::runtime_error("Invalid respawn axis.");
+				object.respawn->whenAbove = v.at("whenAbove").get<bool>();
 			}
 
 			if ((object.camera && !object.camera->IsValid()) ||
@@ -1997,11 +1882,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 
 			object.transform.translation =
 			    ReadFloat3(transform.at("translation"));
-			// 旧形式のオイラー角は、従来と同じ回転順序で変換する
-			object.transform.rotation =
-			    version == 1 ? TransformUtils::RotationFromEuler(
-			                       ReadFloat3(transform.at("rotation")))
-			                 : ReadRotation(transform.at("rotation"));
+			object.transform.rotation = ReadRotation(transform.at("rotation"));
 			object.transform.scale = ReadFloat3(transform.at("scale"));
 
 			if (!TransformUtils::IsValid(object.transform)) {
@@ -2023,9 +1904,9 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 		Scene candidate;
 		candidate.ReplaceObjects(std::move(objects));
 		candidate.SetUseLegacyDirectionalLight(
-		    version < 69 || document.value("legacyDirectionalLight", false));
+		    document.value("legacyDirectionalLight", false));
 
-		if (version >= 67 && document.contains("lighting")) {
+		if (document.contains("lighting")) {
 			const auto &value = document.at("lighting");
 			const auto &shadow = value.at("shadows");
 			LightingSettings lighting;

@@ -12,7 +12,7 @@ class Scene;
 class SceneSerializer {
   public:
 	/// <summary>
-	/// 保存する形式のバージョン。読み込みはversion 1からこの値まで対応する
+	/// 保存・読み込みに対応するシーン形式のバージョン
 	/// </summary>
 	static constexpr int kCurrentVersion = 89;
 

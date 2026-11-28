@@ -158,13 +158,14 @@ std::string ReadScene(const fs::path &file) {
 }
 
 /// <summary>
-/// 各形式のモデル・画像・音声・旧材質JSON参照を、読み込み前にパッケージ内の絶対パスへ揃える
+/// モデル・画像・音声・材質参照を、読み込み前にパッケージ内の絶対パスへ揃える
 /// </summary>
 /// <param name="document">入力シーンのJSON。形式の詳細検証はSceneSerializerで行う</param>
 /// <param name="root">パッケージの基準フォルダ</param>
 void ResolveReferences(Json &document, const fs::path &root,
                        const fs::path &base = {}) {
-	const int version = document.at("version").get<int>();
+	if (document.at("version") != SceneSerializer::kCurrentVersion)
+		throw std::runtime_error("Unsupported packaged scene version.");
 	const auto resolve = [&](Json &value) {
 		const auto path = PathUtils::FromUtf8(value.get<std::string>());
 
@@ -177,54 +178,42 @@ void ResolveReferences(Json &document, const fs::path &root,
 	};
 
 	for (auto &object : document.at("objects")) {
-		if (version >= 36 && object.contains("particleEmitter"))
+		if (object.contains("particleEmitter"))
 			resolve(object.at("particleEmitter").at("texture"));
-		if (version >= 30 && object.contains("image"))
+		if (object.contains("image"))
 			resolve(object.at("image").at("texture"));
-		if (version >= 34 && object.contains("script"))
+		if (object.contains("script"))
 			for (auto &entry : object.at("script").at("scenes"))
 				resolve(entry.at("path"));
-		if (version >= 33 && object.contains("script"))
+		if (object.contains("script"))
 			for (auto &entry : object.at("script").at("prefabs"))
 				resolve(entry.at("path"));
-		if (version >= 73 && object.contains("animationPlayer"))
+		if (object.contains("animationPlayer"))
 			resolve(object.at("animationPlayer").at("asset"));
-		if (version >= 29 && object.contains("script"))
+		if (object.contains("script"))
 			resolve(object.at("script").at("asset"));
-		if (version >= 28 && object.contains("triggerActions")) {
+		if (object.contains("triggerActions")) {
 			for (auto &action : object.at("triggerActions").at("actions")) {
 				if (action.at("operation") == "loadScene")
 					resolve(action.at("scene"));
 			}
 		}
 
-		if (version >= 20 && object.contains("audioSource")) {
+		if (object.contains("audioSource")) {
 			resolve(object.at("audioSource").at("clip"));
 		}
 
-		if (version >= 9) {
-			if (object.contains("mesh")) {
-				resolve(object.at("mesh").at("model"));
-			}
+		if (object.contains("mesh")) {
+			resolve(object.at("mesh").at("model"));
+		}
 
-			if (object.contains("meshRenderer")) {
-				auto &renderer = object.at("meshRenderer");
-				if (version >= 84 && renderer.contains("materials"))
-					for (auto &binding : renderer.at("materials"))
-						resolve(binding.at("path"));
-				for (auto &binding :
-				     renderer
-				         .at(version >= 11 ? "textures" : "materials")) {
+		if (object.contains("meshRenderer")) {
+			auto &renderer = object.at("meshRenderer");
+			if (renderer.contains("materials"))
+				for (auto &binding : renderer.at("materials"))
 					resolve(binding.at("path"));
-				}
-			}
-		} else {
-			resolve(object.at("model"));
-
-			if (version >= 8 && object.contains("materials")) {
-				for (auto &binding : object.at("materials")) {
-					resolve(binding.at("path"));
-				}
+			for (auto &binding : renderer.at("textures")) {
+				resolve(binding.at("path"));
 			}
 		}
 	}

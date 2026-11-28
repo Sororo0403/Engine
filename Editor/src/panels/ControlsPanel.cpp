@@ -315,7 +315,7 @@ void ControlsPanel::Draw() {
 	         "Unsaved changes offer Save, Discard or Cancel before opening. "
 	         "Invalid or missing files keep the current scene. Opening is "
 	         "disabled "
-	         "during Play and other modal operations. Saving refreshes the list. Older scenes named only *.json still open with File > "
+	         "during Play and other modal operations. Saving refreshes the list. For current-format scenes named only *.json, use File > "
 	         "Open."},
 	        {"Missing or unreadable models",
 	         "Open and Reload Scene keep Mesh references even when a model "
@@ -429,7 +429,7 @@ void ControlsPanel::Draw() {
 	         "components and an assigned model are needed to draw. Asset placement creates "
 	         "both. "
 	         "Component changes, visibility and texture assignments support "
-	         "Undo/Redo. Older scenes are converted on load. Objects with Mesh "
+	         "Undo/Redo. Objects with Mesh "
 	         "alone can still be selected and framed using their editor "
 	         "marker. "
 	         "Hierarchy component filters find Mesh and Mesh Renderer "
@@ -815,7 +815,7 @@ void ControlsPanel::Draw() {
 	         "Scene clicks and rectangle selection skip them. Explicit frame "
 	         "requests can use their Collider or origin, and selected debug "
 	         "outlines remain editing aids. Copy, duplicate "
-	         "and saved scenes retain the flags. Older scenes start enabled. "
+	         "and saved scenes retain the flags. "
 	         "Play works without an active Character or Camera; inactive "
 	         "gameplay components do not block it. Active Follow Cameras may "
 	         "read the frozen transform of an inactive target. An inactive "
@@ -829,7 +829,7 @@ void ControlsPanel::Draw() {
 	         "detection volumes on other objects or children. Scene selection "
 	         "and asset placement can use Trigger shapes. The flag "
 	         "supports Undo/Redo, copy/paste and duplication; fitting the "
-	         "shape keeps it. Older scenes load as solid Colliders."},
+	         "shape keeps it."},
 	        {"Inspector > Collider > Collision Layer / Collides With",
 	         "Choose one of 32 layers per Collider (0 is Default), then check "
 	         "the layers it can collide with. Both Colliders must allow the "
@@ -840,8 +840,7 @@ void ControlsPanel::Draw() {
 	         "or selection, do not inherit from parents, and do not hide "
 	         "geometry from placement or Follow Camera obstacle queries. "
 	         "Each choice supports Undo/Redo; copy/paste and duplication "
-	         "include the filter, while Fit Collider to Model keeps it. Older scenes "
-	         "use Default and Everything until edited."},
+	         "include the filter, while Fit Collider to Model keeps it."},
 	        {"Inspector > Collider > Collider Size",
 	         "Enter the full local X/Y/Z dimensions. The displayed Size is "
 	         "twice the internal half extents; Transform scale and rotation "
@@ -1021,8 +1020,7 @@ void ControlsPanel::Draw() {
 	         "prevents Play; adjust "
 	         "Look Offset or Camera Clearance. Scene guides, Game preview and "
 	         "exported games use the same rule. Enabled and clearance edits "
-	         "support Undo/Redo, copy/paste and scene saving. Off by default, "
-	         "including scenes saved before version 12."},
+	         "support Undo/Redo, copy/paste and scene saving. Off by default."},
 	        {"Inspector > Follow Camera",
 	         "Offsets use world coordinates. Follow Smoothing 0 follows "
 	         "immediately. Choose the target object in the same scene; IDs "
@@ -1045,8 +1043,7 @@ void ControlsPanel::Draw() {
 	        {"Gamepad (Game focused)",
 	         "Enable Gamepad in File > Game Settings controls both Play and "
 	         "exported games and is saved with game configurations and "
-	         "Editor preferences. Older game configurations enable it by "
-	         "default. Play captures the option at start; changing settings "
+	         "Editor preferences. Play captures the option at start; changing settings "
 	         "applies to the next Play. Disabling the gamepad leaves "
 	         "keyboard and mouse bindings available. "
 	         "Expand Gamepad Bindings to choose the move stick, D-pad, Jump "
@@ -1087,7 +1084,7 @@ void ControlsPanel::Draw() {
 	         "current Primary Camera, including Follow Camera, or the fixed "
 	         "fallback camera when no Primary exists. Pitch and roll do not "
 	         "tilt movement. A near-vertical camera falls back to world axes. "
-	         "Off by default, including old game configurations. Applies to "
+	         "Off by default. Applies to "
 	         "Editor Play and exported games with the same keys and focus "
 	         "guards. Jump remains vertical. Apply and Cancel keep scene data "
 	         "and history unchanged."},
@@ -1585,8 +1582,7 @@ void ControlsPanel::Draw() {
 	         "current scene. Pause holds a request until Step or resume. "
 	         "Restart returns to the original authored Play scene. Assignments "
 	         "support Undo/Redo, Prefabs, output and import, including cyclic "
-	         "Scene/Prefab dependencies within the shared 256-asset limit. "
-	         "Scene format v34 stores the names; older scenes start empty."},
+	         "Scene/Prefab dependencies within the shared 256-asset limit."},
 	        {"Audio Scripts",
 	         "On an object with Audio Source, call play_audio() to restart "
 	         "its sound from the beginning, or stop_audio() to stop it. Both "
