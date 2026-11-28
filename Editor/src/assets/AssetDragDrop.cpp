@@ -48,8 +48,14 @@ bool Matches(const std::filesystem::path &path, AssetDragDrop::Kind kind) {
 		return false;
 	}
 
+	return kind == AssetDragDrop::Kind::FOLDER ? path.is_absolute()
+	                                          : AssetDragDrop::MatchesFileKind(path, kind);
+}
+} // namespace
+
+bool AssetDragDrop::MatchesFileKind(const std::filesystem::path &path, Kind kind) {
 	switch (kind) {
-	case AssetDragDrop::Kind::TEXTURE:
+	case Kind::TEXTURE:
 		return PathUtils::IsImageFile(path);
 	case AssetDragDrop::Kind::SCRIPT:
 		return PathUtils::HasExtension(path, ".lua");
@@ -66,13 +72,11 @@ bool Matches(const std::filesystem::path &path, AssetDragDrop::Kind kind) {
 	case AssetDragDrop::Kind::MATERIAL:
 		return MaterialSerializer::IsPath(path);
 	case AssetDragDrop::Kind::FOLDER:
-		return path.is_absolute();
+		return false;
 	}
 
 	return false;
 }
-} // namespace
-
 bool AssetDragDrop::DrawSource(const std::filesystem::path &path, Kind kind) {
 	const auto *type = PayloadType(kind);
 

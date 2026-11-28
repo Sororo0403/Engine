@@ -1,7 +1,5 @@
 #include "assets/AssetDatabase.h"
-#include "graphics/material/MaterialAsset.h"
-#include "animation/AnimationClipAsset.h"
-#include "scene/PrefabSerializer.h"
+#include "assets/AssetDragDrop.h"
 
 #include "core/Logger.h"
 #include "platform/windows/PathUtils.h"
@@ -15,6 +13,8 @@
 #include <utility>
 
 namespace {
+using AssetKind = AssetDragDrop::Kind;
+
 /// <summary>
 /// プロジェクトのシーンフォルダから標準のシーンファイル名を持つ候補を集める
 /// </summary>
@@ -32,7 +32,7 @@ std::vector<std::filesystem::path> ReadProjectScenes(const std::filesystem::path
 
 	for (const auto &entry : entries) {
 		const auto &path = entry.path();
-		if (entry.is_regular_file() && PathUtils::HasTypedJsonExtension(path, ".scene")) {
+		if (entry.is_regular_file() && AssetDragDrop::MatchesFileKind(path, AssetKind::SCENE)) {
 			scenes.push_back(path);
 		}
 	}
@@ -111,32 +111,30 @@ bool AssetDatabase::Refresh() {
 			} else if (std::filesystem::is_regular_file(status)) {
 				const auto &path = entry.path();
 
-				if (PathUtils::HasExtension(path, ".lua"))
+				if (AssetDragDrop::MatchesFileKind(path, AssetKind::SCRIPT))
 					scripts.push_back(reference(path));
-				if (AnimationClipAsset::IsPath(path))
+				if (AssetDragDrop::MatchesFileKind(path, AssetKind::ANIMATION_CLIP))
 					animationClips.push_back(reference(path));
-				if (PathUtils::HasExtension(path, ".wav"))
+				if (AssetDragDrop::MatchesFileKind(path, AssetKind::AUDIO))
 					audioClips.push_back(reference(path));
 
-				if (MaterialSerializer::IsPath(path))
+				if (AssetDragDrop::MatchesFileKind(path, AssetKind::MATERIAL))
 					materials.push_back(reference(path));
 
-				if (PathUtils::IsImageFile(path)) {
+				if (AssetDragDrop::MatchesFileKind(path, AssetKind::TEXTURE)) {
 					textures.push_back(reference(path));
 				}
 
-				if (PrefabSerializer::IsPrefabPath(path)) {
+				if (AssetDragDrop::MatchesFileKind(path, AssetKind::PREFAB)) {
 					prefabs.push_back(reference(path));
 				}
 
 				// 一覧の検索ではJSONを読み込まず、標準の名前を持つ候補だけを扱う。
-				if (PathUtils::HasTypedJsonExtension(path, ".scene")) {
+				if (AssetDragDrop::MatchesFileKind(path, AssetKind::SCENE)) {
 					scenes.push_back(reference(path));
 				}
 
-				const bool supported = PathUtils::IsModelFile(path);
-
-				if (supported) {
+				if (AssetDragDrop::MatchesFileKind(path, AssetKind::MODEL)) {
 					// 検索先の指定方法を保ち、外部フォルダは実行ファイルの移動に依存させない。
 					auto assetPath = reference(path);
 

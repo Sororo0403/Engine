@@ -15,6 +15,11 @@ class AssetDragDrop {
 	};
 
 	/// <summary>
+	/// 拡張子が指定種別の素材ファイルに対応するか確認する。フォルダは対象外
+	/// </summary>
+	static bool MatchesFileKind(const std::filesystem::path &path, Kind kind);
+
+	/// <summary>
 	/// 直前のUI項目を指定種別のアセットのドラッグ元として扱う
 	/// </summary>
 	/// <param name="path">一覧で選択したアセットのパス</param>
