@@ -32,13 +32,9 @@ inline OrbitCameraInput Read(const Mouse *mouse,
 	}
 
 	if (gamepad && gamepad->IsConnected()) {
-		if (bindings.stick != GameInputBindings::MoveStick::NONE) {
-			const auto &state = gamepad->GetState();
-			const auto &stick = bindings.stick == GameInputBindings::MoveStick::LEFT
-			    ? state.leftStick : state.rightStick;
-			result.stickX = stick.x;
-			result.stickY = stick.y;
-		}
+		const auto stick = GameInputBindings::ReadStick(gamepad->GetState(), bindings.stick);
+		result.stickX = stick.x;
+		result.stickY = stick.y;
 		result.reset |= bindings.padReset && gamepad->IsPressed(*bindings.padReset);
 	}
 

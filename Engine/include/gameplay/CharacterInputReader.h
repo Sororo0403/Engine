@@ -88,13 +88,9 @@ inline CharacterInput Read(const Keyboard &keyboard,
 	                     keyboard.IsPressed(bindings.interact)};
 
 	if (gamepad && gamepad->IsConnected()) {
-		if (bindings.moveStick != GameInputBindings::MoveStick::NONE) {
-			const auto &state = gamepad->GetState();
-			const auto &stick = bindings.moveStick == GameInputBindings::MoveStick::LEFT
-			    ? state.leftStick : state.rightStick;
-			input.moveX += stick.x;
-			input.moveZ += stick.y;
-		}
+		const auto stick = GameInputBindings::ReadStick(gamepad->GetState(), bindings.moveStick);
+		input.moveX += stick.x;
+		input.moveZ += stick.y;
 		if (bindings.dpadMovement) {
 			input.moveX += float(gamepad->IsDown(GamepadButton::DPAD_RIGHT)) -
 			               float(gamepad->IsDown(GamepadButton::DPAD_LEFT));

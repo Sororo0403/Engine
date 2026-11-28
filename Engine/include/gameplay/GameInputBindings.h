@@ -35,6 +35,13 @@ struct GameInputBindings {
 		return raw.WithDeadZones(leftStickDeadZone, rightStickDeadZone);
 	}
 
+	static GamepadStick ReadStick(const GamepadState &state, MoveStick stick) {
+		if (stick == MoveStick::NONE) {
+			return {};
+		}
+		return stick == MoveStick::LEFT ? state.leftStick : state.rightStick;
+	}
+
 	struct Camera {
 		MoveStick stick = MoveStick::RIGHT;
 		std::optional<MouseButton> rotate = MouseButton::RIGHT;
