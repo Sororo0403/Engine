@@ -535,16 +535,10 @@ bool EditorHistory::SetCollider(SceneObjectId objectId,
 	if (!command.HasChanges())
 		return true;
 
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_))
-		return false;
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !collider ? "Remove Collider"
-	               : adding  ? "Add Collider"
-	                         : "Edit Collider");
-	return true;
+	return ApplyAndRecord(command,
+	    !collider ? "Remove Collider"
+	    : adding  ? "Add Collider"
+	    : "Edit Collider");
 }
 
 bool EditorHistory::BeginCollider(SceneObjectId objectId) {
@@ -574,17 +568,10 @@ bool EditorHistory::SetMesh(SceneObjectId id,
 		return true;
 	}
 
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Mesh"
-	               : adding ? "Add Mesh"
-	                        : "Change Mesh");
-	return true;
+	return ApplyAndRecord(command,
+	    !value   ? "Remove Mesh"
+	    : adding ? "Add Mesh"
+	    : "Change Mesh");
 }
 
 bool EditorHistory::SetMeshRenderer(
@@ -750,14 +737,7 @@ bool EditorHistory::ApplyTransform(SceneObjectId objectId,
 	}
 
 	TransformCommand command{objectId, object->transform, after};
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next, description);
-	return true;
+	return ApplyAndRecord(command, description);
 }
 
 bool EditorHistory::HasPendingChanges() const {
@@ -1163,15 +1143,20 @@ std::uint64_t EditorHistory::PrepareAppend() {
 	return AllocateState();
 }
 
+template <class EditCommand>
+bool EditorHistory::ApplyAndRecord(EditCommand &command, std::string_view description) {
+	const auto next = PrepareAppend();
+	if (!command.Redo(scene_)) {
+		return false;
+	}
+	AppendPrepared(Command{std::move(command)}, next, description);
+	return true;
+}
+
 bool EditorHistory::ApplyCommandGroup(std::vector<CommandGroup::Command> commands,
                                       std::string_view description) {
 	CommandGroup group{std::move(commands)};
-	const auto next = PrepareAppend();
-	if (!group.Redo(scene_)) {
-		return false;
-	}
-	AppendPrepared(Command{std::move(group)}, next, description);
-	return true;
+	return ApplyAndRecord(group, description);
 }
 
 void EditorHistory::AppendPrepared(Command command, std::uint64_t nextState,
@@ -1306,13 +1291,7 @@ bool EditorHistory::ApplyComponentChange(
 		return true;
 	}
 
-	const auto next = PrepareAppend();
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next, description);
-	return true;
+	return ApplyAndRecord(command, description);
 }
 
 bool EditorHistory::SetRespawn(SceneObjectId id,
@@ -1422,14 +1401,7 @@ bool EditorHistory::SetTexturePath(SceneObjectId id, std::uint32_t slot,
 
 	TextureSlotsCommand command{id, object->meshRenderer->textures,
 	                            std::move(next)};
-	const auto state = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, state, "Assign Texture");
-	return true;
+	return ApplyAndRecord(command, "Assign Texture");
 }
 
 bool EditorHistory::SetTriggerActions(
@@ -1475,14 +1447,7 @@ bool EditorHistory::SetSceneLighting(std::optional<LightingSettings> lighting,
 	}
 
 	SceneLightingCommand command{scene_.GetLighting(), lighting, scene_.GetFog(), fog};
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next, "Edit Scene Lighting");
-	return true;
+	return ApplyAndRecord(command, "Edit Scene Lighting");
 }
 
 bool EditorHistory::SetPointLight(SceneObjectId id,
