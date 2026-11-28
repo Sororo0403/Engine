@@ -23,7 +23,6 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 
 	if (focusRequested_) {
 		ImGui::SetNextWindowCollapsed(false);
-		ImGui::SetNextWindowFocus();
 		focusRequested_ = false;
 	}
 

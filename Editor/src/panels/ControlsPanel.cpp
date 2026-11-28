@@ -62,7 +62,6 @@ void ControlsPanel::Draw() {
 
 	if (focusRequested_) {
 		ImGui::SetNextWindowCollapsed(false);
-		ImGui::SetNextWindowFocus();
 		focusRequested_ = false;
 	}
 

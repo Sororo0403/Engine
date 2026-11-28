@@ -36,7 +36,6 @@ void PerformancePanel::Draw(const ImGuiSystem &ui) {
 
 	if (focusRequested_) {
 		ImGui::SetNextWindowCollapsed(false);
-		ImGui::SetNextWindowFocus();
 		focusRequested_ = false;
 	}
 
