@@ -139,7 +139,7 @@ void SceneUI::Synchronize(const Scene &scene,
 }
 
 void SceneUI::UpdateVisuals(const Scene &scene, std::span<const UIElement> elements) {
-	std::vector<UIButtonVisual> visuals;
+	visuals_.clear();
 
 	for (const auto &element : elements) {
 		const auto &object = *scene.FindObject(element.object);
@@ -157,10 +157,8 @@ void SceneUI::UpdateVisuals(const Scene &scene, std::span<const UIElement> eleme
 		else if ((keyboardMode_ && selected_ == element.object) ||
 		         (!keyboardMode_ && hovered_ == element.object))
 			state = UIButtonVisual::State::HIGHLIGHTED;
-		visuals.push_back({element.object, state});
+		visuals_.push_back({element.object, state});
 	}
-
-	visuals_.swap(visuals);
 }
 
 bool SceneUI::Refresh(const Scene &scene, std::string &error) {
