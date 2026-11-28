@@ -42,8 +42,8 @@ class ScriptInspector {
 	bool Draw(const ImGuiSystem &ui, const Scene &scene, SceneObjectId id,
 	          SceneObject &object, EditorHistory &history,
 	          std::span<const std::filesystem::path> scripts,
-	          std::span<const std::filesystem::path> prefabs = {},
-	          std::span<const std::filesystem::path> scenes = {});
+	          std::span<const std::filesystem::path> prefabs,
+	          std::span<const std::filesystem::path> scenes);
 	/// <summary>
 	/// 再生中の設定と、物体ごとの現在のstateを変更せず表示する
 	/// </summary>
