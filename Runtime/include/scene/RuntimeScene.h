@@ -52,6 +52,8 @@ class RuntimeScene final : public IScene {
 
   private:
 	bool UpdateSimulation(float seconds, bool inputActive, SceneObjectId &invalidObject);
+	bool UpdateAudio(bool sceneChanged, bool paused, std::string &error,
+	                 SceneObjectId &invalidObject);
 	bool UpdateRendering(std::string &error);
 	bool PrepareScenePresentation(bool paused, std::string &error,
 	                              SceneObjectId *invalidObject);
