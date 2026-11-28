@@ -98,7 +98,7 @@ class RenderSystem {
 	/// </summary>
 	/// <param name="skipUnavailable">true:編集用に未設定・読み込み不能のUI要素を省略する</param>
 	/// <returns>成功:描画クラス 失敗:nullptr</returns>
-	std::unique_ptr<CanvasRenderer> CreateCanvas(bool skipUnavailable = false);
+	std::unique_ptr<CanvasRenderer> CreateCanvas(bool skipUnavailable);
 	/// <summary>
 	/// Canvasの素材と配置をGPU完了後に準備する
 	/// </summary>
@@ -108,10 +108,9 @@ class RenderSystem {
 	/// <param name="height">描画高さ</param>
 	/// <param name="visuals">再生中のボタン表示</param>
 	/// <returns>true:成功 false:配置・素材・描画準備が無効</returns>
-	bool UpdateCanvas(CanvasRenderer &canvas, const Scene &scene, int width = 0,
-	                  int height = 0,
-	                  std::span<const UIButtonVisual> visuals = {},
-	                  bool includeOverlay = true);
+	bool UpdateCanvas(CanvasRenderer &canvas, const Scene &scene, int width,
+	                  int height, std::span<const UIButtonVisual> visuals,
+	                  bool includeOverlay);
 
 	/// <summary>
 	/// 実行ウィンドウの現在のクライアント寸法を取得する

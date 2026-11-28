@@ -19,7 +19,7 @@ class CanvasRenderer {
 	/// <param name="graphics">この描画クラスより長く保持する描画基盤</param>
 	/// <param name="failure">FAIL:失敗を返す SKIP_ELEMENT:編集用に未設定・読み込み不能の要素を省略する</param>
 	explicit CanvasRenderer(D3D12Graphics &graphics,
-	                        Failure failure = Failure::FAIL);
+	                        Failure failure);
 	/// <summary>
 	/// キャッシュと描画リソースを解放する。GPU完了後に破棄すること
 	/// </summary>
@@ -38,8 +38,7 @@ class CanvasRenderer {
 	/// <returns>true:準備成功 false:設定・画像・文字・GPU準備が無効。失敗後は描画しない</returns>
 	/// <remarks>COM初期化済み、GPU完了後、BeginFrame前に呼ぶ。画像1辺4096・表示素材合計128 MiBを上限とする</remarks>
 	bool Update(const Scene &scene, int width, int height, std::string &error,
-	            std::span<const UIButtonVisual> visuals = {},
-	            bool includeOverlay = true);
+	            std::span<const UIButtonVisual> visuals, bool includeOverlay);
 	/// <summary>
 	/// 最後のUpdateで準備したUIを、設定済みの描画先とビューポートへ重ねる
 	/// </summary>
