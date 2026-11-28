@@ -62,8 +62,7 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		const auto &binding = h.binding;
 
 		if (!enabled) {
-			h.blocked.fill(true);
-			h.held.fill(false);
+			h.devices.fill(DeviceHistory{});
 			h.down = false;
 			state.down = state.pressed = state.released = false;
 			state.value = 0.f;
@@ -75,7 +74,7 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		bool axisDown = false;
 		if (padConnected && binding.gamepadAxis) {
 			strength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
-			axisDown = (h.held[axisIndex] || h.blocked[axisIndex])
+			axisDown = (h.devices[axisIndex].held || h.devices[axisIndex].blocked)
 			               ? strength > releaseThreshold
 			               : strength >= pressThreshold;
 		}
@@ -89,20 +88,21 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		float value = 0.f;
 
 		for (std::size_t i = 0; i < raw.size(); ++i) {
+			auto &device = h.devices[i];
 			if (!allowed[i]) {
-				h.blocked[i] = true;
-				cancelled = cancelled || h.held[i];
+				device.blocked = true;
+				cancelled = cancelled || device.held;
 			} else if (!raw[i]) {
-				h.blocked[i] = false;
+				device.blocked = false;
 			}
 
-			h.held[i] = allowed[i] && raw[i] && !h.blocked[i];
-			down = down || h.held[i];
+			device.held = allowed[i] && raw[i] && !device.blocked;
+			down = down || device.held;
 
-			if (allowed[i] && !h.blocked[i]) {
+			if (allowed[i] && !device.blocked) {
 				const float strengthForDevice =
 				    i == axisIndex ? (std::max)(0.f, strength)
-				                        : (h.held[i] ? 1.f : 0.f);
+				                        : (device.held ? 1.f : 0.f);
 				value = (std::max)(value, strengthForDevice);
 			}
 		}

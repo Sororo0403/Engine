@@ -37,10 +37,14 @@ class GameActionReader {
   private:
 	bool SyncBindings(std::span<const GameActionBinding> bindings);
 
+	struct DeviceHistory {
+		bool blocked = true;
+		bool held = false;
+	};
+
 	struct History {
 		GameActionBinding binding;
-		std::array<bool, 4> blocked{true, true, true, true};
-		std::array<bool, 4> held{};
+		std::array<DeviceHistory, 4> devices{};
 		bool down = false;
 	};
 
