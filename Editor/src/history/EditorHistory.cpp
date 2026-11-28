@@ -529,16 +529,9 @@ bool EditorHistory::SetCollider(SceneObjectId objectId,
 	    !ColliderUtils::GetWorldBounds(*collider, scene_, objectId, bounds))
 		return false;
 
-	const bool adding = !object->collider;
-	ColliderCommand command{objectId, object->collider, collider};
-
-	if (!command.HasChanges())
-		return true;
-
-	return ApplyAndRecord(command,
-	    !collider ? "Remove Collider"
-	    : adding  ? "Add Collider"
-	    : "Edit Collider");
+	return ApplyComponentChange<Collider, &SceneObject::collider>(
+	    objectId, object->collider, collider,
+	    "Add Collider", "Edit Collider", "Remove Collider");
 }
 
 bool EditorHistory::BeginCollider(SceneObjectId objectId) {
@@ -554,24 +547,8 @@ bool EditorHistory::BeginCollider(SceneObjectId objectId) {
 
 bool EditorHistory::SetMesh(SceneObjectId id,
                             std::optional<MeshComponent> value) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->mesh;
-	MeshCommand command{id, object->mesh, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	return ApplyAndRecord(command,
-	    !value   ? "Remove Mesh"
-	    : adding ? "Add Mesh"
-	    : "Change Mesh");
+	return SetComponent<MeshComponent, &SceneObject::mesh>(
+	    id, value, "Add Mesh", "Change Mesh", "Remove Mesh");
 }
 
 bool EditorHistory::SetMeshRenderer(
