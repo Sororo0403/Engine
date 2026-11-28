@@ -385,16 +385,14 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 		candidate.title = data.at("title").get<std::string>();
 		candidate.width = data.at("width").get<int>();
 		candidate.height = data.at("height").get<int>();
-		candidate.fullscreen = data.value("fullscreen", false);
-		candidate.verticalSync = data.value("verticalSync", true);
-		candidate.frameTimeLimit = data.value("frameTimeLimit", 0.0f);
-		if (data.contains("rigidBodyGravity")) {
-			const auto &gravity = data.at("rigidBodyGravity");
-			if (!gravity.is_array() || gravity.size() != 3 ||
-			    !std::ranges::all_of(gravity, [](const auto &value) { return value.is_number(); }))
-				throw std::runtime_error("Rigid body gravity needs three numbers.");
-			candidate.rigidBodyGravity = gravity.get<std::array<float, 3>>();
-		}
+		candidate.fullscreen = data.at("fullscreen").get<bool>();
+		candidate.verticalSync = data.at("verticalSync").get<bool>();
+		candidate.frameTimeLimit = data.at("frameTimeLimit").get<float>();
+		const auto &gravity = data.at("rigidBodyGravity");
+		if (!gravity.is_array() || gravity.size() != 3 ||
+		    !std::ranges::all_of(gravity, [](const auto &value) { return value.is_number(); }))
+			throw std::runtime_error("Rigid body gravity needs three numbers.");
+		candidate.rigidBodyGravity = gravity.get<std::array<float, 3>>();
 		candidate.scenePath =
 		    PathUtils::FromUtf8(data.at("scene").get<std::string>());
 		candidate.input.arrowMovement =
