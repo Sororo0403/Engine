@@ -44,9 +44,11 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 		    preserve ? programs_
 		             : std::map<std::filesystem::path, LuaScriptProgram>{};
 		auto prefabs = preserve ? prefabs_ : ScenePrefabs{};
+		const auto preparedPrefabCount = prefabs.GetScenes().size();
 		if (!prefabs.Configure(scene, preserve, error))
 			throw std::runtime_error(error);
-		for (const auto &source : prefabs.GetScenes())
+		// 既存のPrefabは先頭に保持され、Luaコードも準備済み。
+		for (const auto &source : prefabs.GetScenes().subspan(preparedPrefabCount))
 			for (const auto &[id, o] : source->GetObjects()) {
 				(void)id;
 				if (!o.script || o.script->asset.empty())

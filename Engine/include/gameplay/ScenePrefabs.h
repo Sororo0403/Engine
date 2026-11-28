@@ -33,6 +33,7 @@ class ScenePrefabs {
 
 	/// <summary>
 	/// 読み込んだ全Prefabを、素材準備用の一覧として参照する
+	/// 既存データを保持するConfigureでは、新しく読み込んだPrefabを末尾へ追加する
 	/// </summary>
 	/// <returns>次のConfigure成功または破棄まで有効な一覧</returns>
 	std::span<const std::shared_ptr<const Scene>> GetScenes() const;
