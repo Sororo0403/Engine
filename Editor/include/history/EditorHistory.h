@@ -800,6 +800,7 @@ class EditorHistory {
 	/// </summary>
 	/// <returns>次の操作に割り当てる状態番号</returns>
 	std::uint64_t PrepareAppend();
+	void RecordAppliedEdit(Command command, std::string_view description);
 
 	/// <summary>
 	/// シーンへ反映済みの操作を、確保済みの領域へ記録する

@@ -799,11 +799,9 @@ void EditorHistory::CommitTransformGroup() {
 		return;
 	}
 
-	Command command{CommandGroup{std::move(commands)}};
-	const std::uint64_t next = PrepareAppend();
-	AppendPrepared(std::move(command), next,
-	               pendingTransforms_->size() == 1 ? "Transform Object"
-	                                               : "Transform Objects");
+	RecordAppliedEdit(Command{CommandGroup{std::move(commands)}},
+	                  pendingTransforms_->size() == 1 ? "Transform Object"
+	                                                  : "Transform Objects");
 	pendingTransforms_.reset();
 }
 
@@ -880,8 +878,7 @@ void EditorHistory::CommitEdit() {
 	    },
 	    pending_->before);
 
-	const std::uint64_t next = PrepareAppend();
-	AppendPrepared(std::move(command), next, description);
+	RecordAppliedEdit(std::move(command), description);
 	pending_.reset();
 }
 
@@ -1082,6 +1079,11 @@ std::uint64_t EditorHistory::PrepareAppend() {
 	}
 
 	return AllocateState();
+}
+
+void EditorHistory::RecordAppliedEdit(Command command, std::string_view description) {
+	const auto next = PrepareAppend();
+	AppendPrepared(std::move(command), next, description);
 }
 
 template <class EditCommand>
