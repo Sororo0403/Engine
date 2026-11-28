@@ -6,7 +6,6 @@
 #include "scene/Scene.h"
 #include <algorithm>
 #include <exception>
-#include <format>
 #include <imgui.h>
 #include <iterator>
 #include <string_view>
@@ -175,8 +174,8 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	if (!error_.empty()) {
 		ImGui::TextWrapped("%s", error_.c_str());
-	} else if (checked_) {
-		ui.Text(std::format("Last check: {} issue(s)", issues_.size()));
+	} else if (checked_ && issues_.empty()) {
+		ui.Text("Last check found no issues.");
 	}
 	if (!assetActionError_.empty()) {
 		ImGui::TextWrapped("%s", assetActionError_.c_str());
