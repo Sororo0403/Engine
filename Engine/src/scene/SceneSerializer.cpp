@@ -1565,10 +1565,8 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 				    v.at("stepHeight").get<float>();
 
 				object.character->inputEnabled = v.at("inputEnabled").get<bool>();
-				if (v.contains("gravityDirection")) {
-					const auto direction = ReadFloat3(v.at("gravityDirection"));
-					object.character->gravityDirection = {direction.x, direction.y, direction.z};
-				}
+				const auto direction = ReadFloat3(v.at("gravityDirection"));
+				object.character->gravityDirection = {direction.x, direction.y, direction.z};
 				object.character->preferredInputTarget = v.value("preferredInputTarget", false);
 			}
 
