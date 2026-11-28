@@ -331,8 +331,7 @@ bool GameExportResultDialog::OpenLogAtCrashCause() {
 			const auto position = static_cast<std::uintmax_t>(offset - start);
 			// 異常終了時の自動表示では、原因がある場合に終了・初期化の通知を優先しない。
 			if (level.starts_with(" [ERROR] Engineを異常終了しました。") ||
-			    level.starts_with(" [ERROR] シーンの初期化に失敗しました。") ||
-			    level.starts_with(" [ERROR] 次のシーンの初期化に失敗しました。")) {
+			    level.starts_with(" [ERROR] シーンの初期化に失敗しました。")) {
 				summary = position;
 			} else {
 				match = position;
