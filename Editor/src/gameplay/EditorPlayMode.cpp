@@ -348,6 +348,31 @@ bool EditorPlayMode::UpdateAudio(bool suspended, std::string &error,
 	                           invalidObject, session_.GetAudioActions());
 }
 
+UIInput EditorPlayMode::ReadGameViewUIInput(const InputSystem &input,
+                                           const Gamepad *gamepad,
+                                           bool inputBlocked) const {
+	auto uiInput = UIInputReader::Read(
+	    input.GetKeyboard(), nullptr,
+	    gamepad,
+	    texture_ ? texture_->GetWidth() : gameWidth_,
+	    texture_ ? texture_->GetHeight() : gameHeight_,
+	    !inputBlocked && visible_ && viewport_.applicationFocused &&
+	        !viewport_.widgetActive && !ImGui::GetIO().WantTextInput,
+	    viewport_.windowFocused, inputBindings_.ui);
+	if (uiInput.enabled) {
+		uiInput.pointerValid = viewport_.imagePositionValid;
+		uiInput.pointerX = viewport_.imageX;
+		uiInput.pointerY = viewport_.imageY;
+		if (const auto button = inputBindings_.ui.pointer) {
+			uiInput.pointerPressed = *button == MouseButton::LEFT ? viewport_.leftPressed
+			    : viewport_.imageHovered && input.GetMouse().IsPressed(*button);
+			uiInput.pointerDown = *button == MouseButton::LEFT ? viewport_.leftDown
+			    : input.GetMouse().IsDown(*button);
+		}
+	}
+	return uiInput;
+}
+
 void EditorPlayMode::RequestStep() {
 	session_.RequestStep();
 }
@@ -435,25 +460,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		              viewport_.imageHovered ? &input.GetMouse() : nullptr,
 		              gamepad, inputBindings_.camera)
 		        : OrbitCameraInput{};
-		auto uiInput = UIInputReader::Read(
-		    input.GetKeyboard(), nullptr,
-		    gamepad,
-		    texture_ ? texture_->GetWidth() : gameWidth_,
-		    texture_ ? texture_->GetHeight() : gameHeight_,
-		    !inputBlocked && visible_ && viewport_.applicationFocused &&
-		        !viewport_.widgetActive && !ImGui::GetIO().WantTextInput,
-		    viewport_.windowFocused, inputBindings_.ui);
-		if (uiInput.enabled) {
-			uiInput.pointerValid = viewport_.imagePositionValid;
-			uiInput.pointerX = viewport_.imageX;
-			uiInput.pointerY = viewport_.imageY;
-			if (const auto button = inputBindings_.ui.pointer) {
-				uiInput.pointerPressed = *button == MouseButton::LEFT ? viewport_.leftPressed
-				    : viewport_.imageHovered && input.GetMouse().IsPressed(*button);
-				uiInput.pointerDown = *button == MouseButton::LEFT ? viewport_.leftDown
-				    : input.GetMouse().IsDown(*button);
-			}
-		}
+		const auto uiInput = ReadGameViewUIInput(input, gamepad, inputBlocked);
 
 		if (!session_.Update(seconds, controls, cameraControls, uiInput, actions,
 		                            invalidObject, std::span<const GameActionBinding>{actionBindings_}, frameTimeLimit_)) {

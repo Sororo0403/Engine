@@ -185,6 +185,8 @@ class EditorPlayMode {
   private:
 	bool PrepareScenePresentation(std::string &error, SceneObjectId *invalidObject);
 	bool UpdateAudio(bool suspended, std::string &error, SceneObjectId *invalidObject);
+	UIInput ReadGameViewUIInput(const InputSystem &input, const Gamepad *gamepad,
+	                            bool inputBlocked) const;
 
 	EditorPlaySession session_;
 	SceneAudioPlayer audioPlayer_;
