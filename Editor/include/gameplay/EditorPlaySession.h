@@ -161,8 +161,7 @@ class EditorPlaySession {
 	/// <summary>
 	/// 読み込み後の処理に失敗した遷移先と原因の物体を取得する
 	/// </summary>
-	std::optional<SceneSimulation::FailedSceneDestination>
-	GetFailedSceneDestination() const {
+	const SceneSimulation::FailedSceneDestination *GetFailedSceneDestination() const {
 		return simulation_.GetFailedSceneDestination();
 	}
 

@@ -765,7 +765,7 @@ bool SceneSimulation::ApplyPendingScene(
 	std::string error;
 
 	if (!request.restart) {
-		failedDestination_.emplace();
+		failedDestination_ = FailedSceneDestination{request.path, 0, {}};
 		if (!SceneSerializer::Load(destination, request.path, &error)) {
 			lastUpdateError_ = "Could not load destination scene: " +
 			                   PathUtils::ToUtf8(request.path) + "\n" + error;

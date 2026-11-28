@@ -292,21 +292,17 @@ class SceneSimulation {
 	}
 
 	struct FailedSceneDestination {
-		const std::filesystem::path &path;
-		SceneObjectId objectId;
-		const std::filesystem::path &scriptPath;
+		std::filesystem::path path;
+		SceneObjectId objectId = 0;
+		std::filesystem::path scriptPath;
 	};
 
 	/// <summary>
 	/// 読み込み・到着処理・開始処理に失敗した遷移先を取得する。原因の物体が不明ならIDは0
 	/// </summary>
-	/// <returns>次の更新・再生開始・停止まで有効な遷移先。遷移に失敗していなければnullopt</returns>
-	std::optional<FailedSceneDestination> GetFailedSceneDestination() const {
-		if (!failedDestination_ || !pendingScene_) {
-			return std::nullopt;
-		}
-		return FailedSceneDestination{pendingScene_->path, failedDestination_->objectId,
-		                              failedDestination_->scriptPath};
+	/// <returns>次の更新・再生開始・停止まで有効な遷移先。遷移に失敗していなければnullptr</returns>
+	const FailedSceneDestination *GetFailedSceneDestination() const {
+		return failedDestination_ ? &*failedDestination_ : nullptr;
 	}
 
 	/// <summary>
@@ -581,11 +577,7 @@ class SceneSimulation {
 
 	std::optional<SceneLoadRequest> pendingScene_;
 	// 遷移先の読み込みから開始までの間に失敗したときに値を持つ。
-	struct DestinationFailure {
-		SceneObjectId objectId = 0;
-		std::filesystem::path scriptPath;
-	};
-	std::optional<DestinationFailure> failedDestination_;
+	std::optional<FailedSceneDestination> failedDestination_;
 	// 到着位置を反映済みで、Lua開始処理とシミュレーションを実行する前の状態。
 	std::shared_ptr<const Scene> restartSource_;
 	std::shared_ptr<const std::filesystem::path> loadedScenePath_;
