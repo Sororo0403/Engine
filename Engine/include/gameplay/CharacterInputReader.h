@@ -82,10 +82,13 @@ inline CharacterInput Read(const Keyboard &keyboard,
 	const double z = static_cast<double>(movementCamera->target.z) -
 	                 movementCamera->position.z;
 	const double length = std::hypot(x, y, z);
-	const auto [right, forward] = character ? character->GetMovementAxes()
-	                                        : CharacterSettings{}.GetMovementAxes();
-	const double projectedX = x * right.x + y * right.y + z * right.z;
-	const double projectedZ = x * forward.x + y * forward.y + z * forward.z;
+	double projectedX = x;
+	double projectedZ = z;
+	if (character) {
+		const auto [right, forward] = character->GetMovementAxes();
+		projectedX = x * right.x + y * right.y + z * right.z;
+		projectedZ = x * forward.x + y * forward.y + z * forward.z;
+	}
 	const double horizontal = std::hypot(projectedX, projectedZ);
 
 	if (length == 0.0) {
