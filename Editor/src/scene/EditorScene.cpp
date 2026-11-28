@@ -5606,10 +5606,13 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 		return false;
 	}
 
-	if (!playSceneRenderer_.SetCameraSettings(sceneProjection_) ||
-	    !playSceneRenderer_.SetFallbackAmbient(playMode_.GetFallbackAmbient()) ||
-	    !playSceneRenderer_.SetCameraPose(cameraController_.GetPose()) ||
-	    !playSceneRenderer_.Update(target->GetWidth(), target->GetHeight())) {
+	const auto updateSceneView = [&] {
+		return playSceneRenderer_.SetCameraSettings(sceneProjection_) &&
+		       playSceneRenderer_.SetFallbackAmbient(playMode_.GetFallbackAmbient()) &&
+		       playSceneRenderer_.SetCameraPose(cameraController_.GetPose()) &&
+		       playSceneRenderer_.Update(target->GetWidth(), target->GetHeight());
+	};
+	if (!updateSceneView()) {
 		return false;
 	}
 
@@ -5636,14 +5639,8 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 	playFrameRequest_ = FrameRequest::NONE;
 
 	if (frameRequest != FrameRequest::NONE &&
-	    FrameObjects(frameRequest, projection, true)) {
-		if (!playSceneRenderer_.SetCameraSettings(sceneProjection_) ||
-		    !playSceneRenderer_.SetFallbackAmbient(playMode_.GetFallbackAmbient()) ||
-		    !playSceneRenderer_.SetCameraPose(cameraController_.GetPose()) ||
-		    !playSceneRenderer_.Update(target->GetWidth(),
-		                               target->GetHeight())) {
-			return false;
-		}
+	    FrameObjects(frameRequest, projection, true) && !updateSceneView()) {
+		return false;
 	}
 
 	if ((showGrid_ && !sceneGrid_.Update(playSceneRenderer_)) ||
