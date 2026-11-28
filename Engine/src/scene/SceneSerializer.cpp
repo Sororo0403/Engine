@@ -1718,6 +1718,20 @@ bool ReadSceneFileDocument(Scene &scene, const Json &document,
 	return true;
 }
 
+bool ReadSceneWithDiagnostics(std::string_view operation, std::string *error,
+                              auto read) {
+	if (error)
+		error->clear();
+	try {
+		return read();
+	} catch (const std::exception &failure) {
+		if (error)
+			*error = failure.what();
+		Logger::Error(std::format("SceneSerializer::{}: {}", operation, failure.what()));
+		return false;
+	}
+}
+
 } // namespace
 
 bool EmbeddedSceneDocument::Read(Scene &scene, const nlohmann::json &document) {
@@ -1728,29 +1742,16 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
                                   const std::filesystem::path &filePath,
                                   std::filesystem::path *projectRoot,
                                   std::string *error) {
-	if (error) {
-		error->clear();
-	}
-	try {
+	return ReadSceneWithDiagnostics("Deserialize", error, [&] {
 		const auto document = Json::parse(text);
 		return ReadSceneFileDocument(scene, document, filePath, projectRoot, error);
-	} catch (const std::exception &failure) {
-		if (error) {
-			*error = failure.what();
-		}
-		Logger::Error(
-		    std::format("SceneSerializer::Deserialize: {}", failure.what()));
-		return false;
-	}
+	});
 }
 
 bool SceneSerializer::Load(Scene &scene,
                            const std::filesystem::path &filePath,
                            std::string *error) {
-	if (error) {
-		error->clear();
-	}
-	try {
+	return ReadSceneWithDiagnostics("Load", error, [&] {
 		std::ifstream input(PathUtils::ResolveFromExecutable(filePath),
 		                    std::ios::binary);
 
@@ -1761,11 +1762,5 @@ bool SceneSerializer::Load(Scene &scene,
 		input.exceptions(std::ios::badbit);
 		const auto document = Json::parse(input);
 		return ReadSceneFileDocument(scene, document, filePath, nullptr, error);
-	} catch (const std::exception &failure) {
-		if (error) {
-			*error = failure.what();
-		}
-		Logger::Error(std::format("SceneSerializer::Load: {}", failure.what()));
-		return false;
-	}
+	});
 }
