@@ -337,10 +337,15 @@ bool EditorPlayMode::Restart(std::string &error,
 void EditorPlayMode::TogglePause() {
 	session_.TogglePause();
 	std::string error;
-	if (!audioPlayer_.Update(session_.GetCameraPose(),
-	                         session_.IsPaused() || session_.IsGamePaused(),
-	                         error, nullptr, session_.GetAudioActions()))
+	if (!UpdateAudio(false, error, nullptr))
 		lastUpdateError_ = std::move(error);
+}
+
+bool EditorPlayMode::UpdateAudio(bool suspended, std::string &error,
+                                 SceneObjectId *invalidObject) {
+	const bool paused = suspended || session_.IsPaused() || session_.IsGamePaused();
+	return audioPlayer_.Update(session_.GetCameraPose(), paused, error,
+	                           invalidObject, session_.GetAudioActions());
 }
 
 void EditorPlayMode::RequestStep() {
@@ -413,9 +418,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	if ((!visible_ && !sceneVisible) || ImGui::GetIO().AppFocusLost ||
 	    (!sceneVisible && !viewport_.applicationFocused)) {
 		session_.CancelUIInput();
-		return audioPlayer_.Update(session_.GetCameraPose(), true,
-		                           lastUpdateError_, invalidObject,
-		                           session_.GetAudioActions());
+		return UpdateAudio(true, lastUpdateError_, invalidObject);
 	}
 
 	if (!std::isfinite(seconds) || seconds < 0) {
@@ -467,12 +470,8 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	if (session_.GetSceneRevision() != revision) {
 		if (!PrepareScenePresentation(lastUpdateError_, invalidObject))
 			return false;
-	} else {
-		if (!audioPlayer_.Update(session_.GetCameraPose(),
-		                         suspended || session_.IsPaused() || session_.IsGamePaused(),
-		                         lastUpdateError_, invalidObject,
-		                         session_.GetAudioActions()))
-			return false;
+	} else if (!UpdateAudio(suspended, lastUpdateError_, invalidObject)) {
+		return false;
 	}
 
 	if (!visible_) {
