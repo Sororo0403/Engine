@@ -211,14 +211,12 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 }
 
 /// <summary>
-/// 基準シーンの検証では、通常の読み込み成功メッセージを出さずに同じ検証を使う
+/// シーンJSONを検証して読み込む
 /// </summary>
 /// <param name="scene">成功時だけ置き換えるシーン</param>
 /// <param name="document">読み込むJSON</param>
-/// <param name="logSuccess">成功メッセージを記録するか</param>
 /// <returns>true:成功 false:形式や設定が無効</returns>
 bool ApplySceneDocument(Scene &scene, const Json &document,
-                        bool logSuccess = true,
                         const std::filesystem::path &projectRoot = {},
                         std::string *error = nullptr);
 
@@ -286,7 +284,7 @@ void RewriteProjectReferences(
 			}
 		}
 
-		if (!ApplySceneDocument(baseline, document, false)) {
+		if (!ApplySceneDocument(baseline, document)) {
 			throw std::runtime_error("Could not read the Prefab baseline.");
 		}
 
@@ -401,7 +399,7 @@ void ValidatePrefabLinks(const Scene &scene) {
 		}
 
 		Scene original;
-		if (!ApplySceneDocument(original, baseline, false) ||
+		if (!ApplySceneDocument(original, baseline) ||
 		    !original.Contains(link.source) ||
 		    original.FindObject(link.source)->GetParentId() != 0 ||
 		    original.GetObjects().size() != link.objects.size()) {
@@ -1054,7 +1052,7 @@ namespace {
 /// <param name="scene">読み込み先</param>
 /// <param name="document">現行形式のシーンJSON</param>
 /// <returns>true:成功 false:内容が無効</returns>
-bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
+bool ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot, std::string *error) {
 	try {
 		if (!document.is_object() || document.at("format") != "EngineScene" ||
@@ -1977,10 +1975,6 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 		// 全データの読み込みに成功してから、現在のシーンへ反映する。
 		scene.AdoptValidated(candidate);
 
-		if (logSuccess) {
-			Logger::Info("シーンを読み込みました。");
-		}
-
 		return true;
 	} catch (const std::exception &exception) {
 		if (error) {
@@ -2004,7 +1998,7 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
 		const auto document = Json::parse(text);
 		auto root = ReadProjectRoot(document, filePath);
 
-		if (!ApplySceneDocument(scene, document, true, root, error)) {
+		if (!ApplySceneDocument(scene, document, root, error)) {
 			return false;
 		}
 
@@ -2039,7 +2033,7 @@ bool SceneSerializer::Load(Scene &scene,
 
 		input.exceptions(std::ios::badbit);
 		const auto document = Json::parse(input);
-		return ApplySceneDocument(scene, document, true,
+		return ApplySceneDocument(scene, document,
 		                          ReadProjectRoot(document, filePath), error);
 	} catch (const std::exception &failure) {
 		if (error) {
