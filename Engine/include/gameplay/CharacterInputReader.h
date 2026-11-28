@@ -13,6 +13,45 @@
 namespace CharacterInputReader {
 inline constexpr double kMinimumHeadingRatio = 0.000001;
 
+inline CharacterInput ApplyCameraHeading(CharacterInput input, const CameraPose &camera,
+                                          const CharacterSettings *character) {
+	if (!MathUtils::IsFinite(camera.position) ||
+	    !MathUtils::IsFinite(camera.target)) {
+		return {};
+	}
+
+	const double x = static_cast<double>(camera.target.x) -
+	                 camera.position.x;
+	const double y = static_cast<double>(camera.target.y) -
+	                 camera.position.y;
+	const double z = static_cast<double>(camera.target.z) -
+	                 camera.position.z;
+	const double length = std::hypot(x, y, z);
+	double projectedX = x;
+	double projectedZ = z;
+	if (character) {
+		const auto [right, forward] = character->GetMovementAxes();
+		projectedX = x * right.x + y * right.y + z * right.z;
+		projectedZ = x * forward.x + y * forward.y + z * forward.z;
+	}
+	const double horizontal = std::hypot(projectedX, projectedZ);
+
+	if (length == 0.0) {
+		return {};
+	}
+
+	if (horizontal <= length * kMinimumHeadingRatio) {
+		return input;
+	}
+
+	const double forwardX = projectedX / horizontal;
+	const double forwardZ = projectedZ / horizontal;
+	return {
+	    static_cast<float>(input.moveX * forwardZ + input.moveZ * forwardX),
+	    static_cast<float>(-input.moveX * forwardX + input.moveZ * forwardZ),
+	    input.jumpPressed, input.interactPressed};
+}
+
 /// <summary>
 /// 共通キーボードと任意のゲームパッドから、移動とジャンプ・操作の押下を合成する
 /// </summary>
@@ -66,44 +105,6 @@ inline CharacterInput Read(const Keyboard &keyboard,
 		input.interactPressed |= bindings.gamepadInteract && gamepad->IsPressed(*bindings.gamepadInteract);
 	}
 
-	if (!movementCamera) {
-		return input;
-	}
-
-	if (!MathUtils::IsFinite(movementCamera->position) ||
-	    !MathUtils::IsFinite(movementCamera->target)) {
-		return {};
-	}
-
-	const double x = static_cast<double>(movementCamera->target.x) -
-	                 movementCamera->position.x;
-	const double y = static_cast<double>(movementCamera->target.y) -
-	                 movementCamera->position.y;
-	const double z = static_cast<double>(movementCamera->target.z) -
-	                 movementCamera->position.z;
-	const double length = std::hypot(x, y, z);
-	double projectedX = x;
-	double projectedZ = z;
-	if (character) {
-		const auto [right, forward] = character->GetMovementAxes();
-		projectedX = x * right.x + y * right.y + z * right.z;
-		projectedZ = x * forward.x + y * forward.y + z * forward.z;
-	}
-	const double horizontal = std::hypot(projectedX, projectedZ);
-
-	if (length == 0.0) {
-		return {};
-	}
-
-	if (horizontal <= length * kMinimumHeadingRatio) {
-		return input;
-	}
-
-	const double forwardX = projectedX / horizontal;
-	const double forwardZ = projectedZ / horizontal;
-	return {
-	    static_cast<float>(input.moveX * forwardZ + input.moveZ * forwardX),
-	    static_cast<float>(-input.moveX * forwardX + input.moveZ * forwardZ),
-	    input.jumpPressed, input.interactPressed};
+	return movementCamera ? ApplyCameraHeading(input, *movementCamera, character) : input;
 }
 } // namespace CharacterInputReader
