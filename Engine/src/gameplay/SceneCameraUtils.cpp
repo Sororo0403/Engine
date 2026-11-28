@@ -395,7 +395,7 @@ bool SceneCameraUtils::ResolveInitialDependencies(const Scene &scene,
 			return false;
 		}
 
-		result.CopyFrom(working);
+		result.AdoptValidated(working);
 		return true;
 	} catch (const std::exception &) {
 		return false;
@@ -599,7 +599,7 @@ bool SceneCameraUtils::ResolveInitialScene(const Scene &source, Scene &result,
 		return false;
 	}
 
-	result.CopyFrom(working);
+	result.AdoptValidated(working);
 	return true;
 }
 
