@@ -1,5 +1,6 @@
 #include "gameplay/EditorPlaySession.h"
 #include "gameplay/GameConfig.h"
+#include "gameplay/SceneCameraUtils.h"
 #include "gameplay/SceneScripts.h"
 #include "gameplay/SceneValidation.h"
 #include "scene/SceneActivity.h"
@@ -52,12 +53,7 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 				return false;
 			}
 
-			for (const auto &[id, object] : snapshot->GetObjects()) {
-				if (object.camera) {
-					snapshot->FindObject(id)->camera->primary =
-					    id == cameraOverride;
-				}
-			}
+			SceneCameraUtils::SetPrimary(*snapshot, cameraOverride);
 		}
 
 		if (!simulation_.Start(*snapshot, error, fallbackPose, invalidObject,

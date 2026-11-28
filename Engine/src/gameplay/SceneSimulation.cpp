@@ -428,13 +428,7 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 		const auto previous = previousInput && previousInput->character &&
 		                      !previousInput->character->preferredInputTarget ? character_ : 0;
 		const auto character = SelectInputCharacter(working, previous);
-		SceneObjectId camera = 0;
-		for (const auto &[id, object] : working.GetObjects()) {
-			if (!SceneActivity::IsActive(working, id))
-				continue;
-			if (object.camera && object.camera->primary)
-				camera = id;
-		}
+		const auto camera = SceneCameraUtils::FindPrimary(working);
 
 		auto physics = preserve ? physics_ : ScenePhysics{rigidBodyGravity_};
 		if (!physics.Configure(working, preserve, error, invalidObject))
