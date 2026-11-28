@@ -104,11 +104,12 @@ class CollisionWorld {
 	/// <param name="matrix">移動前のワールド姿勢</param>
 	/// <param name="displacement">要求するワールド移動量</param>
 	/// <param name="result">成功時だけ設定する移動量と接触状態</param>
+	/// <param name="up">接地判定に使う上方向</param>
 	/// <returns>true:成功 false:配置できないか、形状や入力が無効</returns>
 	bool Move(const Collider &collider, const DirectX::XMFLOAT4X4 &matrix,
 	          const DirectX::XMFLOAT3 &displacement,
 	          CollisionMoveResult &result,
-	          const DirectX::XMFLOAT3 &up = {0, 1, 0}) const;
+	          const DirectX::XMFLOAT3 &up) const;
 
 	/// <summary>
 	/// ワールド座標の球と重なるColliderを物体ID順に列挙する
