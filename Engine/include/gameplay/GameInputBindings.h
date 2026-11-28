@@ -1,7 +1,7 @@
 #pragma once
 
 #include "input/Key.h"
-#include "input/GamepadButton.h"
+#include "input/Gamepad.h"
 #include "input/MouseButton.h"
 #include <array>
 #include <optional>
@@ -27,6 +27,13 @@ struct GameInputBindings {
 	float axisReleaseThreshold = .4f;
 	std::optional<GamepadButton> gamepadJump = GamepadButton::SOUTH;
 	std::optional<GamepadButton> gamepadInteract = GamepadButton::WEST;
+
+	std::optional<Gamepad> ReadGamepad(const Gamepad &raw, bool enabled) const {
+		if (!enabled || !raw.IsConnected()) {
+			return std::nullopt;
+		}
+		return raw.WithDeadZones(leftStickDeadZone, rightStickDeadZone);
+	}
 
 	struct Camera {
 		MoveStick stick = MoveStick::RIGHT;
