@@ -222,21 +222,9 @@ bool RuntimeScene::Update(float seconds) {
 }
 
 bool RuntimeScene::UpdateRendering(std::string &error) {
-	std::vector<AnimatorDrawPose> poses;
-	if (!simulation_.GetAnimatorPoses(poses, error)) {
+	if (!renderer_.UpdateSimulationEffects(simulation_, error))
 		return false;
-	}
-	if (!renderer_.SetAnimatorPoses(std::move(poses))) {
-		error = "Could not apply animator poses for rendering.";
-		return false;
-	}
-	std::vector<ParticleDrawBatch> particles;
 
-	if (!simulation_.GetParticles(particles, error)) {
-		return false;
-	}
-
-	renderer_.SetParticles(std::move(particles));
 	const bool renderReady =
 	       renderer_.SetUIButtonVisuals(simulation_.GetUI().GetVisuals()) &&
 	       renderer_.SetCameraPose(simulation_.GetCameraPose()) &&

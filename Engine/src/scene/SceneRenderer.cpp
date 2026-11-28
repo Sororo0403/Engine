@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "core/Logger.h"
+#include "gameplay/SceneSimulation.h"
 #include "platform/windows/PathUtils.h"
 #include "graphics/model/ModelManager.h"
 #include "graphics/render/RenderSystem.h"
@@ -654,6 +655,23 @@ bool SceneRenderer::SetUIButtonVisuals(
 
 void SceneRenderer::SetParticles(std::vector<ParticleDrawBatch> batches) {
 	particleBatches_ = std::move(batches);
+}
+
+bool SceneRenderer::UpdateSimulationEffects(const SceneSimulation &simulation,
+                                            std::string &error) {
+	std::vector<AnimatorDrawPose> poses;
+	if (!simulation.GetAnimatorPoses(poses, error))
+		return false;
+	if (!SetAnimatorPoses(std::move(poses))) {
+		error = "Could not apply animator poses for rendering.";
+		return false;
+	}
+
+	std::vector<ParticleDrawBatch> particles;
+	if (!simulation.GetParticles(particles, error))
+		return false;
+	SetParticles(std::move(particles));
+	return true;
 }
 
 bool SceneRenderer::SetAnimatorPoses(std::vector<AnimatorDrawPose> poses) {

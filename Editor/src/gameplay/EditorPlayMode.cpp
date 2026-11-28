@@ -479,14 +479,8 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return true;
 	}
 
-	std::vector<AnimatorDrawPose> poses;
-	if (!session_.GetAnimatorPoses(poses, lastUpdateError_) ||
-	    !renderer_.SetAnimatorPoses(std::move(poses)))
+	if (!session_.UpdateRenderingEffects(renderer_, lastUpdateError_))
 		return false;
-	std::vector<ParticleDrawBatch> particles;
-	if (!session_.GetParticles(particles, lastUpdateError_))
-		return false;
-	renderer_.SetParticles(std::move(particles));
 	if (!renderer_.SetUIButtonVisuals(session_.GetUI().GetVisuals()) ||
 	    !renderer_.SetFallbackAmbient(fallbackAmbient_) ||
 	    !renderer_.SetCameraPose(session_.GetCameraPose()) ||

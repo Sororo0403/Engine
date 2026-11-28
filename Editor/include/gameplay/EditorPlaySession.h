@@ -9,6 +9,8 @@
 #include <span>
 #include <string>
 
+class SceneRenderer;
+
 /// <summary>
 /// 編集シーンの開始時データを保持し、再生・再実行・一時停止の状態を管理する
 /// </summary>
@@ -31,27 +33,8 @@ class EditorPlaySession {
 		simulation_.SetAnimatorModelLoading(std::move(load));
 	}
 
-	/// <summary>
-	/// SceneとGameに同じ骨・ノード姿勢を渡す
-	/// </summary>
-	/// <param name="poses">成功時だけ置き換える一覧</param>
-	/// <param name="error">失敗理由</param>
-	/// <returns>true:成功 false:対象・階層が無効</returns>
-	bool GetAnimatorPoses(std::vector<AnimatorDrawPose> &poses,
-	                      std::string &error) const {
-		return simulation_.GetAnimatorPoses(poses, error);
-	}
-
-	/// <summary>
-	/// 再生用の粒子を描画用に複製する
-	/// </summary>
-	/// <param name="batches">成功時だけ置き換えるワールド座標の粒子</param>
-	/// <param name="error">失敗理由</param>
-	/// <returns>true:成功 false:階層・粒子が無効</returns>
-	bool GetParticles(std::vector<ParticleDrawBatch> &batches,
-	                  std::string &error) const {
-		return simulation_.GetParticles(batches, error);
-	}
+	/// 試遊中のアニメーター姿勢とパーティクルを描画へ反映する。
+	bool UpdateRenderingEffects(SceneRenderer &renderer, std::string &error) const;
 
 	/// <summary>
 	/// シーン間で共有するLuaのgameを、変更しないJSONとして取得する

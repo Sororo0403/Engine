@@ -4,6 +4,7 @@
 #include "gameplay/SceneScripts.h"
 #include "gameplay/SceneValidation.h"
 #include "scene/SceneActivity.h"
+#include "scene/SceneRenderer.h"
 
 #include <cmath>
 #include <exception>
@@ -164,6 +165,11 @@ bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
 
 bool EditorPlaySession::IsPlaying() const {
 	return simulation_.IsPlaying();
+}
+
+bool EditorPlaySession::UpdateRenderingEffects(SceneRenderer &renderer,
+                                               std::string &error) const {
+	return renderer.UpdateSimulationEffects(simulation_, error);
 }
 
 bool EditorPlaySession::IsPaused() const {

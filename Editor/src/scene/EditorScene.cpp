@@ -5600,20 +5600,9 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 		return true;
 	}
 
-	std::vector<ParticleDrawBatch> particles;
-	std::string particleError;
-
-	if (!playMode_.GetSession().GetParticles(particles, particleError)) {
-		Logger::Error(particleError);
-		return false;
-	}
-
-	playSceneRenderer_.SetParticles(std::move(particles));
-	std::vector<AnimatorDrawPose> poses;
-
-	if (!playMode_.GetSession().GetAnimatorPoses(poses, particleError) ||
-	    !playSceneRenderer_.SetAnimatorPoses(std::move(poses))) {
-		Logger::Error(particleError);
+	std::string renderError;
+	if (!playMode_.GetSession().UpdateRenderingEffects(playSceneRenderer_, renderError)) {
+		Logger::Error(renderError);
 		return false;
 	}
 

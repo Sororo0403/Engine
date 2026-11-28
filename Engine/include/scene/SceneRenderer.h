@@ -30,6 +30,7 @@ class ModelManager;
 class RenderSystem;
 class RenderWorld;
 class Scene;
+class SceneSimulation;
 class RenderTexture;
 class CanvasRenderer;
 class ParticleRenderer;
@@ -235,6 +236,10 @@ class SceneRenderer {
 	/// <param name="poses">モデルと姿勢の変更しない共有参照。空は全物体を静止描画へ戻す</param>
 	/// <returns>true:成功 false:物体・モデル・重複が無効。失敗時は以前の一覧を保持する</returns>
 	bool SetAnimatorPoses(std::vector<AnimatorDrawPose> poses);
+
+	/// 再生中のアニメーター姿勢とパーティクルを描画へ反映する。
+	bool UpdateSimulationEffects(const SceneSimulation &simulation,
+	                             std::string &error);
 
   private:
 	/// <summary>
