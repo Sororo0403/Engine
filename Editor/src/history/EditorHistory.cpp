@@ -838,22 +838,14 @@ void EditorHistory::CommitEdit() {
 		return;
 	}
 
-	if (std::holds_alternative<Transform>(pending_->before) &&
-	    !TransformUtils::IsValid(object->transform)) {
-		Invalidate();
-		return;
-	}
-
-	if (std::holds_alternative<ComponentEdit<&SceneObject::collider>>(pending_->before) &&
-	    !IsValidColliderEdit(scene_, pending_->objectId, object->collider)) {
-		Invalidate();
-		return;
-	}
-
 	const bool valid = std::visit(
-	    [object](const auto &edit) {
+	    [this, object](const auto &edit) {
 		    using Edit = std::decay_t<decltype(edit)>;
-		    if constexpr (requires { Edit::member; }) {
+		    if constexpr (std::is_same_v<Edit, Transform>) {
+			    return TransformUtils::IsValid(object->transform);
+		    } else if constexpr (std::is_same_v<Edit, ComponentEdit<&SceneObject::collider>>) {
+			    return IsValidColliderEdit(scene_, pending_->objectId, object->collider);
+		    } else if constexpr (requires { Edit::member; }) {
 			    const auto &value = object->*Edit::member;
 			    return !value || value->IsValid();
 		    } else {
