@@ -123,16 +123,14 @@ void AppendFinalContactEvents(std::vector<TriggerEvent> &motionEvents,
 	}
 }
 
-bool AdvanceCharacter(const Scene &scene, SceneObjectId id, const SceneObject &object,
-                       CharacterController &controller, CollisionWorld &world,
-                       const RigidBodyWorld *physics, float seconds,
-                       const CharacterInput &input) {
+bool SynchronizeCharacterCollision(const Scene &scene, SceneObjectId id,
+                                    CharacterController &controller,
+                                    CollisionWorld &world,
+                                    const RigidBodyWorld *physics) {
 	SceneWorldTransform transform;
-	return object.collider && object.character &&
-	       world.RebuildExcludingSubtree(scene, id, nullptr, physics) &&
+	return world.RebuildExcludingSubtree(scene, id, nullptr, physics) &&
 	       SceneHierarchy::GetWorldTransform(scene, id, transform) &&
-	       controller.SynchronizeWorldMatrix(transform.matrix, world) &&
-	       controller.Update(seconds, input, world);
+	       controller.SynchronizeWorldMatrix(transform.matrix, world);
 }
 
 bool SynchronizeCharacterCollisions(
@@ -140,10 +138,7 @@ bool SynchronizeCharacterCollisions(
     const RigidBodyWorld *physics, SceneObjectId inputCharacter,
     CollisionWorld &scratch, CollisionWorld &inputWorld) {
 	for (auto &[id, controller] : controllers) {
-		SceneWorldTransform transform;
-		if (!scratch.RebuildExcludingSubtree(scene, id, nullptr, physics) ||
-		    !SceneHierarchy::GetWorldTransform(scene, id, transform) ||
-		    !controller.SynchronizeWorldMatrix(transform.matrix, scratch)) {
+		if (!SynchronizeCharacterCollision(scene, id, controller, scratch, physics)) {
 			return false;
 		}
 		if (id == inputCharacter) {
@@ -1033,9 +1028,9 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 
 			if (const auto entry = controllers.find(id); entry != controllers.end()) {
 				auto &next = entry->second;
-				if (!AdvanceCharacter(working, id, *object, next, world,
-				                      physics.GetWorld(), seconds,
-				                      id == character_ ? input : CharacterInput{}))
+				if (!object->collider || !object->character ||
+				    !SynchronizeCharacterCollision(working, id, next, world, physics.GetWorld()) ||
+				    !next.Update(seconds, id == character_ ? input : CharacterInput{}, world))
 					return false;
 				if (object->respawn && object->respawn->HasCrossed(next.GetPosition())) {
 					if (!next.Teleport(spawns_.at(id), world))
