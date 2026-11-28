@@ -434,6 +434,28 @@ class DiscardedJsonOutput final : public std::streambuf {
 	}
 };
 
+void ValidateGameplayComponents(const SceneObject &object) {
+	if ((object.camera && !object.camera->IsValid()) ||
+	    (object.character && !object.character->IsValid()) ||
+	    (object.followCamera && !object.followCamera->IsValid()) ||
+	    (object.respawn && !object.respawn->IsValid()) ||
+	    (object.triggerActions && !object.triggerActions->IsValid()) ||
+	    (object.pointLight && !object.pointLight->IsValid()) ||
+	    (object.spotLight && !object.spotLight->IsValid()) ||
+	    (object.directionalLight && !object.directionalLight->IsValid()) ||
+	    (object.motionPath && !object.motionPath->IsValid()) ||
+	    (object.transformAnimation &&
+	     !object.transformAnimation->IsValid()) ||
+	    (object.script && !object.script->IsValid()) ||
+	    (object.animator && !object.animator->IsValid()) ||
+	    (object.particleEmitter &&
+	     !object.particleEmitter->IsValid()) ||
+	    (object.audioSource && !object.audioSource->IsValid())) {
+		throw std::runtime_error(
+		    "ゲーム用コンポーネントの設定が無効です。");
+	}
+}
+
 bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error, Json *documentOutput) {
 	try {
@@ -470,26 +492,10 @@ bool SerializeScene(const Scene &scene, std::string *text,
 				}
 			}
 
-			if ((object.camera && !object.camera->IsValid()) ||
-			    (object.character && !object.character->IsValid()) ||
-			    (object.followCamera && !object.followCamera->IsValid()) ||
-			    (object.respawn && !object.respawn->IsValid()) ||
-			    !SceneObject::IsValidTag(object.tag) ||
-			    (object.triggerActions && !object.triggerActions->IsValid()) ||
-			    (object.pointLight && !object.pointLight->IsValid()) ||
-			    (object.spotLight && !object.spotLight->IsValid()) ||
-			    (object.directionalLight && !object.directionalLight->IsValid()) ||
-			    (object.motionPath && !object.motionPath->IsValid()) ||
-			    (object.transformAnimation &&
-			     !object.transformAnimation->IsValid()) ||
-			    (object.script && !object.script->IsValid()) ||
-			    (object.animator && !object.animator->IsValid()) ||
-			    (object.particleEmitter &&
-			     !object.particleEmitter->IsValid()) ||
-			    (object.audioSource && !object.audioSource->IsValid())) {
-				throw std::runtime_error(
-				    "ゲーム用コンポーネントの設定が無効です。");
+			if (!SceneObject::IsValidTag(object.tag)) {
+				throw std::runtime_error("ゲーム用コンポーネントの設定が無効です。");
 			}
+			ValidateGameplayComponents(object);
 
 			if (validated) {
 				const auto *previous = validated->FindObject(id);
@@ -1857,25 +1863,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 				object.respawn->whenAbove = v.at("whenAbove").get<bool>();
 			}
 
-			if ((object.camera && !object.camera->IsValid()) ||
-			    (object.character && !object.character->IsValid()) ||
-			    (object.followCamera && !object.followCamera->IsValid()) ||
-			    (object.respawn && !object.respawn->IsValid()) ||
-			    (object.triggerActions && !object.triggerActions->IsValid()) ||
-			    (object.pointLight && !object.pointLight->IsValid()) ||
-			    (object.spotLight && !object.spotLight->IsValid()) ||
-			    (object.directionalLight && !object.directionalLight->IsValid()) ||
-			    (object.motionPath && !object.motionPath->IsValid()) ||
-			    (object.transformAnimation &&
-			     !object.transformAnimation->IsValid()) ||
-			    (object.script && !object.script->IsValid()) ||
-			    (object.animator && !object.animator->IsValid()) ||
-			    (object.particleEmitter &&
-			     !object.particleEmitter->IsValid()) ||
-			    (object.audioSource && !object.audioSource->IsValid())) {
-				throw std::runtime_error(
-				    "ゲーム用コンポーネントの設定が無効です。");
-			}
+			ValidateGameplayComponents(object);
 
 			const Json &transform = item.at("transform");
 
