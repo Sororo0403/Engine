@@ -724,16 +724,16 @@ bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
 	}
 
 	Scene working;
+	SceneWorldTransform currentWorld;
 
-	if (!SceneCameraUtils::ResolveInitialDependencies(scene_, id, working)) {
+	if (!SceneCameraUtils::ResolveInitialDependencies(scene_, id, working,
+	                                                  currentWorld)) {
 		return false;
 	}
 
 	Transform desiredView, currentView;
-	SceneWorldTransform currentWorld;
 
 	if (!SceneCameraUtils::ApplyPose(pose, desiredView) ||
-	    !SceneHierarchy::GetWorldTransform(working, id, currentWorld) ||
 	    !SceneCameraUtils::ApplyPose(
 	        SceneCameraUtils::FromWorldTransform(currentWorld), currentView)) {
 		return false;

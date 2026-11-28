@@ -342,7 +342,8 @@ bool ApplyInitialFollows(Scene &working,
 
 bool SceneCameraUtils::ResolveInitialDependencies(const Scene &scene,
                                                   SceneObjectId id,
-                                                  Scene &result) {
+                                                  Scene &result,
+                                                  SceneWorldTransform &world) {
 	if (!scene.Contains(id)) {
 		return false;
 	}
@@ -389,8 +390,6 @@ bool SceneCameraUtils::ResolveInitialDependencies(const Scene &scene,
 			return false;
 		}
 
-		SceneWorldTransform world;
-
 		if (!SceneHierarchy::GetWorldTransform(working, id, world)) {
 			return false;
 		}
@@ -413,8 +412,7 @@ bool SceneCameraUtils::GetInitialTransform(const Scene &scene, SceneObjectId id,
 	Scene resolved;
 	SceneWorldTransform world;
 	Transform transform;
-	if (!ResolveInitialDependencies(scene, id, resolved) ||
-	    !SceneHierarchy::GetWorldTransform(resolved, id, world) ||
+	if (!ResolveInitialDependencies(scene, id, resolved, world) ||
 	    !ApplyPose(FromWorldTransform(world), transform)) {
 		return false;
 	}
