@@ -349,7 +349,7 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 				}
 			}
 
-			scene.CopyFrom(candidate);
+			scene.AdoptValidated(candidate);
 			controllers.swap(passengers);
 			savedState = state;
 		}
