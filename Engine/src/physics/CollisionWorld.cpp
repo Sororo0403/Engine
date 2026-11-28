@@ -191,6 +191,13 @@ bool Translate(const WorldCollider &body, const DirectX::XMFLOAT3 &offset,
                WorldCollider &result) {
 	return body.Translate(offset, result);
 }
+void ConsiderSweepHit(SceneObjectId objectId, const ColliderCastHit &hit,
+                      CollisionSweepResult &candidate) {
+	if (!candidate.objectId || hit.fraction < candidate.fraction ||
+	    (hit.fraction == candidate.fraction && objectId < candidate.objectId)) {
+		candidate = {objectId, hit.fraction, hit.normal};
+	}
+}
 } // namespace
 
 bool CollisionWorld::Rebuild(const Scene &scene,
@@ -398,11 +405,8 @@ bool CollisionWorld::Sweep(const AxisAlignedBox &body,
 		if (obstacle.collider.shape == Collider::Shape::BOX) {
 			hit = SweepBox(body, obstacle.collider, obstacle.matrix,
 			               displacement, kOverlapTolerance);
-			if (hit &&
-			    (!candidate.objectId || hit->fraction < candidate.fraction ||
-			     (hit->fraction == candidate.fraction &&
-			      obstacle.objectId < candidate.objectId)))
-				candidate = {obstacle.objectId, hit->fraction, hit->normal};
+			if (hit)
+				ConsiderSweepHit(obstacle.objectId, *hit, candidate);
 			continue;
 		}
 
@@ -419,10 +423,7 @@ bool CollisionWorld::Sweep(const AxisAlignedBox &body,
 		                    double(hit->normal.z) * displacement.z;
 		if (!volume && !(hit->fraction >= .999999 && into < -.0000001))
 			continue;
-		if (!candidate.objectId || hit->fraction < candidate.fraction ||
-		    (hit->fraction == candidate.fraction &&
-		     obstacle.objectId < candidate.objectId))
-			candidate = {obstacle.objectId, hit->fraction, hit->normal};
+		ConsiderSweepHit(obstacle.objectId, *hit, candidate);
 	}
 
 	result = candidate;
@@ -483,10 +484,7 @@ bool CollisionWorld::Sweep(const WorldCollider &body,
 		                    double(hit->normal.z) * displacement.z;
 		if (into >= -.0000001)
 			continue;
-		if (!candidate.objectId || hit->fraction < candidate.fraction ||
-		    (hit->fraction == candidate.fraction &&
-		     obstacle.objectId < candidate.objectId))
-			candidate = {obstacle.objectId, hit->fraction, hit->normal};
+		ConsiderSweepHit(obstacle.objectId, *hit, candidate);
 	}
 
 	result = candidate;
