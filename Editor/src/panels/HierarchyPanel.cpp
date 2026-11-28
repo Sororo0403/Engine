@@ -347,10 +347,12 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					canDisablePicking |= !disabled;
 					canEnablePicking |= disabled;
 					if (const auto *selected = scene.FindObject(selectedId)) {
-						canHide |=
-						    selected->meshRenderer && !selected->IsHidden();
-						canShow |= selected->IsHidden();
+						const bool hidden = selected->IsHidden();
+						canHide |= selected->meshRenderer && !hidden;
+						canShow |= hidden;
 					}
+					if (canDisablePicking && canEnablePicking && canHide && canShow)
+						break;
 				}
 
 				if (canDisablePicking &&
