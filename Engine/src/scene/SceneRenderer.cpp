@@ -516,10 +516,6 @@ void SceneRenderer::Finalize() {
 	animatorPoses_.clear();
 	canvas_.reset();
 	preparedPrefabs_.clear();
-	particleBatches_.clear();
-	animatorPoses_.clear();
-	if (particles_)
-		particles_->Clear();
 	buttonVisuals_.clear();
 	objects_.clear();
 	modelRevision_ = 0;
