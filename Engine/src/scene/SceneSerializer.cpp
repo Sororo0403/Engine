@@ -456,6 +456,436 @@ void ValidateGameplayComponents(const SceneObject &object) {
 	}
 }
 
+Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
+	Json encoded{
+	    {"id", id},
+	    {"parent", object.GetParentId()},
+	    {"active", object.active},
+	    {"name", object.name},
+	    {"tag", object.tag},
+	    {"transform",
+	     {
+	         {"translation", ToJson(object.transform.translation)},
+	         {"rotation", ToJson(object.transform.rotation)},
+	         {"scale", ToJson(object.transform.scale)},
+	     }},
+	};
+
+	if (object.mesh) {
+		encoded["mesh"] = {
+		    {"model", PathUtils::ToUtf8(object.mesh->modelPath)}};
+		if (object.mesh->preload)
+			encoded["mesh"]["preload"] = true;
+	}
+
+	if (object.meshRenderer) {
+		auto bindings = Json::array();
+		auto materials = Json::array();
+		for (const auto &[slot, path] : object.meshRenderer->materials.slots) {
+			materials.push_back({{"slot", slot}, {"path", PathUtils::ToUtf8(path)}});
+		}
+
+		for (const auto &[slot, path] :
+		     object.meshRenderer->textures.slots) {
+			bindings.push_back(
+			    {{"slot", slot}, {"path", PathUtils::ToUtf8(path)}});
+		}
+
+		encoded["meshRenderer"] = {
+		    {"visible", object.meshRenderer->visible},
+		    {"textures", std::move(bindings)},
+		    {"uvScale", object.meshRenderer->uvScale},
+		    {"uvOffset", object.meshRenderer->uvOffset}};
+		if (!materials.empty()) {
+			encoded["meshRenderer"]["materials"] = std::move(materials);
+		}
+		if (!object.meshRenderer->receiveFog) {
+			encoded["meshRenderer"]["receiveFog"] = false;
+		}
+
+	}
+
+	if (object.prefabLink) {
+		const auto &link = *object.prefabLink;
+		Json mappings = Json::array();
+
+		for (const auto &[source, instance] : link.objects) {
+			mappings.push_back(
+			    {{"source", source}, {"instance", instance}});
+		}
+
+		encoded["prefabLink"] = {
+		    {"root", link.root},
+		    {"source", link.source},
+		    {"asset", PathUtils::ToUtf8(link.asset)},
+		    {"baseline", link.baseline},
+		    {"objects", std::move(mappings)}};
+	}
+
+	if (object.audioSource) {
+		const auto &v = *object.audioSource;
+		encoded["audioSource"] = {
+		    {"clip", PathUtils::ToUtf8(v.clipPath)},
+		    {"volume", v.volume},
+		    {"loop", v.loop},
+		    {"playOnStart", v.playOnStart},
+		    {"spatial", v.spatial},
+		    {"minDistance", v.minDistance},
+		    {"maxDistance", v.maxDistance}};
+	}
+
+	if (object.audioListener) {
+		encoded["audioListener"] = Json::object();
+		if (object.audioListener->preferred)
+			encoded["audioListener"]["preferred"] = true;
+	}
+
+	if (object.pointLight) {
+		const auto &light = *object.pointLight;
+		encoded["pointLight"] = {{"color", light.color},
+		                                {"intensity", light.intensity},
+		                                {"range", light.range}};
+	}
+
+	SceneUISerializer::Write(encoded, object);
+	SceneRigidBodySerializer::Write(encoded, object);
+
+	if (object.script) {
+		const auto &script = *object.script;
+		Json references = Json::array();
+		for (const auto &[name, target] : script.references)
+			references.push_back({{"name", name}, {"target", target}});
+		Json prefabs = Json::array();
+		for (const auto &[name, path] : script.prefabs)
+			prefabs.push_back(
+			    {{"name", name}, {"path", PathUtils::ToUtf8(path)}});
+		Json scenes = Json::array();
+		for (const auto &[name, path] : script.scenes)
+			scenes.push_back(
+			    {{"name", name}, {"path", PathUtils::ToUtf8(path)}});
+		encoded["script"] = {
+		    {"asset", PathUtils::ToUtf8(script.asset)},
+		    {"enabled", script.enabled},
+		    {"state", Json::parse(script.initialState)},
+		    {"references", std::move(references)},
+		    {"prefabs", std::move(prefabs)},
+		    {"scenes", std::move(scenes)}};
+	}
+
+	if (object.animator) {
+		const auto &a = *object.animator;
+		encoded["animator"] = {{"clip", a.clip},
+		                              {"speed", a.speed},
+		                              {"loop", a.loop},
+		                              {"playOnStart", a.playOnStart}};
+	}
+
+	if (object.particleEmitter) {
+		const auto &p = *object.particleEmitter;
+		encoded["particleEmitter"] = {
+		    {"playOnStart", p.playOnStart},
+		    {"loop", p.loop},
+		    {"localSpace", p.localSpace},
+		    {"additive", p.additive},
+		    {"texture", PathUtils::ToUtf8(p.texture)},
+		    {"seed", p.seed},
+		    {"maxParticles", p.maxParticles},
+		    {"burst", p.burst},
+		    {"duration", p.duration},
+		    {"rate", p.rate},
+		    {"lifetime", {p.lifetimeMin, p.lifetimeMax}},
+		    {"speed", {p.speedMin, p.speedMax}},
+		    {"radius", p.radius},
+		    {"coneDegrees", p.coneDegrees},
+		    {"size", {p.sizeStart, p.sizeEnd}},
+		    {"rotationSpeed", p.rotationSpeed},
+		    {"gravity", ToJson(p.gravity)},
+		    {"colorStart", p.colorStart},
+		    {"colorEnd", p.colorEnd}};
+	}
+
+	if (object.transformAnimation) {
+		const auto &a = *object.transformAnimation;
+		auto keys = Json::array();
+		for (const auto &key : a.keys)
+			keys.push_back(
+			    {{"seconds", key.seconds},
+			     {"translation", ToJson(key.offset.translation)},
+			     {"rotation", ToJson(key.offset.rotation)},
+			     {"scale", ToJson(key.offset.scale)}});
+		encoded["transformAnimation"] = {
+		    {"keys", std::move(keys)},
+		    {"mode", a.mode == TransformAnimationComponent::Mode::ONCE
+		                 ? "once"
+		             : a.mode == TransformAnimationComponent::Mode::LOOP
+		                 ? "loop"
+		                 : "pingPong"},
+		    {"interpolation",
+		     a.interpolation ==
+		             TransformAnimationComponent::Interpolation::LINEAR
+		         ? "linear"
+		     : a.interpolation ==
+		             TransformAnimationComponent::Interpolation::SMOOTH
+		         ? "smooth"
+		         : "step"},
+		    {"speed", a.speed},
+		    {"playOnStart", a.playOnStart}};
+	}
+
+	if (object.motionPath) {
+		const auto &path = *object.motionPath;
+		encoded["motionPath"] = {
+		    {"points", path.points},
+		    {"segmentSeconds", path.segmentSeconds},
+		    {"waypointWaitSeconds", path.waypointWaitSeconds},
+		    {"mode", path.mode == MotionPathComponent::Mode::ONCE
+		                 ? "once"
+		             : path.mode == MotionPathComponent::Mode::LOOP
+		                 ? "loop"
+		                 : "pingPong"},
+		    {"smooth", path.smooth},
+		    {"playOnStart", path.playOnStart}};
+	}
+
+	if (object.directionalLight) {
+		const auto &light = *object.directionalLight;
+		encoded["directionalLight"] = {
+		    {"color", light.color},
+		    {"intensity", light.intensity},
+		    {"shadows", WriteShadows(light.shadows)}};
+	}
+
+	if (object.spotLight) {
+		const auto &light = *object.spotLight;
+		encoded["spotLight"] = {
+		    {"color", light.color},
+		    {"intensity", light.intensity},
+		    {"range", light.range},
+		    {"innerAngle", light.innerAngle},
+		    {"outerAngle", light.outerAngle}};
+	}
+
+	if (object.colorTint) {
+		encoded["colorTint"] = {
+		    {"color", ToJson(object.colorTint->color)}};
+	}
+
+	if (object.collider) {
+		encoded["collider"] = {
+		    {"center", ToJson(object.collider->center)},
+		    {"shape",
+		     object.collider->shape == Collider::Shape::BOX ? "Box"
+		     : object.collider->shape == Collider::Shape::SPHERE
+		         ? "Sphere"
+		         : "Capsule"},
+		    {"radius", object.collider->radius},
+		    {"halfHeight", object.collider->halfHeight},
+		    {"halfExtents", ToJson(object.collider->halfExtents)},
+		    {"isTrigger", object.collider->isTrigger},
+		    {"filter",
+		     {{"layer", object.collider->filter.layer},
+		      {"mask", object.collider->filter.mask}}}};
+	}
+
+	if (object.camera) {
+		const auto &v = *object.camera;
+		encoded["camera"] = {
+		    {"primary", v.primary},
+		    {"verticalFovDegrees", v.settings.verticalFovDegrees},
+		    {"nearClip", v.settings.nearClip},
+		    {"farClip", v.settings.farClip}};
+	}
+
+	if (object.character) {
+		const auto &v = *object.character;
+		encoded["character"] = {
+		    {"moveSpeed", v.moveSpeed},
+		    {"jumpSpeed", v.jumpSpeed},
+		    {"gravity", v.gravity},
+		    {"terminalSpeed", v.terminalSpeed},
+		    {"coyoteTime", v.coyoteTime},
+		    {"jumpBufferTime", v.jumpBufferTime},
+		    {"groundSnapDistance", v.groundSnapDistance},
+		    {"stepHeight", v.stepHeight},
+		    {"inputEnabled", v.inputEnabled},
+		    {"gravityDirection", v.gravityDirection}};
+		if (v.preferredInputTarget)
+			encoded["character"]["preferredInputTarget"] = true;
+	}
+
+	if (object.followCamera) {
+		const auto &v = *object.followCamera;
+		encoded["followCamera"] = {
+		    {"target", v.target},
+		    {"offset", ToJson(v.offset)},
+		    {"lookOffset", ToJson(v.lookOffset)},
+		    {"smoothing", v.smoothing},
+		    {"avoidObstacles", v.avoidObstacles},
+		    {"clearance", v.clearance},
+		    {"orbit",
+		     {{"enabled", v.orbit.enabled},
+		      {"mouseSensitivity", v.orbit.mouseSensitivity},
+		      {"stickSpeed", v.orbit.stickSpeed},
+		      {"zoomSensitivity", v.orbit.zoomSensitivity},
+		      {"minimumPitch", v.orbit.minimumPitch},
+		      {"maximumPitch", v.orbit.maximumPitch},
+		      {"minimumDistance", v.orbit.minimumDistance},
+		      {"maximumDistance", v.orbit.maximumDistance}}}};
+	}
+
+	if (object.triggerActions) {
+		Json actions = Json::array();
+
+		for (const auto &action : object.triggerActions->actions) {
+			const auto operation =
+			    action.operation == TriggerAction::Operation::ENABLE
+			        ? "enable"
+			    : action.operation == TriggerAction::Operation::DISABLE
+			        ? "disable"
+			    : action.operation == TriggerAction::Operation::TOGGLE
+			        ? "toggle"
+			    : action.operation ==
+			            TriggerAction::Operation::PLAY_AUDIO
+			        ? "playAudio"
+			    : action.operation ==
+			            TriggerAction::Operation::STOP_AUDIO
+			        ? "stopAudio"
+			    : action.operation == TriggerAction::Operation::TELEPORT
+			        ? "teleport"
+			    : action.operation ==
+			            TriggerAction::Operation::SET_CHECKPOINT
+			        ? "setCheckpoint"
+			    : action.operation ==
+			            TriggerAction::Operation::SET_CAMERA
+			        ? "setCamera"
+			    : action.operation ==
+			            TriggerAction::Operation::PLAY_MOTION_PATH
+			        ? "playMotionPath"
+			    : action.operation ==
+			            TriggerAction::Operation::PAUSE_MOTION_PATH
+			        ? "pauseMotionPath"
+			    : action.operation ==
+			            TriggerAction::Operation::REVERSE_MOTION_PATH
+			        ? "reverseMotionPath"
+			    : action.operation == TriggerAction::Operation::
+			                              PLAY_TRANSFORM_ANIMATION
+			        ? "playTransformAnimation"
+			    : action.operation == TriggerAction::Operation::
+			                              RESTART_TRANSFORM_ANIMATION
+			        ? "restartTransformAnimation"
+			    : action.operation == TriggerAction::Operation::
+			                              PAUSE_TRANSFORM_ANIMATION
+			        ? "pauseTransformAnimation"
+			    : action.operation == TriggerAction::Operation::
+			                              STOP_TRANSFORM_ANIMATION
+			        ? "stopTransformAnimation"
+			    : action.operation ==
+			            TriggerAction::Operation::EMIT_PARTICLES
+			        ? "emitParticles"
+			    : action.operation ==
+			            TriggerAction::Operation::PLAY_ANIMATOR
+			        ? "playAnimator"
+			    : action.operation ==
+			            TriggerAction::Operation::RESTART_ANIMATOR
+			        ? "restartAnimator"
+			    : action.operation ==
+			            TriggerAction::Operation::PAUSE_ANIMATOR
+			        ? "pauseAnimator"
+			    : action.operation ==
+			            TriggerAction::Operation::STOP_ANIMATOR
+			        ? "stopAnimator"
+			    : action.operation ==
+			            TriggerAction::Operation::PLAY_ANIMATION_CLIP
+			        ? "playAnimationClip"
+			    : action.operation ==
+			            TriggerAction::Operation::PAUSE_ANIMATION_CLIP
+			        ? "pauseAnimationClip"
+			    : action.operation ==
+			            TriggerAction::Operation::RESUME_ANIMATION_CLIP
+			        ? "resumeAnimationClip"
+			    : action.operation ==
+			            TriggerAction::Operation::SEND_SCRIPT_MESSAGE
+			        ? "sendScriptMessage"
+			    : action.operation ==
+			            TriggerAction::Operation::QUIT_GAME
+			        ? "quitGame"
+			    : action.operation ==
+			            TriggerAction::Operation::RESTART_SCENE
+			        ? "restartScene"
+			    : action.operation ==
+			            TriggerAction::Operation::PAUSE_GAME
+			        ? "pauseGame"
+			    : action.operation ==
+			            TriggerAction::Operation::RESUME_GAME
+			        ? "resumeGame"
+			    : action.operation ==
+			            TriggerAction::Operation::TOGGLE_PAUSE
+			        ? "togglePause"
+			    : action.operation ==
+			            TriggerAction::Operation::LAUNCH_CHARACTER
+			        ? "launchCharacter"
+			    : action.operation ==
+			            TriggerAction::Operation::RESPAWN_CHARACTER
+			        ? "respawnCharacter"
+			        : "loadScene";
+			actions.push_back(
+			    {{"event",
+			      action.event == TriggerAction::Event::ENTER  ? "enter"
+			      : action.event == TriggerAction::Event::EXIT ? "exit"
+			      : action.event == TriggerAction::Event::FIRST_ENTER
+			          ? "firstEnter"
+			      : action.event == TriggerAction::Event::LAST_EXIT
+			          ? "lastExit"
+			      : action.event == TriggerAction::Event::BUTTON_CLICK
+			          ? "buttonClick"
+			      : action.event == TriggerAction::Event::BUTTON_FOCUS
+			          ? "buttonFocus"
+			      : action.event == TriggerAction::Event::ANIMATION_CLIP_FINISHED
+			          ? "animationClipFinished"
+			      : action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER
+			          ? "animationClipMarker"
+			      : action.event == TriggerAction::Event::INPUT_PRESSED
+			          ? "inputPressed"
+			          : "interact"},
+			     {"target", action.target},
+			     {"operation", operation},
+			     {"once", action.once},
+			     {"destination", action.destination},
+			     {"scene", PathUtils::ToUtf8(action.scenePath)},
+			     {"contact",
+			      action.contact == TriggerAction::Contact::CHARACTER
+			          ? "character"
+			      : action.contact ==
+			              TriggerAction::Contact::DYNAMIC_BODY
+			          ? "dynamicBody"
+			          : "any"},
+			     {"contactTag", action.contactTag},
+			     {"inputAction", action.inputAction},
+			     {"messageName", action.messageName},
+			     {"delaySeconds", action.delaySeconds},
+			     {"cameraBlendSeconds", action.cameraBlendSeconds},
+			     {"arrivalTag", action.arrivalTag},
+			     {"launchSpeed", action.launchSpeed},
+			     {"clipTime", action.clipTime}});
+		}
+
+		encoded["triggerActions"] = {
+		    {"actions", std::move(actions)}};
+	}
+
+	if (object.respawn) {
+		const auto &v = *object.respawn;
+		encoded["respawn"] = {
+		    {"threshold", v.threshold},
+		    {"axis", v.axis == RespawnSettings::Axis::X ? "X"
+		        : v.axis == RespawnSettings::Axis::Z ? "Z" : "Y"},
+		    {"whenAbove", v.whenAbove},
+		    {"useStartPosition", v.useStartPosition},
+		    {"position", ToJson(v.position)}};
+	}
+	return encoded;
+}
+
 bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error, Json *documentOutput) {
 	try {
@@ -503,432 +933,7 @@ bool SerializeScene(const Scene &scene, std::string *text,
 					continue;
 			}
 
-			objects.push_back({
-			    {"id", id},
-			    {"parent", object.GetParentId()},
-			    {"active", object.active},
-			    {"name", object.name},
-			    {"tag", object.tag},
-			    {"transform",
-			     {
-			         {"translation", ToJson(object.transform.translation)},
-			         {"rotation", ToJson(object.transform.rotation)},
-			         {"scale", ToJson(object.transform.scale)},
-			     }},
-			});
-
-			if (object.mesh) {
-				objects.back()["mesh"] = {
-				    {"model", PathUtils::ToUtf8(object.mesh->modelPath)}};
-				if (object.mesh->preload)
-					objects.back()["mesh"]["preload"] = true;
-			}
-
-			if (object.meshRenderer) {
-				auto bindings = Json::array();
-				auto materials = Json::array();
-				for (const auto &[slot, path] : object.meshRenderer->materials.slots) {
-					materials.push_back({{"slot", slot}, {"path", PathUtils::ToUtf8(path)}});
-				}
-
-				for (const auto &[slot, path] :
-				     object.meshRenderer->textures.slots) {
-					bindings.push_back(
-					    {{"slot", slot}, {"path", PathUtils::ToUtf8(path)}});
-				}
-
-				objects.back()["meshRenderer"] = {
-				    {"visible", object.meshRenderer->visible},
-				    {"textures", std::move(bindings)},
-				    {"uvScale", object.meshRenderer->uvScale},
-				    {"uvOffset", object.meshRenderer->uvOffset}};
-				if (!materials.empty()) {
-					objects.back()["meshRenderer"]["materials"] = std::move(materials);
-				}
-				if (!object.meshRenderer->receiveFog) {
-					objects.back()["meshRenderer"]["receiveFog"] = false;
-				}
-
-			}
-
-			if (object.prefabLink) {
-				const auto &link = *object.prefabLink;
-				Json mappings = Json::array();
-
-				for (const auto &[source, instance] : link.objects) {
-					mappings.push_back(
-					    {{"source", source}, {"instance", instance}});
-				}
-
-				objects.back()["prefabLink"] = {
-				    {"root", link.root},
-				    {"source", link.source},
-				    {"asset", PathUtils::ToUtf8(link.asset)},
-				    {"baseline", link.baseline},
-				    {"objects", std::move(mappings)}};
-			}
-
-			if (object.audioSource) {
-				const auto &v = *object.audioSource;
-				objects.back()["audioSource"] = {
-				    {"clip", PathUtils::ToUtf8(v.clipPath)},
-				    {"volume", v.volume},
-				    {"loop", v.loop},
-				    {"playOnStart", v.playOnStart},
-				    {"spatial", v.spatial},
-				    {"minDistance", v.minDistance},
-				    {"maxDistance", v.maxDistance}};
-			}
-
-			if (object.audioListener) {
-				objects.back()["audioListener"] = Json::object();
-				if (object.audioListener->preferred)
-					objects.back()["audioListener"]["preferred"] = true;
-			}
-
-			if (object.pointLight) {
-				const auto &light = *object.pointLight;
-				objects.back()["pointLight"] = {{"color", light.color},
-				                                {"intensity", light.intensity},
-				                                {"range", light.range}};
-			}
-
-			SceneUISerializer::Write(objects.back(), object);
-			SceneRigidBodySerializer::Write(objects.back(), object);
-
-			if (object.script) {
-				const auto &script = *object.script;
-				Json references = Json::array();
-				for (const auto &[name, target] : script.references)
-					references.push_back({{"name", name}, {"target", target}});
-				Json prefabs = Json::array();
-				for (const auto &[name, path] : script.prefabs)
-					prefabs.push_back(
-					    {{"name", name}, {"path", PathUtils::ToUtf8(path)}});
-				Json scenes = Json::array();
-				for (const auto &[name, path] : script.scenes)
-					scenes.push_back(
-					    {{"name", name}, {"path", PathUtils::ToUtf8(path)}});
-				objects.back()["script"] = {
-				    {"asset", PathUtils::ToUtf8(script.asset)},
-				    {"enabled", script.enabled},
-				    {"state", Json::parse(script.initialState)},
-				    {"references", std::move(references)},
-				    {"prefabs", std::move(prefabs)},
-				    {"scenes", std::move(scenes)}};
-			}
-
-			if (object.animator) {
-				const auto &a = *object.animator;
-				objects.back()["animator"] = {{"clip", a.clip},
-				                              {"speed", a.speed},
-				                              {"loop", a.loop},
-				                              {"playOnStart", a.playOnStart}};
-			}
-
-			if (object.particleEmitter) {
-				const auto &p = *object.particleEmitter;
-				objects.back()["particleEmitter"] = {
-				    {"playOnStart", p.playOnStart},
-				    {"loop", p.loop},
-				    {"localSpace", p.localSpace},
-				    {"additive", p.additive},
-				    {"texture", PathUtils::ToUtf8(p.texture)},
-				    {"seed", p.seed},
-				    {"maxParticles", p.maxParticles},
-				    {"burst", p.burst},
-				    {"duration", p.duration},
-				    {"rate", p.rate},
-				    {"lifetime", {p.lifetimeMin, p.lifetimeMax}},
-				    {"speed", {p.speedMin, p.speedMax}},
-				    {"radius", p.radius},
-				    {"coneDegrees", p.coneDegrees},
-				    {"size", {p.sizeStart, p.sizeEnd}},
-				    {"rotationSpeed", p.rotationSpeed},
-				    {"gravity", ToJson(p.gravity)},
-				    {"colorStart", p.colorStart},
-				    {"colorEnd", p.colorEnd}};
-			}
-
-			if (object.transformAnimation) {
-				const auto &a = *object.transformAnimation;
-				auto keys = Json::array();
-				for (const auto &key : a.keys)
-					keys.push_back(
-					    {{"seconds", key.seconds},
-					     {"translation", ToJson(key.offset.translation)},
-					     {"rotation", ToJson(key.offset.rotation)},
-					     {"scale", ToJson(key.offset.scale)}});
-				objects.back()["transformAnimation"] = {
-				    {"keys", std::move(keys)},
-				    {"mode", a.mode == TransformAnimationComponent::Mode::ONCE
-				                 ? "once"
-				             : a.mode == TransformAnimationComponent::Mode::LOOP
-				                 ? "loop"
-				                 : "pingPong"},
-				    {"interpolation",
-				     a.interpolation ==
-				             TransformAnimationComponent::Interpolation::LINEAR
-				         ? "linear"
-				     : a.interpolation ==
-				             TransformAnimationComponent::Interpolation::SMOOTH
-				         ? "smooth"
-				         : "step"},
-				    {"speed", a.speed},
-				    {"playOnStart", a.playOnStart}};
-			}
-
-			if (object.motionPath) {
-				const auto &path = *object.motionPath;
-				objects.back()["motionPath"] = {
-				    {"points", path.points},
-				    {"segmentSeconds", path.segmentSeconds},
-				    {"waypointWaitSeconds", path.waypointWaitSeconds},
-				    {"mode", path.mode == MotionPathComponent::Mode::ONCE
-				                 ? "once"
-				             : path.mode == MotionPathComponent::Mode::LOOP
-				                 ? "loop"
-				                 : "pingPong"},
-				    {"smooth", path.smooth},
-				    {"playOnStart", path.playOnStart}};
-			}
-
-			if (object.directionalLight) {
-				const auto &light = *object.directionalLight;
-				objects.back()["directionalLight"] = {
-				    {"color", light.color},
-				    {"intensity", light.intensity},
-				    {"shadows", WriteShadows(light.shadows)}};
-			}
-
-			if (object.spotLight) {
-				const auto &light = *object.spotLight;
-				objects.back()["spotLight"] = {
-				    {"color", light.color},
-				    {"intensity", light.intensity},
-				    {"range", light.range},
-				    {"innerAngle", light.innerAngle},
-				    {"outerAngle", light.outerAngle}};
-			}
-
-			if (object.colorTint) {
-				objects.back()["colorTint"] = {
-				    {"color", ToJson(object.colorTint->color)}};
-			}
-
-			if (object.collider) {
-				objects.back()["collider"] = {
-				    {"center", ToJson(object.collider->center)},
-				    {"shape",
-				     object.collider->shape == Collider::Shape::BOX ? "Box"
-				     : object.collider->shape == Collider::Shape::SPHERE
-				         ? "Sphere"
-				         : "Capsule"},
-				    {"radius", object.collider->radius},
-				    {"halfHeight", object.collider->halfHeight},
-				    {"halfExtents", ToJson(object.collider->halfExtents)},
-				    {"isTrigger", object.collider->isTrigger},
-				    {"filter",
-				     {{"layer", object.collider->filter.layer},
-				      {"mask", object.collider->filter.mask}}}};
-			}
-
-			if (object.camera) {
-				const auto &v = *object.camera;
-				objects.back()["camera"] = {
-				    {"primary", v.primary},
-				    {"verticalFovDegrees", v.settings.verticalFovDegrees},
-				    {"nearClip", v.settings.nearClip},
-				    {"farClip", v.settings.farClip}};
-			}
-
-			if (object.character) {
-				const auto &v = *object.character;
-				objects.back()["character"] = {
-				    {"moveSpeed", v.moveSpeed},
-				    {"jumpSpeed", v.jumpSpeed},
-				    {"gravity", v.gravity},
-				    {"terminalSpeed", v.terminalSpeed},
-				    {"coyoteTime", v.coyoteTime},
-				    {"jumpBufferTime", v.jumpBufferTime},
-				    {"groundSnapDistance", v.groundSnapDistance},
-				    {"stepHeight", v.stepHeight},
-				    {"inputEnabled", v.inputEnabled},
-				    {"gravityDirection", v.gravityDirection}};
-				if (v.preferredInputTarget)
-					objects.back()["character"]["preferredInputTarget"] = true;
-			}
-
-			if (object.followCamera) {
-				const auto &v = *object.followCamera;
-				objects.back()["followCamera"] = {
-				    {"target", v.target},
-				    {"offset", ToJson(v.offset)},
-				    {"lookOffset", ToJson(v.lookOffset)},
-				    {"smoothing", v.smoothing},
-				    {"avoidObstacles", v.avoidObstacles},
-				    {"clearance", v.clearance},
-				    {"orbit",
-				     {{"enabled", v.orbit.enabled},
-				      {"mouseSensitivity", v.orbit.mouseSensitivity},
-				      {"stickSpeed", v.orbit.stickSpeed},
-				      {"zoomSensitivity", v.orbit.zoomSensitivity},
-				      {"minimumPitch", v.orbit.minimumPitch},
-				      {"maximumPitch", v.orbit.maximumPitch},
-				      {"minimumDistance", v.orbit.minimumDistance},
-				      {"maximumDistance", v.orbit.maximumDistance}}}};
-			}
-
-			if (object.triggerActions) {
-				Json actions = Json::array();
-
-				for (const auto &action : object.triggerActions->actions) {
-					const auto operation =
-					    action.operation == TriggerAction::Operation::ENABLE
-					        ? "enable"
-					    : action.operation == TriggerAction::Operation::DISABLE
-					        ? "disable"
-					    : action.operation == TriggerAction::Operation::TOGGLE
-					        ? "toggle"
-					    : action.operation ==
-					            TriggerAction::Operation::PLAY_AUDIO
-					        ? "playAudio"
-					    : action.operation ==
-					            TriggerAction::Operation::STOP_AUDIO
-					        ? "stopAudio"
-					    : action.operation == TriggerAction::Operation::TELEPORT
-					        ? "teleport"
-					    : action.operation ==
-					            TriggerAction::Operation::SET_CHECKPOINT
-					        ? "setCheckpoint"
-					    : action.operation ==
-					            TriggerAction::Operation::SET_CAMERA
-					        ? "setCamera"
-					    : action.operation ==
-					            TriggerAction::Operation::PLAY_MOTION_PATH
-					        ? "playMotionPath"
-					    : action.operation ==
-					            TriggerAction::Operation::PAUSE_MOTION_PATH
-					        ? "pauseMotionPath"
-					    : action.operation ==
-					            TriggerAction::Operation::REVERSE_MOTION_PATH
-					        ? "reverseMotionPath"
-					    : action.operation == TriggerAction::Operation::
-					                              PLAY_TRANSFORM_ANIMATION
-					        ? "playTransformAnimation"
-					    : action.operation == TriggerAction::Operation::
-					                              RESTART_TRANSFORM_ANIMATION
-					        ? "restartTransformAnimation"
-					    : action.operation == TriggerAction::Operation::
-					                              PAUSE_TRANSFORM_ANIMATION
-					        ? "pauseTransformAnimation"
-					    : action.operation == TriggerAction::Operation::
-					                              STOP_TRANSFORM_ANIMATION
-					        ? "stopTransformAnimation"
-					    : action.operation ==
-					            TriggerAction::Operation::EMIT_PARTICLES
-					        ? "emitParticles"
-					    : action.operation ==
-					            TriggerAction::Operation::PLAY_ANIMATOR
-					        ? "playAnimator"
-					    : action.operation ==
-					            TriggerAction::Operation::RESTART_ANIMATOR
-					        ? "restartAnimator"
-					    : action.operation ==
-					            TriggerAction::Operation::PAUSE_ANIMATOR
-					        ? "pauseAnimator"
-					    : action.operation ==
-					            TriggerAction::Operation::STOP_ANIMATOR
-					        ? "stopAnimator"
-					    : action.operation ==
-					            TriggerAction::Operation::PLAY_ANIMATION_CLIP
-					        ? "playAnimationClip"
-					    : action.operation ==
-					            TriggerAction::Operation::PAUSE_ANIMATION_CLIP
-					        ? "pauseAnimationClip"
-					    : action.operation ==
-					            TriggerAction::Operation::RESUME_ANIMATION_CLIP
-					        ? "resumeAnimationClip"
-					    : action.operation ==
-					            TriggerAction::Operation::SEND_SCRIPT_MESSAGE
-					        ? "sendScriptMessage"
-					    : action.operation ==
-					            TriggerAction::Operation::QUIT_GAME
-					        ? "quitGame"
-					    : action.operation ==
-					            TriggerAction::Operation::RESTART_SCENE
-					        ? "restartScene"
-					    : action.operation ==
-					            TriggerAction::Operation::PAUSE_GAME
-					        ? "pauseGame"
-					    : action.operation ==
-					            TriggerAction::Operation::RESUME_GAME
-					        ? "resumeGame"
-					    : action.operation ==
-					            TriggerAction::Operation::TOGGLE_PAUSE
-					        ? "togglePause"
-					    : action.operation ==
-					            TriggerAction::Operation::LAUNCH_CHARACTER
-					        ? "launchCharacter"
-					    : action.operation ==
-					            TriggerAction::Operation::RESPAWN_CHARACTER
-					        ? "respawnCharacter"
-					        : "loadScene";
-					actions.push_back(
-					    {{"event",
-					      action.event == TriggerAction::Event::ENTER  ? "enter"
-					      : action.event == TriggerAction::Event::EXIT ? "exit"
-					      : action.event == TriggerAction::Event::FIRST_ENTER
-					          ? "firstEnter"
-					      : action.event == TriggerAction::Event::LAST_EXIT
-					          ? "lastExit"
-					      : action.event == TriggerAction::Event::BUTTON_CLICK
-					          ? "buttonClick"
-					      : action.event == TriggerAction::Event::BUTTON_FOCUS
-					          ? "buttonFocus"
-					      : action.event == TriggerAction::Event::ANIMATION_CLIP_FINISHED
-					          ? "animationClipFinished"
-					      : action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER
-					          ? "animationClipMarker"
-					      : action.event == TriggerAction::Event::INPUT_PRESSED
-					          ? "inputPressed"
-					          : "interact"},
-					     {"target", action.target},
-					     {"operation", operation},
-					     {"once", action.once},
-					     {"destination", action.destination},
-					     {"scene", PathUtils::ToUtf8(action.scenePath)},
-					     {"contact",
-					      action.contact == TriggerAction::Contact::CHARACTER
-					          ? "character"
-					      : action.contact ==
-					              TriggerAction::Contact::DYNAMIC_BODY
-					          ? "dynamicBody"
-					          : "any"},
-					     {"contactTag", action.contactTag},
-					     {"inputAction", action.inputAction},
-					     {"messageName", action.messageName},
-					     {"delaySeconds", action.delaySeconds},
-					     {"cameraBlendSeconds", action.cameraBlendSeconds},
-					     {"arrivalTag", action.arrivalTag},
-					     {"launchSpeed", action.launchSpeed},
-					     {"clipTime", action.clipTime}});
-				}
-
-				objects.back()["triggerActions"] = {
-				    {"actions", std::move(actions)}};
-			}
-
-			if (object.respawn) {
-				const auto &v = *object.respawn;
-				objects.back()["respawn"] = {
-				    {"threshold", v.threshold},
-				    {"axis", v.axis == RespawnSettings::Axis::X ? "X"
-				        : v.axis == RespawnSettings::Axis::Z ? "Z" : "Y"},
-				    {"whenAbove", v.whenAbove},
-				    {"useStartPosition", v.useStartPosition},
-				    {"position", ToJson(v.position)}};
-			}
+			objects.push_back(WriteSceneObject(id, object));
 		}
 
 		Json document{
