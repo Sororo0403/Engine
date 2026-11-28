@@ -129,11 +129,11 @@ class Model {
 	std::string_view GetMaterialName(std::size_t materialIndex) const;
 
 	/// <summary>
-	/// 指定した材質スロットを使用するメッシュ数を取得する
+	/// 指定した材質スロットを使用するメッシュがあるか確認する
 	/// </summary>
 	/// <param name="materialIndex">モデル内の材質スロット番号</param>
-	/// <returns>使用するメッシュ数。未使用・範囲外は0</returns>
-	std::size_t GetMaterialMeshCount(std::size_t materialIndex) const;
+	/// <returns>true:使用中 false:未使用・範囲外</returns>
+	bool IsMaterialUsed(std::size_t materialIndex) const;
 
 	/// <summary>
 	/// 読み込み時の既定材質への共有参照を取得する
@@ -189,7 +189,7 @@ class Model {
 
 	// 材質スロットの元の名前と、参照するメッシュの数
 	std::vector<std::string> materialNames_;
-	std::vector<std::size_t> materialMeshCounts_;
+	std::vector<bool> usedMaterials_;
 
 	// モデルから読み込んだ既定材質への参照。画像とSRVは材質側が保持する
 	std::vector<std::shared_ptr<const MaterialResource>> defaultMaterials_;

@@ -102,13 +102,12 @@ class ModelManager {
 	                                 std::size_t materialIndex) const;
 
 	/// <summary>
-	/// モデルの材質スロットを実際に使用するメッシュ数を取得する
+	/// モデルの材質スロットを使用するメッシュがあるか確認する
 	/// </summary>
 	/// <param name="model">この描画基盤で読み込んだモデル</param>
 	/// <param name="materialIndex">材質スロット番号</param>
-	/// <returns>メッシュ数。無効なハンドル・範囲外・未使用は0</returns>
-	std::size_t GetMaterialMeshCount(const ModelHandle &model,
-	                                 std::size_t materialIndex) const;
+	/// <returns>true:使用中 false:無効なハンドル・範囲外・未使用</returns>
+	bool IsMaterialUsed(const ModelHandle &model, std::size_t materialIndex) const;
 
 	/// <summary>
 	/// 読み込み済みモデルのローカル座標の外接ボックスを取得する

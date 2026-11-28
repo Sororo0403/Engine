@@ -218,7 +218,7 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		                           : ModelHandle{};
 		const auto count = models.GetMaterialCount(model);
 		for (std::size_t slot = 0; slot < count; ++slot) {
-			if (models.GetMaterialMeshCount(model, slot) == 0)
+			if (!models.IsMaterialUsed(model, slot))
 				continue;
 			ImGui::PushID(static_cast<int>(slot));
 			const auto materialName = models.GetMaterialName(model, slot);
@@ -271,7 +271,7 @@ bool TextureSlotInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 
 		const auto unusedSlot = [&](const auto &binding) {
 			return binding.first >= count ||
-			       models.GetMaterialMeshCount(model, binding.first) == 0;
+			       !models.IsMaterialUsed(model, binding.first);
 		};
 		const bool hasUnused =
 		    (!hasMesh || model) &&

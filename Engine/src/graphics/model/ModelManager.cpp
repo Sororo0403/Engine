@@ -320,10 +320,7 @@ ModelManager::GetMaterialName(const ModelHandle &model,
 	           : std::string_view{};
 }
 
-std::size_t
-ModelManager::GetMaterialMeshCount(const ModelHandle &model,
-                                   std::size_t materialIndex) const {
-	return model.model_ && model.graphics_ == &impl_->graphics
-	           ? model.model_->GetMaterialMeshCount(materialIndex)
-	           : 0;
+bool ModelManager::IsMaterialUsed(const ModelHandle &model, std::size_t materialIndex) const {
+	return model.model_ && model.graphics_ == &impl_->graphics &&
+	       model.model_->IsMaterialUsed(materialIndex);
 }
