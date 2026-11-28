@@ -59,8 +59,9 @@ bool Texture::Load(ID3D12Device *device, ID3D12CommandQueue *commandQueue,
 		return false;
 	}
 
+	const auto [width, height] = GetSize();
 	Logger::Info(std::format("テクスチャを読み込みました: {} ({}x{})", pathText,
-	                         GetWidth(), GetHeight()));
+	                         width, height));
 
 	return true;
 }
@@ -199,18 +200,9 @@ ID3D12Resource *Texture::GetResource() const {
 	return resource_.Get();
 }
 
-UINT Texture::GetWidth() const {
-	if (!resource_) {
-		return 0;
-	}
-
-	return static_cast<UINT>(resource_->GetDesc().Width);
-}
-
-UINT Texture::GetHeight() const {
-	if (!resource_) {
-		return 0;
-	}
-
-	return resource_->GetDesc().Height;
+std::array<UINT, 2> Texture::GetSize() const {
+	if (!resource_)
+		return {};
+	const auto desc = resource_->GetDesc();
+	return {static_cast<UINT>(desc.Width), desc.Height};
 }

@@ -264,8 +264,8 @@ bool CanvasRenderer::PrepareImages(std::span<const std::filesystem::path> paths,
 
 		for (const auto &[path, entry] : next) {
 			(void)path;
-			bytes += static_cast<std::size_t>(entry.texture->GetWidth()) *
-			         entry.texture->GetHeight() * 4;
+			const auto [width, height] = entry.texture->GetSize();
+			bytes += static_cast<std::size_t>(width) * height * 4;
 		}
 
 		for (const auto &source : paths) {
@@ -314,8 +314,8 @@ bool CanvasRenderer::ReloadImage(const std::filesystem::path &path,
 				if (PathUtils::IsSameFile(absolute, cachedPath)) {
 					matching.push_back(&entry);
 				} else if (retained.insert(entry.texture.get()).second) {
-					retainedBytes += static_cast<std::size_t>(entry.texture->GetWidth()) *
-					                 entry.texture->GetHeight() * 4;
+					const auto [width, height] = entry.texture->GetSize();
+					retainedBytes += static_cast<std::size_t>(width) * height * 4;
 				}
 			}
 			if (matching.size() != firstMatch) {
@@ -396,9 +396,8 @@ bool CanvasRenderer::Update(const Scene &scene, int width, int height,
 		std::size_t bytes = 0;
 		const auto account = [&](const std::shared_ptr<Texture> &texture) {
 			if (counted.insert(texture.get()).second) {
-				const auto size =
-				    static_cast<std::size_t>(texture->GetWidth()) *
-				    texture->GetHeight() * 4;
+				const auto [width, height] = texture->GetSize();
+				const auto size = static_cast<std::size_t>(width) * height * 4;
 				if (size > kMaximumBytes - bytes)
 					throw std::runtime_error("UI textures exceed 128 MiB.");
 				bytes += size;
@@ -462,15 +461,11 @@ bool CanvasRenderer::Update(const Scene &scene, int width, int height,
 					auto bounds = r;
 
 					if (image.preserveAspect && !image.texture.empty()) {
-						const float scale =
-						    (std::min)(r.width / static_cast<float>(
-						                             texture->GetWidth()),
-						               r.height / static_cast<float>(
-						                              texture->GetHeight()));
-						bounds.width =
-						    static_cast<float>(texture->GetWidth()) * scale;
-						bounds.height =
-						    static_cast<float>(texture->GetHeight()) * scale;
+						const auto [imageWidth, imageHeight] = texture->GetSize();
+						const float scale = (std::min)(r.width / static_cast<float>(imageWidth),
+						                               r.height / static_cast<float>(imageHeight));
+						bounds.width = static_cast<float>(imageWidth) * scale;
+						bounds.height = static_cast<float>(imageHeight) * scale;
 						bounds.x += (r.width - bounds.width) * .5f;
 						bounds.y += (r.height - bounds.height) * .5f;
 					}

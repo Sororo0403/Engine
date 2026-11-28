@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <d3d12.h>
 #include <filesystem>
@@ -53,16 +54,10 @@ class Texture {
 	ID3D12Resource *GetResource() const;
 
 	/// <summary>
-	/// テクスチャの幅を取得する
+	/// テクスチャの幅と高さを取得する
 	/// </summary>
-	/// <returns>幅（ピクセル）。未読み込みの場合は0</returns>
-	UINT GetWidth() const;
-
-	/// <summary>
-	/// テクスチャの高さを取得する
-	/// </summary>
-	/// <returns>高さ（ピクセル）。未読み込みの場合は0</returns>
-	UINT GetHeight() const;
+	/// <returns>幅と高さ（ピクセル）。未読み込みの場合は両方0</returns>
+	std::array<UINT, 2> GetSize() const;
 
   private:
 	Microsoft::WRL::ComPtr<ID3D12Resource> resource_;
