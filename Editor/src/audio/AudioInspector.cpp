@@ -123,10 +123,12 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		continuous(ImGui::DragFloat("Volume", &edited.volume, .01f, 0,
 		                            AudioPlaybackSettings::kMaximumVolume,
 		                            "%.2f", ImGuiSliderFlags_AlwaysClamp));
-		if (ImGui::Checkbox("Loop", &edited.loop))
-			changed |= history.SetAudioSource(id, edited);
-		if (ImGui::Checkbox("Play on Start", &edited.playOnStart))
-			changed |= history.SetAudioSource(id, edited);
+		if (!edited.clipPath.empty()) {
+			if (ImGui::Checkbox("Loop", &edited.loop))
+				changed |= history.SetAudioSource(id, edited);
+			if (ImGui::Checkbox("Play on Start", &edited.playOnStart))
+				changed |= history.SetAudioSource(id, edited);
+		}
 		if (ImGui::Checkbox("Spatial", &edited.spatial)) {
 			if (!edited.spatial || ValidateClip(edited, error_))
 				changed |= history.SetAudioSource(id, edited);
