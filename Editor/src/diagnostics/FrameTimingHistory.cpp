@@ -30,9 +30,10 @@ FrameTimingHistory::Summary FrameTimingHistory::GetSummary() const {
 	std::array<float, kCapacity> values;
 	float maximumSeconds = 0.0f;
 	double durationSeconds = 0.0;
+	const auto oldest = (nextIndex_ + kCapacity - count_) % kCapacity;
 
 	for (std::size_t i = 0; i < count_; ++i) {
-		const float seconds = GetSampleSeconds(i);
+		const float seconds = samples_[(oldest + i) % kCapacity];
 		values[i] = seconds;
 		maximumSeconds = (std::max)(maximumSeconds, seconds);
 		durationSeconds += seconds;
