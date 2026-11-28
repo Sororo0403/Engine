@@ -537,7 +537,7 @@ bool SceneRenderer::SetCameraPose(const CameraPose &pose) {
 }
 
 SceneObjectId
-SceneRenderer::Pick(float imageX, float imageY, float *distance,
+SceneRenderer::Pick(float imageX, float imageY, float &distance,
                     std::span<const SceneObjectId> excluded) const {
 	if (!world_) {
 		return 0;
@@ -554,7 +554,7 @@ SceneRenderer::Pick(float imageX, float imageY, float *distance,
 
 	float hitDistance = 0;
 	const auto handle =
-	    world_->Pick(imageX, imageY, &hitDistance, excludedHandles);
+	    world_->Pick(imageX, imageY, hitDistance, excludedHandles);
 
 	if (!world_->Contains(handle)) {
 		return 0;
@@ -562,9 +562,7 @@ SceneRenderer::Pick(float imageX, float imageY, float *distance,
 
 	for (const auto &[id, object] : objects_) {
 		if (object.handle == handle) {
-			if (distance) {
-				*distance = hitDistance;
-			}
+			distance = hitDistance;
 
 			return id;
 		}

@@ -551,12 +551,8 @@ bool RenderWorld::CreatePickingRay(float imageX, float imageY, Ray &ray) const {
 }
 
 RenderObjectHandle
-RenderWorld::Pick(float imageX, float imageY, float *distance,
+RenderWorld::Pick(float imageX, float imageY, float &distance,
                   std::span<const RenderObjectHandle> excluded) const {
-	if (!impl_->initialized_ || !impl_->prepared_) {
-		return {};
-	}
-
 	Ray worldRay;
 
 	if (!CreatePickingRay(imageX, imageY, worldRay)) {
@@ -638,8 +634,8 @@ RenderWorld::Pick(float imageX, float imageY, float *distance,
 		nearestHandle = candidate;
 	}
 
-	if (distance && Contains(nearestHandle)) {
-		*distance = nearestDistance;
+	if (Contains(nearestHandle)) {
+		distance = nearestDistance;
 	}
 
 	return nearestHandle;

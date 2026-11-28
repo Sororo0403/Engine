@@ -5395,7 +5395,7 @@ bool EditorScene::ApplySceneSelection(
 	if (request.action == Action::CLICK) {
 		float modelDistance = (std::numeric_limits<float>::max)();
 		SceneObjectId picked = renderer.Pick(
-		    request.minimum.x, request.minimum.y, &modelDistance, excluded);
+		    request.minimum.x, request.minimum.y, modelDistance, excluded);
 		Ray ray;
 
 		if (showObjectMarkers_ &&
