@@ -27,6 +27,10 @@ constexpr UINT kDescriptorCount =
     static_cast<UINT>(CanvasLayout::kMaximumElements * 2);
 constexpr UINT kElementConstants = 16;
 
+std::size_t RgbaBytes(std::array<UINT, 2> size) {
+	return static_cast<std::size_t>(size[0]) * size[1] * 4;
+}
+
 /// <summary>
 /// 描画準備のHRESULTを例外へ変換する
 /// </summary>
@@ -200,7 +204,7 @@ struct CanvasRenderer::Impl {
 		if (!w || !h || w > 4096 || h > 4096)
 			throw std::runtime_error(
 			    "UI images support dimensions from 1 to 4096 pixels.");
-		return static_cast<std::size_t>(w) * h * 4;
+		return RgbaBytes({w, h});
 	}
 
 	std::shared_ptr<Texture> LoadImage(const std::filesystem::path &path,
@@ -264,8 +268,7 @@ bool CanvasRenderer::PrepareImages(std::span<const std::filesystem::path> paths,
 
 		for (const auto &[path, entry] : next) {
 			(void)path;
-			const auto [width, height] = entry.texture->GetSize();
-			bytes += static_cast<std::size_t>(width) * height * 4;
+			bytes += RgbaBytes(entry.texture->GetSize());
 		}
 
 		for (const auto &source : paths) {
@@ -314,8 +317,7 @@ bool CanvasRenderer::ReloadImage(const std::filesystem::path &path,
 				if (PathUtils::IsSameFile(absolute, cachedPath)) {
 					matching.push_back(&entry);
 				} else if (retained.insert(entry.texture.get()).second) {
-					const auto [width, height] = entry.texture->GetSize();
-					retainedBytes += static_cast<std::size_t>(width) * height * 4;
+					retainedBytes += RgbaBytes(entry.texture->GetSize());
 				}
 			}
 			if (matching.size() != firstMatch) {
@@ -396,8 +398,7 @@ bool CanvasRenderer::Update(const Scene &scene, int width, int height,
 		std::size_t bytes = 0;
 		const auto account = [&](const std::shared_ptr<Texture> &texture) {
 			if (counted.insert(texture.get()).second) {
-				const auto [width, height] = texture->GetSize();
-				const auto size = static_cast<std::size_t>(width) * height * 4;
+				const auto size = RgbaBytes(texture->GetSize());
 				if (size > kMaximumBytes - bytes)
 					throw std::runtime_error("UI textures exceed 128 MiB.");
 				bytes += size;
@@ -519,7 +520,7 @@ bool CanvasRenderer::Update(const Scene &scene, int width, int height,
 					    cached->second.scale == element.scale)
 						entry = cached->second;
 					else {
-						if (static_cast<std::size_t>(w) * h * 4 >
+						if (RgbaBytes({static_cast<UINT>(w), static_cast<UINT>(h)}) >
 						    kMaximumBytes - bytes)
 							throw std::runtime_error(
 							    "UI text exceeds 128 MiB.");
