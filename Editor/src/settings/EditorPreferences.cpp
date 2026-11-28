@@ -1008,7 +1008,6 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 
 		const auto gameJson = nlohmann::json::parse(gameText);
 		const auto &inputJson = gameJson.at("input");
-		const auto lighting = gameJson.at("lighting");
 
 		auto projectScenesJson = nlohmann::json::object();
 		auto recentProjectsJson = nlohmann::json::array();
@@ -1064,7 +1063,7 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		    {"assetDirectory", PathUtils::ToUtf8(assets.GetDirectory())},
 		    {"assetDirectories", assetDirectories},
 		    {"gameExport",
-		     {{"lighting", lighting},
+		     {{"lighting", {{"ambient", gameExport.lighting.ambient}}},
 		      {"actions", gameJson.at("actions")},
 		      {"title", gameExport.title},
 		      {"width", gameExport.width},
