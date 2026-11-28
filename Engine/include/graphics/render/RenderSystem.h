@@ -126,6 +126,9 @@ class RenderSystem {
 	std::unique_ptr<ParticleRenderer> CreateParticles();
 
   private:
+	void DrawLayers(const RenderWorld &world, const CanvasRenderer *canvas,
+	                const ParticleRenderer *particles) const;
+
 	MaterialManager materials_;
 	// 参照先はRenderSystemより長く保持する
 	D3D12Graphics &graphics_;

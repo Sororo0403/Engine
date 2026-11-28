@@ -57,14 +57,7 @@ void RenderSystem::Draw(const RenderWorld &world, RenderTexture &target,
 		return;
 	}
 
-	if (canvas)
-		canvas->Draw(true);
-	world.Draw(renderer_, debugRenderer_);
-	if (particles)
-		particles->Draw();
-	if (canvas)
-		canvas->Draw(false);
-
+	DrawLayers(world, canvas, particles);
 	target.End();
 }
 
@@ -99,6 +92,11 @@ void RenderSystem::Draw(const RenderWorld &world, const CanvasRenderer *canvas,
 
 	world.DrawShadows(renderer_);
 	graphics_.BindBackBuffer();
+	DrawLayers(world, canvas, particles);
+}
+
+void RenderSystem::DrawLayers(const RenderWorld &world, const CanvasRenderer *canvas,
+                              const ParticleRenderer *particles) const {
 	if (canvas)
 		canvas->Draw(true);
 	world.Draw(renderer_, debugRenderer_);
