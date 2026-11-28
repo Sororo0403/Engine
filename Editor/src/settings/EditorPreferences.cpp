@@ -752,7 +752,8 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 					}
 					std::vector<GameExporter::SceneSource> sources;
 					for (const auto &[packaged, source] : entries.items()) {
-						if (source.is_string() && packaged.find('\0') == std::string::npos) {
+						if (packaged != "exportId" && source.is_string() &&
+						    packaged.find('\0') == std::string::npos) {
 							sources.push_back({PathUtils::FromUtf8(packaged),
 							                   PathUtils::FromUtf8(source.get_ref<const std::string &>())});
 						}
