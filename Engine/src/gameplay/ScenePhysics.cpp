@@ -237,15 +237,12 @@ SceneBodies CollectSceneBodies(const Scene &scene, SceneObjectId &invalid) {
 	return CollectSceneBodies(scene, active, transforms, invalid);
 }
 
-} // namespace
-
-bool ScenePhysics::Validate(const Scene &scene, std::string &error,
-                            SceneObjectId *invalidObject) {
+bool ValidateBodies(auto collect, std::string &error, SceneObjectId *invalidObject) {
 	SceneObjectId invalid = 0;
 	if (invalidObject)
 		*invalidObject = 0;
 	try {
-		CollectSceneBodies(scene, invalid);
+		collect(invalid);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
@@ -256,22 +253,21 @@ bool ScenePhysics::Validate(const Scene &scene, std::string &error,
 	}
 }
 
+} // namespace
+
+bool ScenePhysics::Validate(const Scene &scene, std::string &error,
+                            SceneObjectId *invalidObject) {
+	return ValidateBodies([&](SceneObjectId &invalid) {
+		CollectSceneBodies(scene, invalid);
+	}, error, invalidObject);
+}
+
 bool ScenePhysics::Validate(const Scene &scene, const SceneActivity::States &active,
                             const SceneHierarchy::WorldTransforms &transforms,
                             std::string &error, SceneObjectId *invalidObject) {
-	SceneObjectId invalid = 0;
-	if (invalidObject)
-		*invalidObject = 0;
-	try {
+	return ValidateBodies([&](SceneObjectId &invalid) {
 		CollectSceneBodies(scene, active, transforms, invalid);
-		error.clear();
-		return true;
-	} catch (const std::exception &exception) {
-		if (invalidObject)
-			*invalidObject = invalid;
-		error = std::format("Rigid Body ID {}: {}", invalid, exception.what());
-		return false;
-	}
+	}, error, invalidObject);
 }
 
 bool ScenePhysics::Configure(const Scene &scene, bool preserve,
