@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <format>
 #include <new>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -33,7 +34,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 		    "Scene dependency readers must be provided.");
 	std::vector<Entry> entries;
 	entries.push_back(std::move(startup));
-	std::map<std::filesystem::path, std::size_t> loadedTargets;
+	std::set<std::filesystem::path> loadedTargets;
 	std::map<std::filesystem::path, std::filesystem::path> resolvedPaths;
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {
@@ -85,19 +86,14 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 
 		for (const auto &[resolvedPath, referringId] : targets) {
 			const auto &path = *resolvedPath;
-			const auto cached = loadedTargets.find(path);
-			if (cached != loadedTargets.end()) {
-				entries[cached->second].references.push_back({i, referringId});
+			if (loadedTargets.contains(path))
 				continue;
-			}
 
-			const auto existing = std::ranges::find_if(entries, [&](const auto &entry) {
-				    return !entry.source.empty() &&
-				           PathUtils::IsSameFile(entry.source, path);
-			    });
-			if (existing != entries.end()) {
-				existing->references.push_back({i, referringId});
-				loadedTargets.emplace(path, static_cast<std::size_t>(existing - entries.begin()));
+			const bool alreadyLoaded = std::ranges::any_of(entries, [&](const auto &entry) {
+				return !entry.source.empty() && PathUtils::IsSameFile(entry.source, path);
+			});
+			if (alreadyLoaded) {
+				loadedTargets.insert(path);
 				continue;
 			}
 			if (entries.size() >= kMaximumScenes)
@@ -122,10 +118,10 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 				report(referringId, path, error);
 				continue;
 			}
-			loadedTargets.emplace(path, entries.size());
+			loadedTargets.insert(path);
 			entries.push_back({path, std::move(target).TakeObjects(), prefab, counter,
 			                   target.GetLighting(),
-			                   target.GetFog(), {{i, referringId}}});
+			                   target.GetFog()});
 		}
 	}
 

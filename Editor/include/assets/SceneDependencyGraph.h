@@ -16,11 +16,6 @@ class Scene;
 /// </summary>
 class SceneDependencyGraph {
   public:
-	struct Reference {
-		std::size_t sourceIndex;
-		SceneObjectId objectId;
-	};
-
 	struct Entry {
 		std::filesystem::path source;
 		std::map<SceneObjectId, SceneObject> objects;
@@ -28,7 +23,6 @@ class SceneDependencyGraph {
 		SceneObjectId nextSourceId = 0;
 		std::optional<LightingSettings> lighting;
 		FogSettings fog;
-		std::vector<Reference> references;
 	};
 
 	using Resolve =
