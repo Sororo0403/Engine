@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
-#include <set>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -630,15 +630,14 @@ bool InspectorPanel::Draw(
 			AnimationClipComponent assetClip;
 			std::string error;
 			if (AnimationClipAsset::Load(player.asset, assetClip, error)) {
-				std::set<SceneObjectId> slots;
+				std::map<SceneObjectId, std::vector<const AnimationClipTrack *>> tracksBySlot;
 				for (const auto &track : assetClip.tracks)
-					slots.insert(track.target);
-				for (const auto slot : slots) {
+					tracksBySlot[track.target].push_back(&track);
+				for (const auto &[slot, tracks] : tracksBySlot) {
 					const auto canBind = [&](const SceneObject &candidate) {
-						return std::ranges::all_of(
-						    assetClip.tracks, [&](const auto &track) {
-							    return track.target != slot || candidate.CanAnimate(track);
-						    });
+						return std::ranges::all_of(tracks, [&](const auto *track) {
+							return candidate.CanAnimate(*track);
+						});
 					};
 					const auto binding = std::ranges::find_if(player.bindings, [&](const auto &entry) {
 						return entry.first == slot;
