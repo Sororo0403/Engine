@@ -156,6 +156,7 @@ void AssetsPanel::ResetRequests() {
 	referencePaths_.clear();
 	renamePath_.clear();
 	moveRequest_ = {};
+	pasteRequest_ = {};
 	importRequest_.reset();
 	prefabCreateRequested_ = false;
 	scriptCreateRequested_ = false;
@@ -303,7 +304,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
                   bool canEditAssets, bool canCreatePrefab) {
 	refreshed_ = false;
 	ResetRequests();
-	pasteRequest_ = {};
 
 	const bool focusWindow = focusRequested_ || !revealPath_.empty() ||
 	                         (requestedDirectory_ && assets.GetError().empty());
@@ -945,7 +945,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 void AssetsPanel::Clear() {
 	ResetRequests();
 	explorerFocus_ = ExplorerFocus::IDLE;
-	pasteRequest_ = {};
 	clipboardItems_.clear();
 	clipboardRoot_.clear();
 	clipboardCut_ = false;
