@@ -1973,6 +1973,21 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 	}
 }
 
+bool ReadSceneFileDocument(Scene &scene, const Json &document,
+                           const std::filesystem::path &filePath,
+                           std::filesystem::path *projectRoot,
+                           std::string *error) {
+	auto root = ReadProjectRoot(document, filePath);
+	if (!ApplySceneDocument(scene, document, root, error)) {
+		return false;
+	}
+
+	if (projectRoot) {
+		projectRoot->swap(root);
+	}
+	return true;
+}
+
 } // namespace
 
 bool EmbeddedSceneDocument::Read(Scene &scene, const nlohmann::json &document) {
@@ -1988,17 +2003,7 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
 	}
 	try {
 		const auto document = Json::parse(text);
-		auto root = ReadProjectRoot(document, filePath);
-
-		if (!ApplySceneDocument(scene, document, root, error)) {
-			return false;
-		}
-
-		if (projectRoot) {
-			projectRoot->swap(root);
-		}
-
-		return true;
+		return ReadSceneFileDocument(scene, document, filePath, projectRoot, error);
 	} catch (const std::exception &failure) {
 		if (error) {
 			*error = failure.what();
@@ -2025,8 +2030,7 @@ bool SceneSerializer::Load(Scene &scene,
 
 		input.exceptions(std::ios::badbit);
 		const auto document = Json::parse(input);
-		return ApplySceneDocument(scene, document,
-		                          ReadProjectRoot(document, filePath), error);
+		return ReadSceneFileDocument(scene, document, filePath, nullptr, error);
 	} catch (const std::exception &failure) {
 		if (error) {
 			*error = failure.what();
