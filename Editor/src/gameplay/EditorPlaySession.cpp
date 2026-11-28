@@ -10,6 +10,43 @@
 #include <exception>
 #include <utility>
 
+namespace {
+bool ApplyCameraOverride(Scene &snapshot, SceneObjectId cameraOverride,
+                         std::string &error, SceneObjectId *invalidObject) {
+	const auto *selected = snapshot.FindObject(cameraOverride);
+
+	if (!selected ||
+	    !SceneActivity::IsActive(snapshot, cameraOverride) ||
+	    !selected->camera) {
+		error = "Choose an existing active Camera for Play.";
+
+		if (invalidObject) {
+			*invalidObject = cameraOverride;
+		}
+
+		return false;
+	}
+
+	// Primaryの重複など、元のシーンの問題を上書き指定で隠さない。
+	// 指定Cameraを使うため、未使用の予備姿勢は標準値で検証する。
+	const auto issues =
+	    SceneValidation::Inspect(snapshot, CameraPose{});
+
+	if (!issues.empty()) {
+		error = issues.front().message;
+
+		if (invalidObject) {
+			*invalidObject = issues.front().objectId;
+		}
+
+		return false;
+	}
+
+	SceneCameraUtils::SetPrimary(snapshot, cameraOverride);
+	return true;
+}
+}
+
 bool EditorPlaySession::Start(const Scene &scene, std::string &error,
                               const CameraPose &fallbackPose,
                               SceneObjectId *invalidObject,
@@ -24,37 +61,9 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 		auto snapshot = std::make_unique<Scene>();
 		snapshot->CopyFrom(scene);
 
-		if (cameraOverride != 0) {
-			const auto *selected = snapshot->FindObject(cameraOverride);
-
-			if (!selected ||
-			    !SceneActivity::IsActive(*snapshot, cameraOverride) ||
-			    !selected->camera) {
-				error = "Choose an existing active Camera for Play.";
-
-				if (invalidObject) {
-					*invalidObject = cameraOverride;
-				}
-
-				return false;
-			}
-
-			// Primaryの重複など、元のシーンの問題を上書き指定で隠さない。
-			// 指定Cameraを使うため、未使用の予備姿勢は標準値で検証する。
-			const auto issues =
-			    SceneValidation::Inspect(*snapshot, CameraPose{});
-
-			if (!issues.empty()) {
-				error = issues.front().message;
-
-				if (invalidObject) {
-					*invalidObject = issues.front().objectId;
-				}
-
-				return false;
-			}
-
-			SceneCameraUtils::SetPrimary(*snapshot, cameraOverride);
+		if (cameraOverride != 0 &&
+		    !ApplyCameraOverride(*snapshot, cameraOverride, error, invalidObject)) {
+			return false;
 		}
 
 		if (!simulation_.Start(*snapshot, error, fallbackPose, invalidObject,
