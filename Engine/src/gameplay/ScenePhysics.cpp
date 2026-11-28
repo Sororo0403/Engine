@@ -94,10 +94,9 @@ struct SceneBodies {
 	std::set<SceneObjectId> driven;
 };
 
-/// 有効な剛体と同じワールドで衝突する固体を集め、姿勢を外部から受け取る物体を記録する。
-SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &active,
-                               const SceneHierarchy::WorldTransforms &transforms,
-                               SceneObjectId &invalid) {
+bool ValidateRigidBodies(const Scene &scene, const SceneActivity::States &active,
+                         const SceneHierarchy::WorldTransforms &transforms,
+                         SceneObjectId &invalid) {
 	bool enabled = false;
 
 	for (const auto &[id, o] : scene.GetObjects()) {
@@ -138,8 +137,15 @@ SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &
 			throw std::runtime_error(
 			    "Rigid Body requires a positive world scale without shear.");
 	}
+	return enabled;
+}
 
-	if (!enabled) {
+/// 有効な剛体と同じワールドで衝突する固体を集め、姿勢を外部から受け取る物体を記録する。
+SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &active,
+                               const SceneHierarchy::WorldTransforms &transforms,
+                               SceneObjectId &invalid) {
+
+	if (!ValidateRigidBodies(scene, active, transforms, invalid)) {
 		invalid = 0;
 		return {};
 	}
