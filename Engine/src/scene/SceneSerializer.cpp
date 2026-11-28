@@ -1035,6 +1035,36 @@ MeshRendererComponent ReadMeshRenderer(const Json &value) {
 	return renderer;
 }
 
+Json WriteAudioSource(const AudioSourceComponent &v) {
+	return {
+	    {"clip", PathUtils::ToUtf8(v.clipPath)},
+	    {"volume", v.volume},
+	    {"loop", v.loop},
+	    {"playOnStart", v.playOnStart},
+	    {"spatial", v.spatial},
+	    {"minDistance", v.minDistance},
+	    {"maxDistance", v.maxDistance}};
+}
+
+AudioSourceComponent ReadAudioSource(const Json &v) {
+	for (const auto *key : {"volume", "minDistance", "maxDistance"})
+		if (!v.at(key).is_number())
+			throw std::runtime_error(
+			    "Audio Sourceの音量と距離には数値が必要です。");
+	for (const auto *key : {"loop", "playOnStart", "spatial"})
+		if (!v.at(key).is_boolean())
+			throw std::runtime_error(
+			    "Audio Sourceの切り替えには真偽値が必要です。");
+	return {
+	    PathUtils::FromUtf8(v.at("clip").get<std::string>()),
+	    v.at("volume").get<float>(),
+	    v.at("loop").get<bool>(),
+	    v.at("playOnStart").get<bool>(),
+	    v.at("spatial").get<bool>(),
+	    v.at("minDistance").get<float>(),
+	    v.at("maxDistance").get<float>()};
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -1061,15 +1091,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.audioSource) {
-		const auto &v = *object.audioSource;
-		encoded["audioSource"] = {
-		    {"clip", PathUtils::ToUtf8(v.clipPath)},
-		    {"volume", v.volume},
-		    {"loop", v.loop},
-		    {"playOnStart", v.playOnStart},
-		    {"spatial", v.spatial},
-		    {"minDistance", v.minDistance},
-		    {"maxDistance", v.maxDistance}};
+		encoded["audioSource"] = WriteAudioSource(*object.audioSource);
 	}
 
 	if (object.audioListener) {
@@ -1412,23 +1434,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	ValidateMeshComponents(object);
 
 	if (item.contains("audioSource")) {
-		const auto &v = item.at("audioSource");
-		for (const auto *key : {"volume", "minDistance", "maxDistance"})
-			if (!v.at(key).is_number())
-				throw std::runtime_error(
-				    "Audio Sourceの音量と距離には数値が必要です。");
-		for (const auto *key : {"loop", "playOnStart", "spatial"})
-			if (!v.at(key).is_boolean())
-				throw std::runtime_error(
-				    "Audio Sourceの切り替えには真偽値が必要です。");
-		object.audioSource = AudioSourceComponent{
-		    PathUtils::FromUtf8(v.at("clip").get<std::string>()),
-		    v.at("volume").get<float>(),
-		    v.at("loop").get<bool>(),
-		    v.at("playOnStart").get<bool>(),
-		    v.at("spatial").get<bool>(),
-		    v.at("minDistance").get<float>(),
-		    v.at("maxDistance").get<float>()};
+		object.audioSource = ReadAudioSource(item.at("audioSource"));
 	}
 
 	if (item.contains("audioListener")) {
