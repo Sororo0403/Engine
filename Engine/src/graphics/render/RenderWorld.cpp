@@ -452,14 +452,18 @@ bool RenderWorld::Update(int width, int height) {
 	const auto view = XMLoadFloat4x4(&impl_->camera_.GetViewMatrix());
 	const auto projection =
 	    XMLoadFloat4x4(&impl_->camera_.GetProjectionMatrix());
-	const auto shadowIndex = impl_->lightData_.shadowIndex;
-	const auto &shadowLight =
-	    impl_->lightData_.lights[shadowIndex < 0 ? 0 : shadowIndex];
 	XMFLOAT4X4 lightViewProjection;
-	if (!ShadowCamera::Build(impl_->camera_.GetViewMatrix(),
-	                         shadowLight.direction, impl_->shadowSettings_,
-	                         lightViewProjection))
-		return false;
+	if (impl_->shadowSettings_.enabled) {
+		const auto shadowIndex = impl_->lightData_.shadowIndex;
+		const auto &shadowLight =
+		    impl_->lightData_.lights[shadowIndex < 0 ? 0 : shadowIndex];
+		if (!ShadowCamera::Build(impl_->camera_.GetViewMatrix(),
+		                         shadowLight.direction, impl_->shadowSettings_,
+		                         lightViewProjection))
+			return false;
+	} else {
+		XMStoreFloat4x4(&lightViewProjection, XMMatrixIdentity());
+	}
 	const auto lightClip = XMLoadFloat4x4(&lightViewProjection);
 	std::vector<const MaterialResource *> materials;
 
