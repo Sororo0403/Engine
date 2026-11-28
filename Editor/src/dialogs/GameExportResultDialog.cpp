@@ -18,11 +18,10 @@
 namespace {
 constexpr auto kGameLogPath = L"logs/Engine.log";
 constexpr auto kLogRefreshInterval = std::chrono::milliseconds{500};
-constexpr std::streamoff kLogPageBytes = 64 * 1024;
+constexpr std::streamoff kLogReadLimit = 64 * 1024;
 constexpr std::string_view kStartupPrepareError = " [ERROR] Could not prepare startup scene: ";
 constexpr std::string_view kDestinationLoadError = " [ERROR] Could not load destination scene: ";
 constexpr std::string_view kSourceObjectPrefix = "Source object ID: ";
-constexpr std::string_view kInputActionPrefix = "Input action: ";
 
 /// <summary>
 /// 診断の末尾から詳細行を一つ取得する
@@ -247,8 +246,8 @@ bool GameExportResultDialog::RefreshLog() {
 	}
 	const auto start = run.logErrorOffset
 	                       ? firstIncluded + static_cast<std::streamoff>(*run.logErrorOffset)
-	                       : end - (std::min)(available, kLogPageBytes);
-	const auto size = (std::min)(end - start, kLogPageBytes);
+	                       : end - (std::min)(available, kLogReadLimit);
+	const auto size = (std::min)(end - start, kLogReadLimit);
 	const bool showingLogTail = !run.logErrorOffset && start > firstIncluded;
 	bool partialLine = false;
 	if (showingLogTail) {
@@ -478,9 +477,6 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 		}
 		auto diagnostic = std::string_view(crashError);
 		auto detail = TakeLastDiagnosticDetail(diagnostic);
-		if (detail.starts_with(kInputActionPrefix)) {
-			detail = TakeLastDiagnosticDetail(diagnostic);
-		}
 		const auto objectDetail = detail;
 		if (detail.starts_with(kSourceObjectPrefix)) {
 			detail = TakeLastDiagnosticDetail(diagnostic);
