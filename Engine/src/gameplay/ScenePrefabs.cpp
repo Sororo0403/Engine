@@ -37,8 +37,7 @@ bool ScenePrefabs::Configure(const Scene &scene, bool preserve,
 	std::filesystem::path current;
 
 	try {
-		auto next = preserve && data_ ? std::make_shared<Data>(*data_)
-		                              : std::make_shared<Data>();
+		const auto *existing = preserve ? data_.get() : nullptr;
 		std::vector<std::filesystem::path> pending;
 		std::set<std::filesystem::path, PathLess> visited;
 		const auto collect = [&](const Scene &source) {
@@ -54,20 +53,23 @@ bool ScenePrefabs::Configure(const Scene &scene, bool preserve,
 					if (path.empty())
 						continue;
 					auto key = Normalize(path);
-					if (visited.insert(key).second)
+					// 読み込み済みのPrefabには入れ子の参照も含まれる。
+					if ((!existing || !existing->assets.contains(key)) &&
+					    visited.insert(key).second)
 						pending.push_back(std::move(key));
 				}
 			}
 		};
 		collect(scene);
-		bool changed = !preserve || !data_;
+		if (existing && pending.empty()) {
+			error.clear();
+			return true;
+		}
+		auto next = existing ? std::make_shared<Data>(*existing)
+		                     : std::make_shared<Data>();
 
 		for (std::size_t i = 0; i < pending.size(); ++i) {
 			current = pending[i];
-			// 既存のPrefabは、入れ子の参照も含めて読み込み済み。
-			if (next->assets.contains(current))
-				continue;
-
 			if (next->assets.size() >= kMaximumAssets)
 				throw std::runtime_error("Prefab asset limit of 256 exceeded.");
 			const auto size = std::filesystem::file_size(current);
@@ -95,12 +97,10 @@ bool ScenePrefabs::Configure(const Scene &scene, bool preserve,
 			next->objects += loaded->GetObjects().size();
 			next->assets.emplace(current, loaded);
 			next->scenes.push_back(loaded);
-			changed = true;
 			collect(*loaded);
 		}
 
-		if (changed)
-			data_ = std::move(next);
+		data_ = std::move(next);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
