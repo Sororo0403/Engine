@@ -586,8 +586,7 @@ bool EditorHistory::SetVisibility(std::span<const SceneObjectId> objectIds,
 	if (!CollectSelectionCommands(scene_, objectIds, commands, append))
 		return false;
 
-	return commands.empty() ||
-	       ApplyCommandGroup(std::move(commands), visible ? "Show Models" : "Hide Models");
+	return ApplyCommandGroup(std::move(commands), visible ? "Show Models" : "Hide Models");
 }
 
 bool EditorHistory::SetActive(std::span<const SceneObjectId> objectIds,
@@ -603,8 +602,7 @@ bool EditorHistory::SetActive(std::span<const SceneObjectId> objectIds,
 	if (!CollectSelectionCommands(scene_, objectIds, commands, append))
 		return false;
 
-	return commands.empty() ||
-	       ApplyCommandGroup(std::move(commands), active ? "Enable Objects" : "Disable Objects");
+	return ApplyCommandGroup(std::move(commands), active ? "Enable Objects" : "Disable Objects");
 }
 
 bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
@@ -670,10 +668,6 @@ bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
 	if (object->followCamera != follow) {
 		commands.emplace_back(
 		    FollowCameraCommand{id, object->followCamera, follow});
-	}
-
-	if (commands.empty()) {
-		return true;
 	}
 
 	return ApplyCommandGroup(std::move(commands), "Align Camera to Scene View");
@@ -1102,6 +1096,9 @@ bool EditorHistory::ApplyAndRecord(EditCommand &command, std::string_view descri
 
 bool EditorHistory::ApplyCommandGroup(std::vector<CommandGroup::Command> commands,
                                       std::string_view description) {
+	if (commands.empty())
+		return true;
+
 	CommandGroup group{std::move(commands)};
 	return ApplyAndRecord(group, description);
 }
@@ -1153,10 +1150,6 @@ bool EditorHistory::SetPreferredComponent(
 		disabled.*Preferred = false;
 		commands.emplace_back(EditCommand{otherId, component, disabled});
 	}
-	if (commands.empty()) {
-		return true;
-	}
-
 	return ApplyCommandGroup(std::move(commands), description);
 }
 
@@ -1304,10 +1297,6 @@ bool EditorHistory::SetCamera(SceneObjectId id,
 			commands.emplace_back(
 			    CameraCommand{otherId, other.camera, disabled});
 			clearedOther = true;
-		}
-
-		if (commands.empty()) {
-			return true;
 		}
 
 		return ApplyCommandGroup(std::move(commands),
