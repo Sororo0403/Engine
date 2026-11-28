@@ -47,6 +47,13 @@ void ForEach(Object &object, const Apply &apply) {
 	if (object.audioSource)
 		apply(object.audioSource->clipPath, Kind::ASSET);
 }
+
+void RewritePaths(SceneObject &object, const auto &rewrite) {
+	ForEach(object, [&](auto &path, Kind) {
+		if (!path.empty())
+			path = rewrite(path);
+	});
+}
 } // namespace
 
 void SceneAssetReferences::Visit(
@@ -71,10 +78,7 @@ void SceneAssetReferences::Rewrite(
         &rewrite) {
 	if (!rewrite)
 		throw std::invalid_argument("An asset reference resolver is required.");
-	ForEach(object, [&](auto &path, Kind) {
-		if (!path.empty())
-			path = rewrite(path);
-	});
+	RewritePaths(object, rewrite);
 }
 
 void SceneAssetReferences::Rewrite(
@@ -85,6 +89,6 @@ void SceneAssetReferences::Rewrite(
 		throw std::invalid_argument("An asset reference resolver is required.");
 	for (const auto &[id, value] : scene.GetObjects()) {
 		(void)value;
-		Rewrite(*scene.FindObject(id), rewrite);
+		RewritePaths(*scene.FindObject(id), rewrite);
 	}
 }
