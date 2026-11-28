@@ -11,6 +11,22 @@
 #include <utility>
 
 namespace {
+bool CanReceiveActionEvent(const SceneObject &object, TriggerAction::Event event) {
+	using Event = TriggerAction::Event;
+	switch (event) {
+	case Event::BUTTON_CLICK:
+	case Event::BUTTON_FOCUS:
+		return object.button && object.button->enabled;
+	case Event::ANIMATION_CLIP_FINISHED:
+	case Event::ANIMATION_CLIP_MARKER:
+		return object.animationClip.has_value();
+	case Event::INPUT_PRESSED:
+		return true;
+	default:
+		return object.collider && object.collider->isTrigger;
+	}
+}
+
 /// <summary>
 /// 進入・退出・操作入力を発生させた相手が、操作の接触条件を満たすか確認する
 /// </summary>
@@ -332,18 +348,9 @@ bool SceneSimulation::ApplyTriggerActions(
 			continue;
 		}
 
-		const bool buttonEvent = signal.event == TriggerAction::Event::BUTTON_CLICK ||
-		                         signal.event == TriggerAction::Event::BUTTON_FOCUS;
-		const bool globalInput =
-		    signal.event == TriggerAction::Event::INPUT_PRESSED;
-		const bool clipEvent =
-		    signal.event == TriggerAction::Event::ANIMATION_CLIP_FINISHED ||
-		    signal.event == TriggerAction::Event::ANIMATION_CLIP_MARKER;
-		if ((buttonEvent && (!object->button || !object->button->enabled)) ||
-		    (clipEvent && !object->animationClip) ||
-		    (!buttonEvent && !globalInput && !clipEvent &&
-		     (!object->collider || !object->collider->isTrigger)))
+		if (!CanReceiveActionEvent(*object, signal.event)) {
 			continue;
+		}
 		const auto &actions = object->triggerActions->actions;
 		const auto firstAction = signal.actionIndex.value_or(0);
 		if (firstAction >= actions.size())
