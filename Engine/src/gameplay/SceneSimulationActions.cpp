@@ -226,6 +226,27 @@ void SceneSimulation::CollectPendingActionSignals(float seconds,
 	QueueActionSignals(frameEvents_, signals);
 }
 
+void SceneSimulation::QueueInteractionSignals(std::vector<ActionSignal> &signals) const {
+	if (gamePaused_ || character_ == 0) {
+		return;
+	}
+
+	// 通過経路ではなく現在の接触を使い、床や他の物体の重なりからは操作しない。
+	for (const auto &contact : triggers_.GetContacts()) {
+		const auto receiver = contact.first == character_ ? contact.second
+		                      : contact.second == character_ ? contact.first
+		                                                     : 0;
+		const auto *object = scene_.FindObject(receiver);
+		if (object && SceneActivity::IsActive(scene_, receiver) &&
+		    object->collider && object->collider->isTrigger &&
+		    object->triggerActions &&
+		    !object->triggerActions->actions.empty()) {
+			signals.push_back(
+			    {receiver, TriggerAction::Event::INTERACT, character_});
+		}
+	}
+}
+
 bool SceneSimulation::ApplyTriggerActions(
     std::string &error, SceneObjectId *invalidObject, bool interactPressed,
     std::span<const GameActionState> namedInputs, float seconds,
@@ -248,22 +269,8 @@ bool SceneSimulation::ApplyTriggerActions(
 		return std::ranges::find(pressedActions, name) != pressedActions.end();
 	};
 
-	if (!gamePaused_ && character_ != 0 &&
-	    (interactPressed || (!pressedActions.empty() && !uiConsumesInput))) {
-		// 通過経路ではなく現在の接触を使い、床や他の物体の重なりからは操作しない。
-		for (const auto &contact : triggers_.GetContacts()) {
-			const auto receiver = contact.first == character_ ? contact.second
-			                      : contact.second == character_ ? contact.first
-			                                                     : 0;
-			const auto *object = scene_.FindObject(receiver);
-			if (object && SceneActivity::IsActive(scene_, receiver) &&
-			    object->collider && object->collider->isTrigger &&
-			    object->triggerActions &&
-			    !object->triggerActions->actions.empty()) {
-				signals.push_back(
-				    {receiver, TriggerAction::Event::INTERACT, character_});
-			}
-		}
+	if (interactPressed || (!pressedActions.empty() && !uiConsumesInput)) {
+		QueueInteractionSignals(signals);
 	}
 
 	std::set<std::pair<SceneObjectId, std::size_t>> occupied;
