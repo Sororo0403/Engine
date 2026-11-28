@@ -54,6 +54,22 @@ bool SynchronizeBodyPose(RigidBodyWorld &world, const RigidBodyDescription &body
 	                 world.Teleport(body.object, body.transform, error));
 }
 
+bool ApplyScenePoses(RigidBodyWorld &world,
+                     const std::vector<RigidBodyDescription> &bodies,
+                     const std::set<SceneObjectId> &driven, float duration,
+                     std::string &error) {
+	for (const auto &body : bodies) {
+		if (driven.contains(body.object)) {
+			if (!world.MoveKinematic(body.object, body.transform, duration, error))
+				return false;
+		} else if ((!body.rigidBody || !body.rigidBody->enabled) &&
+		           !SynchronizeBodyPose(world, body, error)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 /// <summary>
 /// 有効な剛体と、同じ物理ワールドで衝突する固体の定義を集める
 /// </summary>
@@ -334,18 +350,8 @@ bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 			return false;
 		const float duration =
 		    (std::min)(seconds, RigidBodyWorld::kMaximumFrameSeconds);
-		for (const auto &d : current) {
-			if (driven.contains(d.object)) {
-				if (!next.world_->MoveKinematic(d.object, d.transform, duration,
-				                                error))
-					return false;
-			} else if ((!d.rigidBody || !d.rigidBody->enabled) &&
-			           !SynchronizeBodyPose(*next.world_, d, error)) {
-				return false;
-			}
-		}
-
-		if (!next.world_->Update(duration, error))
+		if (!ApplyScenePoses(*next.world_, current, driven, duration, error) ||
+		    !next.world_->Update(duration, error))
 			return false;
 		std::vector<SceneObjectId> order;
 		if (!SceneHierarchy::GetEvaluationOrder(scene, order))
