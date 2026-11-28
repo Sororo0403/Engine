@@ -1127,6 +1127,21 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	return encoded;
 }
 
+Json WriteFog(const FogSettings &fog) {
+	return {{"enabled", fog.enabled}, {"color", ToJson(fog.color)},
+	        {"start", fog.start}, {"end", fog.end}, {"strength", fog.strength}};
+}
+
+FogSettings ReadFog(const Json &value) {
+	FogSettings fog;
+	fog.enabled = value.at("enabled").get<bool>();
+	fog.color = ReadFloat3(value.at("color"));
+	fog.start = value.at("start").get<float>();
+	fog.end = value.at("end").get<float>();
+	fog.strength = value.at("strength").get<float>();
+	return fog;
+}
+
 bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error, Json *documentOutput) {
 	try {
@@ -1184,9 +1199,7 @@ bool SerializeScene(const Scene &scene, std::string *text,
 		}
 
 		if (const auto &fog = scene.GetFog(); fog != FogSettings{}) {
-			document["fog"] = {
-			    {"enabled", fog.enabled}, {"color", ToJson(fog.color)},
-			    {"start", fog.start}, {"end", fog.end}, {"strength", fog.strength}};
+			document["fog"] = WriteFog(fog);
 		}
 
 		if (documentOutput) {
@@ -1583,13 +1596,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 			}
 		}
 		if (const auto it = document.find("fog"); it != document.end()) {
-			FogSettings fog;
-			fog.enabled = it->at("enabled").get<bool>();
-			fog.color = ReadFloat3(it->at("color"));
-			fog.start = it->at("start").get<float>();
-			fog.end = it->at("end").get<float>();
-			fog.strength = it->at("strength").get<float>();
-			if (!candidate.SetFog(fog)) {
+			if (!candidate.SetFog(ReadFog(*it))) {
 				throw std::runtime_error("シーンの霧の設定が無効です。");
 			}
 		}
