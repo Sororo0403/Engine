@@ -175,6 +175,16 @@ bool SceneCameraUtils::FollowObstacleCache::AvoidObstacles(SceneObjectId id,
 	return true;
 }
 
+bool SceneCameraUtils::GetWorldPose(const Scene &scene, SceneObjectId id,
+                                    CameraPose &pose) {
+	SceneWorldTransform transform;
+	if (!SceneHierarchy::GetWorldTransform(scene, id, transform)) {
+		return false;
+	}
+	pose = FromWorldTransform(transform);
+	return true;
+}
+
 SceneObjectId SceneCameraUtils::FindPrimary(const Scene &scene) {
 	for (const auto &[id, object] : scene.GetObjects())
 		if (object.camera && object.camera->primary &&

@@ -518,14 +518,10 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 		auto pose = fallbackPose;
 
 		if (camera) {
-			SceneWorldTransform transform;
-
-			if (!SceneHierarchy::GetWorldTransform(working, camera,
-			                                       transform)) {
+			if (!SceneCameraUtils::GetWorldPose(working, camera, pose)) {
 				return fail(camera, "Camera world transform is invalid.");
 			}
 
-			pose = SceneCameraUtils::FromWorldTransform(transform);
 		}
 
 		const auto lens = camera ? working.FindObject(camera)->camera->settings
@@ -999,10 +995,8 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 		auto pose = pose_;
 
 		if (camera_) {
-			SceneWorldTransform transform;
-			if (!SceneHierarchy::GetWorldTransform(working, camera_, transform))
+			if (!SceneCameraUtils::GetWorldPose(working, camera_, pose))
 				return false;
-			pose = SceneCameraUtils::FromWorldTransform(transform);
 			if (!Camera::IsValidPose(pose))
 				return false;
 		}

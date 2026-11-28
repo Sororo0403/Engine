@@ -94,6 +94,9 @@ CameraPose FromTransform(const Transform &transform);
 /// <returns>ワールド座標のカメラ姿勢</returns>
 CameraPose FromWorldTransform(const SceneWorldTransform &world);
 
+// 現在のワールド変形からカメラ姿勢へ変換する。失敗時はposeを保持する。
+bool GetWorldPose(const Scene &scene, SceneObjectId id, CameraPose &pose);
+
 /// <summary>
 /// ワールドのカメラ姿勢を親に対するローカル位置・回転へ変換する
 /// </summary>

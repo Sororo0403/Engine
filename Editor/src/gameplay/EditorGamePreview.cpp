@@ -4,7 +4,6 @@
 #include "graphics/camera/Camera.h"
 #include "math/TransformUtils.h"
 #include "scene/SceneActivity.h"
-#include "scene/SceneHierarchy.h"
 #include <exception>
 #include <utility>
 #include <vector>
@@ -37,14 +36,11 @@ bool EditorGamePreview::Prepare(const Scene &source, const CameraPose &fallback)
 			}
 
 			primary = true;
-			SceneWorldTransform transform;
-
-			if (!SceneHierarchy::GetWorldTransform(resolved, id, transform)) {
+			if (!SceneCameraUtils::GetWorldPose(resolved, id, pose)) {
 				Reset();
 				return false;
 			}
 
-			pose = SceneCameraUtils::FromWorldTransform(transform);
 			settings = object.camera->settings;
 		}
 
