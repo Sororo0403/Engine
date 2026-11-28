@@ -126,8 +126,8 @@ void RuntimeScene::SaveScriptSettings() {
 	nextScriptSettingsWrite_ = {};
 }
 
-bool RuntimeScene::Update(float seconds) {
-	const bool inputActive = input_.IsActive();
+bool RuntimeScene::UpdateSimulation(float seconds, bool inputActive,
+                                    SceneObjectId &invalidObject) {
 	const auto &keys = input_.GetKeyboard();
 	const auto &mouse = input_.GetMouse();
 	const auto &rawGamepad = input_.GetGamepad();
@@ -141,6 +141,28 @@ bool RuntimeScene::Update(float seconds) {
 	    gamepad,
 	    inputActive, config_.input.axisPressThreshold,
 	    config_.input.axisReleaseThreshold);
+
+	if (!inputActive) {
+		return true;
+	}
+
+	const auto characterInput = CharacterInputReader::Read(
+	    keys, config_.input,
+	    config_.cameraRelativeMovement ? &simulation_.GetCameraPose() : nullptr,
+	    gamepad, simulation_.GetInputCharacterSettings());
+	const auto orbitInput = OrbitCameraInputReader::Read(
+	    &mouse, gamepad, config_.input.camera);
+	const auto size = render_.GetWindowSize();
+	const auto uiInput = UIInputReader::Read(
+	    keys, &mouse, gamepad, size[0], size[1], true, true, config_.input.ui);
+	return simulation_.Update(
+	    GameConfig::LimitFrameTime(seconds, config_.frameTimeLimit),
+	    characterInput, orbitInput, uiInput, actions, &invalidObject,
+	    std::span<const GameActionBinding>{config_.actions});
+}
+
+bool RuntimeScene::Update(float seconds) {
+	const bool inputActive = input_.IsActive();
 	const auto revision = simulation_.GetSceneRevision();
 	SceneObjectId invalidObject = 0;
 	const auto reportSceneError = [&](std::string_view reason) {
@@ -156,36 +178,19 @@ bool RuntimeScene::Update(float seconds) {
 		Logger::Error(message, path);
 	};
 
-	if (inputActive) {
-		const auto characterInput = CharacterInputReader::Read(
-		    keys, config_.input,
-		    config_.cameraRelativeMovement ? &simulation_.GetCameraPose()
-		                                   : nullptr,
-		    gamepad, simulation_.GetInputCharacterSettings());
-
-		const auto size = render_.GetWindowSize();
-		const auto uiInput = UIInputReader::Read(
-		    keys, &mouse,
-		    gamepad, size[0],
-		    size[1], true, true, config_.input.ui);
-		if (!simulation_.Update(
-		        GameConfig::LimitFrameTime(seconds, config_.frameTimeLimit), characterInput,
-		        OrbitCameraInputReader::Read(
-		            &mouse,
-		            gamepad, config_.input.camera),
-		        uiInput, actions, &invalidObject,
-		        std::span<const GameActionBinding>{config_.actions})) {
-			if (const auto failed = simulation_.GetFailedSceneDestination()) {
-				auto error = simulation_.GetLastUpdateError();
-				if (failed->objectId != 0) {
-					error += std::format("\nSource object ID: {}", failed->objectId);
-				}
-				Logger::Error(error, failed->path);
-			} else {
-				reportSceneError(simulation_.GetLastUpdateError());
+	if (!UpdateSimulation(seconds, inputActive, invalidObject)) {
+		if (const auto failed = simulation_.GetFailedSceneDestination()) {
+			auto error = simulation_.GetLastUpdateError();
+			if (failed->objectId != 0) {
+				error += std::format("\nSource object ID: {}", failed->objectId);
 			}
-			return false;
+			Logger::Error(error, failed->path);
+		} else {
+			reportSceneError(simulation_.GetLastUpdateError());
 		}
+		return false;
+	}
+	if (inputActive) {
 		SaveScriptSettings();
 	}
 
