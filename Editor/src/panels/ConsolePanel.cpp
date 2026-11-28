@@ -270,8 +270,7 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 			                             ? retryScript : selected->sourcePath;
 			const bool isLua = PathUtils::HasExtension(selected->sourcePath, ".lua");
 			const bool hasLuaDiagnostic = isLua && selected->level == LogLevel::LOG_ERROR;
-			if (isLua) {
-				ui.BeginDisabled(!canEditScript);
+			if (isLua && canEditScript) {
 				if (ui.Button(stopPlayToEdit ? "Stop and Edit Script" : "Edit Script")) {
 					request.path = sourcePath;
 					if (hasLuaDiagnostic) {
@@ -279,7 +278,6 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 						request.diagnosticPath = selected->sourcePath;
 					}
 				}
-				ui.EndDisabled();
 				ImGui::SetItemTooltip("%s",
 				                      PathUtils::ToUtf8(sourcePath).c_str());
 			}
