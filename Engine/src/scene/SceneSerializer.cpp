@@ -1176,21 +1176,28 @@ FogSettings ReadFog(const Json &value) {
 	return fog;
 }
 
+void ValidateMeshComponents(const SceneObject &object) {
+	if ((object.mesh && !object.mesh->IsValid()) ||
+	    (object.meshRenderer && !object.meshRenderer->IsValid())) {
+		throw std::runtime_error(
+		    "MeshまたはMesh Rendererの設定が無効です。");
+	}
+}
+
+void ValidateColorTint(const SceneObject &object) {
+	if (object.colorTint && !object.colorTint->IsValid()) {
+		throw std::runtime_error("色の設定が無効です。");
+	}
+}
+
 void ValidateObjectForSave(const SceneObject &object, SceneObjectId id,
                            const SceneHierarchy::WorldTransforms &transforms) {
 	if (!TransformUtils::IsValid(object.transform)) {
 		throw std::runtime_error("Transformが無効です。");
 	}
 
-	if ((object.mesh && !object.mesh->IsValid()) ||
-	    (object.meshRenderer && !object.meshRenderer->IsValid())) {
-		throw std::runtime_error(
-		    "MeshまたはMesh Rendererの設定が無効です。");
-	}
-
-	if (object.colorTint && !object.colorTint->IsValid()) {
-		throw std::runtime_error("色の設定が無効です。");
-	}
+	ValidateMeshComponents(object);
+	ValidateColorTint(object);
 
 	ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
 
@@ -1405,11 +1412,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 		object.meshRenderer->receiveFog = renderer.value("receiveFog", true);
 	}
 
-	if ((object.mesh && !object.mesh->IsValid()) ||
-	    (object.meshRenderer && !object.meshRenderer->IsValid())) {
-		throw std::runtime_error(
-		    "MeshまたはMesh Rendererの設定が無効です。");
-	}
+	ValidateMeshComponents(object);
 
 	if (item.contains("audioSource")) {
 		const auto &v = item.at("audioSource");
@@ -1511,9 +1514,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 		object.colorTint =
 		    ColorTint{ReadFloat3(item.at("colorTint").at("color"))};
 
-		if (!object.colorTint->IsValid()) {
-			throw std::runtime_error("色の設定が無効です。");
-		}
+		ValidateColorTint(object);
 	}
 
 	if (item.contains("collider")) {
