@@ -350,6 +350,56 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 	return true;
 }
 
+Json WritePrefabLink(const PrefabLinkComponent &link) {
+	Json mappings = Json::array();
+
+	for (const auto &[source, instance] : link.objects) {
+		mappings.push_back(
+		    {{"source", source}, {"instance", instance}});
+	}
+
+	return {
+	    {"root", link.root},
+	    {"source", link.source},
+	    {"asset", PathUtils::ToUtf8(link.asset)},
+	    {"baseline", link.baseline},
+	    {"objects", std::move(mappings)}};
+}
+
+PrefabLinkComponent ReadPrefabLink(const Json &value) {
+	if (!value.at("root").is_number_unsigned() ||
+	    !value.at("source").is_number_unsigned() ||
+	    !value.at("asset").is_string() ||
+	    !value.at("baseline").is_string() ||
+	    !value.at("objects").is_array()) {
+		throw std::runtime_error("Prefab link fields are invalid.");
+	}
+	PrefabLinkComponent link;
+	link.root = value.at("root").get<SceneObjectId>();
+	link.source = value.at("source").get<SceneObjectId>();
+	link.asset =
+	    PathUtils::FromUtf8(value.at("asset").get<std::string>());
+	link.baseline = value.at("baseline").get<std::string>();
+
+	for (const auto &entry : value.at("objects")) {
+		if (!entry.at("source").is_number_unsigned() ||
+		    !entry.at("instance").is_number_unsigned() ||
+		    link.ContainsSource(
+		        entry.at("source").get<SceneObjectId>())) {
+			throw std::runtime_error(
+			    "Prefab source map is invalid.");
+		}
+
+		link.objects.emplace_back(
+		    entry.at("source").get<SceneObjectId>(),
+		    entry.at("instance").get<SceneObjectId>());
+	}
+
+	std::ranges::sort(link.objects);
+
+	return link;
+}
+
 /// <summary>
 /// Prefabの根・元ID・保存済み対応表と、再帰を含まない基準シーンを検証する
 /// </summary>
@@ -507,20 +557,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.prefabLink) {
-		const auto &link = *object.prefabLink;
-		Json mappings = Json::array();
-
-		for (const auto &[source, instance] : link.objects) {
-			mappings.push_back(
-			    {{"source", source}, {"instance", instance}});
-		}
-
-		encoded["prefabLink"] = {
-		    {"root", link.root},
-		    {"source", link.source},
-		    {"asset", PathUtils::ToUtf8(link.asset)},
-		    {"baseline", link.baseline},
-		    {"objects", std::move(mappings)}};
+		encoded["prefabLink"] = WritePrefabLink(*object.prefabLink);
 	}
 
 	if (object.audioSource) {
@@ -1475,38 +1512,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("prefabLink")) {
-		const auto &value = item.at("prefabLink");
-		if (!value.at("root").is_number_unsigned() ||
-		    !value.at("source").is_number_unsigned() ||
-		    !value.at("asset").is_string() ||
-		    !value.at("baseline").is_string() ||
-		    !value.at("objects").is_array()) {
-			throw std::runtime_error("Prefab link fields are invalid.");
-		}
-		PrefabLinkComponent link;
-		link.root = value.at("root").get<SceneObjectId>();
-		link.source = value.at("source").get<SceneObjectId>();
-		link.asset =
-		    PathUtils::FromUtf8(value.at("asset").get<std::string>());
-		link.baseline = value.at("baseline").get<std::string>();
-
-		for (const auto &entry : value.at("objects")) {
-			if (!entry.at("source").is_number_unsigned() ||
-			    !entry.at("instance").is_number_unsigned() ||
-			    link.ContainsSource(
-			        entry.at("source").get<SceneObjectId>())) {
-				throw std::runtime_error(
-				    "Prefab source map is invalid.");
-			}
-
-			link.objects.emplace_back(
-			    entry.at("source").get<SceneObjectId>(),
-			    entry.at("instance").get<SceneObjectId>());
-		}
-
-		std::ranges::sort(link.objects);
-
-		object.prefabLink = std::move(link);
+		object.prefabLink = ReadPrefabLink(item.at("prefabLink"));
 	}
 
 	if (item.contains("triggerActions")) {
