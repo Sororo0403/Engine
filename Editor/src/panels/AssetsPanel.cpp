@@ -729,9 +729,6 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			ImGui::Separator();
 			if (ui.MenuItem("Copy", "Ctrl+C"))
 				storeClipboard(false);
-			if (ui.MenuItem("Cut", "Ctrl+X"))
-				storeClipboard(true);
-			ImGui::Separator();
 			if (selectedItems_.size() == 1 && ui.MenuItem("Rename...", "F2"))
 				renamePath_ = path;
 			if (ui.MenuItem("Move to Recycle Bin...", "Delete"))
