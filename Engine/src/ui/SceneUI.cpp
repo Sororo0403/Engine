@@ -248,15 +248,16 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 		    hit.blocked || sequence || next.pointerSequence_;
 		if (!input.pointerDown)
 			next.pointerSequence_ = false;
-		std::vector<SceneObjectId> buttons;
-		for (const auto &element : elements)
-			if (Usable(scene, elements, input, element.object, true))
-				buttons.push_back(element.object);
 		if (!input.navigationEnabled) {
 			next.selected_ = 0;
 			next.keyboardMode_ = false;
 			next.submitArmed_ = false;
 		} else {
+			std::vector<SceneObjectId> buttons;
+			for (const auto &element : elements)
+				if (Usable(scene, elements, input, element.object, true))
+					buttons.push_back(element.object);
+
 			const bool submitReady = next.submitArmed_;
 			if (!input.submitDown)
 				next.submitArmed_ = true;
