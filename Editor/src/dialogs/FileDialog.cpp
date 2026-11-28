@@ -493,21 +493,20 @@ bool FileDialog::AcceptSelection() {
 		auto candidate = folder / path.filename();
 
 		std::error_code error;
-		const bool exists = std::filesystem::exists(candidate, error);
-
-		if (error) {
+		const auto status = std::filesystem::status(candidate, error);
+		if (error && !std::filesystem::status_known(status)) {
 			error_ = error.message();
 			return false;
 		}
 
+		const bool exists = std::filesystem::exists(status);
 		if (mode_ == FileDialogMode::OPEN && !exists) {
 			error_ = "The file does not exist.";
 			return false;
 		}
 
-		if (exists && !std::filesystem::is_regular_file(candidate, error)) {
-			error_ =
-			    error ? error.message() : "The selected path is not a file.";
+		if (exists && !std::filesystem::is_regular_file(status)) {
+			error_ = "The selected path is not a file.";
 			return false;
 		}
 
