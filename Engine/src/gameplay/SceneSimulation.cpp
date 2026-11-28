@@ -439,11 +439,9 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 		for (const auto &[id, object] : working.GetObjects()) {
 			if (!object.character || !SceneActivity::IsActive(working, id))
 				continue;
-			std::vector<SceneObjectId> ignored;
 			SceneObjectId invalidCollider = 0;
 			auto characterWorld = world;
-			if (!SceneHierarchy::GetSubtree(working, id, ignored) ||
-			    !characterWorld.Rebuild(working, ignored, &invalidCollider, physics.GetWorld()))
+			if (!characterWorld.RebuildExcludingSubtree(working, id, &invalidCollider, physics.GetWorld()))
 				return fail(invalidCollider ? invalidCollider : id, "Character collision world is invalid.");
 
 			auto &controller = controllers[id];
@@ -1040,10 +1038,8 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 		// 移動後の姿勢と接触を同期し、操作対象の衝突ワールドを保持する。
 		CollisionWorld inputWorld;
 		for (auto &[id, controller] : controllers) {
-			std::vector<SceneObjectId> ignored;
 			SceneWorldTransform transform;
-			if (!SceneHierarchy::GetSubtree(working, id, ignored) ||
-			    !world.Rebuild(working, ignored, nullptr, physics.GetWorld()) ||
+			if (!world.RebuildExcludingSubtree(working, id, nullptr, physics.GetWorld()) ||
 			    !SceneHierarchy::GetWorldTransform(working, id, transform) ||
 			    !controller.SynchronizeWorldMatrix(transform.matrix, world))
 				return false;

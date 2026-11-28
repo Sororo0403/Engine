@@ -35,6 +35,11 @@ class CollisionWorld {
 	             SceneObjectId *invalidObject = nullptr,
 	             const RigidBodyWorld *rigidBodies = nullptr);
 
+	// 対象とその子孫を障害物から除外する。
+	bool RebuildExcludingSubtree(const Scene &scene, SceneObjectId root,
+	                             SceneObjectId *invalidObject,
+	                             const RigidBodyWorld *rigidBodies);
+
 	/// <summary>
 	/// 同じシーンから計算済みのワールド変形と有効状態を使って障害物を作る
 	/// </summary>

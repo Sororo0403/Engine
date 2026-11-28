@@ -200,6 +200,14 @@ void ConsiderSweepHit(SceneObjectId objectId, const ColliderCastHit &hit,
 }
 } // namespace
 
+bool CollisionWorld::RebuildExcludingSubtree(const Scene &scene, SceneObjectId root,
+                                             SceneObjectId *invalidObject,
+                                             const RigidBodyWorld *rigidBodies) {
+	std::vector<SceneObjectId> ignored;
+	return SceneHierarchy::GetSubtree(scene, root, ignored) &&
+	       Rebuild(scene, ignored, invalidObject, rigidBodies);
+}
+
 bool CollisionWorld::Rebuild(const Scene &scene,
                              std::span<const SceneObjectId> ignoredObjects,
                              SceneObjectId *invalidObject,

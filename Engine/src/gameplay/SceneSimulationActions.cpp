@@ -1001,9 +1001,7 @@ bool SceneSimulation::SynchronizeSceneChanges(
 		if (!teleported.contains(id))
 			continue;
 		auto characterWorld = next.world_;
-		std::vector<SceneObjectId> ignored;
-		if (!SceneHierarchy::GetSubtree(next.scene_, id, ignored) ||
-		    !characterWorld.Rebuild(next.scene_, ignored, nullptr, next.physics_.GetWorld()) ||
+		if (!characterWorld.RebuildExcludingSubtree(next.scene_, id, nullptr, next.physics_.GetWorld()) ||
 		    !controller.Teleport(controller.GetPosition(), characterWorld)) {
 			error = "Teleport character destination overlaps a solid collider.";
 			if (invalidObject)
