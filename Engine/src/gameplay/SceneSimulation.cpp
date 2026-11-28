@@ -931,11 +931,9 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 
 			if (const auto entry = controllers.find(id); entry != controllers.end()) {
 				auto &next = entry->second;
-				std::vector<SceneObjectId> ignored;
 				SceneWorldTransform transform;
 				if (!object->collider || !object->character ||
-				    !SceneHierarchy::GetSubtree(working, id, ignored) ||
-				    !world.Rebuild(working, ignored, nullptr, physics.GetWorld()) ||
+				    !world.RebuildExcludingSubtree(working, id, nullptr, physics.GetWorld()) ||
 				    !SceneHierarchy::GetWorldTransform(working, id, transform) ||
 				    !next.SynchronizeWorldMatrix(transform.matrix, world) ||
 				    !next.Update(seconds, id == character_ ? input : CharacterInput{}, world))
@@ -943,6 +941,10 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				if (object->respawn && object->respawn->HasCrossed(next.GetPosition())) {
 					if (!next.Teleport(spawns_.at(id), world))
 						return false;
+					std::vector<SceneObjectId> ignored;
+					if (!SceneHierarchy::GetSubtree(working, id, ignored)) {
+						return false;
+					}
 					respawned.insert(id);
 					respawnedBranches.insert(respawnedBranches.end(), ignored.begin(), ignored.end());
 				}
