@@ -253,7 +253,6 @@ void RuntimeScene::Draw() const {
 }
 
 void RuntimeScene::Finalize() {
-	audioPlayer_.Stop();
 	renderer_.Finalize();
 }
 
