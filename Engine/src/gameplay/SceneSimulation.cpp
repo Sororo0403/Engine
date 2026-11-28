@@ -1028,7 +1028,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			if (!SceneActivity::IsActive(working, id))
 				continue;
 			// 親の追従・移動を反映した後も、動的な剛体のワールド姿勢を保持する。
-			if (object->rigidBody && object->rigidBody->enabled) {
+			if (object->HasEnabledRigidBody()) {
 				if (!physics.ApplyBodyPose(working, id))
 					return false;
 				cameraObstacles.TransformChanged(id);

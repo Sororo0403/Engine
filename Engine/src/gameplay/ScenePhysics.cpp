@@ -57,7 +57,7 @@ void Collect(const Scene &scene, const SceneActivity::States &active,
 		invalid = id;
 		if (!o.rigidBody->IsValid())
 			throw std::runtime_error("Rigid Body settings are invalid.");
-		if (!o.rigidBody->enabled)
+		if (!o.HasEnabledRigidBody())
 			continue;
 		enabled = true;
 		if (!o.collider || o.collider->isTrigger)
@@ -109,11 +109,11 @@ void Collect(const Scene &scene, const SceneActivity::States &active,
 			        bool(ancestor.transformAnimation) ||
 			        bool(ancestor.followCamera);
 			belowCharacter |= bool(ancestor.character);
-			belowRigid |= ancestor.rigidBody && ancestor.rigidBody->enabled;
+			belowRigid |= ancestor.HasEnabledRigidBody();
 		}
 		if (belowCharacter)
 			continue;
-		if (belowRigid && (!o.rigidBody || !o.rigidBody->enabled))
+		if (belowRigid && !o.HasEnabledRigidBody())
 			throw std::runtime_error(
 			    "A solid Collider below a Rigid Body needs its own Rigid Body; "
 			    "compound colliders are not supported yet.");
@@ -354,7 +354,7 @@ bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 			throw std::runtime_error("Rigid Body hierarchy is invalid.");
 		for (auto id : order) {
 			const auto *o = scene.FindObject(id);
-			if (!o->rigidBody || !o->rigidBody->enabled ||
+			if (!o->HasEnabledRigidBody() ||
 			    !SceneActivity::IsActive(scene, id))
 				continue;
 			if (!next.ApplyBodyPose(scene, id))

@@ -128,6 +128,11 @@ struct SceneObject {
 		return mesh && !mesh->modelPath.empty();
 	}
 
+	/// 剛体コンポーネントが存在し、有効に設定されているかを返す。
+	bool HasEnabledRigidBody() const {
+		return rigidBody && rigidBody->enabled;
+	}
+
 	/// <summary>
 	/// Mesh Rendererで表示を無効にしているか確認する
 	/// </summary>
