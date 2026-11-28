@@ -456,6 +456,322 @@ void ValidateGameplayComponents(const SceneObject &object) {
 	}
 }
 
+Json WriteTriggerActions(const TriggerActionsComponent &component) {
+	Json actions = Json::array();
+
+	for (const auto &action : component.actions) {
+		const auto operation =
+		    action.operation == TriggerAction::Operation::ENABLE
+		        ? "enable"
+		    : action.operation == TriggerAction::Operation::DISABLE
+		        ? "disable"
+		    : action.operation == TriggerAction::Operation::TOGGLE
+		        ? "toggle"
+		    : action.operation ==
+		            TriggerAction::Operation::PLAY_AUDIO
+		        ? "playAudio"
+		    : action.operation ==
+		            TriggerAction::Operation::STOP_AUDIO
+		        ? "stopAudio"
+		    : action.operation == TriggerAction::Operation::TELEPORT
+		        ? "teleport"
+		    : action.operation ==
+		            TriggerAction::Operation::SET_CHECKPOINT
+		        ? "setCheckpoint"
+		    : action.operation ==
+		            TriggerAction::Operation::SET_CAMERA
+		        ? "setCamera"
+		    : action.operation ==
+		            TriggerAction::Operation::PLAY_MOTION_PATH
+		        ? "playMotionPath"
+		    : action.operation ==
+		            TriggerAction::Operation::PAUSE_MOTION_PATH
+		        ? "pauseMotionPath"
+		    : action.operation ==
+		            TriggerAction::Operation::REVERSE_MOTION_PATH
+		        ? "reverseMotionPath"
+		    : action.operation == TriggerAction::Operation::
+		                              PLAY_TRANSFORM_ANIMATION
+		        ? "playTransformAnimation"
+		    : action.operation == TriggerAction::Operation::
+		                              RESTART_TRANSFORM_ANIMATION
+		        ? "restartTransformAnimation"
+		    : action.operation == TriggerAction::Operation::
+		                              PAUSE_TRANSFORM_ANIMATION
+		        ? "pauseTransformAnimation"
+		    : action.operation == TriggerAction::Operation::
+		                              STOP_TRANSFORM_ANIMATION
+		        ? "stopTransformAnimation"
+		    : action.operation ==
+		            TriggerAction::Operation::EMIT_PARTICLES
+		        ? "emitParticles"
+		    : action.operation ==
+		            TriggerAction::Operation::PLAY_ANIMATOR
+		        ? "playAnimator"
+		    : action.operation ==
+		            TriggerAction::Operation::RESTART_ANIMATOR
+		        ? "restartAnimator"
+		    : action.operation ==
+		            TriggerAction::Operation::PAUSE_ANIMATOR
+		        ? "pauseAnimator"
+		    : action.operation ==
+		            TriggerAction::Operation::STOP_ANIMATOR
+		        ? "stopAnimator"
+		    : action.operation ==
+		            TriggerAction::Operation::PLAY_ANIMATION_CLIP
+		        ? "playAnimationClip"
+		    : action.operation ==
+		            TriggerAction::Operation::PAUSE_ANIMATION_CLIP
+		        ? "pauseAnimationClip"
+		    : action.operation ==
+		            TriggerAction::Operation::RESUME_ANIMATION_CLIP
+		        ? "resumeAnimationClip"
+		    : action.operation ==
+		            TriggerAction::Operation::SEND_SCRIPT_MESSAGE
+		        ? "sendScriptMessage"
+		    : action.operation ==
+		            TriggerAction::Operation::QUIT_GAME
+		        ? "quitGame"
+		    : action.operation ==
+		            TriggerAction::Operation::RESTART_SCENE
+		        ? "restartScene"
+		    : action.operation ==
+		            TriggerAction::Operation::PAUSE_GAME
+		        ? "pauseGame"
+		    : action.operation ==
+		            TriggerAction::Operation::RESUME_GAME
+		        ? "resumeGame"
+		    : action.operation ==
+		            TriggerAction::Operation::TOGGLE_PAUSE
+		        ? "togglePause"
+		    : action.operation ==
+		            TriggerAction::Operation::LAUNCH_CHARACTER
+		        ? "launchCharacter"
+		    : action.operation ==
+		            TriggerAction::Operation::RESPAWN_CHARACTER
+		        ? "respawnCharacter"
+		        : "loadScene";
+		actions.push_back(
+		    {{"event",
+		      action.event == TriggerAction::Event::ENTER  ? "enter"
+		      : action.event == TriggerAction::Event::EXIT ? "exit"
+		      : action.event == TriggerAction::Event::FIRST_ENTER
+		          ? "firstEnter"
+		      : action.event == TriggerAction::Event::LAST_EXIT
+		          ? "lastExit"
+		      : action.event == TriggerAction::Event::BUTTON_CLICK
+		          ? "buttonClick"
+		      : action.event == TriggerAction::Event::BUTTON_FOCUS
+		          ? "buttonFocus"
+		      : action.event == TriggerAction::Event::ANIMATION_CLIP_FINISHED
+		          ? "animationClipFinished"
+		      : action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER
+		          ? "animationClipMarker"
+		      : action.event == TriggerAction::Event::INPUT_PRESSED
+		          ? "inputPressed"
+		          : "interact"},
+		     {"target", action.target},
+		     {"operation", operation},
+		     {"once", action.once},
+		     {"destination", action.destination},
+		     {"scene", PathUtils::ToUtf8(action.scenePath)},
+		     {"contact",
+		      action.contact == TriggerAction::Contact::CHARACTER
+		          ? "character"
+		      : action.contact ==
+		              TriggerAction::Contact::DYNAMIC_BODY
+		          ? "dynamicBody"
+		          : "any"},
+		     {"contactTag", action.contactTag},
+		     {"inputAction", action.inputAction},
+		     {"messageName", action.messageName},
+		     {"delaySeconds", action.delaySeconds},
+		     {"cameraBlendSeconds", action.cameraBlendSeconds},
+		     {"arrivalTag", action.arrivalTag},
+		     {"launchSpeed", action.launchSpeed},
+		     {"clipTime", action.clipTime}});
+	}
+
+	return {{"actions", std::move(actions)}};
+}
+
+TriggerActionsComponent ReadTriggerActions(const Json &encoded) {
+	const auto &actions = encoded.at("actions");
+
+	if (!actions.is_array() ||
+	    actions.size() > TriggerActionsComponent::kMaximumActions) {
+		throw std::runtime_error(
+		    "Trigger Actionsの操作配列が無効です。");
+	}
+
+	TriggerActionsComponent component;
+
+	for (const auto &value : actions) {
+		auto event = value.at("event").get<std::string>();
+
+		auto operation = value.at("operation").get<std::string>();
+
+		if ((event != "enter" && event != "exit" &&
+		     event != "interact" &&
+		     event != "firstEnter" && event != "lastExit" &&
+		     event != "buttonClick" &&
+		     event != "buttonFocus" &&
+		     event != "inputPressed" &&
+		     event != "animationClipFinished" &&
+		     event != "animationClipMarker") ||
+		    (operation != "enable" && operation != "disable" &&
+		     operation != "toggle" &&
+		     operation != "playAnimationClip" &&
+		     operation != "pauseAnimationClip" &&
+		     operation != "resumeAnimationClip" &&
+		     operation != "playAudio" &&
+		     operation != "stopAudio" &&
+		     operation != "teleport" &&
+		     operation != "loadScene" &&
+		     operation != "quitGame" &&
+		     operation != "launchCharacter" &&
+		     operation != "respawnCharacter" &&
+		     operation != "restartScene" &&
+		     operation != "pauseGame" &&
+		     operation != "resumeGame" &&
+		     operation != "togglePause" &&
+		     operation != "setCheckpoint" &&
+		     operation != "setCamera" &&
+		     operation != "playMotionPath" &&
+		     operation != "pauseMotionPath" &&
+		     operation != "reverseMotionPath" &&
+		     operation != "playTransformAnimation" &&
+		     operation != "restartTransformAnimation" &&
+		     operation != "pauseTransformAnimation" &&
+		     operation != "stopTransformAnimation" &&
+		     operation != "emitParticles" &&
+		     operation != "playAnimator" &&
+		     operation != "restartAnimator" &&
+		     operation != "pauseAnimator" &&
+		     operation != "stopAnimator" &&
+		     operation != "sendScriptMessage") ||
+		    !value.at("destination").is_number_unsigned() ||
+		    !value.at("target").is_number_unsigned() ||
+		    !value.at("once").is_boolean() ||
+		    !value.at("scene").is_string() ||
+		    !value.at("delaySeconds").is_number() ||
+		    !value.at("cameraBlendSeconds").is_number()) {
+			throw std::runtime_error(
+			    "Trigger Actionsの操作設定が無効です。");
+		}
+		const auto contact =
+		    value.at("contact").get<std::string>();
+		if (contact != "any" && contact != "character" &&
+		    contact != "dynamicBody")
+			throw std::runtime_error(
+			    "Trigger Actionsの接触条件が無効です。");
+		component.actions.push_back(
+		    {event == "enter"  ? TriggerAction::Event::ENTER
+		     : event == "exit" ? TriggerAction::Event::EXIT
+		     : event == "firstEnter"
+		         ? TriggerAction::Event::FIRST_ENTER
+		     : event == "lastExit" ? TriggerAction::Event::LAST_EXIT
+		     : event == "buttonClick"
+		         ? TriggerAction::Event::BUTTON_CLICK
+		     : event == "buttonFocus"
+		         ? TriggerAction::Event::BUTTON_FOCUS
+		     : event == "animationClipFinished"
+		         ? TriggerAction::Event::ANIMATION_CLIP_FINISHED
+		     : event == "animationClipMarker"
+		         ? TriggerAction::Event::ANIMATION_CLIP_MARKER
+		     : event == "inputPressed"
+		         ? TriggerAction::Event::INPUT_PRESSED
+		         : TriggerAction::Event::INTERACT,
+		     value.at("target").get<SceneObjectId>(),
+		     operation == "enable"
+		         ? TriggerAction::Operation::ENABLE
+		     : operation == "disable"
+		         ? TriggerAction::Operation::DISABLE
+		     : operation == "toggle"
+		         ? TriggerAction::Operation::TOGGLE
+		     : operation == "playAudio"
+		         ? TriggerAction::Operation::PLAY_AUDIO
+		     : operation == "stopAudio"
+		         ? TriggerAction::Operation::STOP_AUDIO
+		     : operation == "teleport"
+		         ? TriggerAction::Operation::TELEPORT
+		     : operation == "setCheckpoint"
+		         ? TriggerAction::Operation::SET_CHECKPOINT
+		     : operation == "setCamera"
+		         ? TriggerAction::Operation::SET_CAMERA
+		     : operation == "playMotionPath"
+		         ? TriggerAction::Operation::PLAY_MOTION_PATH
+		     : operation == "pauseMotionPath"
+		         ? TriggerAction::Operation::PAUSE_MOTION_PATH
+		     : operation == "reverseMotionPath"
+		         ? TriggerAction::Operation::REVERSE_MOTION_PATH
+		     : operation == "playTransformAnimation"
+		         ? TriggerAction::Operation::
+		               PLAY_TRANSFORM_ANIMATION
+		     : operation == "restartTransformAnimation"
+		         ? TriggerAction::Operation::
+		               RESTART_TRANSFORM_ANIMATION
+		     : operation == "pauseTransformAnimation"
+		         ? TriggerAction::Operation::
+		               PAUSE_TRANSFORM_ANIMATION
+		     : operation == "stopTransformAnimation"
+		         ? TriggerAction::Operation::
+		               STOP_TRANSFORM_ANIMATION
+		     : operation == "emitParticles"
+		         ? TriggerAction::Operation::EMIT_PARTICLES
+		     : operation == "playAnimator"
+		         ? TriggerAction::Operation::PLAY_ANIMATOR
+		     : operation == "restartAnimator"
+		         ? TriggerAction::Operation::RESTART_ANIMATOR
+		     : operation == "pauseAnimator"
+		         ? TriggerAction::Operation::PAUSE_ANIMATOR
+		     : operation == "stopAnimator"
+		         ? TriggerAction::Operation::STOP_ANIMATOR
+		     : operation == "playAnimationClip"
+		         ? TriggerAction::Operation::PLAY_ANIMATION_CLIP
+		     : operation == "pauseAnimationClip"
+		         ? TriggerAction::Operation::PAUSE_ANIMATION_CLIP
+		     : operation == "resumeAnimationClip"
+		         ? TriggerAction::Operation::RESUME_ANIMATION_CLIP
+		     : operation == "sendScriptMessage"
+		         ? TriggerAction::Operation::SEND_SCRIPT_MESSAGE
+		     : operation == "quitGame"
+		         ? TriggerAction::Operation::QUIT_GAME
+		     : operation == "restartScene"
+		         ? TriggerAction::Operation::RESTART_SCENE
+		     : operation == "pauseGame"
+		         ? TriggerAction::Operation::PAUSE_GAME
+		     : operation == "resumeGame"
+		         ? TriggerAction::Operation::RESUME_GAME
+		     : operation == "togglePause"
+		         ? TriggerAction::Operation::TOGGLE_PAUSE
+		     : operation == "launchCharacter"
+		         ? TriggerAction::Operation::LAUNCH_CHARACTER
+		     : operation == "respawnCharacter"
+		         ? TriggerAction::Operation::RESPAWN_CHARACTER
+		         : TriggerAction::Operation::LOAD_SCENE,
+		     value.at("once").get<bool>(),
+		     value.at("destination").get<SceneObjectId>(),
+		     PathUtils::FromUtf8(
+		               value.at("scene").get<std::string>()),
+		     contact == "character"
+		         ? TriggerAction::Contact::CHARACTER
+		     : contact == "dynamicBody"
+		         ? TriggerAction::Contact::DYNAMIC_BODY
+		         : TriggerAction::Contact::ANY,
+		     value.at("contactTag").get<std::string>(),
+		     value.at("inputAction").get<std::string>(),
+		     value.at("messageName").get<std::string>(),
+		     value.at("delaySeconds").get<float>(),
+		     value.at("cameraBlendSeconds").get<float>(),
+		     value.at("arrivalTag").get<std::string>(),
+		     value.at("launchSpeed").get<float>(),
+		     value.at("clipTime").get<float>()});
+	}
+
+	return component;
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -734,143 +1050,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.triggerActions) {
-		Json actions = Json::array();
-
-		for (const auto &action : object.triggerActions->actions) {
-			const auto operation =
-			    action.operation == TriggerAction::Operation::ENABLE
-			        ? "enable"
-			    : action.operation == TriggerAction::Operation::DISABLE
-			        ? "disable"
-			    : action.operation == TriggerAction::Operation::TOGGLE
-			        ? "toggle"
-			    : action.operation ==
-			            TriggerAction::Operation::PLAY_AUDIO
-			        ? "playAudio"
-			    : action.operation ==
-			            TriggerAction::Operation::STOP_AUDIO
-			        ? "stopAudio"
-			    : action.operation == TriggerAction::Operation::TELEPORT
-			        ? "teleport"
-			    : action.operation ==
-			            TriggerAction::Operation::SET_CHECKPOINT
-			        ? "setCheckpoint"
-			    : action.operation ==
-			            TriggerAction::Operation::SET_CAMERA
-			        ? "setCamera"
-			    : action.operation ==
-			            TriggerAction::Operation::PLAY_MOTION_PATH
-			        ? "playMotionPath"
-			    : action.operation ==
-			            TriggerAction::Operation::PAUSE_MOTION_PATH
-			        ? "pauseMotionPath"
-			    : action.operation ==
-			            TriggerAction::Operation::REVERSE_MOTION_PATH
-			        ? "reverseMotionPath"
-			    : action.operation == TriggerAction::Operation::
-			                              PLAY_TRANSFORM_ANIMATION
-			        ? "playTransformAnimation"
-			    : action.operation == TriggerAction::Operation::
-			                              RESTART_TRANSFORM_ANIMATION
-			        ? "restartTransformAnimation"
-			    : action.operation == TriggerAction::Operation::
-			                              PAUSE_TRANSFORM_ANIMATION
-			        ? "pauseTransformAnimation"
-			    : action.operation == TriggerAction::Operation::
-			                              STOP_TRANSFORM_ANIMATION
-			        ? "stopTransformAnimation"
-			    : action.operation ==
-			            TriggerAction::Operation::EMIT_PARTICLES
-			        ? "emitParticles"
-			    : action.operation ==
-			            TriggerAction::Operation::PLAY_ANIMATOR
-			        ? "playAnimator"
-			    : action.operation ==
-			            TriggerAction::Operation::RESTART_ANIMATOR
-			        ? "restartAnimator"
-			    : action.operation ==
-			            TriggerAction::Operation::PAUSE_ANIMATOR
-			        ? "pauseAnimator"
-			    : action.operation ==
-			            TriggerAction::Operation::STOP_ANIMATOR
-			        ? "stopAnimator"
-			    : action.operation ==
-			            TriggerAction::Operation::PLAY_ANIMATION_CLIP
-			        ? "playAnimationClip"
-			    : action.operation ==
-			            TriggerAction::Operation::PAUSE_ANIMATION_CLIP
-			        ? "pauseAnimationClip"
-			    : action.operation ==
-			            TriggerAction::Operation::RESUME_ANIMATION_CLIP
-			        ? "resumeAnimationClip"
-			    : action.operation ==
-			            TriggerAction::Operation::SEND_SCRIPT_MESSAGE
-			        ? "sendScriptMessage"
-			    : action.operation ==
-			            TriggerAction::Operation::QUIT_GAME
-			        ? "quitGame"
-			    : action.operation ==
-			            TriggerAction::Operation::RESTART_SCENE
-			        ? "restartScene"
-			    : action.operation ==
-			            TriggerAction::Operation::PAUSE_GAME
-			        ? "pauseGame"
-			    : action.operation ==
-			            TriggerAction::Operation::RESUME_GAME
-			        ? "resumeGame"
-			    : action.operation ==
-			            TriggerAction::Operation::TOGGLE_PAUSE
-			        ? "togglePause"
-			    : action.operation ==
-			            TriggerAction::Operation::LAUNCH_CHARACTER
-			        ? "launchCharacter"
-			    : action.operation ==
-			            TriggerAction::Operation::RESPAWN_CHARACTER
-			        ? "respawnCharacter"
-			        : "loadScene";
-			actions.push_back(
-			    {{"event",
-			      action.event == TriggerAction::Event::ENTER  ? "enter"
-			      : action.event == TriggerAction::Event::EXIT ? "exit"
-			      : action.event == TriggerAction::Event::FIRST_ENTER
-			          ? "firstEnter"
-			      : action.event == TriggerAction::Event::LAST_EXIT
-			          ? "lastExit"
-			      : action.event == TriggerAction::Event::BUTTON_CLICK
-			          ? "buttonClick"
-			      : action.event == TriggerAction::Event::BUTTON_FOCUS
-			          ? "buttonFocus"
-			      : action.event == TriggerAction::Event::ANIMATION_CLIP_FINISHED
-			          ? "animationClipFinished"
-			      : action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER
-			          ? "animationClipMarker"
-			      : action.event == TriggerAction::Event::INPUT_PRESSED
-			          ? "inputPressed"
-			          : "interact"},
-			     {"target", action.target},
-			     {"operation", operation},
-			     {"once", action.once},
-			     {"destination", action.destination},
-			     {"scene", PathUtils::ToUtf8(action.scenePath)},
-			     {"contact",
-			      action.contact == TriggerAction::Contact::CHARACTER
-			          ? "character"
-			      : action.contact ==
-			              TriggerAction::Contact::DYNAMIC_BODY
-			          ? "dynamicBody"
-			          : "any"},
-			     {"contactTag", action.contactTag},
-			     {"inputAction", action.inputAction},
-			     {"messageName", action.messageName},
-			     {"delaySeconds", action.delaySeconds},
-			     {"cameraBlendSeconds", action.cameraBlendSeconds},
-			     {"arrivalTag", action.arrivalTag},
-			     {"launchSpeed", action.launchSpeed},
-			     {"clipTime", action.clipTime}});
-		}
-
-		encoded["triggerActions"] = {
-		    {"actions", std::move(actions)}};
+		encoded["triggerActions"] = WriteTriggerActions(*object.triggerActions);
 	}
 
 	if (object.respawn) {
@@ -1645,180 +1825,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("triggerActions")) {
-		const auto &actions = item.at("triggerActions").at("actions");
-
-		if (!actions.is_array() ||
-		    actions.size() > TriggerActionsComponent::kMaximumActions) {
-			throw std::runtime_error(
-			    "Trigger Actionsの操作配列が無効です。");
-		}
-
-		TriggerActionsComponent component;
-
-		for (const auto &value : actions) {
-			auto event = value.at("event").get<std::string>();
-
-			auto operation = value.at("operation").get<std::string>();
-
-			if ((event != "enter" && event != "exit" &&
-			     event != "interact" &&
-			     event != "firstEnter" && event != "lastExit" &&
-			     event != "buttonClick" &&
-			     event != "buttonFocus" &&
-			     event != "inputPressed" &&
-			     event != "animationClipFinished" &&
-			     event != "animationClipMarker") ||
-			    (operation != "enable" && operation != "disable" &&
-			     operation != "toggle" &&
-			     operation != "playAnimationClip" &&
-			     operation != "pauseAnimationClip" &&
-			     operation != "resumeAnimationClip" &&
-			     operation != "playAudio" &&
-			     operation != "stopAudio" &&
-			     operation != "teleport" &&
-			     operation != "loadScene" &&
-			     operation != "quitGame" &&
-			     operation != "launchCharacter" &&
-			     operation != "respawnCharacter" &&
-			     operation != "restartScene" &&
-			     operation != "pauseGame" &&
-			     operation != "resumeGame" &&
-			     operation != "togglePause" &&
-			     operation != "setCheckpoint" &&
-			     operation != "setCamera" &&
-			     operation != "playMotionPath" &&
-			     operation != "pauseMotionPath" &&
-			     operation != "reverseMotionPath" &&
-			     operation != "playTransformAnimation" &&
-			     operation != "restartTransformAnimation" &&
-			     operation != "pauseTransformAnimation" &&
-			     operation != "stopTransformAnimation" &&
-			     operation != "emitParticles" &&
-			     operation != "playAnimator" &&
-			     operation != "restartAnimator" &&
-			     operation != "pauseAnimator" &&
-			     operation != "stopAnimator" &&
-			     operation != "sendScriptMessage") ||
-			    !value.at("destination").is_number_unsigned() ||
-			    !value.at("target").is_number_unsigned() ||
-			    !value.at("once").is_boolean() ||
-			    !value.at("scene").is_string() ||
-			    !value.at("delaySeconds").is_number() ||
-			    !value.at("cameraBlendSeconds").is_number()) {
-				throw std::runtime_error(
-				    "Trigger Actionsの操作設定が無効です。");
-			}
-			const auto contact =
-			    value.at("contact").get<std::string>();
-			if (contact != "any" && contact != "character" &&
-			    contact != "dynamicBody")
-				throw std::runtime_error(
-				    "Trigger Actionsの接触条件が無効です。");
-			component.actions.push_back(
-			    {event == "enter"  ? TriggerAction::Event::ENTER
-			     : event == "exit" ? TriggerAction::Event::EXIT
-			     : event == "firstEnter"
-			         ? TriggerAction::Event::FIRST_ENTER
-			     : event == "lastExit" ? TriggerAction::Event::LAST_EXIT
-			     : event == "buttonClick"
-			         ? TriggerAction::Event::BUTTON_CLICK
-			     : event == "buttonFocus"
-			         ? TriggerAction::Event::BUTTON_FOCUS
-			     : event == "animationClipFinished"
-			         ? TriggerAction::Event::ANIMATION_CLIP_FINISHED
-			     : event == "animationClipMarker"
-			         ? TriggerAction::Event::ANIMATION_CLIP_MARKER
-			     : event == "inputPressed"
-			         ? TriggerAction::Event::INPUT_PRESSED
-			         : TriggerAction::Event::INTERACT,
-			     value.at("target").get<SceneObjectId>(),
-			     operation == "enable"
-			         ? TriggerAction::Operation::ENABLE
-			     : operation == "disable"
-			         ? TriggerAction::Operation::DISABLE
-			     : operation == "toggle"
-			         ? TriggerAction::Operation::TOGGLE
-			     : operation == "playAudio"
-			         ? TriggerAction::Operation::PLAY_AUDIO
-			     : operation == "stopAudio"
-			         ? TriggerAction::Operation::STOP_AUDIO
-			     : operation == "teleport"
-			         ? TriggerAction::Operation::TELEPORT
-			     : operation == "setCheckpoint"
-			         ? TriggerAction::Operation::SET_CHECKPOINT
-			     : operation == "setCamera"
-			         ? TriggerAction::Operation::SET_CAMERA
-			     : operation == "playMotionPath"
-			         ? TriggerAction::Operation::PLAY_MOTION_PATH
-			     : operation == "pauseMotionPath"
-			         ? TriggerAction::Operation::PAUSE_MOTION_PATH
-			     : operation == "reverseMotionPath"
-			         ? TriggerAction::Operation::REVERSE_MOTION_PATH
-			     : operation == "playTransformAnimation"
-			         ? TriggerAction::Operation::
-			               PLAY_TRANSFORM_ANIMATION
-			     : operation == "restartTransformAnimation"
-			         ? TriggerAction::Operation::
-			               RESTART_TRANSFORM_ANIMATION
-			     : operation == "pauseTransformAnimation"
-			         ? TriggerAction::Operation::
-			               PAUSE_TRANSFORM_ANIMATION
-			     : operation == "stopTransformAnimation"
-			         ? TriggerAction::Operation::
-			               STOP_TRANSFORM_ANIMATION
-			     : operation == "emitParticles"
-			         ? TriggerAction::Operation::EMIT_PARTICLES
-			     : operation == "playAnimator"
-			         ? TriggerAction::Operation::PLAY_ANIMATOR
-			     : operation == "restartAnimator"
-			         ? TriggerAction::Operation::RESTART_ANIMATOR
-			     : operation == "pauseAnimator"
-			         ? TriggerAction::Operation::PAUSE_ANIMATOR
-			     : operation == "stopAnimator"
-			         ? TriggerAction::Operation::STOP_ANIMATOR
-			     : operation == "playAnimationClip"
-			         ? TriggerAction::Operation::PLAY_ANIMATION_CLIP
-			     : operation == "pauseAnimationClip"
-			         ? TriggerAction::Operation::PAUSE_ANIMATION_CLIP
-			     : operation == "resumeAnimationClip"
-			         ? TriggerAction::Operation::RESUME_ANIMATION_CLIP
-			     : operation == "sendScriptMessage"
-			         ? TriggerAction::Operation::SEND_SCRIPT_MESSAGE
-			     : operation == "quitGame"
-			         ? TriggerAction::Operation::QUIT_GAME
-			     : operation == "restartScene"
-			         ? TriggerAction::Operation::RESTART_SCENE
-			     : operation == "pauseGame"
-			         ? TriggerAction::Operation::PAUSE_GAME
-			     : operation == "resumeGame"
-			         ? TriggerAction::Operation::RESUME_GAME
-			     : operation == "togglePause"
-			         ? TriggerAction::Operation::TOGGLE_PAUSE
-			     : operation == "launchCharacter"
-			         ? TriggerAction::Operation::LAUNCH_CHARACTER
-			     : operation == "respawnCharacter"
-			         ? TriggerAction::Operation::RESPAWN_CHARACTER
-			         : TriggerAction::Operation::LOAD_SCENE,
-			     value.at("once").get<bool>(),
-			     value.at("destination").get<SceneObjectId>(),
-			     PathUtils::FromUtf8(
-			               value.at("scene").get<std::string>()),
-			     contact == "character"
-			         ? TriggerAction::Contact::CHARACTER
-			     : contact == "dynamicBody"
-			         ? TriggerAction::Contact::DYNAMIC_BODY
-			         : TriggerAction::Contact::ANY,
-			     value.at("contactTag").get<std::string>(),
-			     value.at("inputAction").get<std::string>(),
-			     value.at("messageName").get<std::string>(),
-			     value.at("delaySeconds").get<float>(),
-			     value.at("cameraBlendSeconds").get<float>(),
-			     value.at("arrivalTag").get<std::string>(),
-			     value.at("launchSpeed").get<float>(),
-			     value.at("clipTime").get<float>()});
-		}
-
-		object.triggerActions = std::move(component);
+		object.triggerActions = ReadTriggerActions(item.at("triggerActions"));
 	}
 
 	if (item.contains("respawn")) {
