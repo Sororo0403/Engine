@@ -855,6 +855,51 @@ bool SceneSimulation::ApplyTeleports(
 	return SynchronizeSceneChanges(working, transformed, error, invalidObject);
 }
 
+void SceneSimulation::RemapTriggerHistory(const Scene &working,
+                                          SceneSimulation &next) const {
+	// 削除で詰めたTrigger Actionの添字へ、実行済み・接触中・予約済みの状態を引き継ぐ。
+	std::set<std::pair<SceneObjectId, std::size_t>> fired, occupied;
+	std::map<std::pair<SceneObjectId, std::size_t>, std::optional<std::size_t>>
+	    delayedIndices;
+	for (const auto &delayed : delayedActions_)
+		delayedIndices.try_emplace(
+		    {delayed.signal.receiver, *delayed.signal.actionIndex});
+	for (const auto &[id, before] : scene_.GetObjects()) {
+		const auto *after = working.FindObject(id);
+		if (!after || !before.triggerActions || !after->triggerActions)
+			continue;
+		std::size_t current = 0;
+		for (std::size_t previous = 0;
+		     previous < before.triggerActions->actions.size() &&
+		     current < after->triggerActions->actions.size();
+		     ++previous) {
+			if (before.triggerActions->actions[previous] !=
+			    after->triggerActions->actions[current])
+				continue;
+			if (firedActions_.contains({id, previous}))
+				fired.emplace(id, current);
+			if (occupiedActions_.contains({id, previous}))
+				occupied.emplace(id, current);
+			if (const auto index = delayedIndices.find({id, previous});
+			    index != delayedIndices.end())
+				index->second = current;
+			++current;
+		}
+	}
+
+	next.firedActions_ = std::move(fired);
+	next.occupiedActions_ = std::move(occupied);
+	std::erase_if(
+	    next.delayedActions_, [&](const DelayedTriggerAction &delayed) {
+		    const auto index = delayedIndices.find(
+		        {delayed.signal.receiver, *delayed.signal.actionIndex});
+		    return index == delayedIndices.end() || !index->second;
+	    });
+	for (auto &delayed : next.delayedActions_)
+		delayed.signal.actionIndex = delayedIndices.at(
+		    {delayed.signal.receiver, *delayed.signal.actionIndex});
+}
+
 bool SceneSimulation::SynchronizeSceneChanges(
     const Scene &working, std::span<const SceneObjectId> transformed,
     std::string &error, SceneObjectId *invalidObject,
@@ -900,47 +945,7 @@ bool SceneSimulation::SynchronizeSceneChanges(
 		return false;
 	}
 
-	// 削除で詰めたTrigger Actionの添字へ、実行済み・接触中・予約済みの状態を引き継ぐ。
-	std::set<std::pair<SceneObjectId, std::size_t>> fired, occupied;
-	std::map<std::pair<SceneObjectId, std::size_t>, std::optional<std::size_t>>
-	    delayedIndices;
-	for (const auto &delayed : delayedActions_)
-		delayedIndices.try_emplace(
-		    {delayed.signal.receiver, *delayed.signal.actionIndex});
-	for (const auto &[id, before] : scene_.GetObjects()) {
-		const auto *after = working.FindObject(id);
-		if (!after || !before.triggerActions || !after->triggerActions)
-			continue;
-		std::size_t current = 0;
-		for (std::size_t previous = 0;
-		     previous < before.triggerActions->actions.size() &&
-		     current < after->triggerActions->actions.size();
-		     ++previous) {
-			if (before.triggerActions->actions[previous] !=
-			    after->triggerActions->actions[current])
-				continue;
-			if (firedActions_.contains({id, previous}))
-				fired.emplace(id, current);
-			if (occupiedActions_.contains({id, previous}))
-				occupied.emplace(id, current);
-			if (const auto index = delayedIndices.find({id, previous});
-			    index != delayedIndices.end())
-				index->second = current;
-			++current;
-		}
-	}
-
-	next.firedActions_ = std::move(fired);
-	next.occupiedActions_ = std::move(occupied);
-	std::erase_if(
-	    next.delayedActions_, [&](const DelayedTriggerAction &delayed) {
-		    const auto index = delayedIndices.find(
-		        {delayed.signal.receiver, *delayed.signal.actionIndex});
-		    return index == delayedIndices.end() || !index->second;
-	    });
-	for (auto &delayed : next.delayedActions_)
-		delayed.signal.actionIndex = delayedIndices.at(
-		    {delayed.signal.receiver, *delayed.signal.actionIndex});
+	RemapTriggerHistory(working, next);
 	std::erase_if(next.audioActions_, [&](const auto &action) {
 		return !working.Contains(action.target);
 	});

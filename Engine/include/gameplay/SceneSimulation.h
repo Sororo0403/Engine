@@ -486,6 +486,8 @@ class SceneSimulation {
 	                  std::span<const GameActionState> actions = {},
 	                  const UIInput *viewport = nullptr);
 
+	void RemapTriggerHistory(const Scene &working, SceneSimulation &next) const;
+
 	/// <summary>
 	/// 物体変更後の最終状態を検証し、瞬間的に動かした枝の速度・追従・接触を同期する
 	/// </summary>
