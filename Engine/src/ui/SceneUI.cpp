@@ -218,9 +218,8 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 		next.last_ = input;
 		const auto hit = PointerHit(scene, elements, input);
 		next.Synchronize(scene, elements, hit.button);
-		const auto click = [&](SceneObjectId id) {
-			if (Usable(scene, elements, input, id) &&
-			    std::ranges::find(next.clicks_, id) == next.clicks_.end())
+		const auto queueClick = [&](SceneObjectId id) {
+			if (std::ranges::find(next.clicks_, id) == next.clicks_.end())
 				next.clicks_.push_back(id);
 		};
 		const bool pointerReady = next.pointerArmed_;
@@ -241,7 +240,7 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 				next.pressedCanvas_ = element->canvas;
 
 				if (!input.pointerDown) {
-					click(hit.button);
+					queueClick(hit.button);
 					next.pressed_ = 0;
 				}
 			}
@@ -249,7 +248,7 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 
 		if (released) {
 			if (next.pressed_ && next.pressed_ == hit.button)
-				click(next.pressed_);
+				queueClick(next.pressed_);
 			next.pressed_ = 0;
 		}
 
@@ -327,7 +326,7 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 				}
 
 				if (input.submitPressed && submitReady)
-					click(next.selected_);
+					queueClick(next.selected_);
 			}
 
 			next.consumesNavigation_ =
