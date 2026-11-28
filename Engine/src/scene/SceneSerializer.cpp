@@ -1,4 +1,5 @@
 #include "scene/SceneSerializer.h"
+#include "SceneDocumentReader.h"
 #include "SceneRigidBodySerializer.h"
 #include "SceneUISerializer.h"
 
@@ -16,7 +17,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <json.hpp>
 
 #include <exception>
 #include <format>
@@ -1983,6 +1983,10 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 }
 
 } // namespace
+
+bool SceneDocumentReader::ReadEmbedded(Scene &scene, const nlohmann::json &document) {
+	return ApplySceneDocument(scene, document);
+}
 
 bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
                                   const std::filesystem::path &filePath,

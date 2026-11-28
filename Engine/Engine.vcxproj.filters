@@ -846,6 +846,9 @@
     <ClInclude Include="src\scene\SceneUISerializer.h">
       <Filter>src\scene</Filter>
     </ClInclude>
+    <ClInclude Include="src\scene\SceneDocumentReader.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
     <ClCompile Include="src\scene\SceneUISerializer.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
