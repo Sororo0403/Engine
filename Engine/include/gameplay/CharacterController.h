@@ -15,18 +15,6 @@ struct CollisionMoveResult;
 class CharacterController {
   public:
 	/// <summary>
-	/// 有効で障害物と重ならない開始状態を設定する
-	/// </summary>
-	/// <param name="transform">開始姿勢</param>
-	/// <param name="collider">キャラクターのローカル衝突形状</param>
-	/// <param name="settings">移動と重力の設定</param>
-	/// <param name="world">キャラクター自身を除外した静的な衝突ワールド</param>
-	/// <returns>true:成功 false:開始状態が無効。失敗時は現在の状態を保持する</returns>
-	bool Initialize(const Transform &transform, const Collider &collider,
-	                const CharacterSettings &settings,
-	                const CollisionWorld &world);
-
-	/// <summary>
 	/// 親子合成済みの行列を使用してキャラクターを初期化する
 	/// </summary>
 	/// <param name="worldMatrix">せん断を含められるワールド行列</param>

@@ -1,7 +1,6 @@
 #include "gameplay/CharacterController.h"
 #include "math/MathUtils.h"
 
-#include "math/TransformUtils.h"
 #include "physics/CollisionWorld.h"
 
 #include <algorithm>
@@ -178,28 +177,6 @@ void CharacterController::BeginJump(float speed) {
 	verticalVelocity_ = speed;
 	coyoteRemaining_ = 0.0;
 	jumpBufferRemaining_ = 0.0;
-}
-
-bool CharacterController::Initialize(const Transform &transform,
-                                     const Collider &collider,
-                                     const CharacterSettings &settings,
-                                     const CollisionWorld &world) {
-	if (!TransformUtils::IsValid(transform)) {
-		return false;
-	}
-
-	DirectX::XMFLOAT4X4 matrix;
-	DirectX::XMStoreFloat4x4(&matrix,
-	                         TransformUtils::MakeWorldMatrix(transform));
-	auto candidate = *this;
-
-	if (!candidate.Initialize(matrix, collider, settings, world)) {
-		return false;
-	}
-
-	candidate.transform_ = transform;
-	*this = candidate;
-	return true;
 }
 
 bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
