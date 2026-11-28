@@ -976,10 +976,10 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		}
 
 		for (auto &entry : graph) {
-			const auto sceneLabel = entry.source.empty()
-			                            ? "Startup scene"
-			                            : PathUtils::ToUtf8(entry.source);
 			const auto describe = [&](SceneObjectId id) {
+				const auto sceneLabel = entry.source.empty()
+				                            ? "Startup scene"
+				                            : PathUtils::ToUtf8(entry.source);
 				const auto found = entry.objects.find(id);
 				return found == entry.objects.end()
 				           ? sceneLabel
