@@ -578,38 +578,10 @@ bool SceneSimulation::ApplyTriggerActions(
 			case TriggerAction::Operation::TOGGLE:
 				entry->second = !entry->second;
 				break;
-			case TriggerAction::Operation::PLAY_AUDIO:
-			case TriggerAction::Operation::STOP_AUDIO:
-			case TriggerAction::Operation::LOAD_SCENE:
-			case TriggerAction::Operation::QUIT_GAME:
-			case TriggerAction::Operation::RESTART_SCENE:
-			case TriggerAction::Operation::PAUSE_GAME:
-			case TriggerAction::Operation::RESUME_GAME:
-			case TriggerAction::Operation::TOGGLE_PAUSE:
-			case TriggerAction::Operation::TELEPORT:
-			case TriggerAction::Operation::SET_CHECKPOINT:
-			case TriggerAction::Operation::LAUNCH_CHARACTER:
-			case TriggerAction::Operation::RESPAWN_CHARACTER:
-			case TriggerAction::Operation::SET_CAMERA:
-			case TriggerAction::Operation::PLAY_MOTION_PATH:
-			case TriggerAction::Operation::REVERSE_MOTION_PATH:
-			case TriggerAction::Operation::PAUSE_MOTION_PATH:
-			case TriggerAction::Operation::PLAY_ANIMATION_CLIP:
-			case TriggerAction::Operation::PAUSE_ANIMATION_CLIP:
-			case TriggerAction::Operation::RESUME_ANIMATION_CLIP:
-			case TriggerAction::Operation::PLAY_TRANSFORM_ANIMATION:
-			case TriggerAction::Operation::RESTART_TRANSFORM_ANIMATION:
-			case TriggerAction::Operation::PAUSE_TRANSFORM_ANIMATION:
-			case TriggerAction::Operation::STOP_TRANSFORM_ANIMATION:
-			case TriggerAction::Operation::PLAY_ANIMATOR:
-			case TriggerAction::Operation::RESTART_ANIMATOR:
-			case TriggerAction::Operation::PAUSE_ANIMATOR:
-			case TriggerAction::Operation::STOP_ANIMATOR:
-			case TriggerAction::Operation::SEND_SCRIPT_MESSAGE:
-			case TriggerAction::Operation::EMIT_PARTICLES:
+			default:
+				// 有効状態を変更しない操作は、上の分岐で処理済み。
 				break;
 			}
-
 		}
 	}
 
