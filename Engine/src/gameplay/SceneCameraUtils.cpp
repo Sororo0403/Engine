@@ -320,9 +320,9 @@ bool ApplyInitialFollows(Scene &working,
 		const auto &object = *working.FindObject(id);
 		if (!SceneActivity::IsActive(working, id) || !object.followCamera)
 			continue;
-		SceneWorldTransform target;
+		DirectX::XMFLOAT3 target;
 
-		if (!SceneHierarchy::GetWorldTransform(
+		if (!SceneHierarchy::GetWorldPosition(
 		        working, object.followCamera->target, target)) {
 			error = std::format(
 			    "Follow Camera target transform is invalid. Object ID: {}.",
@@ -332,8 +332,7 @@ bool ApplyInitialFollows(Scene &working,
 			return false;
 		}
 
-		auto pose = SceneCameraUtils::MakeFollowPose(target.GetPosition(),
-		                                             *object.followCamera);
+		auto pose = SceneCameraUtils::MakeFollowPose(target, *object.followCamera);
 		if (!obstacles.AvoidObstacles(id, pose) ||
 		    !SceneCameraUtils::ApplyWorldPose(working, id, pose)) {
 			error = std::format("Follow Camera pose is invalid. Object ID: {}.",

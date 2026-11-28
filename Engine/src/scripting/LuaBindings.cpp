@@ -434,10 +434,9 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, const char *text,
 			break;
 		}
 		case Op::POSITION: {
-			SceneWorldTransform world;
-			if (!SceneHierarchy::GetWorldTransform(*call.scene, id, world))
+			DirectX::XMFLOAT3 value;
+			if (!SceneHierarchy::GetWorldPosition(*call.scene, id, value))
 				throw std::runtime_error("Object world position is invalid.");
-			const auto value = world.GetPosition();
 			result.numbers[0] = value.x;
 			result.numbers[1] = value.y;
 			result.numbers[2] = value.z;

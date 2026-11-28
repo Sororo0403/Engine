@@ -19,13 +19,12 @@ bool SelectionPivot::Make(const Scene &scene, const EditorSelection &selection,
 	bool activeFound = false;
 
 	for (const auto id : selection.GetIds()) {
-		SceneWorldTransform world;
+		DirectX::XMFLOAT3 position;
 
-		if (!SceneHierarchy::GetWorldTransform(scene, id, world)) {
+		if (!SceneHierarchy::GetWorldPosition(scene, id, position)) {
 			return false;
 		}
 
-		const auto position = world.GetPosition();
 		x += position.x;
 		y += position.y;
 		z += position.z;
