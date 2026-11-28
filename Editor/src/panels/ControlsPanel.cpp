@@ -1083,7 +1083,7 @@ void ControlsPanel::Draw() {
 	         "Editor Play and exported games with the same keys and focus "
 	         "guards. Jump remains vertical. Apply and Cancel keep scene data "
 	         "and history unchanged."},
-	        {"File > Game Settings > Lighting",
+	        {"File > Game Settings > Default Ambient Light",
 	         "Set Default Ambient Light for scenes that use the project value. "
 	         "Use a Directional Light component for the direction, color and "
 	         "intensity of a scene's directional light."},

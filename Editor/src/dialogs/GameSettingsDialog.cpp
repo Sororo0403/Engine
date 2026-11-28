@@ -82,7 +82,6 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	ImGui::Checkbox("Camera Relative Movement", &draft_.cameraRelativeMovement);
 
-	ImGui::SeparatorText("Lighting");
 	ImGui::SliderFloat("Default Ambient Light", &draft_.lighting.ambient, 0.0f, 1.0f,
 	                   "%.2f", ImGuiSliderFlags_AlwaysClamp);
 	ImGui::SeparatorText("Gameplay Input");
