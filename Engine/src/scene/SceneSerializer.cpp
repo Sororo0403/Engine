@@ -1312,6 +1312,13 @@ bool SerializeSceneText(const Scene &scene, std::string &text,
 	}, error);
 }
 
+bool SerializeSceneJson(const Scene &scene, Json &document,
+                        std::string *error = nullptr) {
+	return SerializeScene(scene, nullptr, [&](Json value) {
+		document = std::move(value);
+	}, error);
+}
+
 /// <summary>
 /// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
 /// </summary>
@@ -1338,9 +1345,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 	});
 
 	Json document;
-	if (!SerializeScene(snapshot, nullptr, [&](Json value) {
-		    document = std::move(value);
-	    }, error)) {
+	if (!SerializeSceneJson(snapshot, document, error)) {
 		return false;
 	}
 
@@ -1363,9 +1368,7 @@ bool SceneSerializer::Serialize(const Scene &scene, std::string &text) {
 }
 
 bool EmbeddedSceneDocument::Write(const Scene &scene, nlohmann::json &document) {
-	return SerializeScene(scene, nullptr, [&](Json value) {
-		document = std::move(value);
-	});
+	return SerializeSceneJson(scene, document);
 }
 
 bool SceneSerializer::Validate(const Scene &scene) {
