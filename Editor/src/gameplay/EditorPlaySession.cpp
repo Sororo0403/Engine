@@ -62,9 +62,8 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 			return false;
 		}
 
-		initialScene_ = std::move(snapshot);
-		initialFallback_ = fallbackPose;
-		initialScriptData_ = std::move(initialScriptData);
+		startSnapshot_.emplace(StartSnapshot{
+		    std::move(snapshot), fallbackPose, std::move(initialScriptData)});
 		StartPlaybackClock(false);
 		return true;
 	} catch (const std::exception &exception) {
@@ -82,18 +81,19 @@ bool EditorPlaySession::Restart(std::string &error,
 	if (sourceObject) {
 		*sourceObject = 0;
 	}
-	if (!IsPlaying() || !initialScene_) {
+	if (!IsPlaying() || !startSnapshot_) {
 		error = "Start Play before restarting.";
 		return false;
 	}
 
 	SceneObjectId invalidObject = 0;
-	if (!simulation_.Start(*initialScene_, error, initialFallback_,
-	                       &invalidObject, initialScriptData_)) {
+	const auto &snapshot = *startSnapshot_;
+	if (!simulation_.Start(*snapshot.scene, error, snapshot.fallbackPose,
+	                       &invalidObject, snapshot.scriptData)) {
 		if (failedScript) {
-			*failedScript = SceneScripts::FindFailedScript(*initialScene_, invalidObject, error);
+			*failedScript = SceneScripts::FindFailedScript(*snapshot.scene, invalidObject, error);
 		}
-		if (sourceObject && initialScene_->Contains(invalidObject)) {
+		if (sourceObject && snapshot.scene->Contains(invalidObject)) {
 			*sourceObject = invalidObject;
 		}
 		return false;
@@ -115,9 +115,7 @@ void EditorPlaySession::StartPlaybackClock(bool paused) {
 
 void EditorPlaySession::Stop() {
 	simulation_.Stop();
-	initialScene_.reset();
-	initialFallback_ = {};
-	initialScriptData_.clear();
+	startSnapshot_.reset();
 	clock_.Stop();
 	firstFrame_ = false;
 }

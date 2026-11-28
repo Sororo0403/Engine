@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -243,9 +244,12 @@ class EditorPlaySession {
   private:
 	void StartPlaybackClock(bool paused);
 	SceneSimulation simulation_;
-	std::unique_ptr<Scene> initialScene_;
-	CameraPose initialFallback_{};
-	std::string initialScriptData_ = "{}";
+	struct StartSnapshot {
+		std::unique_ptr<Scene> scene;
+		CameraPose fallbackPose;
+		std::string scriptData;
+	};
+	std::optional<StartSnapshot> startSnapshot_;
 	PlaybackClock clock_;
 	bool firstFrame_ = false;
 };
