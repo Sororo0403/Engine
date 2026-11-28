@@ -1655,10 +1655,12 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		if (ui_.MenuItem("History...", nullptr, !IsBusy())) {
 			historyPanel_.Show();
+			windowFocusRequest_ = "History";
 		}
 
 		if (ui_.MenuItem("Console...", nullptr, !IsBusy())) {
 			consolePanel_.Show();
+			windowFocusRequest_ = "Console";
 		}
 
 		if (ui_.MenuItem("Scene Check...", nullptr,
@@ -1668,12 +1670,14 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		if (ui_.MenuItem("Performance...", nullptr, !IsBusy())) {
 			performancePanel_.Show();
+			windowFocusRequest_ = "Performance";
 		}
 
 		if (playMode_.IsPlaying() &&
 		    ui_.MenuItem("Play State...", nullptr,
 		                 stage_ == DialogStage::IDLE && !exitQueued_)) {
 			playStatePanel_.Show();
+			windowFocusRequest_ = "Play State";
 		}
 
 		ui_.EndMenu();
@@ -1682,6 +1686,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 	if (ui_.BeginMenu("Help")) {
 		if (ui_.MenuItem("Controls...", nullptr, !IsBusy())) {
 			controlsPanel_.Show();
+			windowFocusRequest_ = "Editor Controls";
 		}
 
 		ui_.EndMenu();
