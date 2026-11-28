@@ -321,16 +321,18 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 
 	Scene snapshot;
 	snapshot.CopyFrom(scene);
+	std::map<std::filesystem::path, std::filesystem::path> rewrittenPaths;
 	RewriteProjectReferences(snapshot, [&](const auto &path) {
+		if (const auto found = rewrittenPaths.find(path); found != rewrittenPaths.end()) {
+			return found->second;
+		}
 		const auto absolute = PathUtils::ResolveFromExecutable(path);
 		const auto relative =
 		    RelativeProjectPath(root, std::filesystem::weakly_canonical(absolute));
-
 		if (!relative.empty()) {
-			return std::filesystem::path(kProjectReference) / relative;
+			return rewrittenPaths.emplace(path, std::filesystem::path(kProjectReference) / relative).first->second;
 		}
-
-		return *path.begin() == kProjectReference ? absolute : path;
+		return rewrittenPaths.emplace(path, *path.begin() == kProjectReference ? absolute : path).first->second;
 	});
 
 	Json document;
