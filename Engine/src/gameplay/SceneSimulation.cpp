@@ -66,6 +66,32 @@ void ResolveFollowObstacles(SceneCameraUtils::FollowObstacleCache &obstacles,
 		pose = previous;
 }
 
+bool UpdateFollowCamera(
+    Scene &scene, SceneObjectId id, const SceneObject &object, float seconds,
+    const std::set<SceneObjectId> &respawned,
+    const std::map<SceneObjectId, FollowCameraOrbit> &orbits,
+    std::map<SceneObjectId, CameraPose> &follows,
+    SceneCameraUtils::FollowObstacleCache &cameraObstacles) {
+	const auto &settings = *object.followCamera;
+	const auto found = follows.find(id);
+	DirectX::XMFLOAT3 target;
+	if (!object.camera || found == follows.end() ||
+	    !SceneHierarchy::GetWorldPosition(scene, settings.target, target))
+		return false;
+	const auto desired = MakeFollowTargetPose(orbits, id, target, settings);
+	auto &pose = found->second;
+	const auto previous = pose;
+	BlendFollowPose(pose, desired.pose, settings.smoothing, seconds,
+	                respawned.contains(settings.target), desired.orbiting);
+
+	ResolveFollowObstacles(cameraObstacles, id, previous, pose);
+
+	if (!SceneCameraUtils::ApplyWorldPose(scene, id, pose))
+		return false;
+	cameraObstacles.TransformChanged(id);
+	return true;
+}
+
 std::string AddDestinationContext(std::string error,
                                   const std::filesystem::path &path) {
 	error += "\nDestination scene: " + PathUtils::ToUtf8(path);
@@ -1017,25 +1043,10 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				cameraObstacles.TransformChanged(id);
 			}
 
-			if (object->followCamera) {
-				const auto &settings = *object->followCamera;
-				const auto found = follows.find(id);
-				DirectX::XMFLOAT3 target;
-				if (!object->camera || found == follows.end() ||
-				    !SceneHierarchy::GetWorldPosition(working, settings.target, target))
-					return false;
-				const auto desired = MakeFollowTargetPose(orbits, id, target, settings);
-				auto &pose = found->second;
-				const auto previous = pose;
-				BlendFollowPose(pose, desired.pose, settings.smoothing, seconds,
-				                respawned.contains(settings.target), desired.orbiting);
-
-				ResolveFollowObstacles(cameraObstacles, id, previous, pose);
-
-				if (!SceneCameraUtils::ApplyWorldPose(working, id, pose))
-					return false;
-				cameraObstacles.TransformChanged(id);
-			}
+			if (object->followCamera &&
+			    !UpdateFollowCamera(working, id, *object, seconds, respawned,
+			                        orbits, follows, cameraObstacles))
+				return false;
 		}
 
 		auto pose = pose_;
