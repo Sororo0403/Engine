@@ -49,7 +49,7 @@ class ModelInstance {
 	/// <param name="tint">元の材質へ掛ける色。材質データ自体には累積しない</param>
 	/// <returns>true:成功 false:未初期化、または材質更新失敗</returns>
 	bool Update(const Camera &camera, const DirectX::XMFLOAT4X4 &world,
-	            const ColorTint &tint = {});
+	            const ColorTint &tint);
 
 	/// <summary>
 	/// ワールド専用の画像・影のヒープを使用し、各メッシュの描画命令を記録する

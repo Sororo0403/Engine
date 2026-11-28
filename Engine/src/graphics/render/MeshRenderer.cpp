@@ -103,7 +103,8 @@ void MeshRenderer::Draw(ID3D12GraphicsCommandList *commandList,
 	auto *heap = shadows.GetHeap();
 	commandList->SetDescriptorHeaps(1, &heap);
 	commandList->SetGraphicsRootSignature(rootSignature_.Get());
-	const bool skinned = instance.GetSkinningAddress() != 0;
+	const auto skinningAddress = instance.GetSkinningAddress();
+	const bool skinned = skinningAddress != 0;
 
 	if (skinned && !skinnedPipeline_) {
 		Logger::Error("Skinned pipeline is unavailable.");
@@ -136,7 +137,7 @@ void MeshRenderer::Draw(ID3D12GraphicsCommandList *commandList,
 	commandList->SetGraphicsRootDescriptorTable(7, shadows.GetShadowSrv());
 	if (skinned)
 		commandList->SetGraphicsRootConstantBufferView(
-		    8, instance.GetSkinningAddress());
+		    8, skinningAddress);
 	commandList->SetGraphicsRoot32BitConstants(9, 9, &fog, 0);
 	mesh->Draw(commandList, instance.GetSkinningWeights());
 }
@@ -437,10 +438,12 @@ bool MeshRenderer::CreateShadowPipeline(ID3D12Device *device, IDxcBlob *shader,
 void MeshRenderer::DrawShadow(ID3D12GraphicsCommandList *commands,
                               const MeshInstance &instance,
                               const ShadowMap &shadows) {
-	if (!commands || !shadowPipeline_ || !instance.GetMesh())
+	const auto *mesh = instance.GetMesh();
+	if (!commands || !shadowPipeline_ || !mesh)
 		return;
 	commands->SetGraphicsRootSignature(shadowRoot_.Get());
-	const bool skinned = instance.GetSkinningAddress() != 0;
+	const auto skinningAddress = instance.GetSkinningAddress();
+	const bool skinned = skinningAddress != 0;
 
 	if (skinned && !skinnedShadowPipeline_) {
 		Logger::Error("Skinned shadow pipeline is unavailable.");
@@ -455,6 +458,6 @@ void MeshRenderer::DrawShadow(ID3D12GraphicsCommandList *commands,
 	    1, shadows.GetConstantBufferAddress());
 	if (skinned)
 		commands->SetGraphicsRootConstantBufferView(
-		    2, instance.GetSkinningAddress());
-	instance.GetMesh()->Draw(commands, instance.GetSkinningWeights());
+		    2, skinningAddress);
+	mesh->Draw(commands, instance.GetSkinningWeights());
 }
