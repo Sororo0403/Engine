@@ -1036,7 +1036,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			    !controller.SynchronizeWorldMatrix(transform.matrix, world))
 				return false;
 			if (id == character_)
-				inputWorld = world;
+				inputWorld = std::move(world);
 		}
 		if (!character_ && !inputWorld.Rebuild(working, {}, nullptr, physics.GetWorld()))
 			return false;
