@@ -24,14 +24,6 @@ class AudioClipManager {
 	AudioClipHandle Load(const std::filesystem::path &path, std::string &error);
 
 	/// <summary>
-	/// 検証済みの音声を移動して不変の共有データにする。ファイルキャッシュには登録しない
-	/// </summary>
-	/// <param name="data">サンプルを持つ音声。大きなデータにはstd::moveを使用する</param>
-	/// <param name="error">成功時は空、失敗時は理由</param>
-	/// <returns>成功:新しい共有参照 失敗:空</returns>
-	AudioClipHandle Create(WaveData data, std::string &error);
-
-	/// <summary>
 	/// ファイルキャッシュを解除する。取得済みの共有参照と再生中の音は保持する
 	/// </summary>
 	void Clear();

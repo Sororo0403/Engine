@@ -31,24 +31,6 @@ AudioClipManager::AudioClipManager() : impl_(std::make_unique<Impl>()) {
 
 AudioClipManager::~AudioClipManager() = default;
 
-AudioClipHandle AudioClipManager::Create(WaveData data, std::string &error) {
-	error.clear();
-
-	try {
-		if (!data.IsValid()) {
-			throw std::invalid_argument(
-			    "Audio samples or their format are invalid.");
-		}
-
-		AudioClipHandle handle;
-		handle.data_ = std::make_shared<const WaveData>(std::move(data));
-		return handle;
-	} catch (const std::exception &exception) {
-		error = exception.what();
-		return {};
-	}
-}
-
 AudioClipHandle AudioClipManager::Load(const std::filesystem::path &path,
                                        std::string &error) {
 	error.clear();
@@ -72,11 +54,9 @@ AudioClipHandle AudioClipManager::Load(const std::filesystem::path &path,
 			return {};
 		}
 
-		auto handle = Create(std::move(data), error);
-
-		if (handle) {
-			impl_->cache.emplace(key, handle);
-		}
+		AudioClipHandle handle;
+		handle.data_ = std::make_shared<const WaveData>(std::move(data));
+		impl_->cache.emplace(key, handle);
 
 		return handle;
 	} catch (const std::exception &exception) {
