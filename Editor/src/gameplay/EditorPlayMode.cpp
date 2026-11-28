@@ -393,8 +393,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	    actionBindings_, input.GetKeyboard(),
 	    viewport_.imageHovered ? &input.GetMouse() : nullptr,
 	    gamepad, actionsEnabled,
-	    inputBindings_.axisPressThreshold,
-	    inputBindings_.axisReleaseThreshold);
+	    inputBindings_);
 	const auto *movementCamera =
 	    cameraRelativeMovement_ ? &session_.GetCameraPose() : nullptr;
 	const auto controls =

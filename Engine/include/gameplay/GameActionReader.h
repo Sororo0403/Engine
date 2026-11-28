@@ -7,6 +7,7 @@
 class Keyboard;
 class Mouse;
 class Gamepad;
+struct GameInputBindings;
 
 /// <summary>
 /// Editorと出力ゲームで共通の名前付き操作を取得し、機器を合成した押下・解放を保持する
@@ -21,13 +22,12 @@ class GameActionReader {
 	/// <param name="mouse">今回のマウス状態。nullは無効</param>
 	/// <param name="gamepad">今回のゲームパッド状態。nullは無効</param>
 	/// <param name="enabled">ゲーム操作を許可する。falseでは全状態を解除する</param>
-	/// <param name="pressThreshold">軸入力を押下として扱うしきい値</param>
-	/// <param name="releaseThreshold">軸入力を解放として扱うしきい値</param>
+	/// <param name="input">軸入力の押下・解放しきい値を保持する設定</param>
 	/// <returns>次のRead・Resetまで有効な一覧。無効な設定は空。入力禁止中も操作名は保持する</returns>
 	std::span<const GameActionState>
 	Read(std::span<const GameActionBinding> bindings, const Keyboard &keyboard,
 	     const Mouse *mouse, const Gamepad *gamepad, bool enabled,
-	     float pressThreshold, float releaseThreshold);
+	     const GameInputBindings &input);
 
 	/// <summary>
 	/// 操作の履歴を解放し、次の取得を開始直後として扱う

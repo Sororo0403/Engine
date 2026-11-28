@@ -1,4 +1,5 @@
 #include "gameplay/GameActionReader.h"
+#include "gameplay/GameInputBindings.h"
 #include "input/Gamepad.h"
 #include "input/Keyboard.h"
 #include "input/Mouse.h"
@@ -43,8 +44,9 @@ std::span<const GameActionState>
 GameActionReader::Read(std::span<const GameActionBinding> bindings,
                        const Keyboard &keyboard, const Mouse *mouse,
                        const Gamepad *gamepad, bool enabled,
-                       float pressThreshold,
-                       float releaseThreshold) {
+                       const GameInputBindings &input) {
+	const float pressThreshold = input.axisPressThreshold;
+	const float releaseThreshold = input.axisReleaseThreshold;
 	if (!std::ranges::equal(history_, bindings, {}, &History::binding)) {
 		if (!GameActionBinding::IsValid(bindings)) {
 			Reset();

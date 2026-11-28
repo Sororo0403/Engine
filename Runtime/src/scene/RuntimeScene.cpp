@@ -136,8 +136,7 @@ bool RuntimeScene::UpdateSimulation(float seconds, bool inputActive,
 	const auto actions = actionReader_.Read(
 	    config_.actions, keys, &mouse,
 	    gamepad,
-	    inputActive, config_.input.axisPressThreshold,
-	    config_.input.axisReleaseThreshold);
+	    inputActive, config_.input);
 
 	if (!inputActive) {
 		return true;
