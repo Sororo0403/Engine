@@ -1211,6 +1211,10 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 
 		std::string configText;
 		std::vector<std::string> sceneTexts;
+		if (writeOutput) {
+			sceneTexts.reserve(graph.size());
+		}
+		std::uintmax_t sceneTextBytes = 0;
 
 		for (std::size_t i = 0; i < graph.size(); ++i) {
 			const auto &entry = graph[i];
@@ -1232,7 +1236,10 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				if (!SceneSerializer::Serialize(snapshot, text))
 					throw std::runtime_error("Could not serialize an exported scene.");
 			}
-			sceneTexts.push_back(std::move(text));
+			sceneTextBytes += text.size();
+			if (writeOutput) {
+				sceneTexts.push_back(std::move(text));
+			}
 		}
 
 		if (!config.Serialize(configText, problem)) {
@@ -1254,12 +1261,9 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		configText = configJson.dump(2) + '\n';
 
 		GameExporter::CheckSummary result;
-		result.contentBytes = configText.size();
+		result.contentBytes = configText.size() + sceneTextBytes;
 		for (const auto &[relative, text] : assets.MaterialTexts())
 			result.contentBytes += text.size();
-		for (const auto &text : sceneTexts) {
-			result.contentBytes += text.size();
-		}
 		for (const auto &[relative, source] : plan.Files()) {
 			if (!source.empty()) {
 				try {
