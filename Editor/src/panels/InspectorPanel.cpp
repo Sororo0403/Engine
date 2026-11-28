@@ -578,16 +578,21 @@ bool InspectorPanel::Draw(
 	bool animationClipOpen = false;
 	if (object->animationClip) {
 		const bool usesAsset = object->animationClip->usesAsset;
-		animationClipOpen = ui.CollapsingHeader(
-		    usesAsset ? "Animation Player" : "Legacy Animation Clip");
-		ImGui::SetItemTooltip("Right-click for animation component actions.");
+		if (usesAsset) {
+			animationClipOpen = ui.CollapsingHeader("Animation Player");
+			ImGui::SetItemTooltip("Right-click for animation component actions.");
+		} else {
+			ui.Text("Legacy Animation Clip");
+			ImGui::SetItemTooltip("%.2f s  /  %zu tracks\nRight-click for clip actions.",
+			                      object->animationClip->duration, object->animationClip->tracks.size());
+		}
 		if (ImGui::BeginPopupContextItem("AnimationClipActions")) {
 			if (ui.MenuItem(usesAsset ? "Remove Animation Player" : "Remove Animation Clip"))
 				animationClipChange.emplace(std::nullopt);
 			ImGui::EndPopup();
 		}
 	}
-	if (animationClipOpen && object->animationClip->usesAsset) {
+	if (animationClipOpen) {
 		auto player = *object->animationClip;
 		const auto label = player.asset.empty() ? std::string("(None)")
 		                                        : PathUtils::ToUtf8(player.asset.filename());
@@ -703,9 +708,6 @@ bool InspectorPanel::Draw(
 		}
 		if (!animationClipChange && player != *object->animationClip)
 			animationClipChange.emplace(std::move(player));
-	} else if (animationClipOpen && object->animationClip) {
-		ImGui::Text("%.2f s  /  %zu tracks", object->animationClip->duration,
-		            object->animationClip->tracks.size());
 	}
 
 	std::optional<std::optional<DirectionalLightComponent>> directionalLightChange;

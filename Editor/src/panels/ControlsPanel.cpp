@@ -1495,7 +1495,7 @@ void ControlsPanel::Draw() {
 	        {"Inspector > Right-click Mesh Renderer",
 	         "Toggle Receive Fog for this renderer."},
 	        {"Inspector > Legacy Animation Clip",
-	         "Shows the duration and track count of an embedded clip. Embedded clips still play."},
+	         "Hover to see the duration and track count of an embedded clip. Embedded clips still play."},
 	        {"Inspector > Right-click Directional Light > Edit Directional Light",
 	         "Enable Shadows uses a camera-centered shadow map for the first active "
 	         "directional light with shadows enabled. Extent is half the covered "
