@@ -938,12 +938,13 @@ bool SerializeScene(const Scene &scene, std::string *text,
 
 
 		if (const auto &lighting = scene.GetLighting()) {
+			// Keep the required lighting keys for existing version 89 readers.
 			document["lighting"] = {
-			    {"direction", ToJson(lighting->direction)},
-			    {"color", ToJson(lighting->color)},
-			    {"intensity", lighting->intensity},
+			    {"direction", {1.0f, -1.0f, 1.0f}},
+			    {"color", {1.0f, 1.0f, 1.0f}},
+			    {"intensity", 0.8f},
 			    {"ambient", lighting->ambient},
-			    {"shadows", WriteShadows(lighting->shadows)}};
+			    {"shadows", WriteShadows(ShadowSettings{})}};
 		}
 
 		if (const auto &fog = scene.GetFog(); fog != FogSettings{}) {
@@ -1906,13 +1907,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document, bool logSuccess,
 
 		if (document.contains("lighting")) {
 			const auto &value = document.at("lighting");
-			const auto &shadow = value.at("shadows");
-			LightingSettings lighting;
-			lighting.direction = ReadFloat3(value.at("direction"));
-			lighting.color = ReadFloat3(value.at("color"));
-			lighting.intensity = value.at("intensity").get<float>();
-			lighting.ambient = value.at("ambient").get<float>();
-			lighting.shadows = ReadShadows(shadow);
+			const LightingSettings lighting{value.at("ambient").get<float>()};
 
 			if (!candidate.SetLighting(lighting)) {
 				throw std::runtime_error("シーンの照明設定が無効です。");

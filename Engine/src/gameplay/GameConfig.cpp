@@ -1,4 +1,5 @@
 #include "gameplay/GameConfig.h"
+#include "graphics/lighting/ShadowSettings.h"
 #include <cmath>
 #include "graphics/camera/Camera.h"
 #include "platform/windows/FileUtils.h"
@@ -269,6 +270,8 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 			actionsJson.push_back(std::move(entry));
 		}
 
+		// Keep the required lighting keys for existing version 19 readers.
+		const ShadowSettings shadows;
 		const nlohmann::json data = {
 		    {"format", "EngineGame"},
 		    {"version", kCurrentVersion},
@@ -283,17 +286,17 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 		    {"settingsId", settingsId},
 		    {"persistentScriptKeys", persistentScriptKeys},
 		    {"lighting",
-		     {{"direction", vector(lighting.direction)},
-		      {"color", vector(lighting.color)},
-		      {"intensity", lighting.intensity},
+		     {{"direction", {1.0f, -1.0f, 1.0f}},
+		      {"color", {1.0f, 1.0f, 1.0f}},
+		      {"intensity", 0.8f},
 		      {"ambient", lighting.ambient},
 		      {"shadows",
-		       {{"enabled", lighting.shadows.enabled},
-		        {"resolution", lighting.shadows.resolution},
-		        {"extent", lighting.shadows.extent},
-		        {"strength", lighting.shadows.strength},
-		        {"bias", lighting.shadows.bias},
-		        {"normalBias", lighting.shadows.normalBias}}}}},
+		       {{"enabled", shadows.enabled},
+		        {"resolution", shadows.resolution},
+		        {"extent", shadows.extent},
+		        {"strength", shadows.strength},
+		        {"bias", shadows.bias},
+		        {"normalBias", shadows.normalBias}}}}},
 		    {"title", title},
 		    {"width", width},
 		    {"height", height},
@@ -498,16 +501,9 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 
 		{
 			const auto &light = data.at("lighting");
-			candidate.lighting.direction = ReadVector(light.at("direction"));
-			candidate.lighting.color = ReadVector(light.at("color"));
-
-			if (!light.at("intensity").is_number() ||
-			    !light.at("ambient").is_number()) {
-				throw std::runtime_error(
-				    "Light intensity and ambient must be numbers.");
+			if (!light.at("ambient").is_number()) {
+				throw std::runtime_error("Ambient light must be a number.");
 			}
-
-			candidate.lighting.intensity = light.at("intensity").get<float>();
 			candidate.lighting.ambient = light.at("ambient").get<float>();
 		}
 
@@ -561,31 +557,6 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 				           action.gamepadAxis);
 				candidate.actions.push_back(std::move(action));
 			}
-		}
-
-		{
-			const auto &shadows = data.at("lighting").at("shadows");
-			if (!shadows.at("enabled").is_boolean() ||
-			    !shadows.at("resolution").is_number_integer())
-				throw std::runtime_error(
-				    "Shadow mode or resolution is invalid.");
-			auto &s = candidate.lighting.shadows;
-			s.enabled = shadows.at("enabled").get<bool>();
-			if (shadows.at("resolution") != 512 &&
-			    shadows.at("resolution") != 1024 &&
-			    shadows.at("resolution") != 2048)
-				throw std::runtime_error("Unsupported shadow resolution.");
-			s.resolution = shadows.at("resolution").get<int>();
-			const auto number = [&](const char *name) {
-				if (!shadows.at(name).is_number())
-					throw std::runtime_error(
-					    "Shadow settings must use numbers.");
-				return shadows.at(name).get<float>();
-			};
-			s.extent = number("extent");
-			s.strength = number("strength");
-			s.bias = number("bias");
-			s.normalBias = number("normalBias");
 		}
 
 		candidate.settingsId = data.at("settingsId").get<std::string>();
