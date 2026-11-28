@@ -151,7 +151,8 @@ class SceneScripts {
 
   private:
 	struct Instance {
-		ScriptComponent settings;
+		std::filesystem::path asset;
+		std::string initialState;
 		LuaScriptProgram program;
 		std::string state;
 		bool started = false;

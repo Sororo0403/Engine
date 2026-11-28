@@ -71,13 +71,11 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 		for (auto i = instances.begin(); i != instances.end();) {
 			const auto *object = scene.FindObject(i->first);
 			if (!object || !object->script || object->script->asset.empty() ||
-			    object->script->asset != i->second.settings.asset ||
-			    object->script->initialState != i->second.settings.initialState)
+			    object->script->asset != i->second.asset ||
+			    object->script->initialState != i->second.initialState)
 				i = instances.erase(i);
-			else {
-				i->second.settings = *object->script;
+			else
 				++i;
-			}
 		}
 
 		for (const auto &[id, object] : scene.GetObjects()) {
@@ -92,7 +90,8 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 				throw std::runtime_error("Lua Script instance limit exceeded.");
 			Instance instance;
 			instance.program = prepareProgram(object.script->asset);
-			instance.settings = *object.script;
+			instance.asset = object.script->asset;
+			instance.initialState = object.script->initialState;
 			if (!LuaScript::NormalizeState(object.script->initialState,
 			                               instance.state, error))
 				throw std::runtime_error(error);
@@ -183,12 +182,12 @@ bool SceneScripts::Run(
 			        animators, &animatorBudget, viewport, character,
 			        transitionView, clipPauses))
 				throw std::runtime_error(std::format(
-				    "{} [{}]: {}", PathUtils::ToUtf8(instance.settings.asset),
+				    "{} [{}]: {}", PathUtils::ToUtf8(instance.asset),
 				    callback, error));
 			if (messages.size() > kMaximumLogs - logs_.size())
 				throw std::runtime_error("Script frame log limit exceeded.");
 			for (auto &line : messages)
-				logs_.push_back({id, instance.settings.asset, std::move(line)});
+				logs_.push_back({id, instance.asset, std::move(line)});
 		};
 
 		for (auto &[id, instance] : instances_) {
