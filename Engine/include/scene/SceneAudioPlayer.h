@@ -86,7 +86,6 @@ class SceneAudioPlayer {
 	AudioClipManager &clips_;
 	AudioSystem &audio_;
 	std::map<SceneObjectId, Entry> entries_;
-	std::uint64_t deviceRevision_ = 0;
 	std::optional<std::uint64_t> actionRevision_;
 	bool started_ = false;
 };

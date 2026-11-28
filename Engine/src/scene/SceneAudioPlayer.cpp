@@ -133,8 +133,6 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		}
 
 		entries_.swap(next);
-		const bool deviceChanged =
-		    deviceRevision_ != audio_.GetDeviceRevision();
 		std::vector<AudioEmitterChange> changes;
 
 		for (const auto &source : frame.sources) {
@@ -150,11 +148,7 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 				continue;
 			}
 
-			if (entry.handle &&
-			    (deviceChanged || audio_.GetState(entry.handle) ==
-			                          AudioPlaybackState::STOPPED)) {
-				if (deviceChanged)
-					entry.pending = true;
+			if (entry.handle && audio_.GetState(entry.handle) == AudioPlaybackState::STOPPED) {
 				audio_.Stop(entry.handle);
 				entry.handle = {};
 			}
@@ -211,7 +205,6 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			}
 		}
 
-		deviceRevision_ = audio_.GetDeviceRevision();
 		actionRevision_ = actions.revision;
 		return true;
 	} catch (const std::exception &exception) {

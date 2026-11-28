@@ -114,12 +114,6 @@ class AudioSystem {
 	/// <remarks>切り替えに失敗した場合は現在の状態を保持する</remarks>
 	void SetSuspended(bool suspended);
 
-	/// <summary>
-	/// デバイスの初期化・再取得・終了による再生破棄の世代を取得する
-	/// </summary>
-	/// <returns>同じ値の間はデバイスの世代が同じ。初期値は0</returns>
-	std::uint64_t GetDeviceRevision() const;
-
   private:
 	struct Impl;
 	std::unique_ptr<Impl> impl_;

@@ -67,7 +67,6 @@ struct AudioSystem::Impl {
 	std::vector<Slot> slots;
 	AudioListenerPose listener{};
 	bool suspended = false;
-	std::uint64_t deviceRevision = 0;
 
 	Voice *Find(AudioPlaybackHandle handle) const {
 		if (handle.system_ != id || handle.index_ >= slots.size())
@@ -132,7 +131,6 @@ bool AudioSystem::Initialize(std::string &error) {
 		auto engine = std::make_unique<DirectX::AudioEngine>();
 		engine->SetMaxVoicePool(0, kMaximumVoices);
 		impl_->engine = std::move(engine);
-		++impl_->deviceRevision;
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
@@ -174,8 +172,6 @@ bool AudioSystem::Update(std::string &error) {
 
 void AudioSystem::Finalize() {
 	impl_->ReleaseAll();
-	if (impl_->engine)
-		++impl_->deviceRevision;
 	impl_->engine.reset();
 	impl_->suspended = false;
 	impl_->listener = AudioListenerPose{};
@@ -357,8 +353,4 @@ void AudioSystem::SetSuspended(bool suspended) {
 	} catch (const std::exception &) {
 		// 状態を保持し、メインループから次のフレームで再試行する。
 	}
-}
-
-std::uint64_t AudioSystem::GetDeviceRevision() const {
-	return impl_->deviceRevision;
 }
