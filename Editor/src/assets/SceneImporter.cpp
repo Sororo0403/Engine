@@ -181,16 +181,15 @@ void ResolveReferences(Json &document, const fs::path &root,
 			resolve(object.at("particleEmitter").at("texture"));
 		if (object.contains("image"))
 			resolve(object.at("image").at("texture"));
-		if (object.contains("script"))
-			for (auto &entry : object.at("script").at("scenes"))
+		if (auto script = object.find("script"); script != object.end()) {
+			for (auto &entry : script->at("scenes"))
 				resolve(entry.at("path"));
-		if (object.contains("script"))
-			for (auto &entry : object.at("script").at("prefabs"))
+			for (auto &entry : script->at("prefabs"))
 				resolve(entry.at("path"));
+			resolve(script->at("asset"));
+		}
 		if (object.contains("animationPlayer"))
 			resolve(object.at("animationPlayer").at("asset"));
-		if (object.contains("script"))
-			resolve(object.at("script").at("asset"));
 		if (object.contains("triggerActions")) {
 			for (auto &action : object.at("triggerActions").at("actions")) {
 				if (action.at("operation") == "loadScene")
