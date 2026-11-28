@@ -3,6 +3,7 @@
 #include "graphics/camera/CameraPose.h"
 #include "scene/SceneObjectId.h"
 #include <filesystem>
+#include <map>
 #include <span>
 #include <string>
 #include <vector>
@@ -10,6 +11,7 @@
 class CollisionWorld;
 class Scene;
 struct GameActionBinding;
+struct SceneObject;
 
 /// <summary>
 /// 再生に必要なコンポーネント設定や初期配置の検証結果
@@ -47,4 +49,9 @@ Inspect(const Scene &scene, const CameraPose &fallbackPose = CameraPose{},
 /// <returns>削除された操作、または入力機器に割り当てられていない操作を使う物体と原因</returns>
 std::vector<SceneValidationIssue>
 InspectInputs(const Scene &scene, std::span<const GameActionBinding> bindings);
+
+/// <summary>物体一覧を直接検査する。Sceneの作成や複製は行わない</summary>
+std::vector<SceneValidationIssue>
+InspectInputs(const std::map<SceneObjectId, SceneObject> &objects,
+              std::span<const GameActionBinding> bindings);
 } // namespace SceneValidation

@@ -986,10 +986,8 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				           : std::format("{} / {} (ID {})", sceneLabel,
 				                         found->second.name, id);
 			};
-			Scene candidate;
-			candidate.ReplaceObjects(entry.objects);
 			const auto inputIssues = SceneValidation::InspectInputs(
-			    candidate, options.config.actions);
+			    entry.objects, options.config.actions);
 			for (const auto &inputIssue : inputIssues) {
 				reportObjectIssue(
 				    describe(inputIssue.objectId) + "\n" + inputIssue.message,
@@ -1000,7 +998,9 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			// 参照先が欠けている場合も、読めたシーンの入力設定と素材を検査する。
 			const bool canCheckSimulation =
 			    startupSettingsValid && !incompleteGraph && !entry.prefab;
+			Scene candidate;
 			const auto validateSimulation = [&] {
+				candidate.ReplaceObjects(entry.objects);
 				if (&entry != &graph.front()) {
 					return SceneSimulation::Validate(
 					    candidate, issue, options.config.fallbackCamera, invalidObject);

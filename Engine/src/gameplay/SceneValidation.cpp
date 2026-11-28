@@ -473,9 +473,15 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 std::vector<SceneValidationIssue>
 SceneValidation::InspectInputs(const Scene &scene,
                                std::span<const GameActionBinding> bindings) {
+	return InspectInputs(scene.GetObjects(), bindings);
+}
+
+std::vector<SceneValidationIssue>
+SceneValidation::InspectInputs(const std::map<SceneObjectId, SceneObject> &objects,
+                               std::span<const GameActionBinding> bindings) {
 	std::vector<SceneValidationIssue> issues;
 
-	for (const auto &[id, object] : scene.GetObjects()) {
+	for (const auto &[id, object] : objects) {
 		if (!object.triggerActions)
 			continue;
 		const auto &actions = object.triggerActions->actions;
