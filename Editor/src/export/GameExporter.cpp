@@ -441,8 +441,9 @@ class Assets {
 			throw std::invalid_argument("Use valid absolute asset references.");
 		}
 
+		const auto normalized = path.lexically_normal();
 		for (std::size_t i = 0; i < sources_.size(); ++i) {
-			if (IsInside(sources_[i].directory, path.lexically_normal())) {
+			if (IsInside(sources_[i].directory, normalized)) {
 				return i;
 			}
 		}
