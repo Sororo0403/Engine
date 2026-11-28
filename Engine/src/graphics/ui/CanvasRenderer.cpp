@@ -265,10 +265,10 @@ bool CanvasRenderer::PrepareImages(std::span<const std::filesystem::path> paths,
                                    std::string &error) {
 	try {
 		auto &p = *impl_;
-		auto next = p.preparedImages;
+		decltype(p.preparedImages) additions;
 		std::size_t bytes = 0;
 
-		for (const auto &[path, entry] : next) {
+		for (const auto &[path, entry] : p.preparedImages) {
 			(void)path;
 			bytes += RgbaBytes(entry.texture->GetSize());
 		}
@@ -280,15 +280,15 @@ bool CanvasRenderer::PrepareImages(std::span<const std::filesystem::path> paths,
 				continue;
 			const auto path =
 			    PathUtils::ResolveFromExecutable(source).lexically_normal();
-			if (next.contains(path))
+			if (p.preparedImages.contains(path) || additions.contains(path))
 				continue;
 			Impl::ImageEntry entry;
 			entry.texture = p.LoadImage(path, kMaximumBytes - bytes);
 			bytes += RgbaBytes(entry.texture->GetSize());
-			next.emplace(path, std::move(entry));
+			additions.emplace(path, std::move(entry));
 		}
 
-		p.preparedImages = std::move(next);
+		p.preparedImages.merge(additions);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
