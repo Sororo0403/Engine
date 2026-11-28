@@ -1053,18 +1053,18 @@ std::size_t EditorHistory::GetStateCount() const {
 	return entries_.size() + 1;
 }
 
+std::uint64_t EditorHistory::StateAt(std::size_t index) const noexcept {
+	return index == 0 ? initialState_ : entries_[index - 1].state;
+}
+
 std::optional<EditorHistory::State>
 EditorHistory::GetState(std::size_t index) const {
 	if (index > entries_.size()) {
 		return std::nullopt;
 	}
 
-	const auto state =
-	    index == 0
-	        ? (entries_.empty() ? currentState_ : entries_.front().beforeState)
-	        : entries_[index - 1].afterState;
 	return State{index == 0 ? "History Start" : entries_[index - 1].description,
-	             index == cursor_, state == savedState_};
+	             index == cursor_, StateAt(index) == savedState_};
 }
 
 bool EditorHistory::MoveTo(std::size_t index) {
@@ -1095,8 +1095,6 @@ bool EditorHistory::MoveTo(std::size_t index) {
 			return false;
 		}
 
-		currentState_ = index == 0 ? entries_.front().beforeState
-		                           : entries_[index - 1].afterState;
 		cursor_ = index;
 		return true;
 	} catch (const std::exception &error) {
@@ -1125,7 +1123,6 @@ bool EditorHistory::ApplyCommandAtCursor(Scene &scene, std::size_t cursor,
 
 bool EditorHistory::StepTo(std::size_t index) {
 	const bool undo = index < cursor_;
-	const Entry &entry = entries_[undo ? index : cursor_];
 
 	try {
 		if (!ApplyCommandAtCursor(scene_, cursor_, undo)) {
@@ -1133,7 +1130,6 @@ bool EditorHistory::StepTo(std::size_t index) {
 			return false;
 		}
 
-		currentState_ = undo ? entry.beforeState : entry.afterState;
 		cursor_ = index;
 		return true;
 	} catch (const std::exception &error) {
@@ -1145,12 +1141,12 @@ bool EditorHistory::StepTo(std::size_t index) {
 }
 
 bool EditorHistory::IsModified() const {
-	return currentState_ != savedState_ || HasPendingChanges();
+	return GetCurrentStateId() != savedState_ || HasPendingChanges();
 }
 
 void EditorHistory::MarkSaved() {
 	CommitEdit();
-	savedState_ = currentState_;
+	savedState_ = GetCurrentStateId();
 }
 
 void EditorHistory::Invalidate() {
@@ -1160,7 +1156,7 @@ void EditorHistory::Invalidate() {
 	entries_.clear();
 	cursor_ = 0;
 
-	currentState_ = AllocateState();
+	initialState_ = AllocateState();
 }
 
 std::unique_ptr<EditorHistory> EditorHistory::PrepareAssetRewrite(
@@ -1206,7 +1202,7 @@ void EditorHistory::Reset() {
 	entries_.clear();
 	cursor_ = 0;
 
-	currentState_ = 0;
+	initialState_ = 0;
 	savedState_ = 0;
 	nextState_ = 1;
 }
@@ -1245,13 +1241,11 @@ void EditorHistory::AppendPrepared(Command command, std::uint64_t nextState,
 
 	entries_.push_back(Entry{
 	    std::move(command),
-	    currentState_,
 	    nextState,
 	    description,
 	});
 
 	++cursor_;
-	currentState_ = nextState;
 }
 
 std::uint64_t EditorHistory::AllocateState() {

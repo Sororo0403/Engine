@@ -118,7 +118,7 @@ class EditorHistory {
 	/// 現在の確定済み編集状態を識別する。履歴をリセットするまで有効
 	/// </summary>
 	std::uint64_t GetCurrentStateId() const noexcept {
-		return currentState_;
+		return StateAt(cursor_);
 	}
 
 	/// <summary>
@@ -700,8 +700,7 @@ class EditorHistory {
 	struct Entry {
 		Command command;
 
-		std::uint64_t beforeState = 0;
-		std::uint64_t afterState = 0;
+		std::uint64_t state = 0;
 		std::string_view description;
 	};
 
@@ -756,6 +755,8 @@ class EditorHistory {
 	};
 
   private:
+	std::uint64_t StateAt(std::size_t index) const noexcept;
+
 	bool ApplyCommandAtCursor(Scene &scene, std::size_t cursor, bool undo) const;
 
 	// Precondition: index is a valid neighbor of cursor_.
@@ -817,7 +818,7 @@ class EditorHistory {
 	std::optional<PendingEdit> pending_;
 	std::optional<std::vector<TransformSnapshot>> pendingTransforms_;
 
-	std::uint64_t currentState_ = 0;
+	std::uint64_t initialState_ = 0;
 	std::uint64_t savedState_ = 0;
 	std::uint64_t nextState_ = 1;
 };
