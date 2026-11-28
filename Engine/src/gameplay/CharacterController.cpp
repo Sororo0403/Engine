@@ -5,9 +5,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace {
 using DirectX::XMFLOAT3;
+constexpr float kGroundProbeDistance = 0.002f;
 
 XMFLOAT3 Scale(const XMFLOAT3 &v, float factor) {
 	return {v.x * factor, v.y * factor, v.z * factor};
@@ -25,6 +27,14 @@ void Translate(DirectX::XMFLOAT4X4 &matrix, const XMFLOAT3 &offset) {
 	matrix._41 += offset.x;
 	matrix._42 += offset.y;
 	matrix._43 += offset.z;
+}
+
+std::optional<bool> ProbeGround(const CollisionWorld &world, const Collider &collider,
+                                const DirectX::XMFLOAT4X4 &matrix, const XMFLOAT3 &up) {
+	CollisionMoveResult contact;
+	if (!world.Move(collider, matrix, Scale(up, -kGroundProbeDistance), contact, up))
+		return std::nullopt;
+	return contact.grounded;
 }
 
 } // namespace
@@ -92,11 +102,8 @@ bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
 		return false;
 	}
 
-	const auto up = settings.GetUp();
-	CollisionMoveResult contact;
-	const bool grounded = world.Move(collider, worldMatrix,
-	                                 Scale(up, -kGroundProbeDistance), contact, up) &&
-	                      contact.grounded;
+	const bool grounded = ProbeGround(world, collider, worldMatrix, settings.GetUp())
+	                          .value_or(false);
 
 	worldMatrix_ = worldMatrix;
 	collider_ = collider;
@@ -205,12 +212,9 @@ bool CharacterController::TryStepUp(const CollisionWorld &world,
 bool CharacterController::Step(const CharacterInput &input,
                                const CollisionWorld &world) {
 	const auto up = settings_.GetUp();
-	CollisionMoveResult ground;
 	bool grounded = movementState_ != MovementState::RISING &&
 	                verticalVelocity_ <= 0.0f &&
-	            world.Move(collider_, worldMatrix_,
-	                       Scale(up, -kGroundProbeDistance), ground, up) &&
-	            ground.grounded;
+	                ProbeGround(world, collider_, worldMatrix_, up).value_or(false);
 
 	if (grounded) {
 		coyoteRemaining_ = settings_.coyoteTime;
@@ -312,16 +316,15 @@ bool CharacterController::SynchronizeWorldMatrix(
 }
 
 bool CharacterController::RefreshContacts(const CollisionWorld &world) {
-	const auto up = settings_.GetUp();
-	CollisionMoveResult ground;
-
-	if (movementState_ == MovementState::UNINITIALIZED || !world.Move(collider_, worldMatrix_,
-	                                 Scale(up, -kGroundProbeDistance), ground, up)) {
+	if (movementState_ == MovementState::UNINITIALIZED)
+		return false;
+	const auto grounded = ProbeGround(world, collider_, worldMatrix_, settings_.GetUp());
+	if (!grounded) {
 		return false;
 	}
 
 	if (verticalVelocity_ <= 0.0f) {
-		if (ground.grounded) {
+		if (*grounded) {
 			movementState_ = MovementState::GROUNDED;
 			coyoteRemaining_ = settings_.coyoteTime;
 		} else {

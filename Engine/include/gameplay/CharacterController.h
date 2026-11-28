@@ -141,6 +141,5 @@ class CharacterController {
 	               const DirectX::XMFLOAT3 &horizontal,
 	               CollisionMoveResult &movement) const;
 
-	static constexpr float kGroundProbeDistance = 0.002f;
 	static constexpr double kGroundClearance = 0.0001;
 };
