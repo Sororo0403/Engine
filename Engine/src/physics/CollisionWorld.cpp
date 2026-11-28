@@ -247,8 +247,7 @@ bool CollisionWorld::Rebuild(
 
 		AxisAlignedBox bounds;
 
-		if (!ColliderUtils::GetWorldBounds(*object.collider,
-		                                   transforms.at(id).matrix, bounds)) {
+		if (!ColliderUtils::GetWorldBounds(*object.collider, matrix, bounds)) {
 			if (invalidObject) {
 				*invalidObject = id;
 			}
@@ -259,16 +258,13 @@ bool CollisionWorld::Rebuild(
 		if (!object.collider->isTrigger) {
 			WorldCollider geometry;
 			std::string error;
-			if (!WorldCollider::Create(*object.collider,
-			                           transforms.at(id).matrix, geometry,
-			                           error)) {
+			if (!WorldCollider::Create(*object.collider, matrix, geometry, error)) {
 				if (invalidObject)
 					*invalidObject = id;
 				return false;
 			}
 			candidate.push_back({id, bounds, object.collider->filter,
-			                     std::move(geometry), *object.collider,
-			                     transforms.at(id).matrix});
+			                     std::move(geometry), *object.collider, matrix});
 		}
 	}
 
