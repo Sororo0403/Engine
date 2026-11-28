@@ -74,6 +74,25 @@ bool SceneAudioPlayer::LoadEntry(const SceneAudioSource &source, Entry &entry,
 	return true;
 }
 
+bool SceneAudioPlayer::UpdatePlayback(AudioPlaybackHandle handle, float volume,
+                                      bool paused, std::string &error) {
+	if (!handle)
+		return true;
+
+	// 音量変更と一時停止の反映中に自然終了した音は、そのまま終了として扱う。
+	if (!audio_.SetVolume(handle, volume) &&
+	    audio_.GetState(handle) != AudioPlaybackState::STOPPED) {
+		error = "The scene Audio Source volume could not be applied.";
+		return false;
+	}
+	if (!(paused ? audio_.Pause(handle) : audio_.Resume(handle)) &&
+	    audio_.GetState(handle) != AudioPlaybackState::STOPPED) {
+		error = "The scene Audio Source could not pause or resume.";
+		return false;
+	}
+	return true;
+}
+
 bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
                                    bool restart, std::string &error,
                                    SceneObjectId *invalidObject,
@@ -194,25 +213,10 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 				continue;
 			}
 
-			// 音量だけの変更では再生位置・停止状態を維持する。自然終了との競合は許容する。
-			if (entry.handle &&
-			    !audio_.SetVolume(entry.handle, source.playback.volume) &&
-			    audio_.GetState(entry.handle) != AudioPlaybackState::STOPPED) {
-				error = "The scene Audio Source volume could not be applied.";
+			if (!UpdatePlayback(entry.handle, source.playback.volume, paused, error)) {
 				if (invalidObject)
 					*invalidObject = current;
 				return false;
-			}
-			if (entry.handle && !(paused ? audio_.Pause(entry.handle)
-			                             : audio_.Resume(entry.handle))) {
-				// 自然終了が状態確認と操作の間に起きた場合は、その音だけ終了として扱う。
-				if (audio_.GetState(entry.handle) !=
-				    AudioPlaybackState::STOPPED) {
-					error = "The scene Audio Source could not pause or resume.";
-					if (invalidObject)
-						*invalidObject = current;
-					return false;
-				}
 			}
 		}
 
