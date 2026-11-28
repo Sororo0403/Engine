@@ -805,6 +805,20 @@ ParticleEmitterComponent ReadParticleEmitter(const Json &v) {
 	return p;
 }
 
+Json WriteTransform(const Transform &transform) {
+	return {{"translation", ToJson(transform.translation)},
+	        {"rotation", ToJson(transform.rotation)},
+	        {"scale", ToJson(transform.scale)}};
+}
+
+Transform ReadTransform(const Json &encoded) {
+	Transform transform;
+	transform.translation = ReadFloat3(encoded.at("translation"));
+	transform.rotation = ReadRotation(encoded.at("rotation"));
+	transform.scale = ReadFloat3(encoded.at("scale"));
+	return transform;
+}
+
 template <class Mode>
 const char *WritePlaybackMode(Mode mode) {
 	return mode == Mode::ONCE ? "once" : mode == Mode::LOOP ? "loop" : "pingPong";
@@ -823,12 +837,11 @@ Mode ReadPlaybackMode(std::string_view name, const char *error) {
 
 Json WriteTransformAnimation(const TransformAnimationComponent &a) {
 	auto keys = Json::array();
-	for (const auto &key : a.keys)
-		keys.push_back(
-		    {{"seconds", key.seconds},
-		     {"translation", ToJson(key.offset.translation)},
-		     {"rotation", ToJson(key.offset.rotation)},
-		     {"scale", ToJson(key.offset.scale)}});
+	for (const auto &key : a.keys) {
+		auto encoded = WriteTransform(key.offset);
+		encoded["seconds"] = key.seconds;
+		keys.push_back(std::move(encoded));
+	}
 	return {
 	    {"keys", std::move(keys)},
 	    {"mode", WritePlaybackMode(a.mode)},
@@ -861,10 +874,7 @@ TransformAnimationComponent ReadTransformAnimation(const Json &value) {
 			    "Animation key time must be a number.");
 		TransformAnimationKey frame;
 		frame.seconds = key.at("seconds").get<float>();
-		frame.offset.translation =
-		    ReadFloat3(key.at("translation"));
-		frame.offset.scale = ReadFloat3(key.at("scale"));
-		frame.offset.rotation = ReadRotation(key.at("rotation"));
+		frame.offset = ReadTransform(key);
 		animation.keys.push_back(frame);
 	}
 
@@ -948,12 +958,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	    {"active", object.active},
 	    {"name", object.name},
 	    {"tag", object.tag},
-	    {"transform",
-	     {
-	         {"translation", ToJson(object.transform.translation)},
-	         {"rotation", ToJson(object.transform.rotation)},
-	         {"scale", ToJson(object.transform.scale)},
-	     }},
+	    {"transform", WriteTransform(object.transform)},
 	};
 
 	if (object.mesh) {
@@ -1506,12 +1511,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 
 	ValidateGameplayComponents(object);
 
-	const Json &transform = item.at("transform");
-
-	object.transform.translation =
-	    ReadFloat3(transform.at("translation"));
-	object.transform.rotation = ReadRotation(transform.at("rotation"));
-	object.transform.scale = ReadFloat3(transform.at("scale"));
+	object.transform = ReadTransform(item.at("transform"));
 
 	if (!TransformUtils::IsValid(object.transform)) {
 		throw std::runtime_error("Transformが無効です。");
