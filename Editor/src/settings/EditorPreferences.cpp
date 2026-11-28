@@ -864,11 +864,8 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 				if (hasGamepadBindings)
 					configuration["input"] = settings.at("input");
 
-				if (settings.contains("lighting")) {
+				if (settings.contains("lighting"))
 					configuration["lighting"] = settings.at("lighting");
-					if (!settings.at("lighting").contains("shadows"))
-						configuration["version"] = 7;
-				}
 
 				if (settings.contains("actions")) {
 					auto &actions = configuration["actions"];
@@ -1106,15 +1103,10 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		    {"sceneSelections", std::move(sceneSelectionsJson)},
 		    {"grid",
 		     {{"spacing", grid.spacing},
-		      {"height", grid.height},
-		      // 旧Editorは次の2キーを必須として読み込む。
-		      {"halfLineCount", SceneGrid::kHalfLineCount},
-		      {"majorLineInterval", SceneGrid::kMajorLineInterval}}},
+		      {"height", grid.height}}},
 		    {"sceneProjection", ProjectionJson(sceneProjection)},
 		    {"camera",
 		     {{"moveSpeed", camera.moveSpeed},
-		      // 旧Editorはこのキーを必須として読み込む。
-		      {"fastMultiplier", EditorCameraController::kFastMultiplier},
 		      {"mouseSensitivity", camera.mouseSensitivity},
 		      {"wheelDistance", camera.wheelDistance},
 		      {"panSensitivity", camera.panSensitivity}}},
