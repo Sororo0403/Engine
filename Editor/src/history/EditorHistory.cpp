@@ -606,31 +606,8 @@ bool EditorHistory::SetMesh(SceneObjectId id,
 
 bool EditorHistory::SetMeshRenderer(
     SceneObjectId id, std::optional<MeshRendererComponent> value) {
-	CommitEdit();
-	const auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->meshRenderer;
-	MeshRendererCommand command{id, object->meshRenderer, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Mesh Renderer"
-	               : adding ? "Add Mesh Renderer"
-	                        : "Edit Mesh Renderer");
-	return true;
+	return SetComponent<MeshRendererComponent, &SceneObject::meshRenderer>(
+	    id, value, "Add Mesh Renderer", "Edit Mesh Renderer", "Remove Mesh Renderer");
 }
 
 bool EditorHistory::SetVisibility(std::span<const SceneObjectId> objectIds,
@@ -1759,31 +1736,8 @@ bool EditorHistory::SetScript(SceneObjectId id,
 		value->initialState = std::move(normalized);
 	}
 
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->script;
-	ScriptCommand command{id, object->script, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Lua Script"
-	               : adding ? "Add Lua Script"
-	                        : "Edit Lua Script");
-	return true;
+	return SetComponent<ScriptComponent, &SceneObject::script>(
+	    id, value, "Add Lua Script", "Edit Lua Script", "Remove Lua Script");
 }
 
 bool EditorHistory::SetCanvas(SceneObjectId id,
