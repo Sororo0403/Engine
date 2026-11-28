@@ -61,6 +61,12 @@ struct GameConfig {
 	                        std::string &error) const;
 
 	/// <summary>
+	/// SelectScriptSettingsの結果を、読み込み可能なサイズの場合だけ保存する。
+	/// </summary>
+	static bool SaveScriptSettings(const std::filesystem::path &path,
+	                               std::string_view settings, std::string &error);
+
+	/// <summary>
 	/// スクリプトの共有データから保存対象の値だけをJSONに変換する
 	/// </summary>
 	std::string SelectScriptSettings(std::string_view data) const;

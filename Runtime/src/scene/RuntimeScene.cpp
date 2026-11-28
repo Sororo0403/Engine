@@ -7,7 +7,6 @@
 #include "graphics/model/ModelManager.h"
 #include "graphics/render/RenderSystem.h"
 #include "input/InputSystem.h"
-#include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
 #include "scene/SceneSerializer.h"
 #include "ui/UIInputReader.h"
@@ -112,17 +111,11 @@ void RuntimeScene::SaveScriptSettings() {
 		return;
 	auto settings = config_.SelectScriptSettings(current);
 	if (settings != savedScriptSettings_) {
-		std::error_code directoryError;
-		std::filesystem::create_directories(scriptSettingsPath_.parent_path(),
-		                                    directoryError);
 		std::string writeError;
-		if (directoryError ||
-		    !FileUtils::WriteTextAtomically(scriptSettingsPath_, settings,
-		                                    writeError)) {
+		if (!GameConfig::SaveScriptSettings(scriptSettingsPath_, settings, writeError)) {
 			Logger::Warning("Could not save game script settings: " +
 			                PathUtils::ToUtf8(scriptSettingsPath_) + "\n" +
-			                (directoryError ? directoryError.message()
-			                                : writeError), scriptSettingsPath_);
+			                writeError, scriptSettingsPath_);
 			nextScriptSettingsWrite_ = now + std::chrono::seconds(1);
 			return;
 		}

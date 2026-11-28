@@ -16,6 +16,7 @@
 
 namespace {
 constexpr std::array<std::string_view, 3> kStickNames{"None", "Left", "Right"};
+constexpr std::size_t kMaxScriptSettingsBytes = 32768;
 
 std::optional<Key> ReadOptionalKey(const nlohmann::json &value, const char *error) {
 	if (value.is_null())
@@ -120,7 +121,6 @@ std::filesystem::path GameConfig::GetScriptSettingsPath(bool editorTest) const {
 
 bool GameConfig::LoadScriptSettings(const std::filesystem::path &path, std::string &settings,
                                     std::string &error) const {
-	constexpr std::size_t kMaxScriptSettingsBytes = 32768;
 	error.clear();
 	const auto fail = [&](std::string_view reason) {
 		error = "Could not load game script settings: " + PathUtils::ToUtf8(path) +
@@ -155,6 +155,21 @@ bool GameConfig::LoadScriptSettings(const std::filesystem::path &path, std::stri
 
 	settings = SelectPersistentValues(data, persistentScriptKeys);
 	return true;
+}
+
+bool GameConfig::SaveScriptSettings(const std::filesystem::path &path,
+                                    std::string_view settings, std::string &error) {
+	if (settings.size() > kMaxScriptSettingsBytes) {
+		error = "The file exceeds the size limit.";
+		return false;
+	}
+	std::error_code directoryError;
+	std::filesystem::create_directories(path.parent_path(), directoryError);
+	if (directoryError) {
+		error = directoryError.message();
+		return false;
+	}
+	return FileUtils::WriteTextAtomically(path, settings, error);
 }
 
 std::string GameConfig::SelectScriptSettings(std::string_view data) const {
