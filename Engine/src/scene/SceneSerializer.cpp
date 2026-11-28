@@ -272,6 +272,46 @@ bool ReadPrefabBaseline(Scene &scene, std::string_view text) {
 /// <summary>
 /// シーンとPrefabリンクの基準データに含まれる素材参照を変換する
 /// </summary>
+std::filesystem::path EncodeProjectReference(const std::filesystem::path &path,
+                                             const std::filesystem::path &root) {
+	const auto absolute = PathUtils::ResolveFromExecutable(path);
+	const auto relative =
+	    RelativeProjectPath(root, std::filesystem::weakly_canonical(absolute));
+	if (!relative.empty()) {
+		return std::filesystem::path(kProjectReference) / relative;
+	}
+	return *path.begin() == kProjectReference ? absolute : path;
+}
+
+std::filesystem::path DecodeProjectReference(const std::filesystem::path &path,
+                                             const std::filesystem::path &projectRoot) {
+	if (path.has_root_path() || *path.begin() != kProjectReference) {
+		return path;
+	}
+
+	std::filesystem::path relative;
+
+	for (auto part = std::next(path.begin()); part != path.end(); ++part) {
+		if (!PathUtils::IsValidFileName(*part)) {
+			throw std::runtime_error("Invalid project asset reference.");
+		}
+
+		relative /= *part;
+	}
+
+	if (relative.empty()) {
+		throw std::runtime_error("Missing project asset path.");
+	}
+
+	const auto resolved =
+	    std::filesystem::weakly_canonical(projectRoot / relative);
+	if (RelativeProjectPath(projectRoot, resolved).empty()) {
+		throw std::runtime_error("A project asset is outside the project.");
+	}
+
+	return resolved;
+}
+
 void RewriteProjectReferences(
     Scene &scene,
     const std::function<std::filesystem::path(const std::filesystem::path &)> &
@@ -331,13 +371,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 	Scene snapshot;
 	snapshot.CopyFrom(scene);
 	RewriteProjectReferences(snapshot, [&](const auto &path) {
-		const auto absolute = PathUtils::ResolveFromExecutable(path);
-		const auto relative =
-		    RelativeProjectPath(root, std::filesystem::weakly_canonical(absolute));
-		if (!relative.empty()) {
-			return std::filesystem::path(kProjectReference) / relative;
-		}
-		return *path.begin() == kProjectReference ? absolute : path;
+		return EncodeProjectReference(path, root);
 	});
 
 	Json document;
@@ -1610,31 +1644,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 
 		if (!projectRoot.empty()) {
 			RewriteProjectReferences(candidate, [&](const auto &path) {
-				if (path.has_root_path() || *path.begin() != kProjectReference) {
-					return path;
-				}
-
-				std::filesystem::path relative;
-
-				for (auto part = std::next(path.begin()); part != path.end(); ++part) {
-					if (!PathUtils::IsValidFileName(*part)) {
-						throw std::runtime_error("Invalid project asset reference.");
-					}
-
-					relative /= *part;
-				}
-
-				if (relative.empty()) {
-					throw std::runtime_error("Missing project asset path.");
-				}
-
-				const auto resolved =
-				    std::filesystem::weakly_canonical(projectRoot / relative);
-				if (RelativeProjectPath(projectRoot, resolved).empty()) {
-					throw std::runtime_error("A project asset is outside the project.");
-				}
-
-				return resolved;
+				return DecodeProjectReference(path, projectRoot);
 			});
 		}
 
