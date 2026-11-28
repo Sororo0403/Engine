@@ -564,15 +564,13 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 				}
 			}
 
-			SceneWorldTransform target;
-
-			if (!SceneHierarchy::GetWorldTransform(
+			DirectX::XMFLOAT3 target;
+			if (!SceneHierarchy::GetWorldPosition(
 			        working, object.followCamera->target, target)) {
 				return fail(id, "Follow Camera target transform is invalid.");
 			}
 
-			auto pose =
-			    makeFollow(id, target.GetPosition(), *object.followCamera);
+			auto pose = makeFollow(id, target, *object.followCamera);
 			if (!initialObstacles.AvoidObstacles(id, pose)) {
 				return fail(id, "Follow Camera pose is invalid.");
 			}
