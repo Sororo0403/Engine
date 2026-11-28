@@ -598,8 +598,7 @@ class CopyPlan {
 			}
 
 			if (entry.is_regular_file()) {
-				File(entry.path(),
-				     relative / entry.path().lexically_relative(source));
+				Reserve(relative / entry.path().lexically_relative(source), entry.path());
 			}
 		}
 	}
