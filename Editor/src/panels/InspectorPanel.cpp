@@ -1037,10 +1037,13 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	if (object->meshRenderer) {
 		const auto &renderer = *object->meshRenderer;
 		const bool hasUvTransform = renderer.HasUvTransform();
-		if (!hasUvTransform && renderer.textures.slots.empty()) {
+		if (!hasUvTransform && renderer.receiveFog && renderer.materials.slots.empty() &&
+		    renderer.textures.slots.empty()) {
 			ui.Text(renderer.visible ? "Mesh Renderer (visible)" : "Mesh Renderer (hidden)");
 		} else if (ui.CollapsingHeader("Mesh Renderer")) {
 			ui.Text(renderer.visible ? "Visible: Yes" : "Visible: No");
+			if (!renderer.receiveFog)
+				ui.Text("Receive Fog: No");
 			if (hasUvTransform) {
 				ui.Text(std::format("UV Tiling: {:.3f}, {:.3f}",
 				                    renderer.uvScale[0], renderer.uvScale[1]));
@@ -1048,9 +1051,10 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 				                    renderer.uvOffset[0], renderer.uvOffset[1]));
 			}
 
-			for (const auto &[slot, path] : renderer.textures.slots) {
-				ui.Text(std::format("Slot {}: {}", slot, PathUtils::ToUtf8(path)));
-			}
+			for (const auto &[slot, path] : renderer.materials.slots)
+				ui.Text(std::format("Material Slot {}: {}", slot, PathUtils::ToUtf8(path)));
+			for (const auto &[slot, path] : renderer.textures.slots)
+				ui.Text(std::format("Texture Slot {}: {}", slot, PathUtils::ToUtf8(path)));
 		}
 	}
 
