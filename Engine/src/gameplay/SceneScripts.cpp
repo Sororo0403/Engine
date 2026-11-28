@@ -103,13 +103,14 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 		instances_.swap(instances);
 		programs_.swap(programs);
 
-		if (!preserve) {
+		if (preserve) {
+			mailbox_.RemoveMissingReceivers(scene);
+		} else {
 			mailbox_.Clear();
 			pending_.clear();
 			logs_.clear();
 		}
 
-		mailbox_.RemoveMissingReceivers(scene);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
