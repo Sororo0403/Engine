@@ -86,7 +86,6 @@ struct Engine::Impl {
 
 		debugLineRenderer_.Finalize();
 		meshRenderer_.Finalize();
-		shaderCompiler_.Finalize();
 
 		graphics_.Finalize();
 		app_.Finalize();
@@ -101,18 +100,19 @@ struct Engine::Impl {
 	bool Initialize(HINSTANCE hInstance, const EngineConfig &config,
 	                const SceneFactory &sceneFactory,
 	                const std::filesystem::path &executableDirectory) {
-		if (!shaderCompiler_.Initialize()) {
+		ShaderCompiler shaderCompiler;
+		if (!shaderCompiler.Initialize()) {
 			return false;
 		}
 
 		const auto shaderDirectory = executableDirectory / L"resources" /
 		                             L"engine" / L"shaders" / L"mesh";
 
-		auto vertexShader = shaderCompiler_.Compile(
+		auto vertexShader = shaderCompiler.Compile(
 		    (shaderDirectory / L"Mesh.VS.hlsl").wstring(), L"VSMain",
 		    L"vs_6_0");
 
-		auto pixelShader = shaderCompiler_.Compile(
+		auto pixelShader = shaderCompiler.Compile(
 		    (shaderDirectory / L"Mesh.PS.hlsl").wstring(), L"PSMain",
 		    L"ps_6_0");
 
@@ -121,22 +121,22 @@ struct Engine::Impl {
 		if (config.enableDebugLines) {
 			const auto directory = executableDirectory / L"resources" /
 			                       L"engine" / L"shaders" / L"debug";
-			debugVertexShader = shaderCompiler_.Compile(
+			debugVertexShader = shaderCompiler.Compile(
 			    (directory / L"DebugLine.VS.hlsl").wstring(), L"VSMain", L"vs_6_0");
-			debugPixelShader = shaderCompiler_.Compile(
+			debugPixelShader = shaderCompiler.Compile(
 			    (directory / L"DebugLine.PS.hlsl").wstring(), L"PSMain", L"ps_6_0");
 		}
 
-		auto shadowVertexShader = shaderCompiler_.Compile(
+		auto shadowVertexShader = shaderCompiler.Compile(
 		    (shaderDirectory / L"Shadow.VS.hlsl").wstring(), L"VSMain",
 		    L"vs_6_0");
-		auto skinnedVertexShader = shaderCompiler_.Compile(
+		auto skinnedVertexShader = shaderCompiler.Compile(
 		    (shaderDirectory / L"SkinnedMesh.VS.hlsl").wstring(), L"VSMain",
 		    L"vs_6_0");
-		auto skinnedShadowShader = shaderCompiler_.Compile(
+		auto skinnedShadowShader = shaderCompiler.Compile(
 		    (shaderDirectory / L"SkinnedShadow.VS.hlsl").wstring(), L"VSMain",
 		    L"vs_6_0");
-		shaderCompiler_.Finalize();
+		shaderCompiler.Finalize();
 
 		if (!skinnedVertexShader || !skinnedShadowShader ||
 		    !shadowVertexShader || !vertexShader || !pixelShader ||
@@ -311,7 +311,6 @@ struct Engine::Impl {
 	// 参照先の機能を、参照する機能より先に宣言する
 	WinApp app_;
 	D3D12Graphics graphics_;
-	ShaderCompiler shaderCompiler_;
 	MeshRenderer meshRenderer_;
 	DebugLineRenderer debugLineRenderer_;
 
