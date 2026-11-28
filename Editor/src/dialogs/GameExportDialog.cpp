@@ -461,7 +461,6 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 				}
 				matchingIssues_.emplace(std::move(matching));
 			}
-			ui.Text(std::format("Matching issues: {} / {}", matchingIssues_->size(), checkIssues_.size()));
 		}
 		const auto issueCount = filter.empty() ? checkIssues_.size() : matchingIssues_->size();
 		const auto issueIndex = [&](std::size_t row) {
@@ -493,7 +492,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			}
 		}
 		if (issueCount == 0) {
-			ui.Text("No issues match the search. Empty the search field to see all issues.");
+			ui.Text("No issues match the search.");
 		} else if (resetScroll) {
 			ImGui::SetNextWindowScroll({-1.0f, 0.0f});
 		}
