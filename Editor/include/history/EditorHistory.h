@@ -747,6 +747,11 @@ class EditorHistory {
 	// Precondition: index is a valid neighbor of cursor_.
 	bool StepTo(std::size_t index);
 
+	template <class T, std::optional<T> SceneObject::*Member>
+	bool SetComponent(SceneObjectId id, const std::optional<T> &value,
+	                  std::string_view add, std::string_view edit,
+	                  std::string_view remove);
+
 	bool ApplyTransform(SceneObjectId objectId, const Transform &transform,
 	                    std::string_view description);
 

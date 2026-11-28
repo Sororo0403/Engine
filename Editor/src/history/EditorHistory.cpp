@@ -1718,33 +1718,36 @@ bool EditorHistory::BeginFollowCamera(SceneObjectId id) {
 	return true;
 }
 
-bool EditorHistory::SetRespawn(SceneObjectId id,
-                               std::optional<RespawnSettings> value) {
+template <class T, std::optional<T> SceneObject::*Member>
+bool EditorHistory::SetComponent(SceneObjectId id, const std::optional<T> &value,
+                                 std::string_view add, std::string_view edit,
+                                 std::string_view remove) {
 	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
+	const auto *object = scene_.FindObject(id);
 	if (!object || (value && !value->IsValid())) {
 		return false;
 	}
 
-	const bool adding = !object->respawn;
-	RespawnCommand command{id, object->respawn, value};
-
+	const auto &before = object->*Member;
+	const auto description = !value ? remove : (before ? edit : add);
+	ComponentCommand<T, Member> command{id, before, value};
 	if (!command.HasChanges()) {
 		return true;
 	}
 
 	const auto next = PrepareAppend();
-
 	if (!command.Redo(scene_)) {
 		return false;
 	}
 
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Respawn"
-	               : adding ? "Add Respawn"
-	                        : "Edit Respawn");
+	AppendPrepared(Command{std::move(command)}, next, description);
 	return true;
+}
+
+bool EditorHistory::SetRespawn(SceneObjectId id,
+                               std::optional<RespawnSettings> value) {
+	return SetComponent<RespawnSettings, &SceneObject::respawn>(
+	    id, value, "Add Respawn", "Edit Respawn", "Remove Respawn");
 }
 
 bool EditorHistory::BeginRespawn(SceneObjectId id) {
@@ -1761,31 +1764,8 @@ bool EditorHistory::BeginRespawn(SceneObjectId id) {
 
 bool EditorHistory::SetColorTint(SceneObjectId id,
                                  std::optional<ColorTint> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->colorTint;
-	ColorTintCommand command{id, object->colorTint, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Color Tint"
-	               : adding ? "Add Color Tint"
-	                        : "Edit Color Tint");
-	return true;
+	return SetComponent<ColorTint, &SceneObject::colorTint>(
+	    id, value, "Add Color Tint", "Edit Color Tint", "Remove Color Tint");
 }
 
 bool EditorHistory::BeginMeshRenderer(SceneObjectId id) {
@@ -2006,31 +1986,8 @@ bool EditorHistory::SetSceneLighting(std::optional<LightingSettings> lighting,
 
 bool EditorHistory::SetPointLight(SceneObjectId id,
                                   std::optional<PointLightComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->pointLight;
-	PointLightCommand command{id, object->pointLight, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Point Light"
-	               : adding ? "Add Point Light"
-	                        : "Edit Point Light");
-	return true;
+	return SetComponent<PointLightComponent, &SceneObject::pointLight>(
+	    id, value, "Add Point Light", "Edit Point Light", "Remove Point Light");
 }
 
 bool EditorHistory::BeginPointLight(SceneObjectId id) {
@@ -2047,31 +2004,8 @@ bool EditorHistory::BeginPointLight(SceneObjectId id) {
 
 bool EditorHistory::SetAudioSource(SceneObjectId id,
                                    std::optional<AudioSourceComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->audioSource;
-	AudioSourceCommand command{id, object->audioSource, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Audio Source"
-	               : adding ? "Add Audio Source"
-	                        : "Edit Audio Source");
-	return true;
+	return SetComponent<AudioSourceComponent, &SceneObject::audioSource>(
+	    id, value, "Add Audio Source", "Edit Audio Source", "Remove Audio Source");
 }
 
 bool EditorHistory::SetAudioListener(
@@ -2139,31 +2073,8 @@ bool EditorHistory::BeginAudioSource(SceneObjectId id) {
 
 bool EditorHistory::SetSpotLight(SceneObjectId id,
                                  std::optional<SpotLightComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->spotLight;
-	SpotLightCommand command{id, object->spotLight, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Spot Light"
-	               : adding ? "Add Spot Light"
-	                        : "Edit Spot Light");
-	return true;
+	return SetComponent<SpotLightComponent, &SceneObject::spotLight>(
+	    id, value, "Add Spot Light", "Edit Spot Light", "Remove Spot Light");
 }
 
 bool EditorHistory::BeginSpotLight(SceneObjectId id) {
@@ -2180,31 +2091,8 @@ bool EditorHistory::BeginSpotLight(SceneObjectId id) {
 
 bool EditorHistory::SetMotionPath(SceneObjectId id,
                                   std::optional<MotionPathComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->motionPath;
-	MotionPathCommand command{id, object->motionPath, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Motion Path"
-	               : adding ? "Add Motion Path"
-	                        : "Edit Motion Path");
-	return true;
+	return SetComponent<MotionPathComponent, &SceneObject::motionPath>(
+	    id, value, "Add Motion Path", "Edit Motion Path", "Remove Motion Path");
 }
 
 bool EditorHistory::BeginMotionPath(SceneObjectId id) {
@@ -2221,31 +2109,8 @@ bool EditorHistory::BeginMotionPath(SceneObjectId id) {
 
 bool EditorHistory::SetTransformAnimation(
     SceneObjectId id, std::optional<TransformAnimationComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->transformAnimation;
-	TransformAnimationCommand command{id, object->transformAnimation, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Transform Animation"
-	               : adding ? "Add Transform Animation"
-	                        : "Edit Transform Animation");
-	return true;
+	return SetComponent<TransformAnimationComponent, &SceneObject::transformAnimation>(
+	    id, value, "Add Transform Animation", "Edit Transform Animation", "Remove Transform Animation");
 }
 
 bool EditorHistory::BeginTransformAnimation(SceneObjectId id) {
@@ -2262,31 +2127,8 @@ bool EditorHistory::BeginTransformAnimation(SceneObjectId id) {
 
 bool EditorHistory::SetParticleEmitter(
     SceneObjectId id, std::optional<ParticleEmitterComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->particleEmitter;
-	ParticleEmitterCommand command{id, object->particleEmitter, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Particle Emitter"
-	               : adding ? "Add Particle Emitter"
-	                        : "Edit Particle Emitter");
-	return true;
+	return SetComponent<ParticleEmitterComponent, &SceneObject::particleEmitter>(
+	    id, value, "Add Particle Emitter", "Edit Particle Emitter", "Remove Particle Emitter");
 }
 
 bool EditorHistory::BeginParticleEmitter(SceneObjectId id) {
@@ -2303,31 +2145,8 @@ bool EditorHistory::BeginParticleEmitter(SceneObjectId id) {
 
 bool EditorHistory::SetAnimator(SceneObjectId id,
                                 std::optional<AnimatorComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->animator;
-	AnimatorCommand command{id, object->animator, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Animator"
-	               : adding ? "Add Animator"
-	                        : "Edit Animator");
-	return true;
+	return SetComponent<AnimatorComponent, &SceneObject::animator>(
+	    id, value, "Add Animator", "Edit Animator", "Remove Animator");
 }
 
 bool EditorHistory::BeginAnimator(SceneObjectId id) {
@@ -2416,31 +2235,8 @@ bool EditorHistory::SetScript(SceneObjectId id,
 
 bool EditorHistory::SetCanvas(SceneObjectId id,
                               std::optional<CanvasComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->canvas;
-	CanvasCommand command{id, object->canvas, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Canvas"
-	               : adding ? "Add Canvas"
-	                        : "Edit Canvas");
-	return true;
+	return SetComponent<CanvasComponent, &SceneObject::canvas>(
+	    id, value, "Add Canvas", "Edit Canvas", "Remove Canvas");
 }
 
 bool EditorHistory::BeginCanvas(SceneObjectId id) {
@@ -2457,31 +2253,8 @@ bool EditorHistory::BeginCanvas(SceneObjectId id) {
 
 bool EditorHistory::SetRectTransform(
     SceneObjectId id, std::optional<RectTransformComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->rectTransform;
-	RectTransformCommand command{id, object->rectTransform, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Rect Transform"
-	               : adding ? "Add Rect Transform"
-	                        : "Edit Rect Transform");
-	return true;
+	return SetComponent<RectTransformComponent, &SceneObject::rectTransform>(
+	    id, value, "Add Rect Transform", "Edit Rect Transform", "Remove Rect Transform");
 }
 
 bool EditorHistory::BeginRectTransform(SceneObjectId id) {
@@ -2498,31 +2271,8 @@ bool EditorHistory::BeginRectTransform(SceneObjectId id) {
 
 bool EditorHistory::SetText(SceneObjectId id,
                             std::optional<TextComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->text;
-	TextCommand command{id, object->text, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove UI Text"
-	               : adding ? "Add UI Text"
-	                        : "Edit UI Text");
-	return true;
+	return SetComponent<TextComponent, &SceneObject::text>(
+	    id, value, "Add UI Text", "Edit UI Text", "Remove UI Text");
 }
 
 bool EditorHistory::BeginText(SceneObjectId id) {
@@ -2539,31 +2289,8 @@ bool EditorHistory::BeginText(SceneObjectId id) {
 
 bool EditorHistory::SetImage(SceneObjectId id,
                              std::optional<ImageComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->image;
-	ImageCommand command{id, object->image, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove UI Image"
-	               : adding ? "Add UI Image"
-	                        : "Edit UI Image");
-	return true;
+	return SetComponent<ImageComponent, &SceneObject::image>(
+	    id, value, "Add UI Image", "Edit UI Image", "Remove UI Image");
 }
 
 bool EditorHistory::BeginImage(SceneObjectId id) {
@@ -2580,31 +2307,8 @@ bool EditorHistory::BeginImage(SceneObjectId id) {
 
 bool EditorHistory::SetButton(SceneObjectId id,
                               std::optional<ButtonComponent> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->button;
-	ButtonCommand command{id, object->button, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove UI Button"
-	               : adding ? "Add UI Button"
-	                        : "Edit UI Button");
-	return true;
+	return SetComponent<ButtonComponent, &SceneObject::button>(
+	    id, value, "Add UI Button", "Edit UI Button", "Remove UI Button");
 }
 
 bool EditorHistory::BeginButton(SceneObjectId id) {
@@ -2621,31 +2325,8 @@ bool EditorHistory::BeginButton(SceneObjectId id) {
 
 bool EditorHistory::SetRigidBody(SceneObjectId id,
                                  std::optional<RigidBodySettings> value) {
-	CommitEdit();
-	auto *object = scene_.FindObject(id);
-
-	if (!object || (value && !value->IsValid())) {
-		return false;
-	}
-
-	const bool adding = !object->rigidBody;
-	RigidBodyCommand command{id, object->rigidBody, value};
-
-	if (!command.HasChanges()) {
-		return true;
-	}
-
-	const auto next = PrepareAppend();
-
-	if (!command.Redo(scene_)) {
-		return false;
-	}
-
-	AppendPrepared(Command{std::move(command)}, next,
-	               !value   ? "Remove Rigid Body"
-	               : adding ? "Add Rigid Body"
-	                        : "Edit Rigid Body");
-	return true;
+	return SetComponent<RigidBodySettings, &SceneObject::rigidBody>(
+	    id, value, "Add Rigid Body", "Edit Rigid Body", "Remove Rigid Body");
 }
 
 bool EditorHistory::BeginRigidBody(SceneObjectId id) {
