@@ -15,6 +15,17 @@
 #include <utility>
 
 namespace {
+constexpr std::array<std::string_view, 3> kStickNames{"None", "Left", "Right"};
+
+GameInputBindings::MoveStick ReadStick(const nlohmann::json &value,
+                                      const char *error) {
+	const auto &name = value.get_ref<const std::string &>();
+	const auto found = std::ranges::find(kStickNames, name);
+	if (found == kStickNames.end())
+		throw std::runtime_error(error);
+	return static_cast<GameInputBindings::MoveStick>(found - kStickNames.begin());
+}
+
 /// <summary>
 /// 設定に登録されたキーから、保存可能な単一の値だけを取り出す
 /// </summary>
@@ -202,8 +213,7 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 				return nullptr;
 			return GameActionBinding::kGamepadOptions[static_cast<std::size_t>(*button)].name;
 		};
-		inputJson["moveStick"] = input.moveStick == GameInputBindings::MoveStick::LEFT ? "Left"
-		    : input.moveStick == GameInputBindings::MoveStick::RIGHT ? "Right" : "None";
+		inputJson["moveStick"] = kStickNames[static_cast<std::size_t>(input.moveStick)];
 		inputJson["dpadMovement"] = input.dpadMovement;
 		inputJson["leftStickDeadZone"] = input.leftStickDeadZone;
 		inputJson["rightStickDeadZone"] = input.rightStickDeadZone;
@@ -221,8 +231,7 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 		};
 		const auto &camera = input.camera;
 		inputJson["camera"] = {
-		    {"stick", camera.stick == GameInputBindings::MoveStick::LEFT ? "Left"
-		        : camera.stick == GameInputBindings::MoveStick::RIGHT ? "Right" : "None"},
+		    {"stick", kStickNames[static_cast<std::size_t>(camera.stick)]},
 		    {"rotate", mouseButton(camera.rotate)}, {"mouseReset", mouseButton(camera.mouseReset)},
 		    {"padReset", gamepadButton(camera.padReset)}, {"wheelZoom", camera.wheelZoom}};
 		auto uiKeys = nlohmann::json::array();
@@ -409,15 +418,8 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			sensitivity.rightStickDeadZone = bindings.value("rightStickDeadZone", sensitivity.rightStickDeadZone);
 			sensitivity.axisPressThreshold = bindings.value("axisPressThreshold", sensitivity.axisPressThreshold);
 			sensitivity.axisReleaseThreshold = bindings.value("axisReleaseThreshold", sensitivity.axisReleaseThreshold);
-			const auto stick = bindings.at("moveStick").get<std::string>();
-			if (stick == "Left")
-				candidate.input.moveStick = GameInputBindings::MoveStick::LEFT;
-			else if (stick == "Right")
-				candidate.input.moveStick = GameInputBindings::MoveStick::RIGHT;
-			else if (stick == "None")
-				candidate.input.moveStick = GameInputBindings::MoveStick::NONE;
-			else
-				throw std::runtime_error("Unsupported gameplay move stick.");
+			candidate.input.moveStick = ReadStick(bindings.at("moveStick"),
+			                                      "Unsupported gameplay move stick.");
 			candidate.input.dpadMovement = bindings.at("dpadMovement").get<bool>();
 			const auto readGamepad = [](const nlohmann::json &value) -> std::optional<GamepadButton> {
 				if (value.is_null())
@@ -449,15 +451,7 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			if (bindings.contains("camera")) {
 				const auto &settings = bindings.at("camera");
 				auto &camera = candidate.input.camera;
-				const auto axis = settings.at("stick").get<std::string>();
-				if (axis == "Left")
-					camera.stick = GameInputBindings::MoveStick::LEFT;
-				else if (axis == "Right")
-					camera.stick = GameInputBindings::MoveStick::RIGHT;
-				else if (axis == "None")
-					camera.stick = GameInputBindings::MoveStick::NONE;
-				else
-					throw std::runtime_error("Unsupported camera stick.");
+				camera.stick = ReadStick(settings.at("stick"), "Unsupported camera stick.");
 				camera.rotate = readMouse(settings.at("rotate"));
 				camera.mouseReset = readMouse(settings.at("mouseReset"));
 				camera.padReset = readGamepad(settings.at("padReset"));
