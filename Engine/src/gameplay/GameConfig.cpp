@@ -395,12 +395,12 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 		candidate.rigidBodyGravity = gravity.get<std::array<float, 3>>();
 		candidate.scenePath =
 		    PathUtils::FromUtf8(data.at("scene").get<std::string>());
-		candidate.input.arrowMovement =
-		    data.at("input").value("arrowMovement", false);
+		const auto &bindings = data.at("input");
+		candidate.input.arrowMovement = bindings.at("arrowMovement").get<bool>();
 
 		for (const auto &action : GameInputBindings::kActions) {
 			const auto key = GameInputBindings::FromName(
-			    data.at("input").at(action.name).get<std::string>());
+			    bindings.at(action.name).get<std::string>());
 
 			if (!key) {
 				throw std::runtime_error("Unsupported gameplay key.");
@@ -410,12 +410,10 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 		}
 
 		{
-			const auto &bindings = data.at("input");
-			auto &sensitivity = candidate.input;
-			sensitivity.leftStickDeadZone = bindings.value("leftStickDeadZone", sensitivity.leftStickDeadZone);
-			sensitivity.rightStickDeadZone = bindings.value("rightStickDeadZone", sensitivity.rightStickDeadZone);
-			sensitivity.axisPressThreshold = bindings.value("axisPressThreshold", sensitivity.axisPressThreshold);
-			sensitivity.axisReleaseThreshold = bindings.value("axisReleaseThreshold", sensitivity.axisReleaseThreshold);
+			candidate.input.leftStickDeadZone = bindings.at("leftStickDeadZone").get<float>();
+			candidate.input.rightStickDeadZone = bindings.at("rightStickDeadZone").get<float>();
+			candidate.input.axisPressThreshold = bindings.at("axisPressThreshold").get<float>();
+			candidate.input.axisReleaseThreshold = bindings.at("axisReleaseThreshold").get<float>();
 			candidate.input.moveStick = ReadStick(bindings.at("moveStick"),
 			                                      "Unsupported gameplay move stick.");
 			candidate.input.dpadMovement = bindings.at("dpadMovement").get<bool>();
@@ -446,7 +444,7 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 					throw std::runtime_error("Unsupported UI key.");
 				return key;
 			};
-			if (bindings.contains("camera")) {
+			{
 				const auto &settings = bindings.at("camera");
 				auto &camera = candidate.input.camera;
 				camera.stick = ReadStick(settings.at("stick"), "Unsupported camera stick.");
@@ -455,7 +453,7 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 				camera.padReset = readGamepad(settings.at("padReset"));
 				camera.wheelZoom = settings.at("wheelZoom").get<bool>();
 			}
-			if (bindings.contains("ui")) {
+			{
 				const auto &settings = bindings.at("ui");
 				auto &ui = candidate.input.ui;
 				const auto &keys = settings.at("keys");
@@ -471,7 +469,7 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 				ui.alternateSubmit = readKey(settings.at("alternateSubmit"));
 				ui.pointer = readMouse(settings.at("pointer"));
 				ui.capturesGameplay = settings.at("capturesGameplay").get<bool>();
-				const auto name = settings.value("reverseModifier", std::string{"Shift"});
+				const auto &name = settings.at("reverseModifier").get_ref<const std::string &>();
 				const auto &names = GameInputBindings::UI::kReverseNames;
 				const auto entry = std::ranges::find(names, name);
 				if (entry == names.end())
