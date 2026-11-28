@@ -206,6 +206,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
                         std::string *error = nullptr);
 
 constexpr std::wstring_view kProjectReference = L"@project";
+constexpr auto kProjectRootField = "projectRoot";
 
 /// <summary>
 /// プロジェクト内のパスを取得する。プロジェクト外のパスには空を返す
@@ -219,17 +220,23 @@ std::filesystem::path RelativeProjectPath(const std::filesystem::path &root,
 	}
 }
 
+void WriteProjectRoot(Json &document, const std::filesystem::path &root,
+                      const std::filesystem::path &sceneDirectory) {
+	document[kProjectRootField] =
+	    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
+}
+
 /// <summary>
 /// シーンの格納場所から、保存データに記録されたプロジェクトのルートを解決する
 /// </summary>
 std::filesystem::path ReadProjectRoot(const Json &document,
                                       const std::filesystem::path &filePath) {
-	if (!document.contains("projectRoot")) {
+	if (!document.contains(kProjectRootField)) {
 		return {};
 	}
 
 	const auto relative =
-	    PathUtils::FromUtf8(document.at("projectRoot").get<std::string>());
+	    PathUtils::FromUtf8(document.at(kProjectRootField).get<std::string>());
 
 	if (filePath.empty() || relative.empty() ||
 	    !std::ranges::all_of(relative, [](const auto &part) {
@@ -1349,8 +1356,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 		return false;
 	}
 
-	document["projectRoot"] =
-	    PathUtils::ToUtf8(root.lexically_relative(parent));
+	WriteProjectRoot(document, root, parent);
 	text = FormatSceneDocument(document);
 	return true;
 }
@@ -1650,7 +1656,7 @@ void ReadValidatedScene(Scene &candidate, const Json &document,
 		throw std::runtime_error("未対応のシーンファイル形式です。");
 	}
 
-	if (document.contains("projectRoot") && projectRoot.empty()) {
+	if (document.contains(kProjectRootField) && projectRoot.empty()) {
 		throw std::runtime_error("The scene requires a valid project root.");
 	}
 
