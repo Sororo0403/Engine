@@ -623,9 +623,11 @@ bool InspectorPanel::Draw(
 				selectClip(dropped);
 		}
 
-		ImGui::Checkbox("Play on Start##AnimationPlayer", &player.playOnStart);
-		ImGui::SameLine();
-		ImGui::Checkbox("Loop##AnimationPlayer", &player.loop);
+		if (!player.asset.empty()) {
+			ImGui::Checkbox("Play on Start##AnimationPlayer", &player.playOnStart);
+			ImGui::SameLine();
+			ImGui::Checkbox("Loop##AnimationPlayer", &player.loop);
+		}
 		if (!player.asset.empty() && ImGui::TreeNode("Clip Bindings")) {
 			AnimationClipComponent assetClip;
 			std::string error;
