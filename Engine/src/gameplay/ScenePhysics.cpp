@@ -54,6 +54,25 @@ bool SynchronizeBodyPose(RigidBodyWorld &world, const RigidBodyDescription &body
 	                 world.Teleport(body.object, body.transform, error));
 }
 
+void PreserveDynamicBodyState(
+    const RigidBodyWorld &world,
+    const std::map<SceneObjectId, RigidBodyDescription> &previous,
+    std::vector<RigidBodyDescription> &descriptions) {
+	for (auto &d : descriptions) {
+		const auto old = previous.find(d.object);
+		const auto state = world.GetState(d.object);
+		if (state && old != previous.end() &&
+		    old->second.rigidBody &&
+		    old->second.rigidBody->enabled && d.rigidBody &&
+		    d.rigidBody->enabled && !d.rigidBody->isKinematic &&
+		    !old->second.rigidBody->isKinematic) {
+			d.rigidBody->linearVelocity = state->linearVelocity;
+			d.rigidBody->angularVelocity = state->angularVelocity;
+			d.startSleeping = !state->active;
+		}
+	}
+}
+
 bool ApplyScenePoses(RigidBodyWorld &world,
                      const std::vector<RigidBodyDescription> &bodies,
                      const std::set<SceneObjectId> &driven, float duration,
@@ -292,19 +311,7 @@ bool ScenePhysics::Configure(const Scene &scene, bool preserve,
 			}
 		} else {
 			if (preserve && world_)
-				for (auto &d : descriptions) {
-					const auto old = definitions_.find(d.object);
-					const auto state = world_->GetState(d.object);
-					if (state && old != definitions_.end() &&
-					    old->second.rigidBody &&
-					    old->second.rigidBody->enabled && d.rigidBody &&
-					    d.rigidBody->enabled && !d.rigidBody->isKinematic &&
-					    !old->second.rigidBody->isKinematic) {
-						d.rigidBody->linearVelocity = state->linearVelocity;
-						d.rigidBody->angularVelocity = state->angularVelocity;
-						d.startSleeping = !state->active;
-					}
-				}
+				PreserveDynamicBodyState(*world_, definitions_, descriptions);
 			next.world_.emplace();
 			if (!next.world_->Rebuild(descriptions, error, invalidObject, gravity_))
 				return false;
