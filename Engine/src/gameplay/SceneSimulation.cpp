@@ -18,6 +18,31 @@
 #include <string_view>
 
 namespace {
+void BlendFollowPose(CameraPose &pose, const CameraPose &desired,
+                     float smoothing, float seconds, bool snap, bool orbiting) {
+	const float blend = snap || smoothing == 0
+	                        ? 1.0f
+	                        : static_cast<float>(-std::expm1(
+	                              -double(smoothing) *
+	                              std::min(seconds, 0.1f)));
+	const auto lerp = [blend](auto &a, const auto &b) {
+		a.x += (b.x - a.x) * blend;
+		a.y += (b.y - a.y) * blend;
+		a.z += (b.z - a.z) * blend;
+	};
+	lerp(pose.target, desired.target);
+
+	if (orbiting) {
+		// 注視点の追従だけを補間し、旋回中に半径が縮んで対象を横切ることを避ける。
+		pose.position = {
+		    pose.target.x + desired.position.x - desired.target.x,
+		    pose.target.y + desired.position.y - desired.target.y,
+		    pose.target.z + desired.position.z - desired.target.z};
+	} else {
+		lerp(pose.position, desired.position);
+	}
+}
+
 std::string AddDestinationContext(std::string error,
                                   const std::filesystem::path &path) {
 	error += "\nDestination scene: " + PathUtils::ToUtf8(path);
@@ -992,29 +1017,10 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				    orbit != orbits.end()
 				        ? orbit->second.MakePose(target, settings)
 				        : SceneCameraUtils::MakeFollowPose(target, settings);
-				const float blend = respawned.contains(settings.target) || settings.smoothing == 0
-				                        ? 1.0f
-				                        : static_cast<float>(-std::expm1(
-				                              -double(settings.smoothing) *
-				                              std::min(seconds, 0.1f)));
-				const auto lerp = [blend](auto &a, const auto &b) {
-					a.x += (b.x - a.x) * blend;
-					a.y += (b.y - a.y) * blend;
-					a.z += (b.z - a.z) * blend;
-				};
-				const auto previous = found->second;
 				auto &pose = found->second;
-				lerp(pose.target, desired.target);
-
-				if (orbit != orbits.end()) {
-					// 注視点の追従だけを補間し、旋回中に半径が縮んで対象を横切ることを避ける。
-					pose.position = {
-					    pose.target.x + desired.position.x - desired.target.x,
-					    pose.target.y + desired.position.y - desired.target.y,
-					    pose.target.z + desired.position.z - desired.target.z};
-				} else {
-					lerp(pose.position, desired.position);
-				}
+				const auto previous = pose;
+				BlendFollowPose(pose, desired, settings.smoothing, seconds,
+				                respawned.contains(settings.target), orbit != orbits.end());
 
 				if (!cameraObstacles.AvoidObstacles(id, pose)) {
 					pose.position = previous.position;
