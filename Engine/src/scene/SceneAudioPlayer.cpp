@@ -127,6 +127,38 @@ bool SceneAudioPlayer::UpdateSpatialState(const SceneAudioFrame &frame,
 	return true;
 }
 
+bool SceneAudioPlayer::UpdateSources(const SceneAudioFrame &frame, bool paused,
+                                     std::string &error, SceneObjectId &current,
+                                     SceneObjectId *invalidObject) {
+	for (const auto &source : frame.sources) {
+		current = source.id;
+		auto &entry = entries_.at(source.id);
+
+		if (entry.pending && audio_.IsAvailable()) {
+			auto settings = source.playback;
+			settings.startPaused = paused;
+			entry.handle = audio_.Play(entry.clip, settings, error);
+
+			if (!entry.handle) {
+				if (invalidObject)
+					*invalidObject = current;
+				Stop();
+				return false;
+			}
+
+			entry.pending = false;
+			continue;
+		}
+
+		if (!UpdatePlayback(entry.handle, source.playback.volume, paused, error)) {
+			if (invalidObject)
+				*invalidObject = current;
+			return false;
+		}
+	}
+	return true;
+}
+
 bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
                                    bool restart, std::string &error,
                                    SceneObjectId *invalidObject,
@@ -200,32 +232,8 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		if (!UpdateSpatialState(frame, error))
 			return false;
 
-		for (const auto &source : frame.sources) {
-			current = source.id;
-			auto &entry = entries_.at(source.id);
-
-			if (entry.pending && audio_.IsAvailable()) {
-				auto settings = source.playback;
-				settings.startPaused = paused;
-				entry.handle = audio_.Play(entry.clip, settings, error);
-
-				if (!entry.handle) {
-					if (invalidObject)
-						*invalidObject = current;
-					Stop();
-					return false;
-				}
-
-				entry.pending = false;
-				continue;
-			}
-
-			if (!UpdatePlayback(entry.handle, source.playback.volume, paused, error)) {
-				if (invalidObject)
-					*invalidObject = current;
-				return false;
-			}
-		}
+		if (!UpdateSources(frame, paused, error, current, invalidObject))
+			return false;
 
 		actionRevision_ = actions.revision;
 		return true;
