@@ -87,13 +87,8 @@ class AudioSystem {
 	/// 1回の再生を破棄する。同じ音声のほかの再生には影響しない
 	/// </summary>
 	/// <param name="handle">停止する再生</param>
-	/// <returns>true:破棄成功 false:無効または破棄済み</returns>
-	bool Stop(AudioPlaybackHandle handle);
-
-	/// <summary>
-	/// 全再生を破棄し、発行済みハンドルを無効にする
-	/// </summary>
-	void StopAll();
+	/// <remarks>無効なハンドルと破棄済みの再生は無視する</remarks>
+	void Stop(AudioPlaybackHandle handle);
 
 	/// <summary>
 	/// 1回の再生の音量を変更する

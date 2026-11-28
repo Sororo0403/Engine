@@ -85,6 +85,11 @@ struct AudioSystem::Impl {
 			++slot.generation;
 	}
 
+	void ReleaseAll() {
+		for (auto &slot : slots)
+			Release(slot);
+	}
+
 	void CollectFinished() {
 		for (auto &slot : slots) {
 			if (!slot.voice)
@@ -143,7 +148,7 @@ bool AudioSystem::Update(std::string &error) {
 			throw std::logic_error(
 			    "Initialize the audio system before updating it.");
 		if (!impl_->engine->Update()) {
-			StopAll();
+			impl_->ReleaseAll();
 			if (impl_->engine->IsCriticalError())
 				throw std::runtime_error(
 				    "The audio output device was lost. Restart the application "
@@ -168,7 +173,7 @@ bool AudioSystem::Update(std::string &error) {
 }
 
 void AudioSystem::Finalize() {
-	StopAll();
+	impl_->ReleaseAll();
 	if (impl_->engine)
 		++impl_->deviceRevision;
 	impl_->engine.reset();
@@ -293,16 +298,9 @@ bool AudioSystem::Resume(AudioPlaybackHandle handle) {
 	return true;
 }
 
-bool AudioSystem::Stop(AudioPlaybackHandle handle) {
-	if (!impl_->Find(handle))
-		return false;
-	impl_->Release(impl_->slots[handle.index_]);
-	return true;
-}
-
-void AudioSystem::StopAll() {
-	for (auto &slot : impl_->slots)
-		impl_->Release(slot);
+void AudioSystem::Stop(AudioPlaybackHandle handle) {
+	if (impl_->Find(handle))
+		impl_->Release(impl_->slots[handle.index_]);
 }
 
 bool AudioSystem::SetVolume(AudioPlaybackHandle handle, float volume) {
