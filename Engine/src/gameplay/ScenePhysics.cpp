@@ -140,6 +140,26 @@ bool ValidateRigidBodies(const Scene &scene, const SceneActivity::States &active
 	return enabled;
 }
 
+struct ColliderHierarchy {
+	bool drivenByMotion;
+	bool belowCharacter = false;
+	bool belowRigidBody = false;
+};
+
+ColliderHierarchy InspectColliderHierarchy(const Scene &scene, const SceneObject &object) {
+	ColliderHierarchy result{bool(object.motionPath) || bool(object.transformAnimation)};
+	for (auto parent = object.GetParentId(); parent;) {
+		const auto &ancestor = *scene.FindObject(parent);
+		result.drivenByMotion |= bool(ancestor.motionPath) ||
+		                         bool(ancestor.transformAnimation) ||
+		                         bool(ancestor.followCamera);
+		result.belowCharacter |= bool(ancestor.character);
+		result.belowRigidBody |= ancestor.HasEnabledRigidBody();
+		parent = ancestor.GetParentId();
+	}
+	return result;
+}
+
 /// 有効な剛体と同じワールドで衝突する固体を集め、姿勢を外部から受け取る物体を記録する。
 SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &active,
                                const SceneHierarchy::WorldTransforms &transforms,
@@ -155,21 +175,11 @@ SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &
 		if (!active.at(id) || !o.collider || o.collider->isTrigger)
 			continue;
 		invalid = id;
-		bool path = bool(o.motionPath) || bool(o.transformAnimation),
-		     character = bool(o.character), belowCharacter = false;
-		bool belowRigid = false;
-		for (auto parent = o.GetParentId(); parent;
-		     parent = scene.FindObject(parent)->GetParentId()) {
-			const auto &ancestor = *scene.FindObject(parent);
-			path |= bool(ancestor.motionPath) ||
-			        bool(ancestor.transformAnimation) ||
-			        bool(ancestor.followCamera);
-			belowCharacter |= bool(ancestor.character);
-			belowRigid |= ancestor.HasEnabledRigidBody();
-		}
-		if (belowCharacter)
+		const auto hierarchy = InspectColliderHierarchy(scene, o);
+		const bool character = bool(o.character);
+		if (hierarchy.belowCharacter)
 			continue;
-		if (belowRigid && !o.HasEnabledRigidBody())
+		if (hierarchy.belowRigidBody && !o.HasEnabledRigidBody())
 			throw std::runtime_error(
 			    "A solid Collider below a Rigid Body needs its own Rigid Body; "
 			    "compound colliders are not supported yet.");
@@ -212,8 +222,9 @@ SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &
 			    (bounds.maximum.y - bounds.minimum.y) * .5f,
 			    (bounds.maximum.z - bounds.minimum.z) * .5f};
 		}
-		if (character || (path && (!d.rigidBody || !d.rigidBody->enabled ||
-		                           d.rigidBody->isKinematic))) {
+		if (character || (hierarchy.drivenByMotion &&
+		                  (!d.rigidBody || !d.rigidBody->enabled ||
+		                   d.rigidBody->isKinematic))) {
 			if (!d.rigidBody)
 				d.rigidBody = RigidBodySettings{};
 			d.rigidBody->enabled = true;
