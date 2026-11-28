@@ -204,8 +204,7 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 				for (std::size_t index = 0; index < actions.size(); ++index) {
 					const auto &action = actions[index];
 					const bool marker = action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER;
-					const bool finished = action.event == TriggerAction::Event::ANIMATION_CLIP_FINISHED;
-					if ((marker || finished) && !clip) {
+					if (TriggerAction::IsAnimationClipEvent(action.event) && !clip) {
 						add(id, std::format("Trigger Action {} requires an Animation Clip.", index + 1));
 						continue;
 					}

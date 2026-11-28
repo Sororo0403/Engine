@@ -134,8 +134,7 @@ struct TriggerAction {
 		       (event == Event::ENTER || event == Event::EXIT ||
 		        event == Event::INTERACT || event == Event::FIRST_ENTER ||
 		        event == Event::LAST_EXIT || UsesButton() ||
-		        event == Event::INPUT_PRESSED || event == Event::ANIMATION_CLIP_FINISHED ||
-		        event == Event::ANIMATION_CLIP_MARKER) &&
+		        event == Event::INPUT_PRESSED || IsAnimationClipEvent(event)) &&
 		       (UsesContact() ||
 		        (contact == Contact::ANY && contactTag.empty())) &&
 		       (contact != Contact::DYNAMIC_BODY || AllowsDynamicContact()) &&
@@ -162,14 +161,18 @@ struct TriggerAction {
 		return event == Event::FIRST_ENTER || event == Event::LAST_EXIT;
 	}
 
+	static bool IsAnimationClipEvent(Event event) {
+		return event == Event::ANIMATION_CLIP_FINISHED ||
+		       event == Event::ANIMATION_CLIP_MARKER;
+	}
+
 	/// <summary>
 	/// 実行条件がTrigger Colliderとの接触を使うか確認する
 	/// </summary>
-	/// <returns>true:接触を使う false:UI Buttonまたは名前付き入力</returns>
+	/// <returns>true:接触を使う false:UI Button・名前付き入力・Animation Clipイベント</returns>
 	bool UsesContact() const {
 		return !UsesButton() && event != Event::INPUT_PRESSED &&
-		       event != Event::ANIMATION_CLIP_FINISHED &&
-		       event != Event::ANIMATION_CLIP_MARKER;
+		       !IsAnimationClipEvent(event);
 	}
 
 	/// <summary>

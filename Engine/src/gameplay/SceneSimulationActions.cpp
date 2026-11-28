@@ -13,13 +13,13 @@
 namespace {
 bool CanReceiveActionEvent(const SceneObject &object, TriggerAction::Event event) {
 	using Event = TriggerAction::Event;
+	if (TriggerAction::IsAnimationClipEvent(event)) {
+		return object.animationClip.has_value();
+	}
 	switch (event) {
 	case Event::BUTTON_CLICK:
 	case Event::BUTTON_FOCUS:
 		return object.button && object.button->enabled;
-	case Event::ANIMATION_CLIP_FINISHED:
-	case Event::ANIMATION_CLIP_MARKER:
-		return object.animationClip.has_value();
 	case Event::INPUT_PRESSED:
 		return true;
 	default:
