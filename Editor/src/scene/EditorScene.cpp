@@ -987,22 +987,31 @@ bool EditorScene::Update(float deltaTime) {
 		return playMode_.UpdatePreview(scene, cameraController_.GetPose());
 	}
 
-	if (!renderer_.SetCameraPose(cameraController_.GetPose())) {
-		Logger::Error("EditorScene: カメラの姿勢が無効です。");
-		return false;
-	}
-
-	if (!renderer_.SetCameraSettings(sceneProjection_) ||
-	    !renderer_.SetFallbackAmbient(exportConfig_.lighting.ambient) ||
-	    !renderer_.Update(target->GetWidth(), target->GetHeight())) {
-		return false;
-	}
-
 	DirectX::XMFLOAT4X4 view;
 	DirectX::XMFLOAT4X4 projection;
 
-	if (!renderer_.GetCameraMatrices(view, projection)) {
-		Logger::Error("EditorScene: カメラ行列を取得できませんでした。");
+	const auto updateSceneView = [&](bool afterFraming) {
+		if (!renderer_.SetCameraPose(cameraController_.GetPose())) {
+			Logger::Error(afterFraming
+			                  ? "EditorScene: 移動後のカメラの姿勢が無効です。"
+			                  : "EditorScene: カメラの姿勢が無効です。");
+			return false;
+		}
+		if (!renderer_.SetCameraSettings(sceneProjection_) ||
+		    !renderer_.SetFallbackAmbient(exportConfig_.lighting.ambient) ||
+		    !renderer_.Update(target->GetWidth(), target->GetHeight())) {
+			return false;
+		}
+		if (!renderer_.GetCameraMatrices(view, projection)) {
+			Logger::Error(afterFraming
+			                  ? "EditorScene: 移動後のカメラ行列を取得できませんでした。"
+			                  : "EditorScene: カメラ行列を取得できませんでした。");
+			return false;
+		}
+		return true;
+	};
+
+	if (!updateSceneView(false)) {
 		return false;
 	}
 
@@ -1017,20 +1026,7 @@ bool EditorScene::Update(float deltaTime) {
 	if (frameRequest != FrameRequest::NONE &&
 	    FrameObjects(frameRequest, projection)) {
 		// 移動後のカメラを、ギズモや選択判定にも同じフレームで反映する
-		if (!renderer_.SetCameraPose(cameraController_.GetPose())) {
-			Logger::Error("EditorScene: 移動後のカメラの姿勢が無効です。");
-			return false;
-		}
-
-		if (!renderer_.SetCameraSettings(sceneProjection_) ||
-		    !renderer_.SetFallbackAmbient(exportConfig_.lighting.ambient) ||
-		    !renderer_.Update(target->GetWidth(), target->GetHeight())) {
-			return false;
-		}
-
-		if (!renderer_.GetCameraMatrices(view, projection)) {
-			Logger::Error(
-			    "EditorScene: 移動後のカメラ行列を取得できませんでした。");
+		if (!updateSceneView(true)) {
 			return false;
 		}
 	}
