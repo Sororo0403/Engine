@@ -260,11 +260,10 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 		r.pivot = ReadArray<2>(v.at("pivot"));
 		r.position = ReadArray<2>(v.at("position"));
 		r.sizeDelta = ReadArray<2>(v.at("sizeDelta"));
-		if (v.contains("rotationDegrees")) {
-			if (!v.at("rotationDegrees").is_number())
-				throw std::runtime_error("UI rotation must be numeric.");
-			r.rotationDegrees = v.at("rotationDegrees").get<float>();
-		}
+		const auto &rotation = v.at("rotationDegrees");
+		if (!rotation.is_number())
+			throw std::runtime_error("UI rotation must be numeric.");
+		r.rotationDegrees = rotation.get<float>();
 		object.rectTransform = r;
 	}
 
@@ -277,7 +276,7 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 			t.raycastTarget = v.at("raycastTarget").get<bool>();
 		t.text = v.at("value").get<std::string>();
 		t.fontFamily = v.at("fontFamily").get<std::string>();
-		t.fontAsset = PathUtils::FromUtf8(v.value("fontAsset", std::string{}));
+		t.fontAsset = PathUtils::FromUtf8(v.at("fontAsset").get_ref<const std::string &>());
 		t.fontSize = v.at("fontSize").get<float>();
 		t.bold = v.at("bold").get<bool>();
 		t.alignment = static_cast<TextComponent::Alignment>(
