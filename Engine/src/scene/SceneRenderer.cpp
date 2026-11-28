@@ -171,24 +171,23 @@ bool SceneRenderer::Update(int width, int height) {
 	}
 
 	try {
-		std::vector<std::filesystem::path> images;
-
-		for (const auto &[id, o] : scene_.GetObjects()) {
-			(void)id;
-			if (o.particleEmitter && !o.particleEmitter->texture.empty())
-				images.push_back(o.particleEmitter->texture);
-		}
-		for (const auto &batch : particleBatches_) {
-			if (!batch.texture.empty())
-				images.push_back(batch.texture);
-		}
-
 		std::string error;
+		if (modelLoadFailure_ != ModelLoadFailure::SKIP) {
+			std::vector<std::filesystem::path> images;
 
-		if (modelLoadFailure_ != ModelLoadFailure::SKIP &&
-		    !particles_->PrepareImages(images, error)) {
-			Logger::Error(error);
-			return false;
+			for (const auto &[id, o] : scene_.GetObjects()) {
+				(void)id;
+				if (o.particleEmitter && !o.particleEmitter->texture.empty())
+					images.push_back(o.particleEmitter->texture);
+			}
+			for (const auto &batch : particleBatches_) {
+				if (!batch.texture.empty())
+					images.push_back(batch.texture);
+			}
+			if (!particles_->PrepareImages(images, error)) {
+				Logger::Error(error);
+				return false;
+			}
 		}
 
 		if (!SynchronizeObjects())
@@ -207,11 +206,10 @@ bool SceneRenderer::Update(int width, int height) {
 			return false;
 		}
 
-		const bool hasBackground = std::ranges::any_of(scene_.GetObjects(), [](const auto &entry) {
+		drawCanvas_ = screenUIEnabled_ || std::ranges::any_of(scene_.GetObjects(), [](const auto &entry) {
 			const auto &canvas = entry.second.canvas;
 			return canvas && canvas->enabled && canvas->background;
 		});
-		drawCanvas_ = screenUIEnabled_ || hasBackground;
 		if (drawCanvas_ && !render_.UpdateCanvas(*canvas_, scene_, width, height,
 		                                         buttonVisuals_, screenUIEnabled_))
 			return false;
