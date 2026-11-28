@@ -35,6 +35,7 @@
 #include "selection/SelectionFrustum.h"
 
 #include <algorithm>
+#include <ranges>
 #include <array>
 #include <cmath>
 #include <exception>
@@ -1436,13 +1437,12 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 		}
 
 		const auto recent = recentScenes_.GetPaths();
-		if (!recent.empty() && ImGui::BeginMenu("Open Recent", enabled)) {
+		auto reopenable = recent | std::views::filter([&](const auto &path) {
+			return current.empty() || !PathUtils::IsSameFile(path, current);
+		});
+		if (!reopenable.empty() && ImGui::BeginMenu("Open Recent", enabled)) {
 			std::size_t index = 0;
-
-			for (const auto &path : recent) {
-				if (!current.empty() && PathUtils::IsSameFile(path, current))
-					continue;
-
+			for (const auto &path : reopenable) {
 				const auto label = std::format("{}###RecentScene{}",
 				                               RecentPathName(path, recent), index++);
 
@@ -1453,14 +1453,6 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 				}
 
 				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(path).c_str());
-			}
-
-			if (index != 0)
-				ui_.Separator();
-
-			if (ui_.MenuItem("Clear Recent", nullptr, enabled)) {
-				recentScenes_.Clear();
-				SaveEditorSession();
 			}
 
 			ui_.EndMenu();
