@@ -328,6 +328,24 @@ bool ScenePhysics::ApplyBodyPose(Scene &scene, SceneObjectId id) const {
 	                    state->transform.rotation);
 }
 
+namespace {
+void WriteBodyPosesToScene(const ScenePhysics &physics, Scene &scene) {
+	std::vector<SceneObjectId> order;
+	if (!SceneHierarchy::GetEvaluationOrder(scene, order))
+		throw std::runtime_error("Rigid Body hierarchy is invalid.");
+	for (auto id : order) {
+		const auto *o = scene.FindObject(id);
+		if (!o->HasEnabledRigidBody() ||
+		    !SceneActivity::IsActive(scene, id))
+			continue;
+		if (!physics.ApplyBodyPose(scene, id))
+			throw std::runtime_error(
+			    "Rigid Body pose cannot be represented in the parent "
+			    "hierarchy.");
+	}
+}
+}
+
 bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 	try {
 		if (!std::isfinite(seconds) || seconds < 0)
@@ -353,19 +371,7 @@ bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 		if (!ApplyScenePoses(*next.world_, current, driven, duration, error) ||
 		    !next.world_->Update(duration, error))
 			return false;
-		std::vector<SceneObjectId> order;
-		if (!SceneHierarchy::GetEvaluationOrder(scene, order))
-			throw std::runtime_error("Rigid Body hierarchy is invalid.");
-		for (auto id : order) {
-			const auto *o = scene.FindObject(id);
-			if (!o->HasEnabledRigidBody() ||
-			    !SceneActivity::IsActive(scene, id))
-				continue;
-			if (!next.ApplyBodyPose(scene, id))
-				throw std::runtime_error(
-				    "Rigid Body pose cannot be represented in the parent "
-				    "hierarchy.");
-		}
+		WriteBodyPosesToScene(next, scene);
 
 		*this = std::move(next);
 		error.clear();
