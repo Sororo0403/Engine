@@ -6,6 +6,28 @@
 #include <format>
 #include <utility>
 
+namespace {
+using AudioRequests = std::map<SceneObjectId, SceneAudioAction::Operation>;
+
+bool CollectAudioRequests(const Scene &scene, const SceneAudioActions &actions,
+                          AudioRequests &requested, SceneObjectId &current,
+                          std::string &error) {
+	for (const auto &action : actions.commands) {
+		current = action.target;
+		const auto *target = scene.FindObject(action.target);
+
+		if (!action.IsValid() || !target || !target->audioSource) {
+			error = "Scene audio actions require a valid operation and "
+			        "an existing Audio Source target.";
+			return false;
+		}
+
+		requested[action.target] = action.operation;
+	}
+	return true;
+}
+}
+
 SceneAudioPlayer::SceneAudioPlayer(const Scene &scene, AudioClipManager &clips,
                                    AudioSystem &audio)
     : scene_(scene), clips_(clips), audio_(audio) {
@@ -53,25 +75,14 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			return false;
 		}
 
-		std::map<SceneObjectId, SceneAudioAction::Operation> requested;
+		AudioRequests requested;
 
 		if (restart || !actionRevision_ ||
 		    actions.revision != *actionRevision_) {
-			for (const auto &action : actions.commands) {
-				current = action.target;
-				const auto *target = scene_.FindObject(action.target);
-
-				if (!action.IsValid() || !target || !target->audioSource) {
-					error = "Scene audio actions require a valid operation and "
-					        "an existing Audio Source target.";
-					if (invalidObject) {
-						*invalidObject = current;
-					}
-
-					return false;
-				}
-
-				requested[action.target] = action.operation;
+			if (!CollectAudioRequests(scene_, actions, requested, current, error)) {
+				if (invalidObject)
+					*invalidObject = current;
+				return false;
 			}
 		}
 
