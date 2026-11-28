@@ -366,16 +366,16 @@ void EditorPreferences::RememberExportSceneSources(
 std::vector<GameExporter::SceneSource> EditorPreferences::ExportSceneSources(
     const std::filesystem::path &root, const std::filesystem::path &directory,
     std::string_view packageId) const {
+	if (packageId.empty())
+		return {};
 	const auto project = root.lexically_normal();
 	const auto found = exportSceneSources_.find({project, directory.lexically_normal()});
 	if (found != exportSceneSources_.end() && found->second.packageId == packageId) {
 		return found->second.scenes;
 	}
-	if (!packageId.empty()) {
-		for (const auto &[key, record] : exportSceneSources_) {
-			if (key.first == project && record.packageId == packageId) {
-				return record.scenes;
-			}
+	for (const auto &[key, record] : exportSceneSources_) {
+		if (key.first == project && record.packageId == packageId) {
+			return record.scenes;
 		}
 	}
 	return {};
@@ -745,6 +745,11 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 					if (!entries.is_object() || directory.find('\0') != std::string::npos) {
 						continue;
 					}
+					const auto id = entries.find("exportId");
+					if (id == entries.end() || !id->is_string() ||
+					    id->get_ref<const std::string &>().empty()) {
+						continue;
+					}
 					std::vector<GameExporter::SceneSource> sources;
 					for (const auto &[packaged, source] : entries.items()) {
 						if (source.is_string() && packaged.find('\0') == std::string::npos) {
@@ -752,12 +757,8 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 							                   PathUtils::FromUtf8(source.get_ref<const std::string &>())});
 						}
 					}
-					std::string packageId;
-					if (const auto id = entries.find("exportId"); id != entries.end() && id->is_string()) {
-						packageId = id->get<std::string>();
-					}
 					loaded.RememberExportSceneSources(root, PathUtils::FromUtf8(directory),
-					                                  std::move(sources), std::move(packageId));
+					                                  std::move(sources), id->get<std::string>());
 				}
 			}
 		}
@@ -1040,9 +1041,7 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		for (const auto &[key, record] : exportSceneSources_) {
 			const auto &[root, directory] = key;
 			auto &entries = exportSceneSourcesJson[PathUtils::ToUtf8(root)][PathUtils::ToUtf8(directory)];
-			if (!record.packageId.empty()) {
-				entries["exportId"] = record.packageId;
-			}
+			entries["exportId"] = record.packageId;
 			for (const auto &[packaged, source] : record.scenes) {
 				entries[PathUtils::ToUtf8(packaged)] = PathUtils::ToUtf8(source);
 			}
