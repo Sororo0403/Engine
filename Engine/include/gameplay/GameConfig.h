@@ -15,7 +15,7 @@
 /// </summary>
 struct GameConfig {
 	/// <summary>
-	/// 保存する形式のバージョン。読み込みはversion 1からこの値まで対応する
+	/// 読み込みと保存に使用する現行形式のバージョン
 	/// </summary>
 	static constexpr int kCurrentVersion = 19;
 
@@ -70,11 +70,6 @@ struct GameConfig {
 	/// </summary>
 	/// <returns>true:有効 false:範囲外またはパス・カメラ・照明が無効</returns>
 	bool IsValid() const;
-
-	/// <summary>
-	/// ウィンドウのタイトルとサイズを検証する
-	/// </summary>
-	bool HasValidWindowSettings() const;
 
 	/// <summary>
 	/// ウィンドウのタイトルに使用できるUTF-8文字列か確認する

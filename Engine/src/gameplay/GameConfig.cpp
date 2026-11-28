@@ -129,12 +129,8 @@ std::string GameConfig::SelectScriptSettings(std::string_view data) const {
 }
 
 bool GameConfig::IsValid() const {
-	return HasValidWindowSettings() && HasValidStartupSettings();
-}
-
-bool GameConfig::HasValidWindowSettings() const {
 	return HasValidWindowTitle() && IsValidWindowDimension(width) &&
-	       IsValidWindowDimension(height);
+	       IsValidWindowDimension(height) && HasValidStartupSettings();
 }
 
 bool GameConfig::HasValidWindowTitle() const {
