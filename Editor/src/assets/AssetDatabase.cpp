@@ -101,25 +101,14 @@ bool AssetDatabase::Refresh() {
 			const auto &entry = *iterator;
 
 			std::error_code typeError;
-			const bool regularFile = entry.is_regular_file(typeError);
-
+			const auto status = entry.status(typeError);
 			if (typeError) {
 				throw std::system_error(
 				    typeError, "アセットの種類を確認できませんでした。");
 			}
-
-			const bool directory = entry.is_directory(typeError);
-
-			if (typeError) {
-				throw std::system_error(
-				    typeError, "アセットのフォルダを確認できませんでした。");
-			}
-
-			if (directory) {
+			if (std::filesystem::is_directory(status)) {
 				directories.push_back(reference(entry.path()));
-			}
-
-			if (regularFile) {
+			} else if (std::filesystem::is_regular_file(status)) {
 				const auto &path = entry.path();
 
 				if (PathUtils::HasExtension(path, ".lua"))

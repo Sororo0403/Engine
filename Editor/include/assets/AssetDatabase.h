@@ -5,7 +5,7 @@
 #include <vector>
 
 /// <summary>
-/// Editorが使用するモデル・画像・音声・シーン・Prefab・ゲーム設定アセットとフォルダの一覧を管理する
+/// Editorが使用するモデル・画像・音声・シーン・Prefabなどの素材とフォルダの一覧を管理する
 /// </summary>
 class AssetDatabase {
   public:
