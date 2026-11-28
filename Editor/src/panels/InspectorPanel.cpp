@@ -1104,10 +1104,8 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	}
 
 	if (object->colorTint && ui.CollapsingHeader("Color Tint")) {
-		auto color = object->colorTint->color;
-		ui.BeginDisabled(true);
-		ui.ColorEdit3("Color", color);
-		ui.EndDisabled();
+		const auto &color = object->colorTint->color;
+		ImGui::Text("RGB: %.3f, %.3f, %.3f", color.x, color.y, color.z);
 	}
 
 	if (object->followCamera && ui.CollapsingHeader("Follow Camera")) {
