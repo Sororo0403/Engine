@@ -130,19 +130,24 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 		    }
 		    return true;
 	    });
+
+	const auto applyScriptResults = [&](SceneSimulation &target) {
+		target.scripts_ = std::move(scripts);
+		target.physics_ = std::move(physics);
+		target.animations_ = std::move(animations);
+		target.particles_ = std::move(particles);
+		target.animators_ = std::move(animators);
+		target.audioActions_ = std::move(audio);
+		if (!requestedScene.empty())
+			target.pendingScene_ = SceneLoadRequest{std::move(requestedScene), {}};
+		target.sharedScriptData_ = std::move(game);
+	};
+
 	if (presentationOnly) {
 		if (updatedPose)
 			pose_ = *updatedPose;
 		scene_.AdoptValidated(candidate);
-		audioActions_ = std::move(audio);
-		if (!requestedScene.empty())
-			pendingScene_ = SceneLoadRequest{std::move(requestedScene), {}};
-		sharedScriptData_ = std::move(game);
-		scripts_ = std::move(scripts);
-		physics_ = std::move(physics);
-		animations_ = std::move(animations);
-		particles_ = std::move(particles);
-		animators_ = std::move(animators);
+		applyScriptResults(*this);
 		applyClipPauses(*this);
 		return true;
 	}
@@ -159,15 +164,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 
 	SceneSimulation next;
 	next.CopyFrom(*this);
-	next.scripts_ = std::move(scripts);
-	next.physics_ = std::move(physics);
-	next.animations_ = std::move(animations);
-	next.particles_ = std::move(particles);
-	next.animators_ = std::move(animators);
-	next.audioActions_ = std::move(audio);
-	if (!requestedScene.empty())
-		next.pendingScene_ = SceneLoadRequest{std::move(requestedScene), {}};
-	next.sharedScriptData_ = std::move(game);
+	applyScriptResults(next);
 	std::vector<TriggerEvent> generated;
 	if (!next.SynchronizeSceneChanges(candidate, transformed, error,
 	                                  invalidObject, &generated))
