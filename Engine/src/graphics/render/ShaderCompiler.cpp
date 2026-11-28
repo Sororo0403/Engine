@@ -44,7 +44,6 @@ bool ShaderCompiler::Initialize() {
 		return false;
 	}
 
-	Logger::Info("DXCを初期化しました。");
 	return true;
 }
 
