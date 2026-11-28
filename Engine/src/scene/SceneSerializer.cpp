@@ -599,6 +599,97 @@ FollowCameraSettings ReadFollowCamera(const Json &v) {
 	return settings;
 }
 
+Json WriteCharacter(const CharacterSettings &v) {
+	Json encoded{
+	    {"moveSpeed", v.moveSpeed},
+	    {"jumpSpeed", v.jumpSpeed},
+	    {"gravity", v.gravity},
+	    {"terminalSpeed", v.terminalSpeed},
+	    {"coyoteTime", v.coyoteTime},
+	    {"jumpBufferTime", v.jumpBufferTime},
+	    {"groundSnapDistance", v.groundSnapDistance},
+	    {"stepHeight", v.stepHeight},
+	    {"inputEnabled", v.inputEnabled},
+	    {"gravityDirection", v.gravityDirection}};
+	if (v.preferredInputTarget)
+		encoded["preferredInputTarget"] = true;
+	return encoded;
+}
+
+CharacterSettings ReadCharacter(const Json &v) {
+	for (const auto *key :
+	     {"moveSpeed", "jumpSpeed", "gravity", "terminalSpeed"}) {
+		if (!v.at(key).is_number()) {
+			throw std::runtime_error(
+			    "移動設定には数値が必要です。");
+		}
+	}
+
+	CharacterSettings settings{v.at("moveSpeed").get<float>(),
+	                      v.at("jumpSpeed").get<float>(),
+	                      v.at("gravity").get<float>(),
+	                      v.at("terminalSpeed").get<float>()};
+
+	if (!v.at("coyoteTime").is_number() ||
+	    !v.at("jumpBufferTime").is_number()) {
+		throw std::runtime_error(
+		    "ジャンプ猶予には数値が必要です。");
+	}
+
+	settings.coyoteTime =
+	    v.at("coyoteTime").get<float>();
+	settings.jumpBufferTime =
+	    v.at("jumpBufferTime").get<float>();
+
+	if (!v.at("groundSnapDistance").is_number())
+		throw std::runtime_error(
+		    "Character ground snap distance is invalid.");
+	settings.groundSnapDistance =
+	    v.at("groundSnapDistance").get<float>();
+
+	if (!v.at("stepHeight").is_number())
+		throw std::runtime_error(
+		    "Character step height is invalid.");
+	settings.stepHeight =
+	    v.at("stepHeight").get<float>();
+
+	settings.inputEnabled = v.at("inputEnabled").get<bool>();
+	const auto direction = ReadFloat3(v.at("gravityDirection"));
+	settings.gravityDirection = {direction.x, direction.y, direction.z};
+	settings.preferredInputTarget = v.value("preferredInputTarget", false);
+	return settings;
+}
+
+Json WriteRespawn(const RespawnSettings &v) {
+	return {
+	    {"threshold", v.threshold},
+	    {"axis", v.axis == RespawnSettings::Axis::X ? "X"
+	        : v.axis == RespawnSettings::Axis::Z ? "Z" : "Y"},
+	    {"whenAbove", v.whenAbove},
+	    {"useStartPosition", v.useStartPosition},
+	    {"position", ToJson(v.position)}};
+}
+
+RespawnSettings ReadRespawn(const Json &v) {
+	const auto &threshold = v.at("threshold");
+	if (!threshold.is_number()) {
+		throw std::runtime_error("落下高度には数値が必要です。");
+	}
+
+	RespawnSettings settings{threshold.get<float>(),
+	                    v.at("useStartPosition").get<bool>(),
+	                    ReadFloat3(v.at("position"))};
+	const auto axis = v.at("axis").get<std::string>();
+	if (axis == "X")
+		settings.axis = RespawnSettings::Axis::X;
+	else if (axis == "Z")
+		settings.axis = RespawnSettings::Axis::Z;
+	else if (axis != "Y")
+		throw std::runtime_error("Invalid respawn axis.");
+	settings.whenAbove = v.at("whenAbove").get<bool>();
+	return settings;
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -822,20 +913,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.character) {
-		const auto &v = *object.character;
-		encoded["character"] = {
-		    {"moveSpeed", v.moveSpeed},
-		    {"jumpSpeed", v.jumpSpeed},
-		    {"gravity", v.gravity},
-		    {"terminalSpeed", v.terminalSpeed},
-		    {"coyoteTime", v.coyoteTime},
-		    {"jumpBufferTime", v.jumpBufferTime},
-		    {"groundSnapDistance", v.groundSnapDistance},
-		    {"stepHeight", v.stepHeight},
-		    {"inputEnabled", v.inputEnabled},
-		    {"gravityDirection", v.gravityDirection}};
-		if (v.preferredInputTarget)
-			encoded["character"]["preferredInputTarget"] = true;
+		encoded["character"] = WriteCharacter(*object.character);
 	}
 
 	if (object.followCamera) {
@@ -847,14 +925,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.respawn) {
-		const auto &v = *object.respawn;
-		encoded["respawn"] = {
-		    {"threshold", v.threshold},
-		    {"axis", v.axis == RespawnSettings::Axis::X ? "X"
-		        : v.axis == RespawnSettings::Axis::Z ? "Z" : "Y"},
-		    {"whenAbove", v.whenAbove},
-		    {"useStartPosition", v.useStartPosition},
-		    {"position", ToJson(v.position)}};
+		encoded["respawn"] = WriteRespawn(*object.respawn);
 	}
 	return encoded;
 }
@@ -1473,49 +1544,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("character")) {
-		const auto &v = item.at("character");
-
-		for (const auto *key :
-		     {"moveSpeed", "jumpSpeed", "gravity", "terminalSpeed"}) {
-			if (!v.at(key).is_number()) {
-				throw std::runtime_error(
-				    "移動設定には数値が必要です。");
-			}
-		}
-
-		object.character =
-		    CharacterSettings{v.at("moveSpeed").get<float>(),
-		                      v.at("jumpSpeed").get<float>(),
-		                      v.at("gravity").get<float>(),
-		                      v.at("terminalSpeed").get<float>()};
-
-		if (!v.at("coyoteTime").is_number() ||
-		    !v.at("jumpBufferTime").is_number()) {
-			throw std::runtime_error(
-			    "ジャンプ猶予には数値が必要です。");
-		}
-
-		object.character->coyoteTime =
-		    v.at("coyoteTime").get<float>();
-		object.character->jumpBufferTime =
-		    v.at("jumpBufferTime").get<float>();
-
-		if (!v.at("groundSnapDistance").is_number())
-			throw std::runtime_error(
-			    "Character ground snap distance is invalid.");
-		object.character->groundSnapDistance =
-		    v.at("groundSnapDistance").get<float>();
-
-		if (!v.at("stepHeight").is_number())
-			throw std::runtime_error(
-			    "Character step height is invalid.");
-		object.character->stepHeight =
-		    v.at("stepHeight").get<float>();
-
-		object.character->inputEnabled = v.at("inputEnabled").get<bool>();
-		const auto direction = ReadFloat3(v.at("gravityDirection"));
-		object.character->gravityDirection = {direction.x, direction.y, direction.z};
-		object.character->preferredInputTarget = v.value("preferredInputTarget", false);
+		object.character = ReadCharacter(item.at("character"));
 	}
 
 	if (item.contains("followCamera")) {
@@ -1531,25 +1560,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("respawn")) {
-		const auto &v = item.at("respawn");
-
-		const auto &threshold = v.at("threshold");
-		if (!threshold.is_number()) {
-			throw std::runtime_error("落下高度には数値が必要です。");
-		}
-
-		object.respawn =
-		    RespawnSettings{threshold.get<float>(),
-		                    v.at("useStartPosition").get<bool>(),
-		                    ReadFloat3(v.at("position"))};
-		const auto axis = v.at("axis").get<std::string>();
-		if (axis == "X")
-			object.respawn->axis = RespawnSettings::Axis::X;
-		else if (axis == "Z")
-			object.respawn->axis = RespawnSettings::Axis::Z;
-		else if (axis != "Y")
-			throw std::runtime_error("Invalid respawn axis.");
-		object.respawn->whenAbove = v.at("whenAbove").get<bool>();
+		object.respawn = ReadRespawn(item.at("respawn"));
 	}
 
 	ValidateGameplayComponents(object);
