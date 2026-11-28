@@ -72,108 +72,12 @@ bool CharacterSettings::IsValid() const {
 	       stepHeight <= kMaximumStepHeight;
 }
 
-class CharacterController::MovementState {
-  public:
-	virtual ~MovementState() = default;
-
-	virtual bool CanProbeGround(const CharacterController &controller) const {
-		return controller.verticalVelocity_ <= 0.0f;
-	}
-
-	virtual const MovementState &AfterMove(CharacterController &controller,
-	                                       bool landed) const = 0;
-
-	const MovementState &TryJump(CharacterController &controller,
-	                             bool &grounded) const;
-
-  protected:
-	static const MovementState &Land(CharacterController &controller);
-};
-
-class CharacterController::GroundedState final : public MovementState {
-  public:
-	const MovementState &AfterMove(CharacterController &controller,
-	                              bool landed) const override;
-};
-
-class CharacterController::RisingState final : public MovementState {
-  public:
-	bool CanProbeGround(const CharacterController &) const override {
-		return false;
-	}
-
-	const MovementState &AfterMove(CharacterController &controller,
-	                              bool landed) const override;
-};
-
-class CharacterController::FallingState final : public MovementState {
-  public:
-	const MovementState &AfterMove(CharacterController &controller,
-	                              bool landed) const override;
-};
-
-const CharacterController::GroundedState CharacterController::groundedState_;
-const CharacterController::RisingState CharacterController::risingState_;
-const CharacterController::FallingState CharacterController::fallingState_;
-
-const CharacterController::MovementState &
-CharacterController::MovementState::TryJump(CharacterController &controller,
-                                            bool &grounded) const {
-	if ((controller.jumpPending_ || controller.jumpBufferRemaining_ > 0.0) &&
-	    (grounded || controller.coyoteRemaining_ > 0.0)) {
-		controller.BeginJump(controller.settings_.jumpSpeed);
-		grounded = false;
-		return risingState_;
-	}
-	return *this;
-}
-
-const CharacterController::MovementState &
-CharacterController::MovementState::Land(CharacterController &controller) {
-	controller.coyoteRemaining_ = controller.settings_.coyoteTime;
-	// Consume buffered input on contact, then move upward on the next fixed step.
-	if (controller.jumpBufferRemaining_ > 0.0) {
-		controller.BeginJump(controller.settings_.jumpSpeed);
-		return risingState_;
-	}
-	return groundedState_;
-}
-
-const CharacterController::MovementState &
-CharacterController::GroundedState::AfterMove(CharacterController &controller,
-                                              bool landed) const {
-	if (landed) {
-		return Land(controller);
-	}
-	return fallingState_;
-}
-
-const CharacterController::MovementState &
-CharacterController::RisingState::AfterMove(CharacterController &controller,
-                                            bool landed) const {
-	if (landed) {
-		return Land(controller);
-	}
-	if (controller.verticalVelocity_ <= 0.0f) {
-		return fallingState_;
-	}
-	return *this;
-}
-
-const CharacterController::MovementState &
-CharacterController::FallingState::AfterMove(CharacterController &controller,
-                                             bool landed) const {
-	if (landed) {
-		return Land(controller);
-	}
-	return *this;
-}
-
 bool CharacterController::IsGrounded() const {
-	return movementState_ == &groundedState_;
+	return movementState_ == MovementState::GROUNDED;
 }
 
 void CharacterController::BeginJump(float speed) {
+	movementState_ = MovementState::RISING;
 	verticalVelocity_ = speed;
 	coyoteRemaining_ = 0.0;
 	jumpBufferRemaining_ = 0.0;
@@ -202,9 +106,9 @@ bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
 	jumpPending_ = false;
 	coyoteRemaining_ = 0.0;
 	jumpBufferRemaining_ = 0.0;
-	movementState_ = &fallingState_;
+	movementState_ = MovementState::FALLING;
 	if (grounded) {
-		movementState_ = &groundedState_;
+		movementState_ = MovementState::GROUNDED;
 		coyoteRemaining_ = settings_.coyoteTime;
 	}
 	return true;
@@ -212,7 +116,7 @@ bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
 
 bool CharacterController::Teleport(const DirectX::XMFLOAT3 &position,
                                    const CollisionWorld &world) {
-	if (!movementState_) {
+	if (movementState_ == MovementState::UNINITIALIZED) {
 		return false;
 	}
 
@@ -225,7 +129,7 @@ bool CharacterController::Teleport(const DirectX::XMFLOAT3 &position,
 
 bool CharacterController::Update(float deltaTime, const CharacterInput &input,
                                  const CollisionWorld &world) {
-	if (!movementState_ || !std::isfinite(deltaTime) || deltaTime < 0.0f ||
+	if (movementState_ == MovementState::UNINITIALIZED || !std::isfinite(deltaTime) || deltaTime < 0.0f ||
 	    !std::isfinite(input.moveX) || !std::isfinite(input.moveZ)) {
 		return false;
 	}
@@ -252,7 +156,7 @@ bool CharacterController::FindGroundObject(const CollisionWorld &world,
 	const auto up = settings_.GetUp();
 	CollisionSweepResult contact;
 
-	if (!movementState_ || !world.CanPlace(collider_, worldMatrix_) ||
+	if (movementState_ == MovementState::UNINITIALIZED || !world.CanPlace(collider_, worldMatrix_) ||
 	    !world.Sweep(collider_, worldMatrix_,
 	                 Scale(up, -kGroundProbeDistance), contact)) {
 		return false;
@@ -302,7 +206,8 @@ bool CharacterController::Step(const CharacterInput &input,
                                const CollisionWorld &world) {
 	const auto up = settings_.GetUp();
 	CollisionMoveResult ground;
-	bool grounded = movementState_->CanProbeGround(*this) &&
+	bool grounded = movementState_ != MovementState::RISING &&
+	                verticalVelocity_ <= 0.0f &&
 	            world.Move(collider_, worldMatrix_,
 	                       Scale(up, -kGroundProbeDistance), ground, up) &&
 	            ground.grounded;
@@ -318,7 +223,11 @@ bool CharacterController::Step(const CharacterInput &input,
 		jumpBufferRemaining_ = settings_.jumpBufferTime;
 	}
 
-	movementState_ = &movementState_->TryJump(*this, grounded);
+	if ((jumpPending_ || jumpBufferRemaining_ > 0.0) &&
+	    (grounded || coyoteRemaining_ > 0.0)) {
+		BeginJump(settings_.jumpSpeed);
+		grounded = false;
+	}
 
 	const bool canSnap =
 	    grounded && settings_.groundSnapDistance > 0;
@@ -376,7 +285,15 @@ bool CharacterController::Step(const CharacterInput &input,
 		verticalVelocity_ = 0.0f;
 	}
 
-	movementState_ = &movementState_->AfterMove(*this, movement.grounded);
+	if (movement.grounded) {
+		coyoteRemaining_ = settings_.coyoteTime;
+		movementState_ = MovementState::GROUNDED;
+		// 着地時に予約入力を消費し、次の固定更新で上昇する。
+		if (jumpBufferRemaining_ > 0.0)
+			BeginJump(settings_.jumpSpeed);
+	} else if (movementState_ != MovementState::RISING || verticalVelocity_ <= 0.0f) {
+		movementState_ = MovementState::FALLING;
+	}
 
 	jumpBufferRemaining_ =
 	    (std::max)(0.0, jumpBufferRemaining_ - kFixedStepSeconds);
@@ -386,7 +303,7 @@ bool CharacterController::Step(const CharacterInput &input,
 
 bool CharacterController::SynchronizeWorldMatrix(
     const DirectX::XMFLOAT4X4 &worldMatrix, const CollisionWorld &world) {
-	if (!movementState_ || !world.CanPlace(collider_, worldMatrix)) {
+	if (movementState_ == MovementState::UNINITIALIZED || !world.CanPlace(collider_, worldMatrix)) {
 		return false;
 	}
 
@@ -398,17 +315,17 @@ bool CharacterController::RefreshContacts(const CollisionWorld &world) {
 	const auto up = settings_.GetUp();
 	CollisionMoveResult ground;
 
-	if (!movementState_ || !world.Move(collider_, worldMatrix_,
+	if (movementState_ == MovementState::UNINITIALIZED || !world.Move(collider_, worldMatrix_,
 	                                 Scale(up, -kGroundProbeDistance), ground, up)) {
 		return false;
 	}
 
 	if (verticalVelocity_ <= 0.0f) {
 		if (ground.grounded) {
-			movementState_ = &groundedState_;
+			movementState_ = MovementState::GROUNDED;
 			coyoteRemaining_ = settings_.coyoteTime;
 		} else {
-			movementState_ = &fallingState_;
+			movementState_ = MovementState::FALLING;
 		}
 	}
 
@@ -416,17 +333,16 @@ bool CharacterController::RefreshContacts(const CollisionWorld &world) {
 }
 
 bool CharacterController::Launch(float speed) {
-	if (!movementState_ || !std::isfinite(speed) || speed <= 0 ||
+	if (movementState_ == MovementState::UNINITIALIZED || !std::isfinite(speed) || speed <= 0 ||
 	    speed > CharacterSettings::kMaximumSpeed)
 		return false;
 	BeginJump(speed);
-	movementState_ = &risingState_;
 	jumpPending_ = false;
 	return true;
 }
 
 bool CharacterController::SetSettings(const CharacterSettings &settings) {
-	if (!movementState_ || !settings.IsValid())
+	if (movementState_ == MovementState::UNINITIALIZED || !settings.IsValid())
 		return false;
 	settings_ = settings;
 	if (!settings_.inputEnabled) {

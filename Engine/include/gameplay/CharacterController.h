@@ -106,18 +106,8 @@ class CharacterController {
 	bool Launch(float speed);
 
   private:
-	class MovementState;
-	class GroundedState;
-	class RisingState;
-	class FallingState;
-
-	static const GroundedState groundedState_;
-	static const RisingState risingState_;
-	static const FallingState fallingState_;
-
-	// The shared states are immutable so copies can still be updated transactionally.
-	// nullptr は未初期化。
-	const MovementState *movementState_ = nullptr;
+	enum class MovementState { UNINITIALIZED, GROUNDED, RISING, FALLING };
+	MovementState movementState_ = MovementState::UNINITIALIZED;
 	void BeginJump(float speed);
 
 	/// <summary>
