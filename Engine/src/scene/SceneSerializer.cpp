@@ -1597,6 +1597,24 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 /// <param name="scene">読み込み先</param>
 /// <param name="document">現行形式のシーンJSON</param>
 /// <returns>true:成功 false:内容が無効</returns>
+std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
+	if (!items.is_array()) {
+		throw std::runtime_error("objectsには配列が必要です。");
+	}
+
+	std::map<SceneObjectId, SceneObject> objects;
+
+	for (const auto &item : items) {
+		auto [id, parentId, object] = ReadSceneObject(item);
+		const bool inserted = objects.try_emplace(id, std::move(object), parentId).second;
+
+		if (!inserted) {
+			throw std::runtime_error("物体のIDが重複しています。");
+		}
+	}
+	return objects;
+}
+
 bool ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot, std::string *error) {
 	try {
@@ -1613,22 +1631,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 		if (document.value("legacyDirectionalLight", false))
 			throw std::runtime_error("The scene requires legacy lighting migration.");
 
-		const Json &items = document.at("objects");
-
-		if (!items.is_array()) {
-			throw std::runtime_error("objectsには配列が必要です。");
-		}
-
-		std::map<SceneObjectId, SceneObject> objects;
-
-		for (const auto &item : items) {
-			auto [id, parentId, object] = ReadSceneObject(item);
-			const bool inserted = objects.try_emplace(id, std::move(object), parentId).second;
-
-			if (!inserted) {
-				throw std::runtime_error("物体のIDが重複しています。");
-			}
-		}
+		auto objects = ReadSceneObjects(document.at("objects"));
 
 		// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 		Scene candidate;
