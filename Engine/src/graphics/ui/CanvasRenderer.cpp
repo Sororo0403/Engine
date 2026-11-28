@@ -214,6 +214,8 @@ struct CanvasRenderer::Impl {
 		auto texture = std::make_shared<Texture>();
 		if (!texture->Load(graphics.GetDevice(), graphics.GetCommandQueue(), path))
 			throw std::runtime_error("Could not load UI image.");
+		if (RgbaBytes(texture->GetSize()) > availableBytes)
+			throw std::runtime_error("UI images exceed 128 MiB.");
 		return texture;
 	}
 
@@ -270,6 +272,8 @@ bool CanvasRenderer::PrepareImages(std::span<const std::filesystem::path> paths,
 			(void)path;
 			bytes += RgbaBytes(entry.texture->GetSize());
 		}
+		if (bytes > kMaximumBytes)
+			throw std::runtime_error("Prepared UI images exceed 128 MiB.");
 
 		for (const auto &source : paths) {
 			if (source.empty())
@@ -278,15 +282,9 @@ bool CanvasRenderer::PrepareImages(std::span<const std::filesystem::path> paths,
 			    PathUtils::ResolveFromExecutable(source).lexically_normal();
 			if (next.contains(path))
 				continue;
-			const auto needed = p.ImageBytes(path);
-			if (needed > kMaximumBytes - bytes)
-				throw std::runtime_error("Prepared UI images exceed 128 MiB.");
 			Impl::ImageEntry entry;
-			entry.texture = std::make_shared<Texture>();
-			if (!entry.texture->Load(p.graphics.GetDevice(),
-			                         p.graphics.GetCommandQueue(), path))
-				throw std::runtime_error("Could not prepare Prefab UI image.");
-			bytes += needed;
+			entry.texture = p.LoadImage(path, kMaximumBytes - bytes);
+			bytes += RgbaBytes(entry.texture->GetSize());
 			next.emplace(path, std::move(entry));
 		}
 
