@@ -3,6 +3,25 @@
 #include "input/Keyboard.h"
 #include "input/Mouse.h"
 
+namespace {
+void ReadPointer(UIInput &result, const Mouse &mouse, std::optional<MouseButton> button) {
+	const auto &state = mouse.GetState();
+	result.pointerValid = state.connected && state.positionValid &&
+	                      state.positionX >= 0 && state.positionY >= 0 &&
+	                      state.positionX < result.width &&
+	                      state.positionY < result.height;
+	if (result.pointerValid) {
+		result.pointerX =
+		    static_cast<float>(state.positionX) / static_cast<float>(result.width);
+		result.pointerY = static_cast<float>(state.positionY) /
+		                  static_cast<float>(result.height);
+	}
+
+	result.pointerPressed = button && mouse.IsPressed(*button);
+	result.pointerDown = button && mouse.IsDown(*button);
+}
+} // namespace
+
 UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
                             const Gamepad *gamepad, int width, int height,
                             bool enabled, bool navigationEnabled,
@@ -18,20 +37,7 @@ UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
 	if (!enabled)
 		return result;
 	if (mouse) {
-		const auto &state = mouse->GetState();
-		result.pointerValid = state.connected && state.positionValid &&
-		                      state.positionX >= 0 && state.positionY >= 0 &&
-		                      state.positionX < width &&
-		                      state.positionY < height;
-		if (result.pointerValid) {
-			result.pointerX =
-			    static_cast<float>(state.positionX) / static_cast<float>(width);
-			result.pointerY = static_cast<float>(state.positionY) /
-			                  static_cast<float>(height);
-		}
-
-		result.pointerPressed = bindings.pointer && mouse->IsPressed(*bindings.pointer);
-		result.pointerDown = bindings.pointer && mouse->IsDown(*bindings.pointer);
+		ReadPointer(result, *mouse, bindings.pointer);
 	}
 
 	if (!result.navigationEnabled)
