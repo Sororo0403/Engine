@@ -67,13 +67,14 @@ bool ShadowMap::Update(const DirectX::XMFLOAT4X4 &lightViewProjection,
 	for (const auto *material : materials) {
 		if (!material)
 			return false;
-		if (!materials_.contains(material)) {
-			if (materials_.size() >=
-			    D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_1 - 1)
+		if (materials_.size() >=
+		    D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_1 - 1) {
+			if (!materials_.contains(material))
 				return false;
-			materials_.emplace(material,
-			                   static_cast<UINT>(materials_.size()) + 1);
+			continue;
 		}
+		materials_.try_emplace(material,
+		                       static_cast<UINT>(materials_.size()) + 1);
 	}
 
 	const auto required = static_cast<UINT>(materials_.size()) + 1;
