@@ -560,15 +560,15 @@ bool CanvasRenderer::Update(const Scene &scene, int width, int height,
 			const UINT stride = device->GetDescriptorHandleIncrementSize(
 			    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 			for (const auto &command : commands) {
+				auto *resource = command.texture->GetResource();
+				const auto desc = resource->GetDesc();
 				D3D12_SHADER_RESOURCE_VIEW_DESC view{};
-				view.Format = command.texture->GetResource()->GetDesc().Format;
+				view.Format = desc.Format;
 				view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
 				view.Shader4ComponentMapping =
 				    D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-				view.Texture2D.MipLevels =
-				    command.texture->GetResource()->GetDesc().MipLevels;
-				device->CreateShaderResourceView(command.texture->GetResource(),
-				                                 &view, descriptor);
+				view.Texture2D.MipLevels = desc.MipLevels;
+				device->CreateShaderResourceView(resource, &view, descriptor);
 				descriptor.ptr += stride;
 			}
 		}
