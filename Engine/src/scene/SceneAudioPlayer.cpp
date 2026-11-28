@@ -7,11 +7,8 @@
 #include <utility>
 
 namespace {
-using AudioRequests = std::map<SceneObjectId, SceneAudioAction::Operation>;
-
-bool CollectAudioRequests(const Scene &scene, const SceneAudioActions &actions,
-                          AudioRequests &requested, SceneObjectId &current,
-                          std::string &error) {
+bool ValidateAudioRequests(const Scene &scene, const SceneAudioActions &actions,
+                           SceneObjectId &current, std::string &error) {
 	for (const auto &action : actions.commands) {
 		current = action.target;
 		const auto *target = scene.FindObject(action.target);
@@ -21,8 +18,6 @@ bool CollectAudioRequests(const Scene &scene, const SceneAudioActions &actions,
 			        "an existing Audio Source target.";
 			return false;
 		}
-
-		requested[action.target] = action.operation;
 	}
 	return true;
 }
@@ -211,15 +206,12 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			return false;
 		}
 
-		AudioRequests requested;
-
-		if (restart || !actionRevision_ ||
-		    actions.revision != *actionRevision_) {
-			if (!CollectAudioRequests(scene_, actions, requested, current, error)) {
-				if (invalidObject)
-					*invalidObject = current;
-				return false;
-			}
+		const bool applyRequests = restart || !actionRevision_ ||
+		                           actions.revision != *actionRevision_;
+		if (applyRequests && !ValidateAudioRequests(scene_, actions, current, error)) {
+			if (invalidObject)
+				*invalidObject = current;
+			return false;
 		}
 
 		std::map<SceneObjectId, Entry> next;
@@ -230,12 +222,14 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			return false;
 		}
 
-		// 先に最終要求を候補へ反映し、同じ更新内で停止する音を一瞬でも開始しない。
-		for (const auto &[id, operation] : requested) {
-			if (const auto found = next.find(id); found != next.end()) {
-				found->second.handle = {};
-				found->second.pending =
-				    operation == SceneAudioAction::Operation::PLAY;
+		// 再生開始前に要求を順に反映し、各音源には最後の要求を残す。
+		if (applyRequests) {
+			for (const auto &action : actions.commands) {
+				if (const auto found = next.find(action.target); found != next.end()) {
+					found->second.handle = {};
+					found->second.pending =
+					    action.operation == SceneAudioAction::Operation::PLAY;
+				}
 			}
 		}
 
