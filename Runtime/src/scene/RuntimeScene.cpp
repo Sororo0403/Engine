@@ -142,7 +142,7 @@ bool RuntimeScene::Update(float seconds) {
 	const auto &keys = input_.GetKeyboard();
 	const auto &mouse = input_.GetMouse();
 	const auto &rawGamepad = input_.GetGamepad();
-	const auto tunedGamepad = rawGamepad.IsConnected()
+	const auto tunedGamepad = inputActive && rawGamepad.IsConnected()
 	    ? std::optional{rawGamepad.WithDeadZones(
 	          config_.input.leftStickDeadZone, config_.input.rightStickDeadZone)}
 	    : std::nullopt;
