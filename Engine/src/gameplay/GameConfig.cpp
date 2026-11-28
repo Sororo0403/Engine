@@ -239,7 +239,7 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 			return button ? nlohmann::json(GameActionBinding::kMouseOptions[static_cast<std::size_t>(*button)].name)
 			              : nlohmann::json(nullptr);
 		};
-		const auto uiKey = [](const auto &key) -> nlohmann::json {
+		const auto optionalKey = [](const auto &key) -> nlohmann::json {
 			return key ? nlohmann::json(GameActionBinding::GetKeyName(*key)) : nlohmann::json(nullptr);
 		};
 		const auto &camera = input.camera;
@@ -250,12 +250,12 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 		auto uiKeys = nlohmann::json::array();
 		auto uiButtons = nlohmann::json::array();
 		for (std::size_t i = 0; i < GameInputBindings::UI::COUNT; ++i) {
-			uiKeys.push_back(uiKey(input.ui.keys[i]));
+			uiKeys.push_back(optionalKey(input.ui.keys[i]));
 			uiButtons.push_back(gamepadButton(input.ui.buttons[i]));
 		}
 		inputJson["ui"] = {
 		    {"keys", std::move(uiKeys)}, {"buttons", std::move(uiButtons)},
-		    {"next", uiKey(input.ui.next)}, {"alternateSubmit", uiKey(input.ui.alternateSubmit)},
+		    {"next", optionalKey(input.ui.next)}, {"alternateSubmit", optionalKey(input.ui.alternateSubmit)},
 		    {"pointer", mouseButton(input.ui.pointer)}, {"capturesGameplay", input.ui.capturesGameplay},
 		    {"reverseModifier", GameInputBindings::UI::kReverseNames[static_cast<std::size_t>(input.ui.reverseModifier)]}};
 
@@ -263,23 +263,10 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 
 		for (const auto &action : actions) {
 			nlohmann::json entry{{"name", action.name},
-			                     {"keyboard", nullptr},
-			                     {"mouse", nullptr},
-			                     {"gamepad", nullptr},
+			                     {"keyboard", optionalKey(action.keyboard)},
+			                     {"mouse", mouseButton(action.mouse)},
+			                     {"gamepad", gamepadButton(action.gamepad)},
 			                     {"gamepadAxis", nullptr}};
-			if (action.keyboard)
-				entry["keyboard"] =
-				    GameActionBinding::GetKeyName(*action.keyboard);
-			if (action.mouse)
-				entry["mouse"] =
-				    GameActionBinding::kMouseOptions[static_cast<std::size_t>(
-				                                         *action.mouse)]
-				        .name;
-			if (action.gamepad)
-				entry["gamepad"] =
-				    GameActionBinding::kGamepadOptions[static_cast<std::size_t>(
-				                                           *action.gamepad)]
-				        .name;
 			if (action.gamepadAxis)
 				entry["gamepadAxis"] =
 				    GameActionBinding::kGamepadAxisOptions
