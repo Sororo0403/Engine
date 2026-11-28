@@ -257,6 +257,16 @@ std::filesystem::path ReadProjectRoot(const Json &document,
 	return std::filesystem::canonical(parent / relative);
 }
 
+bool ReadPrefabBaseline(Scene &scene, std::string_view text) {
+	const auto document = Json::parse(text);
+	for (const auto &value : document.at("objects")) {
+		if (value.contains("prefabLink")) {
+			throw std::runtime_error("Prefab baselines cannot contain nested links.");
+		}
+	}
+	return ApplySceneDocument(scene, document);
+}
+
 /// <summary>
 /// シーンとPrefabリンクの基準データに含まれる素材参照を変換する
 /// </summary>
@@ -274,16 +284,7 @@ void RewriteProjectReferences(
 		auto &link = *scene.FindObject(id)->prefabLink;
 		link.asset = rewrite(link.asset);
 		Scene baseline;
-		const auto document = Json::parse(link.baseline);
-
-		for (const auto &value : document.at("objects")) {
-			if (value.contains("prefabLink")) {
-				throw std::runtime_error(
-				    "Prefab baselines cannot contain nested links.");
-			}
-		}
-
-		if (!ApplySceneDocument(baseline, document)) {
+		if (!ReadPrefabBaseline(baseline, link.baseline)) {
 			throw std::runtime_error("Could not read the Prefab baseline.");
 		}
 
@@ -389,17 +390,8 @@ void ValidatePrefabLinks(const Scene &scene) {
 		    (link.asset.has_root_path() && !link.asset.is_absolute())) {
 			throw std::runtime_error("Prefab asset path is invalid.");
 		}
-		const auto baseline = Json::parse(link.baseline);
-
-		for (const auto &value : baseline.at("objects")) {
-			if (value.contains("prefabLink")) {
-				throw std::runtime_error(
-				    "Prefab baselines cannot contain nested links.");
-			}
-		}
-
 		Scene original;
-		if (!ApplySceneDocument(original, baseline) ||
+		if (!ReadPrefabBaseline(original, link.baseline) ||
 		    !original.Contains(link.source) ||
 		    original.FindObject(link.source)->GetParentId() != 0 ||
 		    original.GetObjects().size() != link.objects.size()) {
