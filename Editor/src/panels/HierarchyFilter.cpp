@@ -80,7 +80,7 @@ bool HierarchyFilter::Prepared::Matches(SceneObjectId id,
 	case Component::COLOR_TINT:
 		return object.colorTint.has_value();
 	case Component::ANIMATION_PLAYER:
-		return object.animationClip.has_value();
+		return object.animationClip && object.animationClip->usesAsset;
 	case Component::ANIMATOR:
 		return object.animator.has_value();
 	case Component::AUDIO_LISTENER:
