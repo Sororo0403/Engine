@@ -11,6 +11,16 @@
 #include <utility>
 
 namespace {
+std::optional<bool> WorldTransformChanged(const Scene &beforeScene, const Scene &afterScene,
+                                          SceneObjectId id) {
+	SceneWorldTransform before, after;
+	if (!SceneHierarchy::GetWorldTransform(beforeScene, id, before) ||
+	    !SceneHierarchy::GetWorldTransform(afterScene, id, after)) {
+		return std::nullopt;
+	}
+	return std::memcmp(&before.matrix, &after.matrix, sizeof(before.matrix)) != 0;
+}
+
 bool ResolveActionDestinations(
     const Scene &scene, const std::map<SceneObjectId, SceneObjectId> &destinations,
     std::map<SceneObjectId, DirectX::XMFLOAT3> &positions,
@@ -905,11 +915,7 @@ bool SceneSimulation::ResetMovedFollowCameras(const Scene &working,
                                                std::string &error) const {
 	// 追従対象またはカメラの親が移動した場合は、補間せず到着先の姿勢へ同期する。
 	const auto moved = [&](SceneObjectId id) {
-		SceneWorldTransform before, after;
-		return !SceneHierarchy::GetWorldTransform(scene_, id, before) ||
-		       !SceneHierarchy::GetWorldTransform(working, id, after) ||
-		       std::memcmp(&before.matrix, &after.matrix,
-		                   sizeof(before.matrix)) != 0;
+		return WorldTransformChanged(scene_, working, id).value_or(true);
 	};
 	std::set<SceneObjectId> followMoved;
 
@@ -978,12 +984,7 @@ bool SceneSimulation::SynchronizeSceneChanges(
 	for (const auto &[id, object] : next.scene_.GetObjects()) {
 		if (!object.collider || teleported.contains(id))
 			continue;
-		SceneWorldTransform before, after;
-
-		if (SceneHierarchy::GetWorldTransform(scene_, id, before) &&
-		    SceneHierarchy::GetWorldTransform(next.scene_, id, after) &&
-		    (std::memcmp(&before.matrix, &after.matrix,
-		                 sizeof(before.matrix)) != 0)) {
+		if (WorldTransformChanged(scene_, next.scene_, id).value_or(false)) {
 			teleported.insert(id);
 		}
 	}
