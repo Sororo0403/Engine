@@ -92,18 +92,12 @@ class SceneSimulation {
 	/// <summary>
 	/// 遷移先でタグ付き到着地点へキャラクターを配置できるか、開始処理を実行せず検証する
 	/// </summary>
-	/// <param name="source">変更しない遷移先のシーン</param>
+	/// <param name="runtime">検証時に変更してよい使い捨てのシーン</param>
 	/// <param name="tag">到着地点のタグ。空は配置済みの位置を使う</param>
 	/// <param name="error">失敗理由</param>
 	/// <param name="fallbackPose">Cameraがない場合の姿勢</param>
 	/// <param name="invalidObject">遷移先の問題物体を返す。特定できない場合は0</param>
 	/// <returns>true:準備可能 false:到着地点または開始時の設定が無効</returns>
-	static bool ValidateArrival(const Scene &source, std::string_view tag,
-	                            std::string &error,
-	                            const CameraPose &fallbackPose,
-	                            SceneObjectId &invalidObject);
-
-	/// <summary>使い捨ての遷移先シーンを直接変更して検証する</summary>
 	static bool ValidateArrival(Scene &&runtime, std::string_view tag,
 	                            std::string &error, const CameraPose &fallbackPose,
 	                            SceneObjectId &invalidObject);

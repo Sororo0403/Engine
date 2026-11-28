@@ -114,18 +114,11 @@ bool SceneSimulation::Start(const Scene &source, std::string &error,
 bool SceneSimulation::Validate(const Scene &source, std::string &error,
                                const CameraPose &fallbackPose,
                                SceneObjectId &invalidObject) {
-	return ValidateArrival(source, {}, error, fallbackPose, invalidObject);
-}
-
-bool SceneSimulation::ValidateArrival(const Scene &source, std::string_view tag,
-                                      std::string &error,
-                                      const CameraPose &fallbackPose,
-                                      SceneObjectId &invalidObject) {
 	invalidObject = 0;
 	try {
 		Scene runtime;
 		runtime.CopyFrom(source);
-		return ValidateArrival(std::move(runtime), tag, error, fallbackPose, invalidObject);
+		return ValidateArrival(std::move(runtime), {}, error, fallbackPose, invalidObject);
 	} catch (const std::exception &exception) {
 		error = exception.what();
 		return false;
