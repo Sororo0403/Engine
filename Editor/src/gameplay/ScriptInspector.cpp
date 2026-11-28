@@ -1,4 +1,4 @@
-﻿#include "gameplay/ScriptInspector.h"
+#include "gameplay/ScriptInspector.h"
 #include "assets/AssetDragDrop.h"
 #include "graphics/ui/ImGuiSystem.h"
 #include "history/EditorHistory.h"
@@ -191,118 +191,67 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	            ScriptComponent::kMaximumReferences,
 	            "Use a unique, nonempty reference name of at most 64 bytes.");
 
-	std::size_t removePrefab = value.prefabs.size();
-	ImGui::PushID("PrefabSlots");
-
-	for (std::size_t i = 0; i < value.prefabs.size(); ++i) {
-		ImGui::PushID(static_cast<int>(i));
-		auto &[name, path] = value.prefabs[i];
-		const auto prefabPreview = path.empty()
-		                               ? std::string("None")
-		                               : PathUtils::ToUtf8(path.filename());
-		const auto label = "Prefab: " + name;
-
-		const bool showPrefabPicker = !path.empty() || !prefabs.empty();
-		if (!showPrefabPicker) {
-			ui.Text(label);
-		} else if (ImGui::BeginCombo(label.c_str(), prefabPreview.c_str())) {
-			if (ui.Selectable("None", path.empty()) && !path.empty()) {
-				path.clear();
-				changed |= history.SetScript(id, value);
-			}
-
-			for (const auto &candidate : prefabs) {
-				const auto title = PathUtils::ToUtf8(candidate);
-
-				if (ui.Selectable(title.c_str(), path == candidate) && path != candidate) {
-					path = candidate;
+	const auto drawAssetSlots = [&](auto &slots, const auto &candidates,
+	                                AssetDragDrop::Kind kind, const char *labelPrefix,
+	                                const char *tooltip, const char *popup,
+	                                const char *removeLabel) {
+		std::size_t removed = slots.size();
+		for (std::size_t i = 0; i < slots.size(); ++i) {
+			ImGui::PushID(static_cast<int>(i));
+			auto &[name, path] = slots[i];
+			const auto label = labelPrefix + name;
+			const bool showPicker = !path.empty() || !candidates.empty();
+			if (!showPicker) {
+				ui.Text(label);
+			} else {
+				const auto preview = path.empty() ? std::string("None")
+				                                  : PathUtils::ToUtf8(path.filename());
+				if (ImGui::BeginCombo(label.c_str(), preview.c_str())) {
+					if (ui.Selectable("None", path.empty()) && !path.empty()) {
+						path.clear();
+						changed |= history.SetScript(id, value);
+					}
+					for (const auto &candidate : candidates) {
+						const auto title = PathUtils::ToUtf8(candidate);
+						if (ui.Selectable(title.c_str(), path == candidate) && path != candidate) {
+							path = candidate;
+							changed |= history.SetScript(id, value);
+						}
+					}
+					ImGui::EndCombo();
+				}
+				if (auto dropped = AssetDragDrop::AcceptTarget(kind);
+				    !dropped.empty() && dropped != path) {
+					path = std::move(dropped);
 					changed |= history.SetScript(id, value);
 				}
 			}
-
-			ImGui::EndCombo();
-		}
-
-		if (showPrefabPicker) {
-			if (auto droppedPrefab = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::PREFAB);
-			    !droppedPrefab.empty() && droppedPrefab != path) {
-				path = std::move(droppedPrefab);
-				changed |= history.SetScript(id, value);
+			ImGui::SetItemTooltip("%s", tooltip);
+			if (ImGui::BeginPopupContextItem(popup)) {
+				if (ui.MenuItem(removeLabel))
+					removed = i;
+				ImGui::EndPopup();
 			}
+			ImGui::PopID();
 		}
-		ImGui::SetItemTooltip("Right-click to remove this prefab reference.");
-		if (ImGui::BeginPopupContextItem("PrefabReferenceActions")) {
-			if (ui.MenuItem("Remove Prefab"))
-				removePrefab = i;
-			ImGui::EndPopup();
+		if (removed < slots.size()) {
+			slots.erase(slots.begin() + static_cast<std::ptrdiff_t>(removed));
+			changed |= history.SetScript(id, value);
 		}
-		ImGui::PopID();
-	}
+	};
 
-	if (removePrefab < value.prefabs.size()) {
-		value.prefabs.erase(value.prefabs.begin() +
-		                    static_cast<std::ptrdiff_t>(removePrefab));
-		changed |= history.SetScript(id, value);
-	}
-
+	ImGui::PushID("PrefabSlots");
+	drawAssetSlots(value.prefabs, prefabs, AssetDragDrop::Kind::PREFAB, "Prefab: ",
+	               "Right-click to remove this prefab reference.", "PrefabReferenceActions",
+	               "Remove Prefab");
 	drawAddSlot("Prefab Name", "Add Prefab", prefabName_, &ScriptComponent::prefabs,
 	            ScriptComponent::kMaximumPrefabs,
 	            "Use a unique, nonempty Prefab name of at most 64 bytes.");
 	ImGui::PopID();
-	std::size_t removeScene = value.scenes.size();
+
 	ImGui::PushID("SceneSlots");
-
-	for (std::size_t i = 0; i < value.scenes.size(); ++i) {
-		ImGui::PushID(static_cast<int>(i));
-		auto &[name, path] = value.scenes[i];
-		const auto scenePreview = path.empty()
-		                              ? std::string("None")
-		                              : PathUtils::ToUtf8(path.filename());
-		const auto label = "Scene: " + name;
-
-		const bool showScenePicker = !path.empty() || !scenes.empty();
-		if (!showScenePicker) {
-			ui.Text(label);
-		} else if (ImGui::BeginCombo(label.c_str(), scenePreview.c_str())) {
-			if (ui.Selectable("None", path.empty()) && !path.empty()) {
-				path.clear();
-				changed |= history.SetScript(id, value);
-			}
-
-			for (const auto &candidate : scenes) {
-				const auto title = PathUtils::ToUtf8(candidate);
-
-				if (ui.Selectable(title.c_str(), path == candidate) && path != candidate) {
-					path = candidate;
-					changed |= history.SetScript(id, value);
-				}
-			}
-
-			ImGui::EndCombo();
-		}
-
-		if (showScenePicker) {
-			if (auto droppedScene = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCENE);
-			    !droppedScene.empty() && droppedScene != path) {
-				path = std::move(droppedScene);
-				changed |= history.SetScript(id, value);
-			}
-		}
-		ImGui::SetItemTooltip("Right-click to remove this scene slot.");
-		if (ImGui::BeginPopupContextItem("SceneSlotActions")) {
-			if (ui.MenuItem("Remove Scene"))
-				removeScene = i;
-			ImGui::EndPopup();
-		}
-		ImGui::PopID();
-	}
-
-	if (removeScene < value.scenes.size()) {
-		value.scenes.erase(value.scenes.begin() +
-		                   static_cast<std::ptrdiff_t>(removeScene));
-		changed |= history.SetScript(id, value);
-	}
-
+	drawAssetSlots(value.scenes, scenes, AssetDragDrop::Kind::SCENE, "Scene: ",
+	               "Right-click to remove this scene slot.", "SceneSlotActions", "Remove Scene");
 	drawAddSlot("Scene Name", "Add Scene", sceneName_, &ScriptComponent::scenes,
 	            ScriptComponent::kMaximumScenes,
 	            "Use a unique, nonempty Scene name of at most 64 bytes.");
