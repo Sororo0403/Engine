@@ -16,12 +16,12 @@ enum class AssetImportKind;
 class ImGuiSystem;
 
 /// <summary>
-/// モデル・画像・音声・シーン・ゲーム設定の一覧・検索・選択と、配置・画像割り当て・シーンを開く要求を管理する
+/// 素材の一覧・検索・選択と、シーンを開く操作や素材を配置する操作の要求を管理する
 /// </summary>
 class AssetsPanel {
   public:
 	/// <summary>
-	/// モデル・画像・音声・シーン・ゲーム設定をAssets内で選択し、次の描画時に表示する
+	/// 指定された素材をAssets内で選択し、次の描画時に表示する
 	/// </summary>
 	/// <param name="path">表示するアセットの相対パスまたは絶対パス</param>
 	void RequestReveal(const std::filesystem::path &path);
@@ -166,7 +166,7 @@ class AssetsPanel {
 	/// <summary>
 	/// 表示の種類を切り替え、前の種類の選択と操作要求を解除する
 	/// </summary>
-	/// <param name="type">表示するモデル・画像・音声・シーン・Prefab・ゲーム設定</param>
+	/// <param name="type">表示する素材の種類</param>
 	void SetAssetType(AssetType type);
 	void ClearSelection();
 	void ResetRequests();
@@ -180,7 +180,7 @@ class AssetsPanel {
 	/// <summary>
 	/// 同じファイルを指す一覧の項目を選択し、親フォルダを開いて検索を解除する
 	/// </summary>
-	/// <param name="path">探すモデル・画像・音声・シーン・Prefab・ゲーム設定のパス</param>
+	/// <param name="path">検索する素材のパス</param>
 	/// <param name="assets">確認するアセット一覧</param>
 	/// <returns>true:選択成功 false:一覧に該当なし</returns>
 	bool SelectAsset(const std::filesystem::path &path,
@@ -191,10 +191,6 @@ class AssetsPanel {
 	std::filesystem::path selectionAnchor_;
 	std::filesystem::path sceneOpenPath_;
 	std::filesystem::path prefabAppendPath_;
-	/// <summary>
-	/// コピー・切り取り元を検査し、欠損時は貼り付けを保留する
-	/// </summary>
-
 	/// <summary>
 	/// 新しい表示先を受け付ける前に、古い表示と再試行の予約を取り消す
 	/// </summary>
