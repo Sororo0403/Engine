@@ -138,7 +138,7 @@ class SceneScripts {
 	/// </summary>
 	/// <returns>true:保持中 false:対象なし</returns>
 	bool HasInstances() const {
-		return !instances_.empty() || mailbox_.GetPendingCount() != 0;
+		return !instances_.empty() || mailbox_.HasPendingMessages();
 	}
 
 	/// <summary>

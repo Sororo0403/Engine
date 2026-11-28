@@ -40,11 +40,10 @@ class ScriptMailbox {
 	void RemoveMissingReceivers(const Scene &scene);
 
 	/// <summary>
-	/// 保持中の件数を取得する
+	/// 次の更新を待つ通知があるか確認する
 	/// </summary>
-	/// <returns>次の更新を待つ通知の数</returns>
-	std::size_t GetPendingCount() const {
-		return pending_.size();
+	bool HasPendingMessages() const {
+		return !pending_.empty();
 	}
 
 	/// <summary>
