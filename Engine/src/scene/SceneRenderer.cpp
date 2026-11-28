@@ -24,6 +24,25 @@
 #include <utility>
 #include <vector>
 
+namespace {
+void PreparePrefabMaterials(const MeshRendererComponent &renderer,
+                            RenderSystem &render, std::string &error) {
+	for (const auto &slot : renderer.materials.slots) {
+		const auto &path = slot.second;
+		MaterialAsset asset;
+		if (!MaterialSerializer::Load(path, asset, error))
+			throw std::runtime_error(error);
+		if (!asset.baseColorTexture.empty() &&
+		    !render.GetMaterials().LoadTexture(path.parent_path() / asset.baseColorTexture))
+			throw std::runtime_error("Could not prepare Prefab material texture.");
+	}
+	for (const auto &slot : renderer.textures.slots) {
+		if (!render.GetMaterials().LoadTexture(slot.second))
+			throw std::runtime_error("Could not prepare Prefab material.");
+	}
+}
+}
+
 SceneRenderer::SceneRenderer(const Scene &scene, ModelManager &models,
                              RenderSystem &render, ModelLoadFailure failure)
     : scene_(scene), models_(models), render_(render),
@@ -106,24 +125,8 @@ bool SceneRenderer::PreparePrefabResources(
 				(void)id;
 				if (o.HasMesh() && !models_.Load(o.mesh->modelPath))
 					throw std::runtime_error("Could not prepare Prefab model.");
-				if (o.meshRenderer) {
-					for (const auto &[slot, path] : o.meshRenderer->materials.slots) {
-						(void)slot;
-						MaterialAsset asset;
-						if (!MaterialSerializer::Load(path, asset, error))
-							throw std::runtime_error(error);
-						if (!asset.baseColorTexture.empty() &&
-						    !render_.GetMaterials().LoadTexture(path.parent_path() / asset.baseColorTexture))
-							throw std::runtime_error("Could not prepare Prefab material texture.");
-					}
-					for (const auto &[slot, path] :
-					     o.meshRenderer->textures.slots) {
-						(void)slot;
-						if (!render_.GetMaterials().LoadTexture(path))
-							throw std::runtime_error(
-							    "Could not prepare Prefab material.");
-					}
-				}
+				if (o.meshRenderer)
+					PreparePrefabMaterials(*o.meshRenderer, render_, error);
 				if (o.audioSource && !o.audioSource->clipPath.empty()) {
 					const auto clip =
 					    clips.Load(o.audioSource->clipPath, error);
