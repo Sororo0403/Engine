@@ -213,6 +213,12 @@ class ModelDependencyExportError : public std::runtime_error {
 /// 取得元ごとに素材と依存ファイルを登録する
 /// </summary>
 class Assets {
+	using FileMap = std::map<fs::path, fs::path, PathLess>;
+	struct RegisteredFile {
+		fs::path reference;
+		FileMap::const_iterator entry;
+	};
+
   public:
 	explicit Assets(fs::path root) {
 		if (!fs::is_directory(root)) {
@@ -221,6 +227,8 @@ class Assets {
 
 		sources_.push_back({std::move(root), L"resources"});
 	}
+	Assets(const Assets &) = delete;
+	Assets &operator=(const Assets &) = delete;
 
 	void AddSource(const fs::path &input, std::size_t index) {
 		if (input.empty() || input.native().find(L'\0') != std::wstring::npos) {
@@ -249,8 +257,8 @@ class Assets {
 
 	fs::path AddModel(const fs::path &input) {
 		const auto index = FindSource(input);
-		const auto reference = AddFile(index, input);
-		const auto &model = files_.at(reference);
+		const auto &[reference, entry] = AddFile(index, input);
+		const auto &model = entry->second;
 
 		if (const auto found = models_.find(model); found != models_.end()) {
 			return found->second;
@@ -276,8 +284,8 @@ class Assets {
 	fs::path AddTexture(const fs::path &input,
 	                    unsigned maximumDimension = 16384) {
 		AssetDependencies::ResolveTexture(input);
-		const auto reference = AddFile(FindSource(input), input);
-		const auto &file = files_.at(reference);
+		const auto &[reference, entry] = AddFile(FindSource(input), input);
+		const auto &file = entry->second;
 
 		const auto validated = textures_.find(file);
 
@@ -299,12 +307,12 @@ class Assets {
 	}
 
 	fs::path AddMaterial(const fs::path &input) {
-		const auto reference = AddFile(FindSource(input), input);
+		const auto &[reference, entry] = AddFile(FindSource(input), input);
 		if (materialTexts_.contains(reference))
 			return reference;
 		MaterialAsset material;
 		std::string error;
-		const auto &file = files_.at(reference);
+		const auto &file = entry->second;
 		if (!MaterialSerializer::Load(file, material, error))
 			throw std::runtime_error(error);
 		if (!material.baseColorTexture.empty()) {
@@ -321,7 +329,7 @@ class Assets {
 	const auto &MaterialTexts() const { return materialTexts_; }
 
 	fs::path AddFont(const fs::path &input) {
-		const auto reference = AddFile(FindSource(input), input);
+		const auto &reference = AddFile(FindSource(input), input).reference;
 		if (!fonts_.contains(reference)) {
 			TextRasterizer::ValidateFontAsset(input);
 			fonts_.insert(reference);
@@ -331,8 +339,8 @@ class Assets {
 
 	fs::path AddAudio(const fs::path &input, bool spatial) {
 		AssetDependencies::ResolveAudio(input);
-		const auto reference = AddFile(FindSource(input), input);
-		const auto &file = files_.at(reference);
+		const auto &[reference, entry] = AddFile(FindSource(input), input);
+		const auto &file = entry->second;
 		auto found = audioChannels_.find(file);
 
 		if (found == audioChannels_.end()) {
@@ -359,8 +367,8 @@ class Assets {
 	/// <param name="invalidScript">構文検査に失敗した場合の編集先。不要ならnullptr</param>
 	/// <returns>出力先基準のLuaアセット参照</returns>
 	fs::path AddScript(const fs::path &input, fs::path *invalidScript = nullptr) {
-		const auto reference = AddFile(FindSource(input), input);
-		const auto &file = files_.at(reference);
+		const auto &[reference, entry] = AddFile(FindSource(input), input);
+		const auto &file = entry->second;
 
 		if (!scripts_.contains(file)) {
 			std::string source, error;
@@ -382,8 +390,8 @@ class Assets {
 	}
 
 	fs::path AddAnimationClip(const fs::path &input) {
-		const auto reference = AddFile(FindSource(input), input);
-		const auto &file = files_.at(reference);
+		const auto &[reference, entry] = AddFile(FindSource(input), input);
+		const auto &file = entry->second;
 		if (!animationClips_.contains(file)) {
 			AnimationClipComponent clip;
 			std::string error;
@@ -458,8 +466,8 @@ class Assets {
 	/// </summary>
 	/// <param name="index">モデル本体と共通の取得元</param>
 	/// <param name="path">依存ファイルの絶対パス</param>
-	/// <returns>パッケージ基準の参照</returns>
-	fs::path AddFile(std::size_t index, const fs::path &path) {
+	/// <returns>パッケージ基準の参照と登録済みの取得元</returns>
+	const RegisteredFile &AddFile(std::size_t index, const fs::path &path) {
 		// リンク検査を省略できるのは、同じ取得元と検査済みの生パスの組だけ。
 		const auto key = std::pair{index, path.native()};
 		if (const auto found = registeredFiles_.find(key);
@@ -480,15 +488,14 @@ class Assets {
 		}
 
 		source.used = true;
-		registeredFiles_.emplace(key, relative);
-		return relative;
+		return registeredFiles_.emplace(key, RegisteredFile{relative, found}).first->second;
 	}
 
 	std::vector<AssetSource> sources_;
-	std::map<fs::path, fs::path, PathLess> files_, models_;
+	FileMap files_, models_;
 	std::map<fs::path, std::string, PathLess> materialTexts_;
 	std::map<fs::path, std::exception_ptr, PathLess> failedModels_;
-	std::map<std::pair<std::size_t, fs::path::string_type>, fs::path> registeredFiles_;
+	std::map<std::pair<std::size_t, fs::path::string_type>, RegisteredFile> registeredFiles_;
 	std::map<fs::path, unsigned, PathLess> textures_;
 	std::set<fs::path, PathLess> scripts_, fonts_;
 	std::set<fs::path, PathLess> animationClips_;
