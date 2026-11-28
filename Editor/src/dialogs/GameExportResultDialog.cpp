@@ -19,6 +19,7 @@ namespace {
 constexpr auto kGameLogPath = L"logs/Engine.log";
 constexpr auto kLogRefreshInterval = std::chrono::milliseconds{500};
 constexpr std::streamoff kLogReadLimit = 64 * 1024;
+constexpr std::string_view kStartupLoadError = " [ERROR] Could not load startup scene: ";
 constexpr std::string_view kStartupPrepareError = " [ERROR] Could not prepare startup scene: ";
 constexpr std::string_view kDestinationLoadError = " [ERROR] Could not load destination scene: ";
 constexpr std::string_view kSourceObjectPrefix = "Source object ID: ";
@@ -467,10 +468,11 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
 		const auto lineEnd = crashError.find_first_of("\r\n");
 		const auto heading = LogLevelPrefix(std::string_view(crashError).substr(0, lineEnd));
-		if (!run.startupScenePath.empty()) {
+		const auto startupPrefix = heading.starts_with(kStartupPrepareError)
+		                               ? kStartupPrepareError : kStartupLoadError;
+		if (!run.startupScenePath.empty() && heading.starts_with(startupPrefix)) {
 			const auto startup = PathUtils::ToUtf8(run.startupScenePath);
-			if (heading == " [ERROR] Could not load startup scene: " + startup ||
-			    heading == std::string(kStartupPrepareError) + startup) {
+			if (heading.substr(startupPrefix.size()) == startup) {
 				run.launchFailurePath = ResolveLogScene(directory_, startup);
 			}
 		}
