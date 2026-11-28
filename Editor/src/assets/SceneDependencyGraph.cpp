@@ -29,9 +29,9 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
     Entry startup,
     const Resolve &resolve, const Load &load, const LoadPrefab &loadPrefab,
     const ReportIssue &reportIssue) {
-	if (!resolve || !load)
+	if (!resolve || !load || !loadPrefab)
 		throw std::invalid_argument(
-		    "Scene dependency readers must be provided.");
+		    "Scene and Prefab dependency readers must be provided.");
 	std::vector<Entry> entries;
 	entries.push_back(std::move(startup));
 	std::set<std::filesystem::path> loadedTargets;
@@ -105,9 +105,6 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 
 			try {
 				if (prefab) {
-					if (!loadPrefab)
-						throw std::runtime_error(
-						    "A Prefab dependency reader is required.");
 					loadPrefab(path, target, counter);
 				} else {
 					load(path, target);

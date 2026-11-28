@@ -41,11 +41,11 @@ class SceneDependencyGraph {
 	/// <param name="startup">物体一覧を所有する入口シーン。既存ファイルなら検証済み絶対パスを持つ</param>
 	/// <param name="resolve">参照を検証済みの通常ファイルの絶対パスへ変換する処理。失敗は例外</param>
 	/// <param name="load">参照先のシーンを読み込む処理。失敗は例外</param>
-	/// <param name="loadPrefab">Prefabの安全な読み込みと元IDカウンターの取得。Prefab参照がある場合に必要</param>
+	/// <param name="loadPrefab">Prefabの安全な読み込みと元IDカウンターの取得。必須</param>
 	/// <param name="reportIssue">参照先の不在・不正を報告して収集を続ける処理。省略時は例外</param>
 	/// <returns>入口を先頭にした到達順のシーン。件数超過は例外</returns>
 	static std::vector<Entry> Read(Entry startup,
 	                               const Resolve &resolve, const Load &load,
-	                               const LoadPrefab &loadPrefab = {},
+	                               const LoadPrefab &loadPrefab,
 	                               const ReportIssue &reportIssue = {});
 };
