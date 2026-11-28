@@ -273,7 +273,8 @@ void ControlsPanel::Draw() {
 	    "Model assets",
 	    {
 	        {"File > Assets Folder",
-	         "Choose a folder for browsing and new imports. Use a folder "
+	         "Available when no project is open. Choose a folder for browsing "
+	         "and new imports. Use a folder "
 	         "outside the Editor build output to retain authored assets "
 	         "when rebuilding or cleaning. Use New folder in the Windows "
 	         "dialog to create a folder. Cancel "
@@ -307,9 +308,8 @@ void ControlsPanel::Draw() {
 		         "Relative transforms are preserved. Respawn positions move with the "
 		         "group, and each Fall Boundary shifts along its configured Fall Axis. "
 		         "The group is added in one Undo / Redo operation."},
-	        {"Assets > Asset Type > Scenes",
-	         "Browse and search *.scene.json files without loading their "
-	         "contents. "
+	        {"Assets > Scenes",
+	         "Choose Scenes in the type dropdown to browse *.scene.json files. "
 	         "Select Open Scene or double-click a scene. "
 	         "Unsaved changes offer Save, Discard or Cancel before opening. "
 	         "Invalid or missing files keep the current scene. Opening is "
