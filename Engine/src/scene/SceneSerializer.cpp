@@ -805,6 +805,142 @@ ParticleEmitterComponent ReadParticleEmitter(const Json &v) {
 	return p;
 }
 
+template <class Mode>
+const char *WritePlaybackMode(Mode mode) {
+	return mode == Mode::ONCE ? "once" : mode == Mode::LOOP ? "loop" : "pingPong";
+}
+
+template <class Mode>
+Mode ReadPlaybackMode(std::string_view name, const char *error) {
+	if (name == "once")
+		return Mode::ONCE;
+	if (name == "loop")
+		return Mode::LOOP;
+	if (name == "pingPong")
+		return Mode::PING_PONG;
+	throw std::runtime_error(error);
+}
+
+Json WriteTransformAnimation(const TransformAnimationComponent &a) {
+	auto keys = Json::array();
+	for (const auto &key : a.keys)
+		keys.push_back(
+		    {{"seconds", key.seconds},
+		     {"translation", ToJson(key.offset.translation)},
+		     {"rotation", ToJson(key.offset.rotation)},
+		     {"scale", ToJson(key.offset.scale)}});
+	return {
+	    {"keys", std::move(keys)},
+	    {"mode", WritePlaybackMode(a.mode)},
+	    {"interpolation",
+	     a.interpolation ==
+	             TransformAnimationComponent::Interpolation::LINEAR
+	         ? "linear"
+	     : a.interpolation ==
+	             TransformAnimationComponent::Interpolation::SMOOTH
+	         ? "smooth"
+	         : "step"},
+	    {"speed", a.speed},
+	    {"playOnStart", a.playOnStart}};
+}
+
+TransformAnimationComponent ReadTransformAnimation(const Json &value) {
+	const auto &keys = value.at("keys");
+	if (!keys.is_array() || keys.size() < 2 ||
+	    keys.size() > TransformAnimationComponent::kMaximumKeys ||
+	    !value.at("speed").is_number() ||
+	    !value.at("playOnStart").is_boolean())
+		throw std::runtime_error(
+		    "Transform Animation fields are invalid.");
+	TransformAnimationComponent animation;
+	animation.keys.clear();
+
+	for (const auto &key : keys) {
+		if (!key.at("seconds").is_number())
+			throw std::runtime_error(
+			    "Animation key time must be a number.");
+		TransformAnimationKey frame;
+		frame.seconds = key.at("seconds").get<float>();
+		frame.offset.translation =
+		    ReadFloat3(key.at("translation"));
+		frame.offset.scale = ReadFloat3(key.at("scale"));
+		frame.offset.rotation = ReadRotation(key.at("rotation"));
+		animation.keys.push_back(frame);
+	}
+
+	const auto mode = value.at("mode").get<std::string>(),
+	           interpolation =
+	               value.at("interpolation").get<std::string>();
+	animation.mode = ReadPlaybackMode<TransformAnimationComponent::Mode>(mode, "Animation mode is invalid.");
+	if (interpolation == "linear")
+		animation.interpolation =
+		    TransformAnimationComponent::Interpolation::LINEAR;
+	else if (interpolation == "smooth")
+		animation.interpolation =
+		    TransformAnimationComponent::Interpolation::SMOOTH;
+	else if (interpolation == "step")
+		animation.interpolation =
+		    TransformAnimationComponent::Interpolation::STEP;
+	else
+		throw std::runtime_error(
+		    "Animation interpolation is invalid.");
+	animation.speed = value.at("speed").get<float>();
+	animation.playOnStart = value.at("playOnStart").get<bool>();
+	if (!animation.IsValid())
+		throw std::runtime_error(
+		    "Transform Animation settings are invalid.");
+	return animation;
+}
+
+Json WriteMotionPath(const MotionPathComponent &path) {
+	return {
+	    {"points", path.points},
+	    {"segmentSeconds", path.segmentSeconds},
+	    {"waypointWaitSeconds", path.waypointWaitSeconds},
+	    {"mode", WritePlaybackMode(path.mode)},
+	    {"smooth", path.smooth},
+	    {"playOnStart", path.playOnStart}};
+}
+
+MotionPathComponent ReadMotionPath(const Json &value) {
+	const auto &points = value.at("points");
+	if (!points.is_array() || points.size() < 2 ||
+	    points.size() > MotionPathComponent::kMaximumPoints ||
+	    !value.at("segmentSeconds").is_number() ||
+	    !value.at("smooth").is_boolean() ||
+	    !value.at("mode").is_string())
+		throw std::runtime_error("Motion Path fields are invalid.");
+	MotionPathComponent path;
+	path.points.clear();
+
+	for (const auto &point : points) {
+		const auto p = ReadFloat3(point);
+		path.points.push_back({p.x, p.y, p.z});
+	}
+
+	path.segmentSeconds = value.at("segmentSeconds").get<float>();
+
+	if (!value.at("waypointWaitSeconds").is_number())
+		throw std::runtime_error(
+		    "Motion Path waypoint wait is invalid.");
+	path.waypointWaitSeconds =
+	    value.at("waypointWaitSeconds").get<float>();
+
+	path.smooth = value.at("smooth").get<bool>();
+
+	if (!value.at("playOnStart").is_boolean())
+		throw std::runtime_error(
+		    "Motion Path Play on Start is invalid.");
+	path.playOnStart = value.at("playOnStart").get<bool>();
+
+	const auto mode = value.at("mode").get<std::string>();
+	path.mode = ReadPlaybackMode<MotionPathComponent::Mode>(mode, "Motion Path mode is invalid.");
+	if (!path.IsValid())
+		throw std::runtime_error(
+		    "Motion Path settings are invalid.");
+	return path;
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -899,46 +1035,11 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.transformAnimation) {
-		const auto &a = *object.transformAnimation;
-		auto keys = Json::array();
-		for (const auto &key : a.keys)
-			keys.push_back(
-			    {{"seconds", key.seconds},
-			     {"translation", ToJson(key.offset.translation)},
-			     {"rotation", ToJson(key.offset.rotation)},
-			     {"scale", ToJson(key.offset.scale)}});
-		encoded["transformAnimation"] = {
-		    {"keys", std::move(keys)},
-		    {"mode", a.mode == TransformAnimationComponent::Mode::ONCE
-		                 ? "once"
-		             : a.mode == TransformAnimationComponent::Mode::LOOP
-		                 ? "loop"
-		                 : "pingPong"},
-		    {"interpolation",
-		     a.interpolation ==
-		             TransformAnimationComponent::Interpolation::LINEAR
-		         ? "linear"
-		     : a.interpolation ==
-		             TransformAnimationComponent::Interpolation::SMOOTH
-		         ? "smooth"
-		         : "step"},
-		    {"speed", a.speed},
-		    {"playOnStart", a.playOnStart}};
+		encoded["transformAnimation"] = WriteTransformAnimation(*object.transformAnimation);
 	}
 
 	if (object.motionPath) {
-		const auto &path = *object.motionPath;
-		encoded["motionPath"] = {
-		    {"points", path.points},
-		    {"segmentSeconds", path.segmentSeconds},
-		    {"waypointWaitSeconds", path.waypointWaitSeconds},
-		    {"mode", path.mode == MotionPathComponent::Mode::ONCE
-		                 ? "once"
-		             : path.mode == MotionPathComponent::Mode::LOOP
-		                 ? "loop"
-		                 : "pingPong"},
-		    {"smooth", path.smooth},
-		    {"playOnStart", path.playOnStart}};
+		encoded["motionPath"] = WriteMotionPath(*object.motionPath);
 	}
 
 	if (object.directionalLight) {
@@ -1302,107 +1403,11 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("transformAnimation")) {
-		const auto &value = item.at("transformAnimation"),
-		           &keys = value.at("keys");
-		if (!keys.is_array() || keys.size() < 2 ||
-		    keys.size() > TransformAnimationComponent::kMaximumKeys ||
-		    !value.at("speed").is_number() ||
-		    !value.at("playOnStart").is_boolean())
-			throw std::runtime_error(
-			    "Transform Animation fields are invalid.");
-		TransformAnimationComponent animation;
-		animation.keys.clear();
-
-		for (const auto &key : keys) {
-			if (!key.at("seconds").is_number())
-				throw std::runtime_error(
-				    "Animation key time must be a number.");
-			TransformAnimationKey frame;
-			frame.seconds = key.at("seconds").get<float>();
-			frame.offset.translation =
-			    ReadFloat3(key.at("translation"));
-			frame.offset.scale = ReadFloat3(key.at("scale"));
-			frame.offset.rotation = ReadRotation(key.at("rotation"));
-			animation.keys.push_back(frame);
-		}
-
-		const auto mode = value.at("mode").get<std::string>(),
-		           interpolation =
-		               value.at("interpolation").get<std::string>();
-		if (mode == "once")
-			animation.mode = TransformAnimationComponent::Mode::ONCE;
-		else if (mode == "loop")
-			animation.mode = TransformAnimationComponent::Mode::LOOP;
-		else if (mode == "pingPong")
-			animation.mode =
-			    TransformAnimationComponent::Mode::PING_PONG;
-		else
-			throw std::runtime_error("Animation mode is invalid.");
-		if (interpolation == "linear")
-			animation.interpolation =
-			    TransformAnimationComponent::Interpolation::LINEAR;
-		else if (interpolation == "smooth")
-			animation.interpolation =
-			    TransformAnimationComponent::Interpolation::SMOOTH;
-		else if (interpolation == "step")
-			animation.interpolation =
-			    TransformAnimationComponent::Interpolation::STEP;
-		else
-			throw std::runtime_error(
-			    "Animation interpolation is invalid.");
-		animation.speed = value.at("speed").get<float>();
-		animation.playOnStart = value.at("playOnStart").get<bool>();
-		if (!animation.IsValid())
-			throw std::runtime_error(
-			    "Transform Animation settings are invalid.");
-		object.transformAnimation = std::move(animation);
+		object.transformAnimation = ReadTransformAnimation(item.at("transformAnimation"));
 	}
 
 	if (item.contains("motionPath")) {
-		const auto &value = item.at("motionPath");
-		const auto &points = value.at("points");
-		if (!points.is_array() || points.size() < 2 ||
-		    points.size() > MotionPathComponent::kMaximumPoints ||
-		    !value.at("segmentSeconds").is_number() ||
-		    !value.at("smooth").is_boolean() ||
-		    !value.at("mode").is_string())
-			throw std::runtime_error("Motion Path fields are invalid.");
-		MotionPathComponent path;
-		path.points.clear();
-
-		for (const auto &point : points) {
-			const auto p = ReadFloat3(point);
-			path.points.push_back({p.x, p.y, p.z});
-		}
-
-		path.segmentSeconds = value.at("segmentSeconds").get<float>();
-
-		if (!value.at("waypointWaitSeconds").is_number())
-			throw std::runtime_error(
-			    "Motion Path waypoint wait is invalid.");
-		path.waypointWaitSeconds =
-		    value.at("waypointWaitSeconds").get<float>();
-
-		path.smooth = value.at("smooth").get<bool>();
-
-		if (!value.at("playOnStart").is_boolean())
-			throw std::runtime_error(
-			    "Motion Path Play on Start is invalid.");
-		path.playOnStart = value.at("playOnStart").get<bool>();
-
-		const auto mode = value.at("mode").get<std::string>();
-		if (mode == "once")
-			path.mode = MotionPathComponent::Mode::ONCE;
-		else if (mode == "loop")
-			path.mode = MotionPathComponent::Mode::LOOP;
-		else if (mode == "pingPong")
-			path.mode = MotionPathComponent::Mode::PING_PONG;
-		else
-			throw std::runtime_error("Motion Path mode is invalid.");
-		if (!path.IsValid())
-			throw std::runtime_error(
-			    "Motion Path settings are invalid.");
-		object.motionPath = std::move(path);
+		object.motionPath = ReadMotionPath(item.at("motionPath"));
 	}
 
 	if (item.contains("directionalLight")) {
