@@ -302,10 +302,10 @@ class SceneSimulation {
 	/// </summary>
 	/// <returns>次の更新・再生開始・停止まで有効な遷移先。遷移に失敗していなければnullopt</returns>
 	std::optional<FailedSceneDestination> GetFailedSceneDestination() const {
-		if (!failedDestination_) {
+		if (!failedDestination_ || !pendingScene_) {
 			return std::nullopt;
 		}
-		return FailedSceneDestination{pendingScene_.path, failedDestination_->objectId,
+		return FailedSceneDestination{pendingScene_->path, failedDestination_->objectId,
 		                              failedDestination_->scriptPath};
 	}
 
@@ -579,7 +579,7 @@ class SceneSimulation {
 		bool restart = false;
 	};
 
-	SceneLoadRequest pendingScene_;
+	std::optional<SceneLoadRequest> pendingScene_;
 	// 遷移先の読み込みから開始までの間に失敗したときに値を持つ。
 	struct DestinationFailure {
 		SceneObjectId objectId = 0;

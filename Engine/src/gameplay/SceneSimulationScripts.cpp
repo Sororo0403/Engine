@@ -136,7 +136,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 		scene_.AdoptValidated(candidate);
 		audioActions_ = std::move(audio);
 		if (!requestedScene.empty())
-			pendingScene_ = {std::move(requestedScene), {}};
+			pendingScene_ = SceneLoadRequest{std::move(requestedScene), {}};
 		sharedScriptData_ = std::move(game);
 		scripts_ = std::move(scripts);
 		physics_ = std::move(physics);
@@ -166,7 +166,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 	next.animators_ = std::move(animators);
 	next.audioActions_ = std::move(audio);
 	if (!requestedScene.empty())
-		next.pendingScene_ = {std::move(requestedScene), {}};
+		next.pendingScene_ = SceneLoadRequest{std::move(requestedScene), {}};
 	next.sharedScriptData_ = std::move(game);
 	std::vector<TriggerEvent> generated;
 	if (!next.SynchronizeSceneChanges(candidate, transformed, error,

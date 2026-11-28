@@ -599,7 +599,7 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 void SceneSimulation::Stop() {
 	sharedScriptData_ = "{}";
 	playing_ = false;
-	pendingScene_ = {};
+	pendingScene_.reset();
 	failedDestination_.reset();
 	restartSource_.reset();
 	loadedScenePath_.reset();
@@ -665,7 +665,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 			return true;
 		}
 
-		if (pendingScene_.restart || !pendingScene_.path.empty()) {
+		if (pendingScene_) {
 			return ApplyPendingScene(destinationBindings);
 		}
 
@@ -760,14 +760,15 @@ bool SceneSimulation::UpdateFrame(
 
 bool SceneSimulation::ApplyPendingScene(
     std::span<const GameActionBinding> destinationBindings) {
+	const auto &request = *pendingScene_;
 	Scene destination;
 	std::string error;
 
-	if (!pendingScene_.restart) {
+	if (!request.restart) {
 		failedDestination_.emplace();
-		if (!SceneSerializer::Load(destination, pendingScene_.path, &error)) {
+		if (!SceneSerializer::Load(destination, request.path, &error)) {
 			lastUpdateError_ = "Could not load destination scene: " +
-			                   PathUtils::ToUtf8(pendingScene_.path) + "\n" + error;
+			                   PathUtils::ToUtf8(request.path) + "\n" + error;
 			return false;
 		}
 
@@ -777,25 +778,25 @@ bool SceneSimulation::ApplyPendingScene(
 			const auto &issue = issues.front();
 			failedDestination_->objectId = issue.objectId;
 			lastUpdateError_ = issue.message + "\nDestination scene: " +
-			                   PathUtils::ToUtf8(pendingScene_.path);
+			                   PathUtils::ToUtf8(request.path);
 			return false;
 		}
 
-		if (!PlaceSceneArrival(destination, pendingScene_.arrivalTag,
+		if (!PlaceSceneArrival(destination, request.arrivalTag,
 		                       error, failedDestination_->objectId)) {
 			lastUpdateError_ = std::move(error) + "\nDestination scene: " +
-			                   PathUtils::ToUtf8(pendingScene_.path);
+			                   PathUtils::ToUtf8(request.path);
 			return false;
 		}
 	}
 
 	const auto &source =
-	    pendingScene_.restart ? *restartSource_ : destination;
+	    request.restart ? *restartSource_ : destination;
 	SceneSimulation destinationSimulation;
 	destinationSimulation.CopyFrom(*this);
-	if (!pendingScene_.restart) {
+	if (!request.restart) {
 		destinationSimulation.loadedScenePath_ =
-		    std::make_shared<const std::filesystem::path>(pendingScene_.path);
+		    std::make_shared<const std::filesystem::path>(request.path);
 	}
 
 	SceneObjectId destinationObject = 0;
@@ -811,7 +812,7 @@ bool SceneSimulation::ApplyPendingScene(
 		lastUpdateError_ = std::move(error);
 		if (failedDestination_) {
 			lastUpdateError_ += "\nDestination scene: " +
-			                    PathUtils::ToUtf8(pendingScene_.path);
+			                    PathUtils::ToUtf8(request.path);
 		}
 		return false;
 	}
