@@ -1003,6 +1003,38 @@ MotionPathComponent ReadMotionPath(const Json &value) {
 	return path;
 }
 
+Json WriteBindings(const MaterialSlotBindings &bindings) {
+	auto entries = Json::array();
+	for (const auto &[slot, path] : bindings.slots) {
+		entries.push_back({{"slot", slot}, {"path", PathUtils::ToUtf8(path)}});
+	}
+	return entries;
+}
+
+Json WriteMeshRenderer(const MeshRendererComponent &renderer) {
+	Json result{
+	    {"visible", renderer.visible},
+	    {"textures", WriteBindings(renderer.textures)},
+	    {"uvScale", renderer.uvScale},
+	    {"uvOffset", renderer.uvOffset}};
+	if (!renderer.materials.slots.empty())
+		result["materials"] = WriteBindings(renderer.materials);
+	if (!renderer.receiveFog)
+		result["receiveFog"] = false;
+	return result;
+}
+
+MeshRendererComponent ReadMeshRenderer(const Json &value) {
+	MeshRendererComponent renderer{
+	    value.at("visible").get<bool>(), ReadBindings(value.at("textures"))};
+	if (value.contains("materials"))
+		renderer.materials = ReadBindings(value.at("materials"), true);
+	renderer.uvScale = ReadFloat2(value.at("uvScale"));
+	renderer.uvOffset = ReadFloat2(value.at("uvOffset"));
+	renderer.receiveFog = value.value("receiveFog", true);
+	return renderer;
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -1021,30 +1053,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.meshRenderer) {
-		auto bindings = Json::array();
-		auto materials = Json::array();
-		for (const auto &[slot, path] : object.meshRenderer->materials.slots) {
-			materials.push_back({{"slot", slot}, {"path", PathUtils::ToUtf8(path)}});
-		}
-
-		for (const auto &[slot, path] :
-		     object.meshRenderer->textures.slots) {
-			bindings.push_back(
-			    {{"slot", slot}, {"path", PathUtils::ToUtf8(path)}});
-		}
-
-		encoded["meshRenderer"] = {
-		    {"visible", object.meshRenderer->visible},
-		    {"textures", std::move(bindings)},
-		    {"uvScale", object.meshRenderer->uvScale},
-		    {"uvOffset", object.meshRenderer->uvOffset}};
-		if (!materials.empty()) {
-			encoded["meshRenderer"]["materials"] = std::move(materials);
-		}
-		if (!object.meshRenderer->receiveFog) {
-			encoded["meshRenderer"]["receiveFog"] = false;
-		}
-
+		encoded["meshRenderer"] = WriteMeshRenderer(*object.meshRenderer);
 	}
 
 	if (object.prefabLink) {
@@ -1397,19 +1406,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("meshRenderer")) {
-		const auto &renderer = item.at("meshRenderer");
-		object.meshRenderer = MeshRendererComponent{
-		    renderer.at("visible").get<bool>(),
-		    ReadBindings(renderer.at("textures"))};
-
-		if (renderer.contains("materials")) {
-			object.meshRenderer->materials = ReadBindings(renderer.at("materials"), true);
-		}
-		object.meshRenderer->uvScale =
-		    ReadFloat2(renderer.at("uvScale"));
-		object.meshRenderer->uvOffset =
-		    ReadFloat2(renderer.at("uvOffset"));
-		object.meshRenderer->receiveFog = renderer.value("receiveFog", true);
+		object.meshRenderer = ReadMeshRenderer(item.at("meshRenderer"));
 	}
 
 	ValidateMeshComponents(object);
