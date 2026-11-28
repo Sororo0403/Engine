@@ -20,29 +20,9 @@ void ReadPointer(UIInput &result, const Mouse &mouse, std::optional<MouseButton>
 	result.pointerPressed = button && mouse.IsPressed(*button);
 	result.pointerDown = button && mouse.IsDown(*button);
 }
-} // namespace
 
-UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
-                            const Gamepad *gamepad, int width, int height,
-                            bool enabled, bool navigationEnabled,
-                            const GameInputBindings::UI &bindings) {
-	UIInput result;
-	result.capturesGameplay = bindings.capturesGameplay;
-	if (!UIInput::IsValidSize(width, height))
-		return result;
-	result.width = width;
-	result.height = height;
-	result.enabled = enabled;
-	result.navigationEnabled = enabled && navigationEnabled;
-	if (!enabled)
-		return result;
-	if (mouse) {
-		ReadPointer(result, *mouse, bindings.pointer);
-	}
-
-	if (!result.navigationEnabled)
-		return result;
-
+void ReadNavigation(UIInput &result, const Keyboard &keyboard,
+                    const Gamepad *gamepad, const GameInputBindings::UI &bindings) {
 	using UI = GameInputBindings::UI;
 	const auto pressed = [&](UI::Action action) {
 		const auto key = bindings.keys[action];
@@ -66,6 +46,29 @@ UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
 	result.submitDown = (primary && keyboard.IsDown(*primary)) ||
 	                    (alternate && keyboard.IsDown(*alternate)) ||
 	                    (gamepad && button && gamepad->IsDown(*button));
+}
+} // namespace
 
+UIInput UIInputReader::Read(const Keyboard &keyboard, const Mouse *mouse,
+                            const Gamepad *gamepad, int width, int height,
+                            bool enabled, bool navigationEnabled,
+                            const GameInputBindings::UI &bindings) {
+	UIInput result;
+	result.capturesGameplay = bindings.capturesGameplay;
+	if (!UIInput::IsValidSize(width, height))
+		return result;
+	result.width = width;
+	result.height = height;
+	result.enabled = enabled;
+	result.navigationEnabled = enabled && navigationEnabled;
+	if (!enabled)
+		return result;
+	if (mouse) {
+		ReadPointer(result, *mouse, bindings.pointer);
+	}
+
+	if (result.navigationEnabled) {
+		ReadNavigation(result, keyboard, gamepad, bindings);
+	}
 	return result;
 }
