@@ -283,7 +283,8 @@ class Assets {
 
 	fs::path AddTexture(const fs::path &input,
 	                    unsigned maximumDimension = 16384) {
-		AssetDependencies::ResolveTexture(input);
+		if (!PathUtils::IsImageFile(input))
+			throw std::invalid_argument("Unsupported image texture extension.");
 		const auto &[reference, entry] = AddFile(FindSource(input), input);
 		const auto &file = entry->second;
 
@@ -338,7 +339,8 @@ class Assets {
 	}
 
 	fs::path AddAudio(const fs::path &input, bool spatial) {
-		AssetDependencies::ResolveAudio(input);
+		if (!PathUtils::HasExtension(input, ".wav"))
+			throw std::invalid_argument("Unsupported audio extension. Use WAV.");
 		const auto &[reference, entry] = AddFile(FindSource(input), input);
 		const auto &file = entry->second;
 		auto found = audioChannels_.find(file);
