@@ -758,36 +758,46 @@ bool SceneSimulation::UpdateFrame(
 	return true;
 }
 
+bool SceneSimulation::PrepareSceneDestination(
+    Scene &destination, const std::filesystem::path &path, std::string_view arrivalTag,
+    std::span<const GameActionBinding> destinationBindings) {
+	std::string error;
+	failedDestination_ = FailedSceneDestination{path, 0, {}};
+	if (!SceneSerializer::Load(destination, path, &error)) {
+		lastUpdateError_ = "Could not load destination scene: " +
+		                   PathUtils::ToUtf8(path) + "\n" + error;
+		return false;
+	}
+
+	const auto issues =
+	    SceneValidation::InspectInputs(destination, destinationBindings);
+	if (!issues.empty()) {
+		const auto &issue = issues.front();
+		failedDestination_->objectId = issue.objectId;
+		lastUpdateError_ = issue.message + "\nDestination scene: " +
+		                   PathUtils::ToUtf8(path);
+		return false;
+	}
+
+	if (!PlaceSceneArrival(destination, arrivalTag,
+	                       error, failedDestination_->objectId)) {
+		lastUpdateError_ = std::move(error) + "\nDestination scene: " +
+		                   PathUtils::ToUtf8(path);
+		return false;
+	}
+	return true;
+}
+
 bool SceneSimulation::ApplyPendingScene(
     std::span<const GameActionBinding> destinationBindings) {
 	const auto &request = *pendingScene_;
 	Scene destination;
 	std::string error;
 
-	if (!request.restart) {
-		failedDestination_ = FailedSceneDestination{request.path, 0, {}};
-		if (!SceneSerializer::Load(destination, request.path, &error)) {
-			lastUpdateError_ = "Could not load destination scene: " +
-			                   PathUtils::ToUtf8(request.path) + "\n" + error;
-			return false;
-		}
-
-		const auto issues =
-		    SceneValidation::InspectInputs(destination, destinationBindings);
-		if (!issues.empty()) {
-			const auto &issue = issues.front();
-			failedDestination_->objectId = issue.objectId;
-			lastUpdateError_ = issue.message + "\nDestination scene: " +
-			                   PathUtils::ToUtf8(request.path);
-			return false;
-		}
-
-		if (!PlaceSceneArrival(destination, request.arrivalTag,
-		                       error, failedDestination_->objectId)) {
-			lastUpdateError_ = std::move(error) + "\nDestination scene: " +
-			                   PathUtils::ToUtf8(request.path);
-			return false;
-		}
+	if (!request.restart &&
+	    !PrepareSceneDestination(destination, request.path, request.arrivalTag,
+	                             destinationBindings)) {
+		return false;
 	}
 
 	const auto &source =
