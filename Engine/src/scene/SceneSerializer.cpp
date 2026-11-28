@@ -734,37 +734,26 @@ ScriptComponent ReadScript(const Json &value) {
 		    reference.at("target").get<SceneObjectId>());
 	}
 
-	const auto &prefabs = value.at("prefabs");
-	if (!prefabs.is_array() ||
-	    prefabs.size() > ScriptComponent::kMaximumPrefabs)
-		throw std::runtime_error(
-		    "Script Prefab fields are invalid.");
-	for (const auto &entry : prefabs) {
-		if (!entry.at("name").is_string() ||
-		    !entry.at("path").is_string())
-			throw std::runtime_error(
-			    "Script Prefab reference is invalid.");
-		script.prefabs.emplace_back(
-		    entry.at("name").get<std::string>(),
-		    PathUtils::FromUtf8(
-		        entry.at("path").get<std::string>()));
-	}
-
-	const auto &scenes = value.at("scenes");
-	if (!scenes.is_array() ||
-	    scenes.size() > ScriptComponent::kMaximumScenes)
-		throw std::runtime_error(
-		    "Script Scene fields are invalid.");
-	for (const auto &entry : scenes) {
-		if (!entry.at("name").is_string() ||
-		    !entry.at("path").is_string())
-			throw std::runtime_error(
-			    "Script Scene reference is invalid.");
-		script.scenes.emplace_back(
-		    entry.at("name").get<std::string>(),
-		    PathUtils::FromUtf8(
-		        entry.at("path").get<std::string>()));
-	}
+	const auto readPaths = [](const Json &entries, std::size_t limit,
+	                          const char *fieldsError, const char *entryError,
+	                          auto &paths) {
+		if (!entries.is_array() || entries.size() > limit) {
+			throw std::runtime_error(fieldsError);
+		}
+		for (const auto &entry : entries) {
+			if (!entry.at("name").is_string() || !entry.at("path").is_string()) {
+				throw std::runtime_error(entryError);
+			}
+			paths.emplace_back(entry.at("name").get<std::string>(),
+			                   PathUtils::FromUtf8(entry.at("path").get<std::string>()));
+		}
+	};
+	readPaths(value.at("prefabs"), ScriptComponent::kMaximumPrefabs,
+	          "Script Prefab fields are invalid.", "Script Prefab reference is invalid.",
+	          script.prefabs);
+	readPaths(value.at("scenes"), ScriptComponent::kMaximumScenes,
+	          "Script Scene fields are invalid.", "Script Scene reference is invalid.",
+	          script.scenes);
 
 	if (!script.IsValid())
 		throw std::runtime_error(
