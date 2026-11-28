@@ -59,22 +59,6 @@ ShadowSettings ReadShadows(const Json &shadow) {
 }
 
 /// <summary>
-/// 衝突設定に使う32ビット符号なし整数を、切り捨てや桁あふれなしで読み込む
-/// </summary>
-/// <param name="value">0からUINT32_MAXまでのJSON整数</param>
-/// <returns>読み込んだ整数。型や範囲が無効な場合は例外</returns>
-std::uint32_t ReadCollisionValue(const Json &value) {
-	if (!value.is_number_unsigned() ||
-	    value.get<std::uint64_t>() >
-	        (std::numeric_limits<std::uint32_t>::max)()) {
-		throw std::runtime_error(
-		    "衝突設定には32ビット符号なし整数が必要です。");
-	}
-
-	return value.get<std::uint32_t>();
-}
-
-/// <summary>
 /// 3成分の値をJSON配列に変換する
 /// </summary>
 /// <param name="value">変換する値</param>
@@ -1094,6 +1078,22 @@ Json WriteCollider(const Collider &collider) {
 	    {"filter",
 	     {{"layer", collider.filter.layer},
 	      {"mask", collider.filter.mask}}}};
+}
+
+/// <summary>
+/// 衝突設定に使う32ビット符号なし整数を、切り捨てや桁あふれなしで読み込む
+/// </summary>
+/// <param name="value">0からUINT32_MAXまでのJSON整数</param>
+/// <returns>読み込んだ整数。型や範囲が無効な場合は例外</returns>
+std::uint32_t ReadCollisionValue(const Json &value) {
+	if (!value.is_number_unsigned() ||
+	    value.get<std::uint64_t>() >
+	        (std::numeric_limits<std::uint32_t>::max)()) {
+		throw std::runtime_error(
+		    "衝突設定には32ビット符号なし整数が必要です。");
+	}
+
+	return value.get<std::uint32_t>();
 }
 
 Collider ReadCollider(const Json &collider) {
