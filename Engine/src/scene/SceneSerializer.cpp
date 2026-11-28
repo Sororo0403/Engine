@@ -1176,6 +1176,30 @@ FogSettings ReadFog(const Json &value) {
 	return fog;
 }
 
+void ValidateObjectForSave(const SceneObject &object, SceneObjectId id,
+                           const SceneHierarchy::WorldTransforms &transforms) {
+	if (!TransformUtils::IsValid(object.transform)) {
+		throw std::runtime_error("Transformが無効です。");
+	}
+
+	if ((object.mesh && !object.mesh->IsValid()) ||
+	    (object.meshRenderer && !object.meshRenderer->IsValid())) {
+		throw std::runtime_error(
+		    "MeshまたはMesh Rendererの設定が無効です。");
+	}
+
+	if (object.colorTint && !object.colorTint->IsValid()) {
+		throw std::runtime_error("色の設定が無効です。");
+	}
+
+	ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
+
+	if (!SceneObject::IsValidTag(object.tag)) {
+		throw std::runtime_error("ゲーム用コンポーネントの設定が無効です。");
+	}
+	ValidateGameplayComponents(object);
+}
+
 Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 	const auto transforms = ValidateSceneHierarchy(scene);
 
@@ -1183,26 +1207,7 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 	Json objects = Json::array();
 
 	for (const auto &[id, object] : scene.GetObjects()) {
-		if (!TransformUtils::IsValid(object.transform)) {
-			throw std::runtime_error("Transformが無効です。");
-		}
-
-		if ((object.mesh && !object.mesh->IsValid()) ||
-		    (object.meshRenderer && !object.meshRenderer->IsValid())) {
-			throw std::runtime_error(
-			    "MeshまたはMesh Rendererの設定が無効です。");
-		}
-
-		if (object.colorTint && !object.colorTint->IsValid()) {
-			throw std::runtime_error("色の設定が無効です。");
-		}
-
-		ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
-
-		if (!SceneObject::IsValidTag(object.tag)) {
-			throw std::runtime_error("ゲーム用コンポーネントの設定が無効です。");
-		}
-		ValidateGameplayComponents(object);
+		ValidateObjectForSave(object, id, transforms);
 
 		if (validated) {
 			const auto *previous = validated->FindObject(id);
