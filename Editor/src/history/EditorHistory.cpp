@@ -23,6 +23,14 @@
 #include <type_traits>
 #include <utility>
 
+namespace {
+bool IsValidColliderEdit(const Scene &scene, SceneObjectId id,
+                         const std::optional<Collider> &collider) {
+	AxisAlignedBox bounds;
+	return !collider || ColliderUtils::GetWorldBounds(*collider, scene, id, bounds);
+}
+}
+
 EditorHistory::EditorHistory(Scene &scene) noexcept : scene_(scene) {
 }
 
@@ -523,10 +531,7 @@ bool EditorHistory::SetCollider(SceneObjectId objectId,
 	if (!object)
 		return false;
 
-	AxisAlignedBox bounds;
-
-	if (collider &&
-	    !ColliderUtils::GetWorldBounds(*collider, scene_, objectId, bounds))
+	if (!IsValidColliderEdit(scene_, objectId, collider))
 		return false;
 
 	return ApplyComponentChange<Collider, &SceneObject::collider>(
@@ -840,14 +845,9 @@ void EditorHistory::CommitEdit() {
 	}
 
 	if (std::holds_alternative<ComponentEdit<&SceneObject::collider>>(pending_->before) &&
-	    object->collider) {
-		AxisAlignedBox bounds;
-
-		if (!ColliderUtils::GetWorldBounds(*object->collider, scene_,
-		                                   pending_->objectId, bounds)) {
-			Invalidate();
-			return;
-		}
+	    !IsValidColliderEdit(scene_, pending_->objectId, object->collider)) {
+		Invalidate();
+		return;
 	}
 
 	const bool valid = std::visit(
