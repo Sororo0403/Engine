@@ -18,6 +18,12 @@
 #include <string_view>
 
 namespace {
+std::string AddDestinationContext(std::string error,
+                                  const std::filesystem::path &path) {
+	error += "\nDestination scene: " + PathUtils::ToUtf8(path);
+	return error;
+}
+
 void AppendFinalContactEvents(std::vector<TriggerEvent> &motionEvents,
                               const TriggerWorld &triggers) {
 	for (const auto &event : triggers.GetEvents()) {
@@ -800,15 +806,13 @@ bool SceneSimulation::PrepareSceneDestination(
 
 	if (const auto issue = SceneValidation::FindFirstInputIssue(destination, destinationBindings)) {
 		failedDestination_->objectId = issue->objectId;
-		lastUpdateError_ = issue->message + "\nDestination scene: " +
-		                   PathUtils::ToUtf8(path);
+		lastUpdateError_ = AddDestinationContext(issue->message, path);
 		return false;
 	}
 
 	if (!PlaceSceneArrival(destination, arrivalTag,
 	                       error, failedDestination_->objectId)) {
-		lastUpdateError_ = std::move(error) + "\nDestination scene: " +
-		                   PathUtils::ToUtf8(path);
+		lastUpdateError_ = AddDestinationContext(std::move(error), path);
 		return false;
 	}
 	return true;
@@ -845,11 +849,9 @@ bool SceneSimulation::ApplyPendingScene(
 			    SceneScripts::FindFailedScript(destination, destinationObject,
 			                                   error);
 		}
-		lastUpdateError_ = std::move(error);
-		if (failedDestination_) {
-			lastUpdateError_ += "\nDestination scene: " +
-			                    PathUtils::ToUtf8(request.path);
-		}
+		lastUpdateError_ = failedDestination_
+		                       ? AddDestinationContext(std::move(error), request.path)
+		                       : std::move(error);
 		return false;
 	}
 
