@@ -26,12 +26,7 @@ EditorPlayMode::EditorPlayMode(ModelManager &models, RenderSystem &render,
       render_(render), models_(models) {
 	session_.SetAnimatorModelLoading(
 	    [&models](const std::filesystem::path &path, std::string &error) {
-		    auto data = models.GetAnimationData(models.Load(path));
-		    if (!data)
-			    error = "The model has no usable animation data.";
-		    else
-			    error.clear();
-		    return data;
+		    return models.LoadAnimationData(path, error);
 	    });
 	session_.SetPrefabResourcePreparation(
 	    [this, &clips](auto prefabs, std::string &error) {

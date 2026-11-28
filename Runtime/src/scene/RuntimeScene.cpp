@@ -25,12 +25,7 @@ RuntimeScene::RuntimeScene(const EngineContext &context, GameConfig config,
 	simulation_.SetAnimatorModelLoading(
 	    [&models = context.models](const std::filesystem::path &path,
 	                               std::string &error) {
-		    auto data = models.GetAnimationData(models.Load(path));
-		    if (!data)
-			    error = "The model has no usable animation data.";
-		    else
-			    error.clear();
-		    return data;
+		    return models.LoadAnimationData(path, error);
 	    });
 	simulation_.SetPrefabResourcePreparation(
 	    [this, &clips = context.audioClips](auto prefabs, std::string &error) {

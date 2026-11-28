@@ -91,6 +91,10 @@ class ModelManager {
 	std::shared_ptr<const ModelAnimationData>
 	GetAnimationData(const ModelHandle &model) const;
 
+	/// モデルを読み込み、再生に使えるアニメーションデータを取得する。
+	std::shared_ptr<const ModelAnimationData>
+	LoadAnimationData(const std::filesystem::path &path, std::string &error);
+
 	/// <summary>
 	/// モデルに記録された材質スロットの名前を取得する
 	/// </summary>

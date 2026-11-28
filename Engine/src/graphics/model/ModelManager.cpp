@@ -306,6 +306,17 @@ ModelManager::GetAnimationData(const ModelHandle &model) const {
 	           : nullptr;
 }
 
+std::shared_ptr<const ModelAnimationData>
+ModelManager::LoadAnimationData(const std::filesystem::path &path,
+                                std::string &error) {
+	auto data = GetAnimationData(Load(path));
+	if (data)
+		error.clear();
+	else
+		error = "The model has no usable animation data.";
+	return data;
+}
+
 std::size_t ModelManager::GetMaterialCount(const ModelHandle &model) const {
 	return model.model_ && model.graphics_ == &impl_->graphics
 	           ? model.model_->GetMaterialCount()
