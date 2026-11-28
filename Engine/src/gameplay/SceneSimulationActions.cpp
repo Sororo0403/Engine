@@ -429,23 +429,18 @@ bool SceneSimulation::ApplyTriggerActions(
 				continue;
 			}
 
-			if (action.operation == TriggerAction::Operation::RESTART_SCENE) {
-				requestedScene = {{}, {}, true};
-				if (action.once)
-					fired.insert(key);
-				continue;
-			}
-
-			if (action.operation == TriggerAction::Operation::LOAD_SCENE) {
-				if (action.scenePath.empty()) {
+			const bool restart = action.operation == TriggerAction::Operation::RESTART_SCENE;
+			if (restart || action.operation == TriggerAction::Operation::LOAD_SCENE) {
+				if (!restart && action.scenePath.empty()) {
 					error = "Load Scene requires a destination scene asset.";
 					return false;
 				}
 
 				// 同じ更新に複数の要求があれば、既存の操作順で最後の要求を使用する。
-				requestedScene = {
-				    PathUtils::ResolveFromExecutable(action.scenePath),
-				    action.arrivalTag};
+				requestedScene = restart
+				    ? SceneLoadRequest{{}, {}, true}
+				    : SceneLoadRequest{PathUtils::ResolveFromExecutable(action.scenePath),
+				                       action.arrivalTag};
 				if (action.once)
 					fired.insert(key);
 				continue;
