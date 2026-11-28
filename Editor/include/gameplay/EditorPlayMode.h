@@ -183,6 +183,8 @@ class EditorPlayMode {
 	}
 
   private:
+	bool PrepareScenePresentation(std::string &error, SceneObjectId *invalidObject);
+
 	EditorPlaySession session_;
 	SceneAudioPlayer audioPlayer_;
 	std::string lastUpdateError_;

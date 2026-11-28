@@ -282,10 +282,7 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		return false;
 	}
 
-	if (!renderer_.PrepareSceneModels(error, invalidObject) ||
-	    !audioPlayer_.Start(session_.GetCameraPose(),
-	                        session_.IsPaused() || session_.IsGamePaused(),
-	                        error, invalidObject, session_.GetAudioActions())) {
+	if (!PrepareScenePresentation(error, invalidObject)) {
 		Stop();
 		return false;
 	}
@@ -307,6 +304,14 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	return true;
 }
 
+bool EditorPlayMode::PrepareScenePresentation(std::string &error,
+                                              SceneObjectId *invalidObject) {
+	return renderer_.PrepareSceneModels(error, invalidObject) &&
+	       audioPlayer_.Start(session_.GetCameraPose(),
+	                          session_.IsPaused() || session_.IsGamePaused(),
+	                          error, invalidObject, session_.GetAudioActions());
+}
+
 bool EditorPlayMode::Restart(std::string &error,
                              std::filesystem::path *failedScript,
                              SceneObjectId *invalidObject) {
@@ -319,10 +324,7 @@ bool EditorPlayMode::Restart(std::string &error,
 
 	actionReader_.Reset();
 
-	if (!renderer_.PrepareSceneModels(error, invalidObject) ||
-	    !audioPlayer_.Start(session_.GetCameraPose(),
-	                        session_.IsPaused() || session_.IsGamePaused(),
-	                        error, invalidObject, session_.GetAudioActions())) {
+	if (!PrepareScenePresentation(error, invalidObject)) {
 		if (invalidObject && !session_.HasSourceObject(*invalidObject)) {
 			*invalidObject = 0;
 		}
@@ -472,11 +474,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	}
 
 	if (session_.GetSceneRevision() != revision) {
-		if (!renderer_.PrepareSceneModels(lastUpdateError_, invalidObject) ||
-		    !audioPlayer_.Start(session_.GetCameraPose(),
-		                        session_.IsPaused() || session_.IsGamePaused(),
-		                        lastUpdateError_, invalidObject,
-		                        session_.GetAudioActions()))
+		if (!PrepareScenePresentation(lastUpdateError_, invalidObject))
 			return false;
 	} else {
 		if (!audioPlayer_.Update(session_.GetCameraPose(),
