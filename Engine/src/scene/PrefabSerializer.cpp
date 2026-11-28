@@ -121,7 +121,7 @@ bool PrefabSerializer::Deserialize(std::string_view text,
 		const auto document = Json::parse(text);
 		if (document.at("format") != "EnginePrefab" ||
 		    !document.at("version").is_number_integer() ||
-		    (document.at("version") != 1 && document.at("version") != 2) ||
+		    document.at("version") != 2 ||
 		    !document.at("root").is_number_unsigned()) {
 			throw std::runtime_error("Unsupported Prefab format.");
 		}
@@ -134,17 +134,11 @@ bool PrefabSerializer::Deserialize(std::string_view text,
 			throw std::runtime_error("The Prefab root does not match its hierarchy.");
 		}
 		const auto minimum = candidate.GetObjects().rbegin()->first + 1;
-		SceneObjectId counter = minimum;
-
-		if (document.at("version") == 2) {
-			if (!document.at("nextSourceId").is_number_unsigned() ||
-			    document.at("nextSourceId") < minimum) {
-				throw std::runtime_error(
-				    "Prefab source ID counter is invalid.");
-			}
-
-			counter = document.at("nextSourceId").get<SceneObjectId>();
+		if (!document.at("nextSourceId").is_number_unsigned() ||
+		    document.at("nextSourceId") < minimum) {
+			throw std::runtime_error("Prefab source ID counter is invalid.");
 		}
+		const auto counter = document.at("nextSourceId").get<SceneObjectId>();
 
 		result.AdoptValidatedObjects(candidate);
 

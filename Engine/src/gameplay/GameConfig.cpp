@@ -359,7 +359,7 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 
 		if (data.at("format") != "EngineGame" ||
 		    !data.at("version").is_number_integer() ||
-		    (data.at("version") < 1 || data.at("version") > kCurrentVersion) ||
+		    data.at("version") != kCurrentVersion ||
 		    !data.at("width").is_number_integer() ||
 		    !data.at("height").is_number_integer()) {
 			throw std::runtime_error("Unsupported game configuration.");
@@ -389,28 +389,21 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 		}
 		candidate.scenePath =
 		    PathUtils::FromUtf8(data.at("scene").get<std::string>());
-		if (data.at("version") >= 2) {
-			candidate.input.arrowMovement =
-			    data.at("input").value("arrowMovement", false);
+		candidate.input.arrowMovement =
+		    data.at("input").value("arrowMovement", false);
 
-			for (const auto &action : GameInputBindings::kActions) {
-				if (data.at("version") < 6 &&
-				    action.member == &GameInputBindings::interact) {
-					continue;
-				}
+		for (const auto &action : GameInputBindings::kActions) {
+			const auto key = GameInputBindings::FromName(
+			    data.at("input").at(action.name).get<std::string>());
 
-				const auto key = GameInputBindings::FromName(
-				    data.at("input").at(action.name).get<std::string>());
-
-				if (!key) {
-					throw std::runtime_error("Unsupported gameplay key.");
-				}
-
-				candidate.input.*action.member = *key;
+			if (!key) {
+				throw std::runtime_error("Unsupported gameplay key.");
 			}
+
+			candidate.input.*action.member = *key;
 		}
 
-		if (data.at("version") >= 16) {
+		{
 			const auto &bindings = data.at("input");
 			auto &sensitivity = candidate.input;
 			sensitivity.leftStickDeadZone = bindings.value("leftStickDeadZone", sensitivity.leftStickDeadZone);
@@ -496,36 +489,14 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			}
 		}
 
-		if (data.at("version") < 6 && !candidate.input.IsValid()) {
-			// 旧5操作は変更せず、新しい操作だけを未使用の対応キーへ割り当てる。
-			for (const auto key :
-			     std::array{Key::E, Key::F, Key::Q, Key::G, Key::R, Key::T}) {
-				bool used = false;
-
-				for (const auto &action : GameInputBindings::kActions) {
-					if (action.member != &GameInputBindings::interact &&
-					    candidate.input.*action.member == key) {
-						used = true;
-					}
-				}
-
-				if (!used) {
-					candidate.input.interact = key;
-					break;
-				}
-			}
+		if (!data.at("cameraRelativeMovement").is_boolean()) {
+			throw std::runtime_error("Movement space must be a boolean.");
 		}
 
-		if (data.at("version") >= 3) {
-			if (!data.at("cameraRelativeMovement").is_boolean()) {
-				throw std::runtime_error("Movement space must be a boolean.");
-			}
+		candidate.cameraRelativeMovement =
+		    data.at("cameraRelativeMovement").get<bool>();
 
-			candidate.cameraRelativeMovement =
-			    data.at("cameraRelativeMovement").get<bool>();
-		}
-
-		if (data.at("version") >= 4) {
+		{
 			const auto &light = data.at("lighting");
 			candidate.lighting.direction = ReadVector(light.at("direction"));
 			candidate.lighting.color = ReadVector(light.at("color"));
@@ -540,15 +511,13 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			candidate.lighting.ambient = light.at("ambient").get<float>();
 		}
 
-		if (data.at("version") >= 5) {
-			if (!data.at("gamepadEnabled").is_boolean()) {
-				throw std::runtime_error("Gamepad input must be a boolean.");
-			}
-
-			candidate.gamepadEnabled = data.at("gamepadEnabled").get<bool>();
+		if (!data.at("gamepadEnabled").is_boolean()) {
+			throw std::runtime_error("Gamepad input must be a boolean.");
 		}
 
-		if (data.at("version") >= 7) {
+		candidate.gamepadEnabled = data.at("gamepadEnabled").get<bool>();
+
+		{
 			const auto &entries = data.at("actions");
 			if (!entries.is_array() ||
 			    entries.size() > GameActionBinding::kMaximumCount)
@@ -562,8 +531,7 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 				if (!key.is_null()) {
 					action.keyboard =
 					    GameActionBinding::FromKeyName(key.get<std::string>());
-					if (!action.keyboard || (action.keyboard == Key::ESCAPE &&
-					                         data.at("version") < 10))
+					if (!action.keyboard)
 						throw std::runtime_error("Unsupported action key.");
 				}
 
@@ -588,15 +556,14 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 				           action.mouse);
 				readButton(entry.at("gamepad"),
 				           GameActionBinding::kGamepadOptions, action.gamepad);
-				if (data.at("version") >= 9)
-					readButton(entry.at("gamepadAxis"),
-					           GameActionBinding::kGamepadAxisOptions,
-					           action.gamepadAxis);
+				readButton(entry.at("gamepadAxis"),
+				           GameActionBinding::kGamepadAxisOptions,
+				           action.gamepadAxis);
 				candidate.actions.push_back(std::move(action));
 			}
 		}
 
-		if (data.at("version") >= 8) {
+		{
 			const auto &shadows = data.at("lighting").at("shadows");
 			if (!shadows.at("enabled").is_boolean() ||
 			    !shadows.at("resolution").is_number_integer())
@@ -621,11 +588,9 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			s.normalBias = number("normalBias");
 		}
 
-		if (data.at("version") >= 11) {
-			candidate.settingsId = data.at("settingsId").get<std::string>();
-			candidate.persistentScriptKeys =
-			    data.at("persistentScriptKeys").get<std::vector<std::string>>();
-		}
+		candidate.settingsId = data.at("settingsId").get<std::string>();
+		candidate.persistentScriptKeys =
+		    data.at("persistentScriptKeys").get<std::vector<std::string>>();
 
 		const auto &camera = data.at("camera");
 		candidate.fallbackCamera = {ReadVector(camera.at("position")),
