@@ -24,19 +24,24 @@ const UIElement *Element(std::span<const UIElement> elements,
 /// 表示中で有効なボタンか確認する
 /// </summary>
 /// <param name="scene">ゲームシーン</param>
-/// <param name="elements">現在の配置</param>
+/// <param name="element">現在の配置。見つからなければnullptr</param>
 /// <param name="input">表示寸法</param>
-/// <param name="id">対象物体</param>
 /// <param name="navigation">true:キーボード・パッド選択も必要</param>
 /// <returns>true:操作可能 false:無効・非表示・対象なし</returns>
-bool Usable(const Scene &scene, std::span<const UIElement> elements,
-            const UIInput &input, SceneObjectId id, bool navigation = false) {
-	const auto *object = scene.FindObject(id);
-	const auto *element = Element(elements, id);
+bool Usable(const Scene &scene, const UIElement *element,
+            const UIInput &input, bool navigation = false) {
+	if (!element)
+		return false;
+	const auto *object = scene.FindObject(element->object);
 	return object && object->button && object->button->enabled &&
 	       object->button->interactable &&
-	       (!navigation || object->button->navigation) && element &&
+	       (!navigation || object->button->navigation) &&
 	       element->IntersectsViewport(input.width, input.height);
+}
+
+bool Usable(const Scene &scene, std::span<const UIElement> elements,
+            const UIInput &input, SceneObjectId id, bool navigation = false) {
+	return Usable(scene, Element(elements, id), input, navigation);
 }
 
 struct Hit {
@@ -255,7 +260,7 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 		} else {
 			std::vector<SceneObjectId> buttons;
 			for (const auto &element : elements)
-				if (Usable(scene, elements, input, element.object, true))
+				if (Usable(scene, &element, input, true))
 					buttons.push_back(element.object);
 
 			const bool submitReady = next.submitArmed_;
