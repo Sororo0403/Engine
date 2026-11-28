@@ -1615,56 +1615,59 @@ std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
 	return objects;
 }
 
+void ReadValidatedScene(Scene &candidate, const Json &document,
+                        const std::filesystem::path &projectRoot) {
+	if (!document.is_object() || document.at("format") != "EngineScene" ||
+	    !document.at("version").is_number_integer() ||
+	    document.at("version") != SceneSerializer::kCurrentVersion) {
+		throw std::runtime_error("未対応のシーンファイル形式です。");
+	}
+
+	if (document.contains("projectRoot") && projectRoot.empty()) {
+		throw std::runtime_error("The scene requires a valid project root.");
+	}
+
+	if (document.value("legacyDirectionalLight", false))
+		throw std::runtime_error("The scene requires legacy lighting migration.");
+
+	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
+	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
+
+	if (document.contains("lighting")) {
+		const auto &value = document.at("lighting");
+		const LightingSettings lighting{value.at("ambient").get<float>()};
+
+		if (!candidate.SetLighting(lighting)) {
+			throw std::runtime_error("シーンの照明設定が無効です。");
+		}
+	}
+	if (const auto it = document.find("fog"); it != document.end()) {
+		if (!candidate.SetFog(ReadFog(*it))) {
+			throw std::runtime_error("シーンの霧の設定が無効です。");
+		}
+	}
+
+	const auto transforms = ValidateSceneHierarchy(candidate);
+
+	for (const auto &[id, object] : candidate.GetObjects()) {
+		ValidateWorldCollider(object, id, transforms,
+		                      "親子合成後の衝突用ボックスが無効です。");
+	}
+
+	if (!projectRoot.empty()) {
+		RewriteProjectReferences(candidate, [&](const auto &path) {
+			return DecodeProjectReference(path, projectRoot);
+		});
+	}
+
+	ValidatePrefabLinks(candidate);
+}
+
 bool ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot, std::string *error) {
 	try {
-		if (!document.is_object() || document.at("format") != "EngineScene" ||
-		    !document.at("version").is_number_integer() ||
-		    document.at("version") != SceneSerializer::kCurrentVersion) {
-			throw std::runtime_error("未対応のシーンファイル形式です。");
-		}
-
-		if (document.contains("projectRoot") && projectRoot.empty()) {
-			throw std::runtime_error("The scene requires a valid project root.");
-		}
-
-		if (document.value("legacyDirectionalLight", false))
-			throw std::runtime_error("The scene requires legacy lighting migration.");
-
-		auto objects = ReadSceneObjects(document.at("objects"));
-
-		// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 		Scene candidate;
-		candidate.ReplaceObjects(std::move(objects));
-
-		if (document.contains("lighting")) {
-			const auto &value = document.at("lighting");
-			const LightingSettings lighting{value.at("ambient").get<float>()};
-
-			if (!candidate.SetLighting(lighting)) {
-				throw std::runtime_error("シーンの照明設定が無効です。");
-			}
-		}
-		if (const auto it = document.find("fog"); it != document.end()) {
-			if (!candidate.SetFog(ReadFog(*it))) {
-				throw std::runtime_error("シーンの霧の設定が無効です。");
-			}
-		}
-
-		const auto transforms = ValidateSceneHierarchy(candidate);
-
-		for (const auto &[id, object] : candidate.GetObjects()) {
-			ValidateWorldCollider(object, id, transforms,
-			                      "親子合成後の衝突用ボックスが無効です。");
-		}
-
-		if (!projectRoot.empty()) {
-			RewriteProjectReferences(candidate, [&](const auto &path) {
-				return DecodeProjectReference(path, projectRoot);
-			});
-		}
-
-		ValidatePrefabLinks(candidate);
+		ReadValidatedScene(candidate, document, projectRoot);
 
 		// 全データの読み込みに成功してから、現在のシーンへ反映する。
 		scene.AdoptValidated(candidate);
