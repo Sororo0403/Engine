@@ -1056,9 +1056,7 @@ void ControlsPanel::Draw() {
 	         "Click the Game image to focus it. Use the keys assigned in File "
 	         "> Game Settings to move and jump when the object "
 	         "has a Character Controller."},
-	        {"Game > Pause / Resume",
-	         "Freeze game time or continue from the paused state."},
-	        {"Esc (Game focused)", "Stop playback and return to editing."},
+	        {"Esc (Game focused)", "Stop playback and return to editing if Escape is unassigned to a named action."},
 	    });
 
 	DrawSection(
