@@ -846,6 +846,9 @@
     <ClInclude Include="src\scene\SceneUISerializer.h">
       <Filter>src\scene</Filter>
     </ClInclude>
+    <ClInclude Include="src\scene\SceneScriptSerializer.h">
+      <Filter>src\scene</Filter>
+    </ClInclude>
     <ClInclude Include="src\scene\SceneTriggerActionsSerializer.h">
       <Filter>src\scene</Filter>
     </ClInclude>
@@ -853,6 +856,9 @@
       <Filter>src\scene</Filter>
     </ClInclude>
     <ClCompile Include="src\scene\SceneUISerializer.cpp">
+      <Filter>src\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="src\scene\SceneScriptSerializer.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
     <ClCompile Include="src\scene\SceneTriggerActionsSerializer.cpp">
