@@ -271,14 +271,12 @@ bool SceneScripts::Run(
 		mailbox_.RemoveMissingReceivers(scene);
 
 		if (audioActions) {
-			auto combined = *audioActions;
-			combined.insert(combined.end(), requestedAudio.begin(),
-			                requestedAudio.end());
-			std::erase_if(combined, [&](const auto &action) {
+			audioActions->insert(audioActions->end(), requestedAudio.begin(),
+			                     requestedAudio.end());
+			std::erase_if(*audioActions, [&](const auto &action) {
 				const auto *o = scene.FindObject(action.target);
 				return !o || !o->audioSource;
 			});
-			audioActions->swap(combined);
 		}
 
 		if (sceneRequest && !requestedScene.empty())
