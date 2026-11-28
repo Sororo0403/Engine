@@ -184,14 +184,14 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 		drawKeyCombo("UI Cycle Focus", draft_.input.ui.next);
 		if (draft_.input.ui.next) {
 			using Modifier = GameInputBindings::UI::ReverseModifier;
-			constexpr std::array modifiers{"None", "Shift", "Ctrl", "Alt"};
+			constexpr auto &modifiers = GameInputBindings::UI::kReverseNames;
 			ImGui::OpenPopupOnItemClick("UIReverseFocus");
 			ImGui::SetItemTooltip("Right-click to choose the reverse focus modifier.");
 			if (ImGui::BeginPopup("UIReverseFocus")) {
 				ImGui::TextDisabled("UI Reverse Focus Modifier");
 				for (std::size_t i = 0; i < modifiers.size(); ++i) {
 					const auto modifier = static_cast<Modifier>(i);
-					if (ImGui::MenuItem(modifiers[i], nullptr, draft_.input.ui.reverseModifier == modifier))
+					if (ImGui::MenuItem(modifiers[i].data(), nullptr, draft_.input.ui.reverseModifier == modifier))
 						draft_.input.ui.reverseModifier = modifier;
 				}
 				ImGui::EndPopup();
