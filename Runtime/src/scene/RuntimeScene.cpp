@@ -14,6 +14,15 @@
 #include <optional>
 #include <utility>
 
+namespace {
+void LogSceneError(std::string message, const std::filesystem::path &path,
+                   SceneObjectId sourceObject) {
+	if (sourceObject != 0)
+		message += std::format("\nSource object ID: {}", sourceObject);
+	Logger::Error(message, path);
+}
+}
+
 RuntimeScene::RuntimeScene(const EngineContext &context, GameConfig config,
                            SaveMode saveMode)
     : input_(context.input), render_(context.render),
@@ -40,10 +49,8 @@ bool RuntimeScene::Initialize() {
 	const auto reportStartupError = [&](std::string_view reason) {
 		auto message = "Could not prepare startup scene: " + PathUtils::ToUtf8(config_.scenePath) +
 		               "\n" + std::string(reason);
-		if (source.Contains(invalidObject)) {
-			message += std::format("\nSource object ID: {}", invalidObject);
-		}
-		Logger::Error(message, config_.scenePath);
+		LogSceneError(std::move(message), config_.scenePath,
+		              source.Contains(invalidObject) ? invalidObject : 0);
 	};
 
 	if (!SceneSerializer::Load(source, config_.scenePath, &error)) {
@@ -172,19 +179,13 @@ bool RuntimeScene::Update(float seconds) {
 		auto message = std::string(reason) +
 		               (changed ? "\nDestination scene: " : "\nRunning scene: ") +
 		               PathUtils::ToUtf8(path);
-		if (simulation_.HasSourceObject(invalidObject)) {
-			message += std::format("\nSource object ID: {}", invalidObject);
-		}
-		Logger::Error(message, path);
+		LogSceneError(std::move(message), path,
+		              simulation_.HasSourceObject(invalidObject) ? invalidObject : 0);
 	};
 
 	if (!UpdateSimulation(seconds, inputActive, invalidObject)) {
 		if (const auto failed = simulation_.GetFailedSceneDestination()) {
-			auto error = simulation_.GetLastUpdateError();
-			if (failed->objectId != 0) {
-				error += std::format("\nSource object ID: {}", failed->objectId);
-			}
-			Logger::Error(error, failed->path);
+			LogSceneError(simulation_.GetLastUpdateError(), failed->path, failed->objectId);
 		} else {
 			reportSceneError(simulation_.GetLastUpdateError());
 		}
