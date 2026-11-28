@@ -2325,10 +2325,7 @@ void EditorScene::CheckGameExport(bool continueFromIssue) {
 	if (issues.empty()) {
 		issues.push_back({error});
 	}
-	auto report = std::format("Export check failed ({} issues). No files were written.",
-	                          issues.size());
-	exportDialog_.SetCheckResult(std::move(report),
-	                             std::move(issues), continueFromIssue);
+	exportDialog_.SetCheckResult({}, std::move(issues), continueFromIssue);
 }
 
 bool EditorScene::CanReturnToExportCheck() const {

@@ -162,6 +162,7 @@ class GameExportDialog {
 	};
 
 	void ClearCheckResult();
+	bool HasCheckResult() const { return !checkResult_.empty() || !checkIssues_.empty(); }
 
 	GameExportOptions options_;
 	FileDialog folderDialog_;

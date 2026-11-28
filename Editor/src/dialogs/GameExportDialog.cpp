@@ -79,7 +79,7 @@ bool GameExportDialog::Show(GameExportOptions options, bool includesUnsavedEdits
 	const bool resume = std::exchange(resumeDraft_, false) &&
 	                    projectRoot_ == projectRoot &&
 	                    options_.startupScenePath == options.startupScenePath;
-	const bool recheck = resume && (!checkResult_.empty() || recheckRestoredDraft_);
+	const bool recheck = resume && (HasCheckResult() || recheckRestoredDraft_);
 	if (resume) {
 		options.destination = options_.destination;
 		options.config.title = title_;
@@ -165,14 +165,14 @@ std::optional<GameExportDraft> GameExportDialog::GetDraft() const {
 		return std::nullopt;
 	}
 	return GameExportDraft{options_.startupScenePath, output_, title_, width_, height_,
-	                       !checkResult_.empty() || recheckRestoredDraft_};
+	                       HasCheckResult() || recheckRestoredDraft_};
 }
 
 bool GameExportDialog::CanResumeCheck(const std::filesystem::path &projectRoot,
                                       const std::filesystem::path &startupScene) const {
 	return resumeDraft_ && projectRoot_ == projectRoot &&
 	       options_.startupScenePath == startupScene &&
-	       (!checkResult_.empty() || recheckRestoredDraft_);
+	       (HasCheckResult() || recheckRestoredDraft_);
 }
 
 void GameExportDialog::RestoreDraft(const GameExportDraft &draft) {
@@ -296,7 +296,7 @@ void GameExportDialog::SetCheckResult(std::string message,
 	if (!issues.empty() && !issueToScrollTo_) {
 		issueToScrollTo_ = 0;
 	}
-	checkResult_ = std::move(message);
+	checkResult_ = issues.empty() ? std::move(message) : std::string{};
 	recheckRestoredDraft_ = false;
 	checkResultStale_ = false;
 	checkIssues_ = std::move(issues);
@@ -429,7 +429,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	});
 	if (changed) {
 		error_.clear();
-		checkResultStale_ = !checkResult_.empty();
+		checkResultStale_ = HasCheckResult();
 	}
 
 	if (!error_.empty()) {
@@ -598,14 +598,14 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			try {
 				auto output = PathUtils::ToUtf8(FindAvailableDestination(candidate));
 				if (output != output_) {
-					checkResultStale_ = !checkResult_.empty();
+					checkResultStale_ = HasCheckResult();
 					output_ = std::move(output);
 				}
 				error_.clear();
 				browsing_ = false;
 			} catch (const std::invalid_argument &e) {
 				output_ = PathUtils::ToUtf8(candidate);
-				checkResultStale_ = !checkResult_.empty();
+				checkResultStale_ = HasCheckResult();
 				error_ = e.what();
 				focusField_ = GameExportField::OUTPUT_FOLDER;
 				browsing_ = false;
@@ -671,7 +671,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 					// 再検査まで直前の素材やシーンの指摘も確認できるようにする。
 					const bool wasStale = checkResultStale_;
 					issueFilter_.clear();
-					SetCheckResult(message, std::move(issues));
+					SetCheckResult({}, std::move(issues));
 					checkResultStale_ = wasStale;
 					selectedIssue_ = 0;
 				} else {
