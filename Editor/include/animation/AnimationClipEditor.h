@@ -20,13 +20,9 @@ class AnimationClipEditor {
 	Result Draw(const ImGuiSystem &ui);
 	const std::filesystem::path &GetSavedPath() const { return path_; }
 
-	/// <summary>
-	/// シーン内の旧クリップまたは、割り当て枠を使うアセットのキーを編集する
-	/// </summary>
-	static void DrawKeys(const Scene *scene, AnimationClipComponent &clip,
-	                     float &playhead);
-
   private:
+	static void DrawKeys(AnimationClipComponent &clip, float &playhead);
+
 	AnimationClipComponent clip_, original_;
 	std::filesystem::path path_, directory_;
 	std::vector<float> markerTimes_;

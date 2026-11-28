@@ -13,13 +13,8 @@
 /// <summary>
 /// タイムラインの時刻、対象、キーフレームを一時データ上で編集する
 /// </summary>
-void AnimationClipEditor::DrawKeys(const Scene *scene,
-                                   AnimationClipComponent &timeline, float &playhead) {
-	if (scene) {
-		ImGui::Checkbox("Play on Start", &timeline.playOnStart);
-		ImGui::SameLine();
-		ImGui::Checkbox("Loop", &timeline.loop);
-	}
+void AnimationClipEditor::DrawKeys(AnimationClipComponent &timeline,
+                                   float &playhead) {
 	ImGui::DragFloat("Duration (s)", &timeline.duration, .05f, .01f,
 	                 AnimationClipComponent::kMaximumSeconds, "%.3f",
 	                 ImGuiSliderFlags_AlwaysClamp);
@@ -35,10 +30,7 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 	for (std::size_t i = 0; i < timeline.tracks.size(); ++i) {
 		auto &track = timeline.tracks[i];
 		ImGui::PushID(static_cast<int>(i));
-		const auto *target = scene ? scene->FindObject(track.target) : nullptr;
-		auto title = std::format("Track {}  /  {}", i + 1,
-		                               scene ? (target ? target->name : "(No target)")
-		                               : std::format("Binding {}", track.target));
+		auto title = std::format("Track {}  /  Binding {}", i + 1, track.target);
 		if (const auto count = std::ranges::count_if(track.keys, pastEnd); count != 0) {
 			title += std::format("  ({} past end)", count);
 		}
@@ -54,32 +46,11 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 			ImGui::EndPopup();
 		}
 		if (trackOpen) {
-			const bool hasTargetChoices = scene &&
-			    ((target && target->CanAnimate(track)) ||
-			     std::ranges::any_of(scene->GetObjects(), [&](const auto &entry) {
-				     return entry.second.CanAnimate(track);
-			     }));
-			if (scene && !hasTargetChoices) {
-				ImGui::TextDisabled("No compatible target for this property");
-			} else if (hasTargetChoices &&
-			           ImGui::BeginCombo("Target", target ? target->name.c_str() : "(None)")) {
-				for (const auto &[id, object] : scene->GetObjects()) {
-					if (!object.CanAnimate(track))
-						continue;
-					const auto label = std::format("{}##timeline-target-{}", object.name, id);
-					if (ImGui::Selectable(label.c_str(), id == track.target))
-						track.target = id;
-				}
-				ImGui::EndCombo();
-			}
-
-			if (!scene) {
-				int slot = static_cast<int>(track.target);
-				if (ImGui::DragInt("Binding Slot", &slot, 1, 1,
-				                   static_cast<int>(AnimationClipComponent::kMaximumTracks),
-				                   "%d", ImGuiSliderFlags_AlwaysClamp))
-					track.target = static_cast<SceneObjectId>(slot);
-			}
+			int slot = static_cast<int>(track.target);
+			if (ImGui::DragInt("Binding Slot", &slot, 1, 1,
+			                   static_cast<int>(AnimationClipComponent::kMaximumTracks),
+			                   "%d", ImGuiSliderFlags_AlwaysClamp))
+				track.target = static_cast<SceneObjectId>(slot);
 
 			int property = static_cast<int>(track.property);
 			if (ImGui::Combo("Property", &property,
@@ -88,9 +59,6 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 				if (track.property != AnimationClipTrack::Property::POSITION &&
 				    track.interpolation == AnimationClipTrack::Interpolation::EASE_OUT_BACK)
 					track.interpolation = AnimationClipTrack::Interpolation::LINEAR;
-				const auto *selected = scene ? scene->FindObject(track.target) : nullptr;
-				if (selected && !selected->CanAnimate(track))
-					track.target = 0;
 				for (auto &key : track.keys) {
 					if (track.property == AnimationClipTrack::Property::OPACITY)
 						key.value = {std::clamp(key.value[0], 0.f, 1.f), 0};
@@ -231,8 +199,7 @@ void AnimationClipEditor::DrawKeys(const Scene *scene,
 	if (timeline.tracks.size() < AnimationClipComponent::kMaximumTracks &&
 	    ImGui::Button("Add Track")) {
 		auto &track = timeline.tracks.emplace_back();
-		if (!scene)
-			track.target = 1;
+		track.target = 1;
 		track.keys.back().seconds = timeline.duration;
 	}
 }
@@ -307,7 +274,7 @@ AnimationClipEditor::Result AnimationClipEditor::Draw(const ImGuiSystem &ui) {
 
 	const float footerRows = markerTimes_.empty() ? 3.f : 5.f;
 	ImGui::BeginChild("Clip Tracks", {0, -ImGui::GetFrameHeightWithSpacing() * footerRows});
-	DrawKeys(nullptr, clip_, playhead_);
+	DrawKeys(clip_, playhead_);
 	ImGui::EndChild();
 	const auto affectedMarkers = std::ranges::count_if(markerTimes_, [&](float time) {
 		return time > clip_.duration && time <= original_.duration;

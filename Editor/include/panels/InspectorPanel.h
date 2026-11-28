@@ -179,8 +179,6 @@ class InspectorPanel {
   private:
 	TextureSlotInspector textureSlots_;
 	DirectionalLightComponent directionalLightDraft_;
-	AnimationClipComponent animationClipDraft_;
-	float animationClipPlayhead_ = 0;
 	ScriptInspector scriptInspector_;
 	PrefabInspector::Request prefabRequest_;
 

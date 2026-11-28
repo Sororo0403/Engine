@@ -1,7 +1,6 @@
 #include "panels/InspectorPanel.h"
 #include "animation/AnimatorInspector.h"
 #include "animation/AnimationClipAsset.h"
-#include "animation/AnimationClipEditor.h"
 #include "animation/TransformAnimationInspector.h"
 #include "appearance/ColorTintInspector.h"
 #include "appearance/TextureSlotInspector.h"
@@ -577,16 +576,12 @@ bool InspectorPanel::Draw(
 
 	std::optional<std::optional<AnimationClipComponent>> animationClipChange;
 	bool animationClipOpen = false;
-	bool editTimeline = false;
 	if (object->animationClip) {
 		const bool usesAsset = object->animationClip->usesAsset;
 		animationClipOpen = ui.CollapsingHeader(
 		    usesAsset ? "Animation Player" : "Legacy Animation Clip");
 		ImGui::SetItemTooltip("Right-click for animation component actions.");
 		if (ImGui::BeginPopupContextItem("AnimationClipActions")) {
-			if (!usesAsset) {
-				editTimeline = ui.MenuItem("Edit Timeline...");
-			}
 			if (ui.MenuItem(usesAsset ? "Remove Animation Player" : "Remove Animation Clip"))
 				animationClipChange.emplace(std::nullopt);
 			ImGui::EndPopup();
@@ -708,46 +703,9 @@ bool InspectorPanel::Draw(
 		}
 		if (!animationClipChange && player != *object->animationClip)
 			animationClipChange.emplace(std::move(player));
-	} else if (object->animationClip && !object->animationClip->usesAsset) {
-		if (animationClipOpen) {
-			ImGui::Text("%.2f s  /  %zu tracks", object->animationClip->duration,
-			            object->animationClip->tracks.size());
-		}
-		if (editTimeline) {
-			animationClipDraft_ = *object->animationClip;
-			animationClipPlayhead_ = 0;
-			ui.OpenPopup("Animation Clip");
-		}
-		const auto workSize = ImGui::GetMainViewport()->WorkSize;
-		const ImVec2 maximumSize{(std::max)(1.f, workSize.x - 24.f),
-		                        (std::max)(1.f, workSize.y - 24.f)};
-		ImGui::SetNextWindowSize(
-		    {(std::min)(700.f, maximumSize.x), (std::min)(540.f, maximumSize.y)},
-		    ImGuiCond_Appearing);
-		ImGui::SetNextWindowSizeConstraints(
-		    {(std::min)(420.f, maximumSize.x), (std::min)(300.f, maximumSize.y)},
-		    maximumSize);
-		// トラック領域はウィンドウの残り高さを使うため、自動リサイズを使わない。
-		if (ImGui::BeginPopupModal("Animation Clip", nullptr,
-		                           ImGuiWindowFlags_NoSavedSettings)) {
-			ImGui::BeginChild("Timeline Tracks", {0, -ImGui::GetFrameHeightWithSpacing() * 2});
-			AnimationClipEditor::DrawKeys(&scene, animationClipDraft_, animationClipPlayhead_);
-			ImGui::EndChild();
-			const bool valid = animationClipDraft_.IsValid();
-			if (!valid)
-				ImGui::TextUnformatted("Use distinct key times within the duration and one track per target property.");
-			const bool changedTimeline = animationClipDraft_ != *object->animationClip;
-			if (valid && changedTimeline) {
-				if (ui.Button("Apply Timeline")) {
-					animationClipChange.emplace(animationClipDraft_);
-					ui.CloseCurrentPopup();
-				}
-				ui.SameLine();
-			}
-			if (ui.Button(changedTimeline ? "Cancel" : "Close"))
-				ui.CloseCurrentPopup();
-			ui.EndPopup();
-		}
+	} else if (animationClipOpen && object->animationClip) {
+		ImGui::Text("%.2f s  /  %zu tracks", object->animationClip->duration,
+		            object->animationClip->tracks.size());
 	}
 
 	std::optional<std::optional<DirectionalLightComponent>> directionalLightChange;
