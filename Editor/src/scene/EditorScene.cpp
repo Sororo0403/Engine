@@ -2319,10 +2319,6 @@ void EditorScene::CheckGameExport(bool continueFromIssue) {
 		                          describeSettings(summary.destination),
 		                          static_cast<double>(summary.contentBytes) / kBytesPerMiB,
 		                          summary.fileCount);
-		if (summary.availableBytes) {
-			report += std::format("\nAvailable at destination: {:.1f} MiB",
-			                      static_cast<double>(*summary.availableBytes) / kBytesPerMiB);
-		}
 		if (includedScenes.size() > 1) {
 			report += std::format("\n\nAdditional scenes ({}):", includedScenes.size() - 1);
 			for (std::size_t i = 1; i < includedScenes.size(); ++i) {
