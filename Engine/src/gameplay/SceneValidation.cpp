@@ -433,8 +433,6 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 		}
 	}
 
-	Camera validator;
-
 	if (primary) {
 		const auto &object = *scene.FindObject(primary);
 		CameraPose pose;
@@ -447,12 +445,12 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 			pose = SceneCameraUtils::FromWorldTransform(transforms.at(primary));
 		}
 
-		if (!hasPose || !validator.SetPose(pose) ||
-		    !validator.SetSettings(object.camera->settings)) {
+		if (!hasPose || !Camera::IsValidPose(pose) ||
+		    !object.camera->settings.IsValid()) {
 			add(primary, "Camera pose or projection is invalid.");
 		}
-	} else if (!validator.SetPose(fallbackPose) ||
-	           !validator.SetSettings(CameraSettings{})) {
+	} else if (!Camera::IsValidPose(fallbackPose) ||
+	           !CameraSettings{}.IsValid()) {
 		add(0, "Fallback Camera pose or projection is invalid.");
 	}
 

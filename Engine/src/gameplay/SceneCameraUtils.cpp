@@ -120,9 +120,7 @@ bool SceneCameraUtils::FollowObstacleCache::AvoidObstacles(SceneObjectId id,
 		return true;
 	}
 
-	Camera validator;
-
-	if (!validator.SetPose(pose)) {
+	if (!Camera::IsValidPose(pose)) {
 		return false;
 	}
 
@@ -169,7 +167,7 @@ bool SceneCameraUtils::FollowObstacleCache::AvoidObstacles(SceneObjectId id,
 	    static_cast<float>(pose.target.y + movement.y * fraction),
 	    static_cast<float>(pose.target.z + movement.z * fraction)};
 	if (!world->CanPlace(boxAt(adjusted.position)) ||
-	    !validator.SetPose(adjusted)) {
+	    !Camera::IsValidPose(adjusted)) {
 		return false;
 	}
 
@@ -218,9 +216,7 @@ CameraPose SceneCameraUtils::FromTransform(const Transform &transform) {
 /// <param name="transform">位置と回転を更新するTransform。拡大率は保持する</param>
 /// <returns>true:成功 false:描画姿勢が無効</returns>
 bool SceneCameraUtils::ApplyPose(const CameraPose &pose, Transform &transform) {
-	Camera validator;
-
-	if (!validator.SetPose(pose)) {
+	if (!Camera::IsValidPose(pose)) {
 		return false;
 	}
 
@@ -254,8 +250,7 @@ bool SceneCameraUtils::BlendPose(const CameraPose &from, const CameraPose &to,
 	                      std::lerp(from.position.y, to.position.y, fraction),
 	                      std::lerp(from.position.z, to.position.z, fraction)};
 	const auto pose = FromTransform(target);
-	Camera validator;
-	if (!validator.SetPose(pose))
+	if (!Camera::IsValidPose(pose))
 		return false;
 	result = pose;
 	return true;
@@ -609,10 +604,8 @@ bool SceneCameraUtils::ResolveInitialScene(const Scene &source, Scene &result,
 bool SceneCameraUtils::MatchFollowPose(const CameraPose &pose,
                                        const DirectX::XMFLOAT3 &target,
                                        FollowCameraSettings &settings) {
-	Camera validator;
-
 	if (!settings.IsValid() || !MathUtils::IsFinite(target) ||
-	    !validator.SetPose(pose)) {
+	    !Camera::IsValidPose(pose)) {
 		return false;
 	}
 

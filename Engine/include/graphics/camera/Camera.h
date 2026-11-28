@@ -51,6 +51,11 @@ class Camera {
 	bool SetPose(const CameraPose &pose);
 
 	/// <summary>
+	/// 位置・注視点・上方向から有効な視線を計算できるか確認する
+	/// </summary>
+	static bool IsValidPose(const CameraPose &pose);
+
+	/// <summary>
 	/// 次のUpdateで使用する透視投影の設定を変更する
 	/// </summary>
 	/// <param name="settings">縦視野角と表示距離</param>

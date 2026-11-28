@@ -124,8 +124,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 			    if (!SceneHierarchy::GetWorldTransform(candidate, camera_, transform))
 				    return false;
 			    const auto pose = SceneCameraUtils::FromWorldTransform(transform);
-			    Camera validator;
-			    if (!validator.SetPose(pose))
+			    if (!Camera::IsValidPose(pose))
 				    return false;
 			    updatedPose = pose;
 		    }

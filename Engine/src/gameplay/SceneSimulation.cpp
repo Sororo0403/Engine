@@ -543,9 +543,7 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 
 		const auto lens = camera ? working.FindObject(camera)->camera->settings
 		                         : CameraSettings{};
-		Camera validator;
-
-		if (!validator.SetPose(pose) || !validator.SetSettings(lens)) {
+		if (!Camera::IsValidPose(pose) || !lens.IsValid()) {
 			return fail(camera, "Camera pose or projection is invalid.");
 		}
 
@@ -988,8 +986,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 
 				if (!cameraObstacles.AvoidObstacles(id, pose)) {
 					pose.position = previous.position;
-					Camera validator;
-					if (!validator.SetPose(pose))
+					if (!Camera::IsValidPose(pose))
 						pose = previous;
 				}
 
@@ -1006,8 +1003,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 			if (!SceneHierarchy::GetWorldTransform(working, camera_, transform))
 				return false;
 			pose = SceneCameraUtils::FromWorldTransform(transform);
-			Camera validator;
-			if (!validator.SetPose(pose))
+			if (!Camera::IsValidPose(pose))
 				return false;
 		}
 

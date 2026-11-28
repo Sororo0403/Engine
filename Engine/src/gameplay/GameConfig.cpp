@@ -208,8 +208,7 @@ bool GameConfig::HasValidStartupSettings() const {
 		}
 	}
 
-	Camera camera;
-	return camera.SetPose(fallbackCamera);
+	return Camera::IsValidPose(fallbackCamera);
 }
 
 bool GameConfig::Serialize(std::string &text, std::string &error) const {

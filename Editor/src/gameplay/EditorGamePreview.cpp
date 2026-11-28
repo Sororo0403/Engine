@@ -48,9 +48,7 @@ bool EditorGamePreview::Prepare(const Scene &source, const CameraPose &fallback)
 			settings = object.camera->settings;
 		}
 
-		Camera validator;
-
-		if (!validator.SetPose(pose) || !validator.SetSettings(settings)) {
+		if (!Camera::IsValidPose(pose) || !settings.IsValid()) {
 			Reset();
 			return false;
 		}

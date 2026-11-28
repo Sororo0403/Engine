@@ -42,6 +42,16 @@ const DirectX::XMFLOAT4X4 &Camera::GetProjectionMatrix() const {
 }
 
 bool Camera::SetPose(const CameraPose &pose) {
+	if (!IsValidPose(pose)) {
+		return false;
+	}
+	position_ = pose.position;
+	target_ = pose.target;
+	up_ = pose.up;
+	return true;
+}
+
+bool Camera::IsValidPose(const CameraPose &pose) {
 	if (!MathUtils::IsFinite(pose.position) ||
 	    !MathUtils::IsFinite(pose.target) || !MathUtils::IsFinite(pose.up)) {
 		return false;
@@ -60,18 +70,8 @@ bool Camera::SetPose(const CameraPose &pose) {
 	const float rightLengthSquared = XMVectorGetX(XMVector3LengthSq(right));
 
 	// 視線がゼロ、または上方向と平行な場合は設定しない
-	if (!std::isfinite(directionLengthSquared) ||
-	    !std::isfinite(rightLengthSquared) ||
-	    directionLengthSquared <= 0.00000001f ||
-	    rightLengthSquared <= 0.00000001f) {
-		return false;
-	}
-
-	position_ = pose.position;
-	target_ = pose.target;
-	up_ = pose.up;
-
-	return true;
+	return std::isfinite(directionLengthSquared) && std::isfinite(rightLengthSquared) &&
+	       directionLengthSquared > 0.00000001f && rightLengthSquared > 0.00000001f;
 }
 
 bool Camera::CreatePickingRay(float imageX, float imageY, Ray &ray) const {
