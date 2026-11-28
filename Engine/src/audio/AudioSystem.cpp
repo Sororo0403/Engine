@@ -66,7 +66,6 @@ struct AudioSystem::Impl {
 	std::unique_ptr<DirectX::AudioEngine> engine;
 	std::vector<Slot> slots;
 	AudioListenerPose listener{};
-	float masterVolume = 1;
 	bool suspended = false;
 	std::uint64_t deviceRevision = 0;
 
@@ -127,7 +126,6 @@ bool AudioSystem::Initialize(std::string &error) {
 			throw std::logic_error("The audio system is already initialized.");
 		auto engine = std::make_unique<DirectX::AudioEngine>();
 		engine->SetMaxVoicePool(0, kMaximumVoices);
-		engine->SetMasterVolume(impl_->masterVolume);
 		impl_->engine = std::move(engine);
 		++impl_->deviceRevision;
 		return true;
@@ -176,7 +174,6 @@ void AudioSystem::Finalize() {
 	impl_->engine.reset();
 	impl_->suspended = false;
 	impl_->listener = AudioListenerPose{};
-	impl_->masterVolume = 1;
 }
 
 bool AudioSystem::IsAvailable() const {
@@ -319,18 +316,6 @@ bool AudioSystem::SetVolume(AudioPlaybackHandle handle, float volume) {
 		return false;
 	voice->settings.volume = volume;
 	return true;
-}
-
-bool AudioSystem::SetMasterVolume(float volume) {
-	if (!impl_->engine || !ValidVolume(volume))
-		return false;
-	try {
-		impl_->engine->SetMasterVolume(volume);
-		impl_->masterVolume = volume;
-		return true;
-	} catch (const std::exception &) {
-		return false;
-	}
 }
 
 bool AudioSystem::SetSpatialState(const AudioListenerPose &listener,

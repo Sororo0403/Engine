@@ -104,13 +104,6 @@ class AudioSystem {
 	bool SetVolume(AudioPlaybackHandle handle, float volume);
 
 	/// <summary>
-	/// 全再生に掛ける音量を変更する。0は無音だが再生位置は進む
-	/// </summary>
-	/// <param name="volume">0から4の有限値</param>
-	/// <returns>true:成功 false:未初期化、値が無効、または処理失敗</returns>
-	bool SetMasterVolume(float volume);
-
-	/// <summary>
 	/// 受信姿勢と複数の音源位置を一括設定する。大きく移動しても途中の位置関係を検証に使わない
 	/// </summary>
 	/// <param name="listener">変更後の左手座標系の受信姿勢</param>
