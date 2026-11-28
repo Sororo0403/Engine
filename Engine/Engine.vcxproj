@@ -447,7 +447,7 @@ exit /b 0</Command>
     <ClInclude Include="include\ui\CanvasLayout.h" />
     <ClCompile Include="src\ui\CanvasLayout.cpp" />
     <ClInclude Include="src\scene\SceneUISerializer.h" />
-    <ClInclude Include="src\scene\SceneDocumentReader.h" />
+    <ClInclude Include="src\scene\EmbeddedSceneDocument.h" />
     <ClCompile Include="src\scene\SceneUISerializer.cpp" />
     <ClInclude Include="include\platform\windows\TextRasterizer.h" />
     <ClCompile Include="src\platform\windows\TextRasterizer.cpp" />

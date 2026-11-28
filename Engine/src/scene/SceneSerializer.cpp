@@ -1,5 +1,5 @@
 #include "scene/SceneSerializer.h"
-#include "SceneDocumentReader.h"
+#include "EmbeddedSceneDocument.h"
 #include "SceneRigidBodySerializer.h"
 #include "SceneUISerializer.h"
 
@@ -296,7 +296,8 @@ void RewriteProjectReferences(
 }
 
 bool SerializeScene(const Scene &scene, std::string *text,
-                    const Scene *validated, std::string *error = nullptr);
+                    const Scene *validated, std::string *error = nullptr,
+                    Json *embedded = nullptr);
 
 /// <summary>
 /// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
@@ -437,7 +438,7 @@ class DiscardedJsonOutput final : public std::streambuf {
 };
 
 bool SerializeScene(const Scene &scene, std::string *text,
-                    const Scene *validated, std::string *error) {
+                    const Scene *validated, std::string *error, Json *embedded) {
 	try {
 		SceneHierarchy::WorldTransforms transforms;
 
@@ -950,8 +951,9 @@ bool SerializeScene(const Scene &scene, std::string *text,
 			    {"start", fog.start}, {"end", fog.end}, {"strength", fog.strength}};
 		}
 
-		// 文字列への変換に成功してから、呼び出し側の出力を置き換える
-		if (text) {
+		if (embedded) {
+			*embedded = std::move(document);
+		} else if (text) {
 			std::string serialized = document.dump(2);
 			serialized += '\n';
 			*text = std::move(serialized);
@@ -976,6 +978,10 @@ bool SerializeScene(const Scene &scene, std::string *text,
 
 bool SceneSerializer::Serialize(const Scene &scene, std::string &text) {
 	return SerializeScene(scene, &text, nullptr);
+}
+
+bool EmbeddedSceneDocument::Write(const Scene &scene, nlohmann::json &document) {
+	return SerializeScene(scene, nullptr, nullptr, nullptr, &document);
 }
 
 bool SceneSerializer::Validate(const Scene &scene) {
@@ -1984,7 +1990,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 
 } // namespace
 
-bool SceneDocumentReader::ReadEmbedded(Scene &scene, const nlohmann::json &document) {
+bool EmbeddedSceneDocument::Read(Scene &scene, const nlohmann::json &document) {
 	return ApplySceneDocument(scene, document);
 }
 

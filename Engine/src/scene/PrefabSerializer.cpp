@@ -1,5 +1,5 @@
 #include "scene/PrefabSerializer.h"
-#include "SceneDocumentReader.h"
+#include "EmbeddedSceneDocument.h"
 #include "platform/windows/PathUtils.h"
 #include "scene/Scene.h"
 #include "scene/SceneAssetReferences.h"
@@ -128,7 +128,7 @@ bool PrefabSerializer::Deserialize(std::string_view text,
 			throw std::runtime_error("Unsupported Prefab format.");
 		}
 		Scene candidate;
-		if (!SceneDocumentReader::ReadEmbedded(candidate, document.at("scene"))) {
+		if (!EmbeddedSceneDocument::Read(candidate, document.at("scene"))) {
 			throw std::runtime_error("The Prefab object settings are invalid.");
 		}
 		RewriteReferences(candidate, source.parent_path(), false);
@@ -186,9 +186,8 @@ bool PrefabSerializer::Serialize(const Scene &source,
 		RewriteReferences(candidate,
 		                  PathUtils::ResolveFromExecutable(path).parent_path(),
 		                  true);
-		std::string data;
-
-		if (!SceneSerializer::Serialize(candidate, data)) {
+		Json data;
+		if (!EmbeddedSceneDocument::Write(candidate, data)) {
 			throw std::runtime_error("Could not encode the Prefab references.");
 		}
 
@@ -196,7 +195,7 @@ bool PrefabSerializer::Serialize(const Scene &source,
 		                    {"version", 2},
 		                    {"root", root},
 		                    {"nextSourceId", nextSourceId},
-		                    {"scene", Json::parse(data)}};
+		                    {"scene", std::move(data)}};
 		auto result = document.dump(2);
 		text.swap(result);
 		error.clear();
