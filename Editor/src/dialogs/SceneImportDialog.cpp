@@ -39,12 +39,14 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 		selecting_ = true;
 	}
 
-	ui.Text(PathUtils::ToUtf8(options_.source));
+	if (!options_.source.empty())
+		ui.Text(PathUtils::ToUtf8(options_.source));
 	const auto destination = options_.folder.empty() ? std::string("Assets root")
 	                                                 : PathUtils::ToUtf8(options_.folder);
 	ImGui::TextWrapped("Import Folder: %s", destination.c_str());
 
-	ui.InputText("Scene Folder Name", name_);
+	if (!options_.source.empty())
+		ui.InputText("Scene Folder Name", name_);
 	ui.EndDisabled();
 
 	if (!error_.empty()) {
@@ -52,23 +54,25 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 	}
 
 	SceneImportResult result = SceneImportResult::NONE;
-	ui.BeginDisabled(selecting_ || options_.source.empty());
+	if (!options_.source.empty()) {
+		ui.BeginDisabled(selecting_);
 
-	if (ui.Button("Import")) {
-		try {
-			options_.folderName = PathUtils::FromUtf8(name_);
+		if (ui.Button("Import")) {
+			try {
+				options_.folderName = PathUtils::FromUtf8(name_);
 
-			if (SceneImporter::Import(options_, scene, created_, error_)) {
-				result = SceneImportResult::ACCEPTED;
+				if (SceneImporter::Import(options_, scene, created_, error_)) {
+					result = SceneImportResult::ACCEPTED;
+				}
+			} catch (const std::exception &exception) {
+				error_ = exception.what();
 			}
-		} catch (const std::exception &exception) {
-			error_ = exception.what();
 		}
+
+		ui.EndDisabled();
+
+		ui.SameLine();
 	}
-
-	ui.EndDisabled();
-
-	ui.SameLine();
 	ui.BeginDisabled(selecting_);
 
 	if (result == SceneImportResult::NONE &&
