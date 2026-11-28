@@ -47,23 +47,8 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
                        const GameInputBindings &input) {
 	const float pressThreshold = input.axisPressThreshold;
 	const float releaseThreshold = input.axisReleaseThreshold;
-	if (!std::ranges::equal(history_, bindings, {}, &History::binding)) {
-		if (!GameActionBinding::IsValid(bindings)) {
-			Reset();
-			return {};
-		}
-
-		std::vector<History> next;
-		std::vector<GameActionState> nextStates;
-		next.reserve(bindings.size());
-		nextStates.reserve(bindings.size());
-		for (const auto &binding : bindings) {
-			const auto previous = std::ranges::find(history_, binding, &History::binding);
-			next.push_back(previous == history_.end() ? History{binding} : *previous);
-			nextStates.push_back({binding.name});
-		}
-		history_.swap(next);
-		states_.swap(nextStates);
+	if (!SyncBindings(bindings)) {
+		return {};
 	}
 
 	const bool mouseAllowed = enabled && mouse && mouse->IsConnected();
@@ -82,53 +67,76 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 			h.down = false;
 			state.down = state.pressed = state.released = false;
 			state.value = 0.f;
-		} else {
-			// 押下と解放で閾値を分け、復帰時も解放側の閾値まで戻るのを待つ。
-			float strength = 0.f;
-			bool axisDown = false;
-			if (padConnected && binding.gamepadAxis) {
-				strength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
-				axisDown = (h.held[axisIndex] || h.blocked[axisIndex])
-				               ? strength > releaseThreshold
-				               : strength >= pressThreshold;
-			}
-			const std::array<bool, 4> raw{
-			    binding.keyboard && keyboard.IsDown(*binding.keyboard),
-			    mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse),
-			    padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad),
-			    axisDown};
-			bool down = false;
-			bool cancelled = false;
-			float value = 0.f;
-
-			for (std::size_t i = 0; i < raw.size(); ++i) {
-				if (!allowed[i]) {
-					h.blocked[i] = true;
-					cancelled = cancelled || h.held[i];
-				} else if (!raw[i]) {
-					h.blocked[i] = false;
-				}
-
-				h.held[i] = allowed[i] && raw[i] && !h.blocked[i];
-				down = down || h.held[i];
-
-				if (allowed[i] && !h.blocked[i]) {
-					const float strengthForDevice =
-					    i == axisIndex ? (std::max)(0.f, strength)
-					                        : (h.held[i] ? 1.f : 0.f);
-					value = (std::max)(value, strengthForDevice);
-				}
-			}
-
-			state.down = down;
-			state.pressed = down && !h.down;
-			state.released = !down && h.down && !cancelled;
-			state.value = value;
-			h.down = down;
+			continue;
 		}
+
+		// 押下と解放で閾値を分け、復帰時も解放側の閾値まで戻るのを待つ。
+		float strength = 0.f;
+		bool axisDown = false;
+		if (padConnected && binding.gamepadAxis) {
+			strength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
+			axisDown = (h.held[axisIndex] || h.blocked[axisIndex])
+			               ? strength > releaseThreshold
+			               : strength >= pressThreshold;
+		}
+		const std::array<bool, 4> raw{
+		    binding.keyboard && keyboard.IsDown(*binding.keyboard),
+		    mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse),
+		    padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad),
+		    axisDown};
+		bool down = false;
+		bool cancelled = false;
+		float value = 0.f;
+
+		for (std::size_t i = 0; i < raw.size(); ++i) {
+			if (!allowed[i]) {
+				h.blocked[i] = true;
+				cancelled = cancelled || h.held[i];
+			} else if (!raw[i]) {
+				h.blocked[i] = false;
+			}
+
+			h.held[i] = allowed[i] && raw[i] && !h.blocked[i];
+			down = down || h.held[i];
+
+			if (allowed[i] && !h.blocked[i]) {
+				const float strengthForDevice =
+				    i == axisIndex ? (std::max)(0.f, strength)
+				                        : (h.held[i] ? 1.f : 0.f);
+				value = (std::max)(value, strengthForDevice);
+			}
+		}
+
+		state.down = down;
+		state.pressed = down && !h.down;
+		state.released = !down && h.down && !cancelled;
+		state.value = value;
+		h.down = down;
 	}
 
 	return states_;
+}
+
+bool GameActionReader::SyncBindings(std::span<const GameActionBinding> bindings) {
+	if (!std::ranges::equal(history_, bindings, {}, &History::binding)) {
+		if (!GameActionBinding::IsValid(bindings)) {
+			Reset();
+			return false;
+		}
+
+		std::vector<History> next;
+		std::vector<GameActionState> nextStates;
+		next.reserve(bindings.size());
+		nextStates.reserve(bindings.size());
+		for (const auto &binding : bindings) {
+			const auto previous = std::ranges::find(history_, binding, &History::binding);
+			next.push_back(previous == history_.end() ? History{binding} : *previous);
+			nextStates.push_back({binding.name});
+		}
+		history_.swap(next);
+		states_.swap(nextStates);
+	}
+	return true;
 }
 
 void GameActionReader::Reset() {

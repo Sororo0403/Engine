@@ -35,6 +35,8 @@ class GameActionReader {
 	void Reset();
 
   private:
+	bool SyncBindings(std::span<const GameActionBinding> bindings);
+
 	struct History {
 		GameActionBinding binding;
 		std::array<bool, 4> blocked{true, true, true, true};
