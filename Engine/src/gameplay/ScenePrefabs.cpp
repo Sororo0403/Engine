@@ -64,12 +64,9 @@ bool ScenePrefabs::Configure(const Scene &scene, bool preserve,
 
 		for (std::size_t i = 0; i < pending.size(); ++i) {
 			current = pending[i];
-			const auto found = next->assets.find(current);
-
-			if (found != next->assets.end()) {
-				collect(*found->second);
+			// 既存のPrefabは、入れ子の参照も含めて読み込み済み。
+			if (next->assets.contains(current))
 				continue;
-			}
 
 			if (next->assets.size() >= kMaximumAssets)
 				throw std::runtime_error("Prefab asset limit of 256 exceeded.");
