@@ -869,7 +869,7 @@ void ControlsPanel::Draw() {
 	         "reloading a model or texture. "
 	         "For an asset-only result, right-click its message or open button "
 	         "to show the asset in Explorer. "
-	         "Use F in Scene to frame the selection. Search Issues filters by "
+	         "Use F in Scene to frame the selection. With multiple issues, Search Issues filters by "
 	         "message, current object name or ID "
 	         "(case-sensitive). Empty the search field to show all results. "
 	         "Run Check Scene again after edits to update the results. "

@@ -69,6 +69,8 @@ void SceneCheckPanel::Check(const Scene &scene, const CameraPose &fallback,
 	issues.insert(issues.end(), std::make_move_iterator(assets.begin()),
 	              std::make_move_iterator(assets.end()));
 
+	if (issues.size() < 2)
+		filter_.clear();
 	scrollToIssue_.reset();
 	if (lastIssue_ && *lastIssue_ < issues_.size()) {
 		const auto searchPath = PathUtils::FromPathSearch(filter_);
@@ -180,7 +182,7 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		ImGui::TextWrapped("%s", assetActionError_.c_str());
 	}
 
-	if (!issues_.empty() && ui.InputText("Search Issues", filter_)) {
+	if (issues_.size() > 1 && ui.InputText("Search Issues", filter_)) {
 		if (filter_.empty()) {
 			scrollToIssue_ = lastIssue_;
 		} else {
