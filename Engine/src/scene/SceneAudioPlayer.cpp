@@ -93,6 +93,40 @@ bool SceneAudioPlayer::UpdatePlayback(AudioPlaybackHandle handle, float volume,
 	return true;
 }
 
+bool SceneAudioPlayer::UpdateSpatialState(const SceneAudioFrame &frame,
+                                          std::string &error) {
+	std::vector<AudioEmitterChange> changes;
+
+	for (const auto &source : frame.sources) {
+		auto &entry = entries_.at(source.id);
+
+		if (!audio_.IsAvailable()) {
+			if (entry.handle) {
+				audio_.Stop(entry.handle);
+				entry.handle = {};
+				entry.pending = true;
+			}
+
+			continue;
+		}
+
+		if (entry.handle && audio_.GetState(entry.handle) == AudioPlaybackState::STOPPED) {
+			audio_.Stop(entry.handle);
+			entry.handle = {};
+		}
+
+		if (entry.handle && source.playback.spatial)
+			changes.push_back({entry.handle, source.playback.emitter});
+	}
+
+	if (!audio_.SetSpatialState(frame.listener, changes)) {
+		error = "The scene audio listener and emitter poses could not be "
+		        "applied.";
+		return false;
+	}
+	return true;
+}
+
 bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
                                    bool restart, std::string &error,
                                    SceneObjectId *invalidObject,
@@ -163,35 +197,8 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		}
 
 		entries_.swap(next);
-		std::vector<AudioEmitterChange> changes;
-
-		for (const auto &source : frame.sources) {
-			auto &entry = entries_.at(source.id);
-
-			if (!audio_.IsAvailable()) {
-				if (entry.handle) {
-					audio_.Stop(entry.handle);
-					entry.handle = {};
-					entry.pending = true;
-				}
-
-				continue;
-			}
-
-			if (entry.handle && audio_.GetState(entry.handle) == AudioPlaybackState::STOPPED) {
-				audio_.Stop(entry.handle);
-				entry.handle = {};
-			}
-
-			if (entry.handle && source.playback.spatial)
-				changes.push_back({entry.handle, source.playback.emitter});
-		}
-
-		if (!audio_.SetSpatialState(frame.listener, changes)) {
-			error = "The scene audio listener and emitter poses could not be "
-			        "applied.";
+		if (!UpdateSpatialState(frame, error))
 			return false;
-		}
 
 		for (const auto &source : frame.sources) {
 			current = source.id;
