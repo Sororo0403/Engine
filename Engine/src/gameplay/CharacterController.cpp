@@ -188,6 +188,12 @@ bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
 		return false;
 	}
 
+	const auto up = settings.GetUp();
+	CollisionMoveResult contact;
+	const bool grounded = world.Move(collider, worldMatrix,
+	                                 Scale(up, -kGroundProbeDistance), contact, up) &&
+	                      contact.grounded;
+
 	worldMatrix_ = worldMatrix;
 	collider_ = collider;
 	settings_ = settings;
@@ -197,11 +203,6 @@ bool CharacterController::Initialize(const DirectX::XMFLOAT4X4 &worldMatrix,
 	coyoteRemaining_ = 0.0;
 	jumpBufferRemaining_ = 0.0;
 	initialized_ = true;
-	const auto up = settings_.GetUp();
-	CollisionMoveResult contact;
-	const bool grounded = world.Move(collider_, worldMatrix_,
-	                       Scale(up, -kGroundProbeDistance), contact, up) &&
-	            contact.grounded;
 	movementState_ = &fallingState_;
 	if (grounded) {
 		movementState_ = &groundedState_;
@@ -220,14 +221,7 @@ bool CharacterController::Teleport(const DirectX::XMFLOAT3 &position,
 	matrix._41 = position.x;
 	matrix._42 = position.y;
 	matrix._43 = position.z;
-	auto candidate = *this;
-
-	if (!candidate.Initialize(matrix, collider_, settings_, world)) {
-		return false;
-	}
-
-	*this = candidate;
-	return true;
+	return Initialize(matrix, collider_, settings_, world);
 }
 
 bool CharacterController::Update(float deltaTime, const CharacterInput &input,
