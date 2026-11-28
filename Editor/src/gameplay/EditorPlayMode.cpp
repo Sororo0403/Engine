@@ -282,7 +282,6 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		return false;
 	}
 
-	lastUpdateError_.clear();
 	fallbackAmbient_ = config.lighting.ambient;
 	inputBindings_ = config.input;
 	actionBindings_ = config.actions;
@@ -292,11 +291,16 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	frameTimeLimit_ = config.frameTimeLimit;
 	gameWidth_ = config.width;
 	gameHeight_ = config.height;
+	ResetGameViewForPlay();
+	return true;
+}
+
+void EditorPlayMode::ResetGameViewForPlay() {
+	lastUpdateError_.clear();
 	ready_ = false;
 	visible_ = false;
 	viewport_ = {};
 	focusRequested_ = true;
-	return true;
 }
 
 bool EditorPlayMode::PrepareScenePresentation(std::string &error,
@@ -326,11 +330,7 @@ bool EditorPlayMode::Restart(std::string &error,
 		Stop();
 		return false;
 	}
-	lastUpdateError_.clear();
-	ready_ = false;
-	visible_ = false;
-	viewport_ = {};
-	focusRequested_ = true;
+	ResetGameViewForPlay();
 	return true;
 }
 
