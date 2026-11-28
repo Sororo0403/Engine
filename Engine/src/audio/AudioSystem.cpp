@@ -361,20 +361,18 @@ bool AudioSystem::SetSpatialState(const AudioListenerPose &listener,
 	return true;
 }
 
-bool AudioSystem::SetSuspended(bool suspended) {
-	if (!impl_->engine)
-		return false;
-	if (impl_->suspended == suspended)
-		return true;
+void AudioSystem::SetSuspended(bool suspended) {
+	if (!impl_->engine || impl_->suspended == suspended)
+		return;
+
 	try {
 		if (suspended)
 			impl_->engine->Suspend();
 		else
 			impl_->engine->Resume();
 		impl_->suspended = suspended;
-		return true;
 	} catch (const std::exception &) {
-		return false;
+		// 状態を保持し、メインループから次のフレームで再試行する。
 	}
 }
 

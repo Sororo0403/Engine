@@ -123,8 +123,8 @@ class AudioSystem {
 	/// 全音声処理の進行を一時停止・再開する。個別の再生状態とバッファは保持する
 	/// </summary>
 	/// <param name="suspended">true:処理を止める false:処理を再開する</param>
-	/// <returns>true:成功または同値 false:未初期化またはネイティブ処理失敗</returns>
-	bool SetSuspended(bool suspended);
+	/// <remarks>切り替えに失敗した場合は現在の状態を保持する</remarks>
+	void SetSuspended(bool suspended);
 
 	/// <summary>
 	/// デバイスの初期化・再取得・終了による再生破棄の世代を取得する
