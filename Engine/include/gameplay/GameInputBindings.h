@@ -147,7 +147,8 @@ struct GameInputBindings {
 		};
 		const auto validPad = [](auto button) { return !button || *button < GamepadButton::COUNT; };
 		const auto validMouse = [](auto button) { return !button || *button < MouseButton::COUNT; };
-		if (!validStick(camera.stick) || !validMouse(camera.rotate) ||
+		if (!validStick(moveStick) || !validPad(gamepadJump) || !validPad(gamepadInteract) ||
+		    !validStick(camera.stick) || !validMouse(camera.rotate) ||
 		    !validMouse(camera.mouseReset) || !validPad(camera.padReset) ||
 		    !validMouse(ui.pointer) || !validKey(ui.next) || !validKey(ui.alternateSubmit) ||
 		    static_cast<std::size_t>(ui.reverseModifier) >= UI::kReverseNames.size())
@@ -155,11 +156,6 @@ struct GameInputBindings {
 		for (std::size_t index = 0; index < UI::COUNT; ++index)
 			if (!validKey(ui.keys[index]) || !validPad(ui.buttons[index]))
 				return false;
-		if ((moveStick != MoveStick::NONE && moveStick != MoveStick::LEFT &&
-		     moveStick != MoveStick::RIGHT) ||
-		    (gamepadJump && *gamepadJump >= GamepadButton::COUNT) ||
-		    (gamepadInteract && *gamepadInteract >= GamepadButton::COUNT))
-			return false;
 		for (std::size_t i = 0; i < kActions.size(); ++i) {
 			const auto key = this->*kActions[i].member;
 
