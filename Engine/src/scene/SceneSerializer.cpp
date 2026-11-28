@@ -507,6 +507,98 @@ void ValidateGameplayComponents(const SceneObject &object) {
 	}
 }
 
+Json WriteCamera(const CameraComponent &v) {
+	return {
+	    {"primary", v.primary},
+	    {"verticalFovDegrees", v.settings.verticalFovDegrees},
+	    {"nearClip", v.settings.nearClip},
+	    {"farClip", v.settings.farClip}};
+}
+
+CameraComponent ReadCamera(const Json &v) {
+	for (const auto *key :
+	     {"verticalFovDegrees", "nearClip", "farClip"}) {
+		if (!v.at(key).is_number()) {
+			throw std::runtime_error(
+			    "カメラの描画設定には数値が必要です。");
+		}
+	}
+
+	return CameraComponent{
+	    v.at("primary").get<bool>(),
+	    CameraSettings{v.at("verticalFovDegrees").get<float>(),
+	                   v.at("nearClip").get<float>(),
+	                   v.at("farClip").get<float>()}};
+}
+
+Json WriteFollowCamera(const FollowCameraSettings &v) {
+	return {
+	    {"target", v.target},
+	    {"offset", ToJson(v.offset)},
+	    {"lookOffset", ToJson(v.lookOffset)},
+	    {"smoothing", v.smoothing},
+	    {"avoidObstacles", v.avoidObstacles},
+	    {"clearance", v.clearance},
+	    {"orbit",
+	     {{"enabled", v.orbit.enabled},
+	      {"mouseSensitivity", v.orbit.mouseSensitivity},
+	      {"stickSpeed", v.orbit.stickSpeed},
+	      {"zoomSensitivity", v.orbit.zoomSensitivity},
+	      {"minimumPitch", v.orbit.minimumPitch},
+	      {"maximumPitch", v.orbit.maximumPitch},
+	      {"minimumDistance", v.orbit.minimumDistance},
+	      {"maximumDistance", v.orbit.maximumDistance}}}};
+}
+
+FollowCameraSettings ReadFollowCamera(const Json &v) {
+	if (!v.at("target").is_number_unsigned() ||
+	    !v.at("smoothing").is_number()) {
+		throw std::runtime_error("追従カメラの設定が無効です。");
+	}
+
+	FollowCameraSettings settings{
+	    v.at("target").get<SceneObjectId>(),
+	    ReadFloat3(v.at("offset")), ReadFloat3(v.at("lookOffset")),
+	    v.at("smoothing").get<float>()};
+	if (!v.at("avoidObstacles").is_boolean() ||
+	    !v.at("clearance").is_number()) {
+		throw std::runtime_error(
+		    "追従カメラの障害物回避設定が無効です。");
+	}
+
+	settings.avoidObstacles =
+	    v.at("avoidObstacles").get<bool>();
+	settings.clearance =
+	    v.at("clearance").get<float>();
+
+	const auto &orbit = v.at("orbit");
+
+	if (!orbit.at("enabled").is_boolean()) {
+		throw std::runtime_error(
+		    "Orbit Cameraの有効設定が無効です。");
+	}
+
+	for (const auto *field :
+	     {"mouseSensitivity", "stickSpeed", "zoomSensitivity",
+	      "minimumPitch", "maximumPitch", "minimumDistance",
+	      "maximumDistance"}) {
+		if (!orbit.at(field).is_number()) {
+			throw std::runtime_error(
+			    "Orbit Cameraの設定には数値が必要です。");
+		}
+	}
+	settings.orbit = {
+	    orbit.at("enabled").get<bool>(),
+	    orbit.at("mouseSensitivity").get<float>(),
+	    orbit.at("stickSpeed").get<float>(),
+	    orbit.at("zoomSensitivity").get<float>(),
+	    orbit.at("minimumPitch").get<float>(),
+	    orbit.at("maximumPitch").get<float>(),
+	    orbit.at("minimumDistance").get<float>(),
+	    orbit.at("maximumDistance").get<float>()};
+	return settings;
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -726,12 +818,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.camera) {
-		const auto &v = *object.camera;
-		encoded["camera"] = {
-		    {"primary", v.primary},
-		    {"verticalFovDegrees", v.settings.verticalFovDegrees},
-		    {"nearClip", v.settings.nearClip},
-		    {"farClip", v.settings.farClip}};
+		encoded["camera"] = WriteCamera(*object.camera);
 	}
 
 	if (object.character) {
@@ -752,23 +839,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	}
 
 	if (object.followCamera) {
-		const auto &v = *object.followCamera;
-		encoded["followCamera"] = {
-		    {"target", v.target},
-		    {"offset", ToJson(v.offset)},
-		    {"lookOffset", ToJson(v.lookOffset)},
-		    {"smoothing", v.smoothing},
-		    {"avoidObstacles", v.avoidObstacles},
-		    {"clearance", v.clearance},
-		    {"orbit",
-		     {{"enabled", v.orbit.enabled},
-		      {"mouseSensitivity", v.orbit.mouseSensitivity},
-		      {"stickSpeed", v.orbit.stickSpeed},
-		      {"zoomSensitivity", v.orbit.zoomSensitivity},
-		      {"minimumPitch", v.orbit.minimumPitch},
-		      {"maximumPitch", v.orbit.maximumPitch},
-		      {"minimumDistance", v.orbit.minimumDistance},
-		      {"maximumDistance", v.orbit.maximumDistance}}}};
+		encoded["followCamera"] = WriteFollowCamera(*object.followCamera);
 	}
 
 	if (object.triggerActions) {
@@ -1398,21 +1469,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("camera")) {
-		const auto &v = item.at("camera");
-
-		for (const auto *key :
-		     {"verticalFovDegrees", "nearClip", "farClip"}) {
-			if (!v.at(key).is_number()) {
-				throw std::runtime_error(
-				    "カメラの描画設定には数値が必要です。");
-			}
-		}
-
-		object.camera = CameraComponent{
-		    v.at("primary").get<bool>(),
-		    CameraSettings{v.at("verticalFovDegrees").get<float>(),
-		                   v.at("nearClip").get<float>(),
-		                   v.at("farClip").get<float>()}};
+		object.camera = ReadCamera(item.at("camera"));
 	}
 
 	if (item.contains("character")) {
@@ -1462,53 +1519,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	if (item.contains("followCamera")) {
-		const auto &v = item.at("followCamera");
-
-		if (!v.at("target").is_number_unsigned() ||
-		    !v.at("smoothing").is_number()) {
-			throw std::runtime_error("追従カメラの設定が無効です。");
-		}
-
-		object.followCamera = FollowCameraSettings{
-		    v.at("target").get<SceneObjectId>(),
-		    ReadFloat3(v.at("offset")), ReadFloat3(v.at("lookOffset")),
-		    v.at("smoothing").get<float>()};
-		if (!v.at("avoidObstacles").is_boolean() ||
-		    !v.at("clearance").is_number()) {
-			throw std::runtime_error(
-			    "追従カメラの障害物回避設定が無効です。");
-		}
-
-		object.followCamera->avoidObstacles =
-		    v.at("avoidObstacles").get<bool>();
-		object.followCamera->clearance =
-		    v.at("clearance").get<float>();
-
-		const auto &orbit = v.at("orbit");
-
-		if (!orbit.at("enabled").is_boolean()) {
-			throw std::runtime_error(
-			    "Orbit Cameraの有効設定が無効です。");
-		}
-
-		for (const auto *field :
-		     {"mouseSensitivity", "stickSpeed", "zoomSensitivity",
-		      "minimumPitch", "maximumPitch", "minimumDistance",
-		      "maximumDistance"}) {
-			if (!orbit.at(field).is_number()) {
-				throw std::runtime_error(
-				    "Orbit Cameraの設定には数値が必要です。");
-			}
-		}
-		object.followCamera->orbit = {
-		    orbit.at("enabled").get<bool>(),
-		    orbit.at("mouseSensitivity").get<float>(),
-		    orbit.at("stickSpeed").get<float>(),
-		    orbit.at("zoomSensitivity").get<float>(),
-		    orbit.at("minimumPitch").get<float>(),
-		    orbit.at("maximumPitch").get<float>(),
-		    orbit.at("minimumDistance").get<float>(),
-		    orbit.at("maximumDistance").get<float>()};
+		object.followCamera = ReadFollowCamera(item.at("followCamera"));
 	}
 
 	if (item.contains("prefabLink")) {
