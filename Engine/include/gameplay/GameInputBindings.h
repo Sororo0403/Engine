@@ -3,6 +3,7 @@
 #include "input/Key.h"
 #include "input/Gamepad.h"
 #include "input/MouseButton.h"
+#include <algorithm>
 #include <array>
 #include <optional>
 #include <string_view>
@@ -107,6 +108,13 @@ struct GameInputBindings {
 	     {"right", &GameInputBindings::right},
 	     {"jump", &GameInputBindings::jump},
 	     {"interact", &GameInputBindings::interact}}};
+
+	/// 明示的に割り当てられていない矢印キーを補助移動に使う。
+	bool UsesArrowMovementFallback(Key arrow) const {
+		return arrowMovement && std::ranges::none_of(kActions, [&](const auto &action) {
+			return this->*action.member == arrow;
+		});
+	}
 
 	/// <summary>
 	/// 設定ファイルで使用するキー名を取得する

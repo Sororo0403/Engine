@@ -73,11 +73,7 @@ inline CharacterInput Read(const Keyboard &keyboard,
 	auto moveDown = [&](Key primary, Key arrow) {
 		if (keyboard.IsDown(primary))
 			return true;
-		return bindings.arrowMovement && keyboard.IsDown(arrow) &&
-		       std::ranges::none_of(GameInputBindings::kActions,
-		                            [&](const auto &action) {
-			                            return bindings.*action.member == arrow;
-		                            });
+		return keyboard.IsDown(arrow) && bindings.UsesArrowMovementFallback(arrow);
 	};
 
 	CharacterInput input{float(moveDown(bindings.right, Key::RIGHT)) -
