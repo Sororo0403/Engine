@@ -1234,6 +1234,39 @@ std::uint64_t EditorHistory::AllocateState() {
 	return nextState_++;
 }
 
+template <class T, std::optional<T> SceneObject::*Member, bool T::*Preferred>
+bool EditorHistory::SetPreferredComponent(
+    SceneObjectId id, const std::optional<T> &before, const std::optional<T> &value,
+    std::string_view description) {
+	using EditCommand = ComponentCommand<T, Member>;
+	std::vector<CommandGroup::Command> commands;
+	EditCommand target{id, before, value};
+	if (target.HasChanges()) {
+		commands.emplace_back(std::move(target));
+	}
+
+	for (const auto &[otherId, object] : scene_.GetObjects()) {
+		const auto &component = object.*Member;
+		if (otherId == id || !component || !((*component).*Preferred)) {
+			continue;
+		}
+		auto disabled = *component;
+		disabled.*Preferred = false;
+		commands.emplace_back(EditCommand{otherId, component, disabled});
+	}
+	if (commands.empty()) {
+		return true;
+	}
+
+	CommandGroup group{std::move(commands)};
+	const auto next = PrepareAppend();
+	if (!group.Redo(scene_)) {
+		return false;
+	}
+	AppendPrepared(Command{std::move(group)}, next, description);
+	return true;
+}
+
 bool EditorHistory::SetCharacter(SceneObjectId id,
                                  std::optional<CharacterSettings> value) {
 	CommitEdit();
@@ -1244,25 +1277,8 @@ bool EditorHistory::SetCharacter(SceneObjectId id,
 	}
 
 	if (value && value->preferredInputTarget) {
-		std::vector<CommandGroup::Command> commands;
-		CharacterCommand target{id, object->character, value};
-		if (target.HasChanges())
-			commands.emplace_back(std::move(target));
-		for (const auto &[otherId, other] : scene_.GetObjects()) {
-			if (otherId == id || !other.character || !other.character->preferredInputTarget)
-				continue;
-			auto disabled = *other.character;
-			disabled.preferredInputTarget = false;
-			commands.emplace_back(CharacterCommand{otherId, other.character, disabled});
-		}
-		if (commands.empty())
-			return true;
-		CommandGroup group{std::move(commands)};
-		const auto next = PrepareAppend();
-		if (!group.Redo(scene_))
-			return false;
-		AppendPrepared(Command{std::move(group)}, next, "Set Preferred Input Target");
-		return true;
+		return SetPreferredComponent<CharacterSettings, &SceneObject::character, &CharacterSettings::preferredInputTarget>(
+		    id, object->character, value, "Set Preferred Input Target");
 	}
 
 	return ApplyComponentChange<CharacterSettings, &SceneObject::character>(
@@ -1542,25 +1558,8 @@ bool EditorHistory::SetAudioListener(
 	}
 
 	if (value && value->preferred) {
-		std::vector<CommandGroup::Command> commands;
-		AudioListenerCommand target{id, object->audioListener, value};
-		if (target.HasChanges())
-			commands.emplace_back(std::move(target));
-		for (const auto &[otherId, other] : scene_.GetObjects()) {
-			if (otherId == id || !other.audioListener || !other.audioListener->preferred)
-				continue;
-			auto disabled = *other.audioListener;
-			disabled.preferred = false;
-			commands.emplace_back(AudioListenerCommand{otherId, other.audioListener, disabled});
-		}
-		if (commands.empty())
-			return true;
-		CommandGroup group{std::move(commands)};
-		const auto next = PrepareAppend();
-		if (!group.Redo(scene_))
-			return false;
-		AppendPrepared(Command{std::move(group)}, next, "Set Preferred Audio Listener");
-		return true;
+		return SetPreferredComponent<AudioListenerComponent, &SceneObject::audioListener, &AudioListenerComponent::preferred>(
+		    id, object->audioListener, value, "Set Preferred Audio Listener");
 	}
 
 	return ApplyComponentChange<AudioListenerComponent, &SceneObject::audioListener>(
