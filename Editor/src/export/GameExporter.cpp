@@ -275,7 +275,7 @@ class Assets {
 
 	fs::path AddTexture(const fs::path &input,
 	                    unsigned maximumDimension = 16384) {
-		AssetDependencies::TextureFiles(input);
+		AssetDependencies::ResolveTexture(input);
 		const auto reference = AddFile(FindSource(input), input);
 		const auto &file = files_.at(reference);
 
@@ -330,7 +330,7 @@ class Assets {
 	}
 
 	fs::path AddAudio(const fs::path &input, bool spatial) {
-		AssetDependencies::AudioFiles(input);
+		AssetDependencies::ResolveAudio(input);
 		const auto reference = AddFile(FindSource(input), input);
 		const auto &file = files_.at(reference);
 		auto found = audioChannels_.find(file);

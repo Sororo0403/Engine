@@ -74,6 +74,12 @@ SceneAssetValidation::Inspect(const Scene &scene) {
 
 		return errors;
 	};
+	const auto collectUiTexture = [](const auto &image) {
+		const auto file = AssetDependencies::ResolveTexture(image);
+		if (std::filesystem::is_regular_file(file))
+			ImageValidation::Read(file, 4096);
+		return std::array{file};
+	};
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		const auto add = [&](std::string_view field, const auto &errors,
@@ -140,24 +146,10 @@ SceneAssetValidation::Inspect(const Scene &scene) {
 			}));
 		if (object.image && !object.image->texture.empty())
 			add("UI Image",
-			    inspect(object.image->texture, uiTextures,
-			            [](const auto &image) {
-				            auto files = AssetDependencies::TextureFiles(image);
-				            for (const auto &file : files)
-					            if (std::filesystem::is_regular_file(file))
-						            ImageValidation::Read(file, 4096);
-				            return files;
-			            }));
+			    inspect(object.image->texture, uiTextures, collectUiTexture));
 		if (object.particleEmitter && !object.particleEmitter->texture.empty())
 			add("Particle Image",
-			    inspect(object.particleEmitter->texture, uiTextures,
-			            [](const auto &image) {
-				            auto files = AssetDependencies::TextureFiles(image);
-				            for (const auto &file : files)
-					            if (std::filesystem::is_regular_file(file))
-						            ImageValidation::Read(file, 4096);
-				            return files;
-			            }));
+			    inspect(object.particleEmitter->texture, uiTextures, collectUiTexture));
 		if (object.script)
 			for (const auto &[name, path] : object.script->scenes) {
 				if (path.empty())
@@ -225,20 +217,16 @@ SceneAssetValidation::Inspect(const Scene &scene) {
 			    inspect(object.audioSource->clipPath,
 			            spatial ? monoAudio : stereoAudio,
 			            [spatial](const auto &path) {
-				            auto files = AssetDependencies::AudioFiles(path);
-				            for (const auto &file : files)
-					            if (std::filesystem::is_regular_file(file)) {
-						            WaveData wave;
-						            std::string error;
-						            if (!WaveReader::Load(file, wave, error))
-							            throw std::runtime_error(error);
-						            if (spatial && wave.channels != 1)
-							            throw std::runtime_error(
-							                "Spatial Audio Source needs a mono "
-							                "WAV clip.");
-					            }
-
-				            return files;
+				            const auto file = AssetDependencies::ResolveAudio(path);
+				            if (std::filesystem::is_regular_file(file)) {
+					            WaveData wave;
+					            std::string error;
+					            if (!WaveReader::Load(file, wave, error))
+						            throw std::runtime_error(error);
+					            if (spatial && wave.channels != 1)
+						            throw std::runtime_error("Spatial Audio Source needs a mono WAV clip.");
+				            }
+				            return std::array{file};
 			            }));
 		}
 
@@ -263,16 +251,10 @@ SceneAssetValidation::Inspect(const Scene &scene) {
 			     object.meshRenderer->textures.slots) {
 				add(std::format("Mesh Renderer slot {}", slot),
 				    inspect(path, textures, [](const auto &image) {
-					    const auto files =
-					        AssetDependencies::TextureFiles(image);
-
-					    for (const auto &file : files) {
-						    if (std::filesystem::is_regular_file(file)) {
-							    ImageValidation::Read(file);
-						    }
-					    }
-
-					    return files;
+					    const auto file = AssetDependencies::ResolveTexture(image);
+					    if (std::filesystem::is_regular_file(file))
+						    ImageValidation::Read(file);
+					    return std::array{file};
 				    }));
 			}
 		}

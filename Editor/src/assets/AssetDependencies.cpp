@@ -255,22 +255,22 @@ AssetDependencies::MaterialFiles(const std::filesystem::path &path) {
 	if (asset.baseColorTexture.empty())
 		return {file};
 	const auto texture = (file.parent_path() / asset.baseColorTexture).lexically_normal();
-	TextureFiles(texture);
+	ResolveTexture(texture);
 	return {file, texture};
 }
 
-std::vector<std::filesystem::path>
-AssetDependencies::TextureFiles(const std::filesystem::path &path) {
+std::filesystem::path
+AssetDependencies::ResolveTexture(const std::filesystem::path &path) {
 	if (!PathUtils::IsImageFile(path)) {
 		throw std::invalid_argument("Unsupported image texture extension.");
 	}
 
-	return {ResolveAsset(path)};
+	return ResolveAsset(path);
 }
 
-std::vector<std::filesystem::path>
-AssetDependencies::AudioFiles(const std::filesystem::path &path) {
+std::filesystem::path
+AssetDependencies::ResolveAudio(const std::filesystem::path &path) {
 	if (!PathUtils::HasExtension(path, ".wav"))
 		throw std::invalid_argument("Unsupported audio extension. Use WAV.");
-	return {ResolveAsset(path)};
+	return ResolveAsset(path);
 }

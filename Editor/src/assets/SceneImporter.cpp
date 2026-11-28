@@ -375,7 +375,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 				if (object.audioSource &&
 				    !object.audioSource->clipPath.empty()) {
 					auto &emitter = *object.audioSource;
-					AssetDependencies::AudioFiles(emitter.clipPath);
+					AssetDependencies::ResolveAudio(emitter.clipPath);
 					const auto relative = addFile(emitter.clipPath);
 					audio[relative] |= emitter.spatial;
 					emitter.clipPath = AssetFolders::MakeReference(
@@ -406,7 +406,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 					}
 					for (auto &[slot, path] :
 					     object.meshRenderer->textures.slots) {
-						AssetDependencies::TextureFiles(path);
+						AssetDependencies::ResolveTexture(path);
 						const auto relative = addFile(path);
 
 						if (textures.insert(relative).second) {
