@@ -222,13 +222,15 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 				                            ImGui::CalcTextSize(title.c_str()).x +
 				                            ImGui::GetStyle().ItemSpacing.x * 2.0f;
 
-				if (ui.Selectable(label.c_str(), selected)) {
+				const bool clicked = ui.Selectable(label.c_str(), selected);
+				if (clicked) {
 					// 同じログをまとめても、再試遊に対応する記録を選べるようにする。
 					selectedId_ = head.id <= retryPlayLogId && retryPlayLogId <= entry.id
 					                  ? retryPlayLogId
 					                  : entry.id;
 				}
-				if (jumpToSelection && selected) {
+				// 詳細欄が開いて一覧が縮んでも、選択した行を表示範囲に残す。
+				if ((jumpToSelection && selected) || (clicked && !splitDetails)) {
 					ImGui::SetScrollHereY(0.5f);
 				}
 
