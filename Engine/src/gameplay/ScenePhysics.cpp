@@ -298,6 +298,13 @@ bool ScenePhysics::Configure(const Scene &scene, bool preserve,
 	}
 }
 
+bool ScenePhysics::ApplyBodyPose(Scene &scene, SceneObjectId id) const {
+	const auto state = world_ ? world_->GetState(id) : std::nullopt;
+	return state && SceneHierarchy::SetWorldPose(
+	                    scene, id, state->transform.translation,
+	                    state->transform.rotation);
+}
+
 bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 	try {
 		if (!std::isfinite(seconds) || seconds < 0)
@@ -350,10 +357,7 @@ bool ScenePhysics::Advance(Scene &scene, float seconds, std::string &error) {
 			if (!o->rigidBody || !o->rigidBody->enabled ||
 			    !SceneActivity::IsActive(scene, id))
 				continue;
-			const auto state = next.world_->GetState(id);
-			if (!state || !SceneHierarchy::SetWorldPose(
-			                  scene, id, state->transform.translation,
-			                  state->transform.rotation))
+			if (!next.ApplyBodyPose(scene, id))
 				throw std::runtime_error(
 				    "Rigid Body pose cannot be represented in the parent "
 				    "hierarchy.");

@@ -52,6 +52,9 @@ class ScenePhysics {
 	/// <returns>true:更新成功 false:設定や形状が無効</returns>
 	bool Advance(Scene &scene, float seconds, std::string &error);
 
+	/// 物理ワールドの剛体姿勢を、現在の親子関係に合わせてシーンへ反映する。
+	bool ApplyBodyPose(Scene &scene, SceneObjectId id) const;
+
 	/// <summary>
 	/// キャラクターの衝突問い合わせに使う、現在の剛体形状を取得する
 	/// </summary>

@@ -1029,12 +1029,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				continue;
 			// 親の追従・移動を反映した後も、動的な剛体のワールド姿勢を保持する。
 			if (object->rigidBody && object->rigidBody->enabled) {
-				const auto *physicalWorld = physics.GetWorld();
-				const auto state =
-				    physicalWorld ? physicalWorld->GetState(id) : std::nullopt;
-				if (!state || !SceneHierarchy::SetWorldPose(
-				                  working, id, state->transform.translation,
-				                  state->transform.rotation))
+				if (!physics.ApplyBodyPose(working, id))
 					return false;
 				cameraObstacles.TransformChanged(id);
 			}
