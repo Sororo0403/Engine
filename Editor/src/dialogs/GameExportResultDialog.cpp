@@ -141,13 +141,15 @@ std::string FilterLogLevel(std::string_view log, LogLevel minimumLevel) {
 }
 
 /// <summary>
-/// エラーから始まるページで、次のログ見出しまでの診断を返す
+/// エラーから始まるページで、時刻を除いた診断を次のログ見出しまで返す
 /// </summary>
 std::string_view LeadingLogError(std::string_view log) {
-	if (!LogLevelPrefix(log.substr(0, log.find('\n'))).starts_with(" [ERROR] ")) {
+	const auto heading = LogLevelPrefix(log.substr(0, log.find('\n')));
+	if (!heading.starts_with(" [ERROR] ")) {
 		return {};
 	}
 
+	log.remove_prefix(static_cast<std::size_t>(heading.data() - log.data()));
 	auto end = log.size();
 	VisitLogLines(log, [&](std::size_t offset, std::string_view line) {
 		if (offset != 0 && ParseLogLevel(line)) {
@@ -467,7 +469,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 		const auto crashError = LeadingLogError(log_);
 		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
 		const auto lineEnd = crashError.find_first_of("\r\n");
-		const auto heading = LogLevelPrefix(std::string_view(crashError).substr(0, lineEnd));
+		const auto heading = crashError.substr(0, lineEnd);
 		const auto startupPrefix = heading.starts_with(kStartupPrepareError)
 		                               ? kStartupPrepareError : kStartupLoadError;
 		if (!run.startupScenePath.empty() && heading.starts_with(startupPrefix)) {
