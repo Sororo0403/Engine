@@ -689,11 +689,8 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		}
 	};
 	// 出力前に、同じ検査で独立して直せる問題をまとめる。
-	const auto reportIssue = [&](std::string issue, const fs::path &scenePath = {},
-	                             SceneObjectId objectId = 0,
-	                             const fs::path &scriptPath = {},
-	                             const fs::path &assetPath = {}) {
-		appendIssue(std::move(issue), scenePath, objectId, scriptPath, assetPath);
+	const auto reportIssue = [&](std::string issue) {
+		appendIssue(std::move(issue), {}, 0, {}, {});
 	};
 
 	try {
