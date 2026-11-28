@@ -208,30 +208,37 @@ bool RuntimeScene::Update(float seconds) {
 		return false;
 	}
 
+	std::string renderError;
+	if (!UpdateRendering(renderError)) {
+		reportSceneError(renderError);
+		return false;
+	}
+	return true;
+}
+
+bool RuntimeScene::UpdateRendering(std::string &error) {
 	std::vector<AnimatorDrawPose> poses;
-	if (!simulation_.GetAnimatorPoses(poses, audioError)) {
-		reportSceneError(audioError);
+	if (!simulation_.GetAnimatorPoses(poses, error)) {
 		return false;
 	}
 	if (!renderer_.SetAnimatorPoses(std::move(poses))) {
-		reportSceneError("Could not apply animator poses for rendering.");
+		error = "Could not apply animator poses for rendering.";
 		return false;
 	}
 	std::vector<ParticleDrawBatch> particles;
 
-	if (!simulation_.GetParticles(particles, audioError)) {
-		reportSceneError(audioError);
+	if (!simulation_.GetParticles(particles, error)) {
 		return false;
 	}
 
 	renderer_.SetParticles(std::move(particles));
 	const bool renderReady =
 	       renderer_.SetUIButtonVisuals(simulation_.GetUI().GetVisuals()) &&
-	       renderer_.SetCameraPose(cameraPose) &&
+	       renderer_.SetCameraPose(simulation_.GetCameraPose()) &&
 	       renderer_.SetCameraSettings(simulation_.GetCameraSettings()) &&
 	       renderer_.Update();
 	if (!renderReady) {
-		reportSceneError("Could not prepare the scene for rendering.");
+		error = "Could not prepare the scene for rendering.";
 	}
 	return renderReady;
 }

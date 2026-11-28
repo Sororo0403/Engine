@@ -51,6 +51,7 @@ class RuntimeScene final : public IScene {
 	bool IsCloseApproved() const override;
 
   private:
+	bool UpdateRendering(std::string &error);
 	bool PrepareScenePresentation(bool paused, std::string &error,
 	                              SceneObjectId *invalidObject);
 
