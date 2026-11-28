@@ -1003,13 +1003,7 @@ bool EditorHistory::MoveTo(std::size_t index) {
 			    return true;
 		    });
 
-		if (!succeeded) {
-			Invalidate();
-			return false;
-		}
-
-		cursor_ = index;
-		return true;
+		return FinishHistoryMove(index, succeeded);
 	} catch (const std::exception &error) {
 		Logger::Error(std::format("EditorHistory::MoveTo: {}", error.what()));
 		return false;
@@ -1038,19 +1032,23 @@ bool EditorHistory::StepTo(std::size_t index) {
 	const bool undo = index < cursor_;
 
 	try {
-		if (!ApplyCommandAtCursor(scene_, cursor_, undo)) {
-			Invalidate();
-			return false;
-		}
-
-		cursor_ = index;
-		return true;
+		return FinishHistoryMove(index, ApplyCommandAtCursor(scene_, cursor_, undo));
 	} catch (const std::exception &error) {
 		// 復元時の確保失敗では、再試行できるよう履歴を保持する
 		Logger::Error(std::format("EditorHistory::{}: {}",
 		                          undo ? "Undo" : "Redo", error.what()));
 		return false;
 	}
+}
+
+bool EditorHistory::FinishHistoryMove(std::size_t index, bool applied) {
+	if (!applied) {
+		Invalidate();
+		return false;
+	}
+
+	cursor_ = index;
+	return true;
 }
 
 bool EditorHistory::IsModified() const {

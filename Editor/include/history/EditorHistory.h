@@ -765,6 +765,7 @@ class EditorHistory {
 
 	// Precondition: index is a valid neighbor of cursor_.
 	bool StepTo(std::size_t index);
+	bool FinishHistoryMove(std::size_t index, bool applied);
 
 	template <auto Member>
 	bool BeginComponentEdit(SceneObjectId id, std::string_view description);
