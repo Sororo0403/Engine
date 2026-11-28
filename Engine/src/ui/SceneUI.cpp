@@ -258,10 +258,10 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 			next.keyboardMode_ = false;
 			next.submitArmed_ = false;
 		} else {
-			std::vector<SceneObjectId> buttons;
+			std::vector<const UIElement *> buttons;
 			for (const auto &element : elements)
 				if (Usable(scene, &element, input, true))
-					buttons.push_back(element.object);
+					buttons.push_back(&element);
 
 			const bool submitReady = next.submitArmed_;
 			if (!input.submitDown)
@@ -269,11 +269,11 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 			const int step = input.focusStep;
 
 			if (!next.selected_ && !hit.button && !input.pointerDown) {
-				const auto initial = std::ranges::find_if(buttons, [&](auto id) {
-					return scene.FindObject(id)->button->initialSelection;
+				const auto initial = std::ranges::find_if(buttons, [&](const auto *element) {
+					return scene.FindObject(element->object)->button->initialSelection;
 				});
 				if (initial != buttons.end()) {
-					initialSelection = next.selected_ = *initial;
+					initialSelection = next.selected_ = (*initial)->object;
 					next.keyboardMode_ = true;
 				}
 			}
@@ -283,28 +283,28 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 				next.keyboardMode_ = true;
 				next.pressed_ = 0;
 				const auto selected =
-				    std::ranges::find(buttons, next.selected_);
+				    std::ranges::find(buttons, next.selected_, &UIElement::object);
 				if (selected == buttons.end())
 					next.selected_ =
-					    step < 0 ? buttons.back() : buttons.front();
+					    (step < 0 ? buttons.back() : buttons.front())->object;
 				else if (step) {
 					const auto index =
 					    static_cast<std::ptrdiff_t>(selected - buttons.begin());
 					const auto count =
 					    static_cast<std::ptrdiff_t>(buttons.size());
 					next.selected_ = buttons[static_cast<std::size_t>(
-					    (index + step + count) % count)];
+					    (index + step + count) % count)]->object;
 				} else if (input.horizontal || input.vertical) {
-					const auto &r = Element(elements, next.selected_)->rect;
+					const auto &r = (*selected)->rect;
 					const double x = r.x + r.width * .5,
 					             y = r.y + r.height * .5;
 					double nearest = (std::numeric_limits<double>::max)();
 					SceneObjectId best = next.selected_;
 
-					for (auto id : buttons) {
-						if (id == next.selected_)
+					for (const auto *button : buttons) {
+						if (button == *selected)
 							continue;
-						const auto &other = Element(elements, id)->rect;
+						const auto &other = button->rect;
 						const double dx = other.x + other.width * .5 - x,
 						             dy = other.y + other.height * .5 - y;
 						const double forward = input.horizontal
@@ -315,7 +315,7 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 						    forward * forward + cross * cross * 4;
 						if (forward > .001 && score < nearest) {
 							nearest = score;
-							best = id;
+							best = button->object;
 						}
 					}
 
