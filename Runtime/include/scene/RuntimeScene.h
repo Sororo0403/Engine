@@ -59,6 +59,7 @@ class RuntimeScene final : public IScene {
 	/// <summary>
 	/// 保存対象の共有データに変更があればユーザー設定を保存する
 	/// </summary>
+	void LoadScriptSettings();
 	void SaveScriptSettings();
 
 	const InputSystem &input_;

@@ -68,16 +68,7 @@ bool RuntimeScene::Initialize() {
 		return false;
 	}
 
-	if (saveMode_ != SaveMode::SESSION_ONLY && config_.HasPersistentScriptSettings()) {
-		scriptSettingsPath_ = config_.GetScriptSettingsPath(saveMode_ == SaveMode::EDITOR_TEST);
-		if (scriptSettingsPath_.empty()) {
-			Logger::Warning("Game script settings directory is unavailable.");
-		} else if (!config_.LoadScriptSettings(scriptSettingsPath_, savedScriptSettings_, error)) {
-			// 読めなかったデータを初期値で上書きしない。
-			Logger::Warning(error + " Game progress will not be saved during this run.", scriptSettingsPath_);
-			scriptSettingsPath_.clear();
-		}
-	}
+	LoadScriptSettings();
 
 	if (!simulation_.Start(source, error, config_.fallbackCamera, &invalidObject,
 	                       savedScriptSettings_) ||
@@ -93,6 +84,24 @@ bool RuntimeScene::PrepareScenePresentation(bool paused, std::string &error,
 	return renderer_.PrepareSceneModels(error, invalidObject) &&
 	       audioPlayer_.Start(simulation_.GetCameraPose(), paused, error,
 	                          invalidObject, simulation_.GetAudioActions());
+}
+
+void RuntimeScene::LoadScriptSettings() {
+	if (saveMode_ == SaveMode::SESSION_ONLY || !config_.HasPersistentScriptSettings())
+		return;
+
+	scriptSettingsPath_ = config_.GetScriptSettingsPath(saveMode_ == SaveMode::EDITOR_TEST);
+	if (scriptSettingsPath_.empty()) {
+		Logger::Warning("Game script settings directory is unavailable.");
+		return;
+	}
+
+	std::string error;
+	if (!config_.LoadScriptSettings(scriptSettingsPath_, savedScriptSettings_, error)) {
+		// 読めなかったデータを初期値で上書きしない。
+		Logger::Warning(error + " Game progress will not be saved during this run.", scriptSettingsPath_);
+		scriptSettingsPath_.clear();
+	}
 }
 
 void RuntimeScene::SaveScriptSettings() {
