@@ -349,6 +349,12 @@ bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error = nullptr,
                     Json *documentOutput = nullptr);
 
+std::string FormatSceneDocument(const Json &document) {
+	auto text = document.dump(2);
+	text += '\n';
+	return text;
+}
+
 /// <summary>
 /// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
 /// </summary>
@@ -381,7 +387,7 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 
 	document["projectRoot"] =
 	    PathUtils::ToUtf8(root.lexically_relative(parent));
-	text = document.dump(2) + '\n';
+	text = FormatSceneDocument(document);
 	return true;
 }
 
@@ -1293,9 +1299,7 @@ bool SerializeScene(const Scene &scene, std::string *text,
 		if (documentOutput) {
 			*documentOutput = std::move(document);
 		} else if (text) {
-			std::string serialized = document.dump(2);
-			serialized += '\n';
-			*text = std::move(serialized);
+			*text = FormatSceneDocument(document);
 		} else {
 			DiscardedJsonOutput buffer;
 			std::ostream output(&buffer);
