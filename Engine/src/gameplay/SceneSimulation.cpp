@@ -123,6 +123,18 @@ void AppendFinalContactEvents(std::vector<TriggerEvent> &motionEvents,
 	}
 }
 
+bool AdvanceCharacter(const Scene &scene, SceneObjectId id, const SceneObject &object,
+                       CharacterController &controller, CollisionWorld &world,
+                       const RigidBodyWorld *physics, float seconds,
+                       const CharacterInput &input) {
+	SceneWorldTransform transform;
+	return object.collider && object.character &&
+	       world.RebuildExcludingSubtree(scene, id, nullptr, physics) &&
+	       SceneHierarchy::GetWorldTransform(scene, id, transform) &&
+	       controller.SynchronizeWorldMatrix(transform.matrix, world) &&
+	       controller.Update(seconds, input, world);
+}
+
 bool SynchronizeCharacterCollisions(
     const Scene &scene, std::map<SceneObjectId, CharacterController> &controllers,
     const RigidBodyWorld *physics, SceneObjectId inputCharacter,
@@ -1021,12 +1033,9 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 
 			if (const auto entry = controllers.find(id); entry != controllers.end()) {
 				auto &next = entry->second;
-				SceneWorldTransform transform;
-				if (!object->collider || !object->character ||
-				    !world.RebuildExcludingSubtree(working, id, nullptr, physics.GetWorld()) ||
-				    !SceneHierarchy::GetWorldTransform(working, id, transform) ||
-				    !next.SynchronizeWorldMatrix(transform.matrix, world) ||
-				    !next.Update(seconds, id == character_ ? input : CharacterInput{}, world))
+				if (!AdvanceCharacter(working, id, *object, next, world,
+				                      physics.GetWorld(), seconds,
+				                      id == character_ ? input : CharacterInput{}))
 					return false;
 				if (object->respawn && object->respawn->HasCrossed(next.GetPosition())) {
 					if (!next.Teleport(spawns_.at(id), world))
