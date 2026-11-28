@@ -456,132 +456,92 @@ void ValidateGameplayComponents(const SceneObject &object) {
 	}
 }
 
+constexpr std::array kTriggerOperations{
+    std::pair{TriggerAction::Operation::ENABLE, "enable"},
+    std::pair{TriggerAction::Operation::DISABLE, "disable"},
+    std::pair{TriggerAction::Operation::TOGGLE, "toggle"},
+    std::pair{TriggerAction::Operation::PLAY_AUDIO, "playAudio"},
+    std::pair{TriggerAction::Operation::STOP_AUDIO, "stopAudio"},
+    std::pair{TriggerAction::Operation::TELEPORT, "teleport"},
+    std::pair{TriggerAction::Operation::SET_CHECKPOINT, "setCheckpoint"},
+    std::pair{TriggerAction::Operation::SET_CAMERA, "setCamera"},
+    std::pair{TriggerAction::Operation::PLAY_MOTION_PATH, "playMotionPath"},
+    std::pair{TriggerAction::Operation::PAUSE_MOTION_PATH, "pauseMotionPath"},
+    std::pair{TriggerAction::Operation::REVERSE_MOTION_PATH, "reverseMotionPath"},
+    std::pair{TriggerAction::Operation::PLAY_TRANSFORM_ANIMATION, "playTransformAnimation"},
+    std::pair{TriggerAction::Operation::RESTART_TRANSFORM_ANIMATION, "restartTransformAnimation"},
+    std::pair{TriggerAction::Operation::PAUSE_TRANSFORM_ANIMATION, "pauseTransformAnimation"},
+    std::pair{TriggerAction::Operation::STOP_TRANSFORM_ANIMATION, "stopTransformAnimation"},
+    std::pair{TriggerAction::Operation::EMIT_PARTICLES, "emitParticles"},
+    std::pair{TriggerAction::Operation::PLAY_ANIMATOR, "playAnimator"},
+    std::pair{TriggerAction::Operation::RESTART_ANIMATOR, "restartAnimator"},
+    std::pair{TriggerAction::Operation::PAUSE_ANIMATOR, "pauseAnimator"},
+    std::pair{TriggerAction::Operation::STOP_ANIMATOR, "stopAnimator"},
+    std::pair{TriggerAction::Operation::PLAY_ANIMATION_CLIP, "playAnimationClip"},
+    std::pair{TriggerAction::Operation::PAUSE_ANIMATION_CLIP, "pauseAnimationClip"},
+    std::pair{TriggerAction::Operation::RESUME_ANIMATION_CLIP, "resumeAnimationClip"},
+    std::pair{TriggerAction::Operation::SEND_SCRIPT_MESSAGE, "sendScriptMessage"},
+    std::pair{TriggerAction::Operation::QUIT_GAME, "quitGame"},
+    std::pair{TriggerAction::Operation::RESTART_SCENE, "restartScene"},
+    std::pair{TriggerAction::Operation::PAUSE_GAME, "pauseGame"},
+    std::pair{TriggerAction::Operation::RESUME_GAME, "resumeGame"},
+    std::pair{TriggerAction::Operation::TOGGLE_PAUSE, "togglePause"},
+    std::pair{TriggerAction::Operation::LAUNCH_CHARACTER, "launchCharacter"},
+    std::pair{TriggerAction::Operation::RESPAWN_CHARACTER, "respawnCharacter"},
+    std::pair{TriggerAction::Operation::LOAD_SCENE, "loadScene"},
+};
+
+constexpr std::array kTriggerEvents{
+    std::pair{TriggerAction::Event::ENTER, "enter"},
+    std::pair{TriggerAction::Event::EXIT, "exit"},
+    std::pair{TriggerAction::Event::FIRST_ENTER, "firstEnter"},
+    std::pair{TriggerAction::Event::LAST_EXIT, "lastExit"},
+    std::pair{TriggerAction::Event::BUTTON_CLICK, "buttonClick"},
+    std::pair{TriggerAction::Event::BUTTON_FOCUS, "buttonFocus"},
+    std::pair{TriggerAction::Event::ANIMATION_CLIP_FINISHED, "animationClipFinished"},
+    std::pair{TriggerAction::Event::ANIMATION_CLIP_MARKER, "animationClipMarker"},
+    std::pair{TriggerAction::Event::INPUT_PRESSED, "inputPressed"},
+    std::pair{TriggerAction::Event::INTERACT, "interact"},
+};
+
+constexpr std::array kTriggerContacts{
+    std::pair{TriggerAction::Contact::CHARACTER, "character"},
+    std::pair{TriggerAction::Contact::DYNAMIC_BODY, "dynamicBody"},
+    std::pair{TriggerAction::Contact::ANY, "any"},
+};
+
+template <class Enum, std::size_t Count>
+const char *WriteTriggerName(
+    Enum value, const std::array<std::pair<Enum, const char *>, Count> &names) {
+	for (const auto &[entry, name] : names) {
+		if (entry == value)
+			return name;
+	}
+	return names.back().second;
+}
+
+template <class Enum, std::size_t Count>
+std::optional<Enum> ReadTriggerName(
+    std::string_view name, const std::array<std::pair<Enum, const char *>, Count> &names) {
+	for (const auto &[entry, label] : names) {
+		if (name == label)
+			return entry;
+	}
+	return std::nullopt;
+}
+
 Json WriteTriggerActions(const TriggerActionsComponent &component) {
 	Json actions = Json::array();
 
 	for (const auto &action : component.actions) {
-		const auto operation =
-		    action.operation == TriggerAction::Operation::ENABLE
-		        ? "enable"
-		    : action.operation == TriggerAction::Operation::DISABLE
-		        ? "disable"
-		    : action.operation == TriggerAction::Operation::TOGGLE
-		        ? "toggle"
-		    : action.operation ==
-		            TriggerAction::Operation::PLAY_AUDIO
-		        ? "playAudio"
-		    : action.operation ==
-		            TriggerAction::Operation::STOP_AUDIO
-		        ? "stopAudio"
-		    : action.operation == TriggerAction::Operation::TELEPORT
-		        ? "teleport"
-		    : action.operation ==
-		            TriggerAction::Operation::SET_CHECKPOINT
-		        ? "setCheckpoint"
-		    : action.operation ==
-		            TriggerAction::Operation::SET_CAMERA
-		        ? "setCamera"
-		    : action.operation ==
-		            TriggerAction::Operation::PLAY_MOTION_PATH
-		        ? "playMotionPath"
-		    : action.operation ==
-		            TriggerAction::Operation::PAUSE_MOTION_PATH
-		        ? "pauseMotionPath"
-		    : action.operation ==
-		            TriggerAction::Operation::REVERSE_MOTION_PATH
-		        ? "reverseMotionPath"
-		    : action.operation == TriggerAction::Operation::
-		                              PLAY_TRANSFORM_ANIMATION
-		        ? "playTransformAnimation"
-		    : action.operation == TriggerAction::Operation::
-		                              RESTART_TRANSFORM_ANIMATION
-		        ? "restartTransformAnimation"
-		    : action.operation == TriggerAction::Operation::
-		                              PAUSE_TRANSFORM_ANIMATION
-		        ? "pauseTransformAnimation"
-		    : action.operation == TriggerAction::Operation::
-		                              STOP_TRANSFORM_ANIMATION
-		        ? "stopTransformAnimation"
-		    : action.operation ==
-		            TriggerAction::Operation::EMIT_PARTICLES
-		        ? "emitParticles"
-		    : action.operation ==
-		            TriggerAction::Operation::PLAY_ANIMATOR
-		        ? "playAnimator"
-		    : action.operation ==
-		            TriggerAction::Operation::RESTART_ANIMATOR
-		        ? "restartAnimator"
-		    : action.operation ==
-		            TriggerAction::Operation::PAUSE_ANIMATOR
-		        ? "pauseAnimator"
-		    : action.operation ==
-		            TriggerAction::Operation::STOP_ANIMATOR
-		        ? "stopAnimator"
-		    : action.operation ==
-		            TriggerAction::Operation::PLAY_ANIMATION_CLIP
-		        ? "playAnimationClip"
-		    : action.operation ==
-		            TriggerAction::Operation::PAUSE_ANIMATION_CLIP
-		        ? "pauseAnimationClip"
-		    : action.operation ==
-		            TriggerAction::Operation::RESUME_ANIMATION_CLIP
-		        ? "resumeAnimationClip"
-		    : action.operation ==
-		            TriggerAction::Operation::SEND_SCRIPT_MESSAGE
-		        ? "sendScriptMessage"
-		    : action.operation ==
-		            TriggerAction::Operation::QUIT_GAME
-		        ? "quitGame"
-		    : action.operation ==
-		            TriggerAction::Operation::RESTART_SCENE
-		        ? "restartScene"
-		    : action.operation ==
-		            TriggerAction::Operation::PAUSE_GAME
-		        ? "pauseGame"
-		    : action.operation ==
-		            TriggerAction::Operation::RESUME_GAME
-		        ? "resumeGame"
-		    : action.operation ==
-		            TriggerAction::Operation::TOGGLE_PAUSE
-		        ? "togglePause"
-		    : action.operation ==
-		            TriggerAction::Operation::LAUNCH_CHARACTER
-		        ? "launchCharacter"
-		    : action.operation ==
-		            TriggerAction::Operation::RESPAWN_CHARACTER
-		        ? "respawnCharacter"
-		        : "loadScene";
 		actions.push_back(
-		    {{"event",
-		      action.event == TriggerAction::Event::ENTER  ? "enter"
-		      : action.event == TriggerAction::Event::EXIT ? "exit"
-		      : action.event == TriggerAction::Event::FIRST_ENTER
-		          ? "firstEnter"
-		      : action.event == TriggerAction::Event::LAST_EXIT
-		          ? "lastExit"
-		      : action.event == TriggerAction::Event::BUTTON_CLICK
-		          ? "buttonClick"
-		      : action.event == TriggerAction::Event::BUTTON_FOCUS
-		          ? "buttonFocus"
-		      : action.event == TriggerAction::Event::ANIMATION_CLIP_FINISHED
-		          ? "animationClipFinished"
-		      : action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER
-		          ? "animationClipMarker"
-		      : action.event == TriggerAction::Event::INPUT_PRESSED
-		          ? "inputPressed"
-		          : "interact"},
+		    {{"event", WriteTriggerName(action.event, kTriggerEvents)},
 		     {"target", action.target},
-		     {"operation", operation},
+		     {"operation", WriteTriggerName(action.operation, kTriggerOperations)},
 		     {"once", action.once},
 		     {"destination", action.destination},
 		     {"scene", PathUtils::ToUtf8(action.scenePath)},
-		     {"contact",
-		      action.contact == TriggerAction::Contact::CHARACTER
-		          ? "character"
-		      : action.contact ==
-		              TriggerAction::Contact::DYNAMIC_BODY
-		          ? "dynamicBody"
-		          : "any"},
+		     {"contact", WriteTriggerName(action.contact, kTriggerContacts)},
 		     {"contactTag", action.contactTag},
 		     {"inputAction", action.inputAction},
 		     {"messageName", action.messageName},
@@ -607,49 +567,11 @@ TriggerActionsComponent ReadTriggerActions(const Json &encoded) {
 	TriggerActionsComponent component;
 
 	for (const auto &value : actions) {
-		auto event = value.at("event").get<std::string>();
+		const auto event = ReadTriggerName(value.at("event").get<std::string>(), kTriggerEvents);
 
-		auto operation = value.at("operation").get<std::string>();
+		const auto operation = ReadTriggerName(value.at("operation").get<std::string>(), kTriggerOperations);
 
-		if ((event != "enter" && event != "exit" &&
-		     event != "interact" &&
-		     event != "firstEnter" && event != "lastExit" &&
-		     event != "buttonClick" &&
-		     event != "buttonFocus" &&
-		     event != "inputPressed" &&
-		     event != "animationClipFinished" &&
-		     event != "animationClipMarker") ||
-		    (operation != "enable" && operation != "disable" &&
-		     operation != "toggle" &&
-		     operation != "playAnimationClip" &&
-		     operation != "pauseAnimationClip" &&
-		     operation != "resumeAnimationClip" &&
-		     operation != "playAudio" &&
-		     operation != "stopAudio" &&
-		     operation != "teleport" &&
-		     operation != "loadScene" &&
-		     operation != "quitGame" &&
-		     operation != "launchCharacter" &&
-		     operation != "respawnCharacter" &&
-		     operation != "restartScene" &&
-		     operation != "pauseGame" &&
-		     operation != "resumeGame" &&
-		     operation != "togglePause" &&
-		     operation != "setCheckpoint" &&
-		     operation != "setCamera" &&
-		     operation != "playMotionPath" &&
-		     operation != "pauseMotionPath" &&
-		     operation != "reverseMotionPath" &&
-		     operation != "playTransformAnimation" &&
-		     operation != "restartTransformAnimation" &&
-		     operation != "pauseTransformAnimation" &&
-		     operation != "stopTransformAnimation" &&
-		     operation != "emitParticles" &&
-		     operation != "playAnimator" &&
-		     operation != "restartAnimator" &&
-		     operation != "pauseAnimator" &&
-		     operation != "stopAnimator" &&
-		     operation != "sendScriptMessage") ||
+		if (!event || !operation ||
 		    !value.at("destination").is_number_unsigned() ||
 		    !value.at("target").is_number_unsigned() ||
 		    !value.at("once").is_boolean() ||
@@ -659,106 +581,19 @@ TriggerActionsComponent ReadTriggerActions(const Json &encoded) {
 			throw std::runtime_error(
 			    "Trigger Actionsの操作設定が無効です。");
 		}
-		const auto contact =
-		    value.at("contact").get<std::string>();
-		if (contact != "any" && contact != "character" &&
-		    contact != "dynamicBody")
+		const auto contact = ReadTriggerName(value.at("contact").get<std::string>(), kTriggerContacts);
+		if (!contact)
 			throw std::runtime_error(
 			    "Trigger Actionsの接触条件が無効です。");
 		component.actions.push_back(
-		    {event == "enter"  ? TriggerAction::Event::ENTER
-		     : event == "exit" ? TriggerAction::Event::EXIT
-		     : event == "firstEnter"
-		         ? TriggerAction::Event::FIRST_ENTER
-		     : event == "lastExit" ? TriggerAction::Event::LAST_EXIT
-		     : event == "buttonClick"
-		         ? TriggerAction::Event::BUTTON_CLICK
-		     : event == "buttonFocus"
-		         ? TriggerAction::Event::BUTTON_FOCUS
-		     : event == "animationClipFinished"
-		         ? TriggerAction::Event::ANIMATION_CLIP_FINISHED
-		     : event == "animationClipMarker"
-		         ? TriggerAction::Event::ANIMATION_CLIP_MARKER
-		     : event == "inputPressed"
-		         ? TriggerAction::Event::INPUT_PRESSED
-		         : TriggerAction::Event::INTERACT,
+		    {*event,
 		     value.at("target").get<SceneObjectId>(),
-		     operation == "enable"
-		         ? TriggerAction::Operation::ENABLE
-		     : operation == "disable"
-		         ? TriggerAction::Operation::DISABLE
-		     : operation == "toggle"
-		         ? TriggerAction::Operation::TOGGLE
-		     : operation == "playAudio"
-		         ? TriggerAction::Operation::PLAY_AUDIO
-		     : operation == "stopAudio"
-		         ? TriggerAction::Operation::STOP_AUDIO
-		     : operation == "teleport"
-		         ? TriggerAction::Operation::TELEPORT
-		     : operation == "setCheckpoint"
-		         ? TriggerAction::Operation::SET_CHECKPOINT
-		     : operation == "setCamera"
-		         ? TriggerAction::Operation::SET_CAMERA
-		     : operation == "playMotionPath"
-		         ? TriggerAction::Operation::PLAY_MOTION_PATH
-		     : operation == "pauseMotionPath"
-		         ? TriggerAction::Operation::PAUSE_MOTION_PATH
-		     : operation == "reverseMotionPath"
-		         ? TriggerAction::Operation::REVERSE_MOTION_PATH
-		     : operation == "playTransformAnimation"
-		         ? TriggerAction::Operation::
-		               PLAY_TRANSFORM_ANIMATION
-		     : operation == "restartTransformAnimation"
-		         ? TriggerAction::Operation::
-		               RESTART_TRANSFORM_ANIMATION
-		     : operation == "pauseTransformAnimation"
-		         ? TriggerAction::Operation::
-		               PAUSE_TRANSFORM_ANIMATION
-		     : operation == "stopTransformAnimation"
-		         ? TriggerAction::Operation::
-		               STOP_TRANSFORM_ANIMATION
-		     : operation == "emitParticles"
-		         ? TriggerAction::Operation::EMIT_PARTICLES
-		     : operation == "playAnimator"
-		         ? TriggerAction::Operation::PLAY_ANIMATOR
-		     : operation == "restartAnimator"
-		         ? TriggerAction::Operation::RESTART_ANIMATOR
-		     : operation == "pauseAnimator"
-		         ? TriggerAction::Operation::PAUSE_ANIMATOR
-		     : operation == "stopAnimator"
-		         ? TriggerAction::Operation::STOP_ANIMATOR
-		     : operation == "playAnimationClip"
-		         ? TriggerAction::Operation::PLAY_ANIMATION_CLIP
-		     : operation == "pauseAnimationClip"
-		         ? TriggerAction::Operation::PAUSE_ANIMATION_CLIP
-		     : operation == "resumeAnimationClip"
-		         ? TriggerAction::Operation::RESUME_ANIMATION_CLIP
-		     : operation == "sendScriptMessage"
-		         ? TriggerAction::Operation::SEND_SCRIPT_MESSAGE
-		     : operation == "quitGame"
-		         ? TriggerAction::Operation::QUIT_GAME
-		     : operation == "restartScene"
-		         ? TriggerAction::Operation::RESTART_SCENE
-		     : operation == "pauseGame"
-		         ? TriggerAction::Operation::PAUSE_GAME
-		     : operation == "resumeGame"
-		         ? TriggerAction::Operation::RESUME_GAME
-		     : operation == "togglePause"
-		         ? TriggerAction::Operation::TOGGLE_PAUSE
-		     : operation == "launchCharacter"
-		         ? TriggerAction::Operation::LAUNCH_CHARACTER
-		     : operation == "respawnCharacter"
-		         ? TriggerAction::Operation::RESPAWN_CHARACTER
-		         : TriggerAction::Operation::LOAD_SCENE,
+		     *operation,
 		     value.at("once").get<bool>(),
 		     value.at("destination").get<SceneObjectId>(),
 		     PathUtils::FromUtf8(
 		               value.at("scene").get<std::string>()),
-		     contact == "character"
-		         ? TriggerAction::Contact::CHARACTER
-		     : contact == "dynamicBody"
-		         ? TriggerAction::Contact::DYNAMIC_BODY
-		         : TriggerAction::Contact::ANY,
+		     *contact,
 		     value.at("contactTag").get<std::string>(),
 		     value.at("inputAction").get<std::string>(),
 		     value.at("messageName").get<std::string>(),
