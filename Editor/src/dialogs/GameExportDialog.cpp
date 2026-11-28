@@ -92,9 +92,7 @@ bool GameExportDialog::Show(GameExportOptions options, bool includesUnsavedEdits
 	if (!PathUtils::IsValidFileName(defaultOutputName_)) {
 		defaultOutputName_ = L"Game";
 	}
-	startupScene_ = options_.startupScenePath.empty()
-	                    ? "Untitled" : PathUtils::ToUtf8(options_.startupScenePath);
-	includesUnsavedEdits_ = includesUnsavedEdits;
+	UpdateStartupScene(options_.startupScenePath, includesUnsavedEdits);
 	if (!recheck) {
 		ClearCheckResult();
 	}
