@@ -1828,7 +1828,7 @@ bool ApplySceneDocument(Scene &scene, const Json &document,
 					     value.at("cameraBlendSeconds").get<float>(),
 					     value.at("arrivalTag").get<std::string>(),
 					     value.at("launchSpeed").get<float>(),
-					     value.value("clipTime", 0.f)});
+					     value.at("clipTime").get<float>()});
 				}
 
 				object.triggerActions = std::move(component);
