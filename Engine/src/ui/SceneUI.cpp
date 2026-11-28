@@ -136,6 +136,9 @@ void SceneUI::Synchronize(const Scene &scene,
 	hovered_ = Usable(scene, elements, last_, pointerButton) ? pointerButton : 0;
 	if (pressed_ && hovered_ != pressed_)
 		pressed_ = 0;
+}
+
+void SceneUI::UpdateVisuals(const Scene &scene, std::span<const UIElement> elements) {
 	std::vector<UIButtonVisual> visuals;
 
 	for (const auto &element : elements) {
@@ -171,6 +174,7 @@ bool SceneUI::Refresh(const Scene &scene, std::string &error) {
 		});
 		auto next = *this;
 		next.Synchronize(scene, elements, PointerHit(scene, elements, last_).button);
+		next.UpdateVisuals(scene, elements);
 		*this = std::move(next);
 		error.clear();
 		return true;
@@ -341,14 +345,7 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 		            std::ranges::find(next.clicks_, currentFocus) == next.clicks_.end()
 		        ? currentFocus : 0;
 
-		if (input.submitPressed && input.navigationEnabled &&
-		    next.submitArmed_ && next.keyboardMode_ && next.selected_) {
-			for (auto &visual : next.visuals_)
-				if (visual.object == next.selected_ &&
-				    std::ranges::find(next.clicks_, next.selected_) !=
-				        next.clicks_.end())
-					visual.state = UIButtonVisual::State::PRESSED;
-		}
+		next.UpdateVisuals(scene, elements);
 
 		*this = std::move(next);
 		error.clear();
