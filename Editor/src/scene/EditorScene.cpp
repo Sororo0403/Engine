@@ -2307,9 +2307,8 @@ void EditorScene::CheckGameExport(bool continueFromIssue) {
 	if (scene && GameExporter::Check(*scene, options, error, &issues, &summary)) {
 		constexpr double kBytesPerMiB = 1024.0 * 1024.0;
 		const auto &includedScenes = summary.includedScenes;
-		auto report = std::format("Export check passed. No files were written.\nOutput folder: {}\n"
+		auto report = std::format("Export check passed. No files were written.\n"
 		                          "Estimated output: {:.1f} MiB ({} files)",
-		                          PathUtils::ToUtf8(summary.destination),
 		                          static_cast<double>(summary.contentBytes) / kBytesPerMiB,
 		                          summary.fileCount);
 		if (includedScenes.size() > 1) {

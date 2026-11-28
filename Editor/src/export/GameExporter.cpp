@@ -1287,7 +1287,6 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 					}
 				}
 				result.fileCount = plan.Files().size();
-				result.destination = std::move(destination);
 				*summary = std::move(result);
 			}
 			return true;

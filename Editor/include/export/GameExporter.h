@@ -94,7 +94,6 @@ struct CheckSummary {
 	std::vector<std::filesystem::path> includedScenes;
 	std::size_t fileCount = 0;
 	std::uintmax_t contentBytes = 0;
-	std::filesystem::path destination;
 };
 
 /// <summary>
