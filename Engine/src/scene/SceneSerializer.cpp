@@ -175,7 +175,7 @@ DirectX::XMFLOAT4 ReadRotation(const Json &value) {
 }
 
 /// <summary>
-/// 画像スロットの配列を読み込み、旧材質参照を画像へ移行して検証する
+/// 画像または材質のスロット割り当てを読み込み、検証する
 /// </summary>
 /// <param name="bindings">スロット番号と参照パスの配列</param>
 /// <returns>検証済みの画像割り当て。無効な場合は例外</returns>
@@ -185,15 +185,14 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 	}
 
 	TextureBindings result;
-	std::set<std::uint32_t> seen;
+	result.slots.reserve(bindings.size());
 
 	for (const auto &binding : bindings) {
 		const auto &slot = binding.at("slot");
 		if (!slot.is_number_unsigned() ||
-		    slot.get<std::uint64_t>() > UINT32_MAX ||
-		    !seen.insert(slot.get<std::uint32_t>()).second) {
+		    slot.get<std::uint64_t>() > UINT32_MAX) {
 			throw std::runtime_error(
-			    "画像スロットの番号が無効、または重複しています。");
+			    "画像スロットの番号が無効です。");
 		}
 
 		auto path = PathUtils::FromUtf8(binding.at("path").get<std::string>());
@@ -204,7 +203,7 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 	std::sort(result.slots.begin(), result.slots.end(),
 	          [](const auto &a, const auto &b) { return a.first < b.first; });
 	if (!result.IsValid(materialAssets)) {
-		throw std::runtime_error("材質スロットの参照先が無効です。");
+		throw std::runtime_error("材質スロットの番号が重複しているか、参照先が無効です。");
 	}
 
 	return result;
