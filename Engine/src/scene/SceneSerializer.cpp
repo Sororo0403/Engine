@@ -329,60 +329,6 @@ void RewriteProjectReferences(
 	}
 }
 
-bool SerializeScene(const Scene &scene, const Scene *validated,
-                    auto output, std::string *error = nullptr);
-
-std::string FormatSceneDocument(const Json &document) {
-	auto text = document.dump(2);
-	text += '\n';
-	return text;
-}
-
-bool SerializeSceneText(const Scene &scene, std::string &text,
-                        std::string *error = nullptr) {
-	return SerializeScene(scene, nullptr, [&](const Json &document) {
-		text = FormatSceneDocument(document);
-	}, error);
-}
-
-/// <summary>
-/// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
-/// </summary>
-bool SerializeSceneFile(const Scene &scene, std::string &text,
-                        const std::filesystem::path &file,
-                        const std::filesystem::path &projectRoot,
-                        std::string *error = nullptr) {
-	if (projectRoot.empty()) {
-		return SerializeSceneText(scene, text, error);
-	}
-
-	const auto root = std::filesystem::weakly_canonical(projectRoot);
-	const auto parent = std::filesystem::weakly_canonical(file.parent_path());
-	const auto target = parent / file.filename();
-
-	if (RelativeProjectPath(root, target).empty()) {
-		return SerializeSceneText(scene, text, error);
-	}
-
-	Scene snapshot;
-	snapshot.CopyFrom(scene);
-	RewriteProjectReferences(snapshot, [&](const auto &path) {
-		return EncodeProjectReference(path, root);
-	});
-
-	Json document;
-	if (!SerializeScene(snapshot, nullptr, [&](Json value) {
-		    document = std::move(value);
-	    }, error)) {
-		return false;
-	}
-
-	document["projectRoot"] =
-	    PathUtils::ToUtf8(root.lexically_relative(parent));
-	text = FormatSceneDocument(document);
-	return true;
-}
-
 Json WritePrefabLink(const PrefabLinkComponent &link) {
 	Json mappings = Json::array();
 
@@ -1339,7 +1285,7 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 }
 
 bool SerializeScene(const Scene &scene, const Scene *validated,
-                    auto output, std::string *error) {
+                    auto output, std::string *error = nullptr) {
 	try {
 		output(BuildSceneDocument(scene, validated));
 		return true;
@@ -1351,6 +1297,57 @@ bool SerializeScene(const Scene &scene, const Scene *validated,
 		    std::format("SceneSerializer::Serialize: {}", exception.what()));
 		return false;
 	}
+}
+
+std::string FormatSceneDocument(const Json &document) {
+	auto text = document.dump(2);
+	text += '\n';
+	return text;
+}
+
+bool SerializeSceneText(const Scene &scene, std::string &text,
+                        std::string *error = nullptr) {
+	return SerializeScene(scene, nullptr, [&](const Json &document) {
+		text = FormatSceneDocument(document);
+	}, error);
+}
+
+/// <summary>
+/// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
+/// </summary>
+bool SerializeSceneFile(const Scene &scene, std::string &text,
+                        const std::filesystem::path &file,
+                        const std::filesystem::path &projectRoot,
+                        std::string *error = nullptr) {
+	if (projectRoot.empty()) {
+		return SerializeSceneText(scene, text, error);
+	}
+
+	const auto root = std::filesystem::weakly_canonical(projectRoot);
+	const auto parent = std::filesystem::weakly_canonical(file.parent_path());
+	const auto target = parent / file.filename();
+
+	if (RelativeProjectPath(root, target).empty()) {
+		return SerializeSceneText(scene, text, error);
+	}
+
+	Scene snapshot;
+	snapshot.CopyFrom(scene);
+	RewriteProjectReferences(snapshot, [&](const auto &path) {
+		return EncodeProjectReference(path, root);
+	});
+
+	Json document;
+	if (!SerializeScene(snapshot, nullptr, [&](Json value) {
+		    document = std::move(value);
+	    }, error)) {
+		return false;
+	}
+
+	document["projectRoot"] =
+	    PathUtils::ToUtf8(root.lexically_relative(parent));
+	text = FormatSceneDocument(document);
+	return true;
 }
 
 void ValidateJsonOutput(const Json &document) {
