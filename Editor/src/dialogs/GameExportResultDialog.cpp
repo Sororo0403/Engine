@@ -165,8 +165,8 @@ void GameExportResultDialog::Show(std::filesystem::path directory,
                                   std::vector<GameExporter::SceneSource> sources,
                                   GameExporter::PackageMetadata package) {
 	directory_ = std::move(directory);
-	auto run = runs_.try_emplace(directory_).first;
-	if (run->second.sourcePackageId != package.id &&
+	auto [run, inserted] = runs_.try_emplace(directory_);
+	if (!inserted && run->second.sourcePackageId != package.id &&
 	    run->second.launchedPackageId != package.id &&
 	    !run->second.process.IsTracking()) {
 		runs_.erase(run);
