@@ -99,8 +99,6 @@ bool Window::Create(HINSTANCE hInstance, const std::wstring &title, int width,
 }
 
 void Window::Destroy() {
-	const bool hadResources = hwnd_ || isClassRegistered_;
-
 	if (hwnd_) {
 		if (!DestroyWindow(hwnd_)) {
 			const DWORD error = GetLastError();
@@ -128,10 +126,6 @@ void Window::Destroy() {
 	width_ = 0;
 	height_ = 0;
 	closeRequested_ = false;
-
-	if (hadResources) {
-		Logger::Info("ウィンドウのリソースを解放しました。");
-	}
 }
 
 bool Window::ConsumeCloseRequest() {

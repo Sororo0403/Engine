@@ -191,9 +191,6 @@ void D3D12Graphics::BindBackBuffer() {
 }
 
 void D3D12Graphics::Finalize() {
-	const bool hadResources =
-	    factory_ || device_ || commandQueue_ || swapChain_;
-
 	if (device_ && commandQueue_ && fence_ && fenceEvent_) {
 		WaitForGpu();
 	}
@@ -224,10 +221,6 @@ void D3D12Graphics::Finalize() {
 	constantBuffers_.Finalize();
 	device_.Reset();
 	factory_.Reset();
-
-	if (hadResources) {
-		Logger::Info("D3D12の描画リソースを解放しました。");
-	}
 }
 
 ID3D12Device *D3D12Graphics::GetDevice() const {

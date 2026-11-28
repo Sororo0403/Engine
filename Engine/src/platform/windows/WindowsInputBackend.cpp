@@ -125,10 +125,7 @@ void WindowsInputBackend::Finalize() {
 	keyboardAggregateCreated_ = false;
 	keyboardDeviceId_ = {};
 
-	if (gameInput_) {
-		gameInput_.Reset();
-		Logger::Info("GameInputを終了しました。");
-	}
+	gameInput_.Reset();
 }
 
 Key WindowsInputBackend::ToKey(unsigned int virtualKey) {
