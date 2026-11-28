@@ -798,12 +798,9 @@ bool SceneSimulation::PrepareSceneDestination(
 		return false;
 	}
 
-	const auto issues =
-	    SceneValidation::InspectInputs(destination, destinationBindings);
-	if (!issues.empty()) {
-		const auto &issue = issues.front();
-		failedDestination_->objectId = issue.objectId;
-		lastUpdateError_ = issue.message + "\nDestination scene: " +
+	if (const auto issue = SceneValidation::FindFirstInputIssue(destination, destinationBindings)) {
+		failedDestination_->objectId = issue->objectId;
+		lastUpdateError_ = issue->message + "\nDestination scene: " +
 		                   PathUtils::ToUtf8(path);
 		return false;
 	}

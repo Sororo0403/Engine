@@ -19,6 +19,7 @@
 #include <format>
 #include <map>
 #include <optional>
+#include <utility>
 #include <string_view>
 
 std::vector<SceneValidationIssue>
@@ -475,11 +476,9 @@ SceneValidation::InspectInputs(const Scene &scene,
 	return InspectInputs(scene.GetObjects(), bindings);
 }
 
-std::vector<SceneValidationIssue>
-SceneValidation::InspectInputs(const std::map<SceneObjectId, SceneObject> &objects,
-                               std::span<const GameActionBinding> bindings) {
-	std::vector<SceneValidationIssue> issues;
-
+namespace {
+void VisitInputIssues(const std::map<SceneObjectId, SceneObject> &objects,
+                      std::span<const GameActionBinding> bindings, auto visit) {
 	for (const auto &[id, object] : objects) {
 		if (!object.triggerActions)
 			continue;
@@ -499,15 +498,37 @@ SceneValidation::InspectInputs(const std::map<SceneObjectId, SceneObject> &objec
 			    binding == bindings.end()
 			        ? "does not exist in Game Settings"
 			        : "has no input binding";
-			issues.push_back(
+			if (!visit(
 			    {.objectId = id,
 			     .message = std::format("Named input '{}' {}. Object {} (ID {}), "
 			                     "Trigger Action {}.",
 			                     name, problem,
 			                     object.name.empty() ? "Object" : object.name,
-			                     id, i + 1)});
+			                     id, i + 1)}))
+				return;
 		}
 	}
+}
+}
 
+std::vector<SceneValidationIssue>
+SceneValidation::InspectInputs(const std::map<SceneObjectId, SceneObject> &objects,
+                               std::span<const GameActionBinding> bindings) {
+	std::vector<SceneValidationIssue> issues;
+	VisitInputIssues(objects, bindings, [&](SceneValidationIssue issue) {
+		issues.push_back(std::move(issue));
+		return true;
+	});
 	return issues;
+}
+
+std::optional<SceneValidationIssue>
+SceneValidation::FindFirstInputIssue(const Scene &scene,
+                                     std::span<const GameActionBinding> bindings) {
+	std::optional<SceneValidationIssue> first;
+	VisitInputIssues(scene.GetObjects(), bindings, [&](SceneValidationIssue issue) {
+		first.emplace(std::move(issue));
+		return false;
+	});
+	return first;
 }

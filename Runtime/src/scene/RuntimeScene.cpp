@@ -59,10 +59,9 @@ bool RuntimeScene::Initialize() {
 		return false;
 	}
 
-	const auto inputIssues = SceneValidation::InspectInputs(source, config_.actions);
-	if (!inputIssues.empty()) {
-		invalidObject = inputIssues.front().objectId;
-		reportStartupError(inputIssues.front().message);
+	if (const auto issue = SceneValidation::FindFirstInputIssue(source, config_.actions)) {
+		invalidObject = issue->objectId;
+		reportStartupError(issue->message);
 		return false;
 	}
 
