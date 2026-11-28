@@ -5,7 +5,7 @@
 class ImGuiSystem;
 
 /// <summary>
-/// フレーム間隔の推移とシーンの描画サイズを表示する
+/// フレーム間隔の推移と集計を表示する
 /// </summary>
 class PerformancePanel {
   public:
@@ -20,7 +20,7 @@ class PerformancePanel {
 	void Reset();
 
 	/// <summary>
-	/// 一時停止中を除きフレーム間隔を記録する。パネルを閉じている間も記録する
+	/// パネルを閉じている間もフレーム間隔を記録する
 	/// </summary>
 	/// <param name="deltaTime">前フレームからの経過時間（秒）</param>
 	void Record(float deltaTime);

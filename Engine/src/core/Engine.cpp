@@ -262,8 +262,6 @@ struct Engine::Impl {
 
 			const float deltaTime = frameTimer.Tick();
 
-			frameTimer.Reset();
-
 			if (uiEnabled_ && !ui_.BeginFrame()) {
 				return -1;
 			}
