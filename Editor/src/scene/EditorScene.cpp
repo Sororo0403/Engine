@@ -818,9 +818,6 @@ bool EditorScene::Update(float deltaTime) {
 				case HierarchyPanel::Action::COPY_OBJECTS:
 					CopySelectedObjects(false);
 					break;
-				case HierarchyPanel::Action::CUT_OBJECTS:
-					CopySelectedObjects(true);
-					break;
 				case HierarchyPanel::Action::DUPLICATE_OBJECTS:
 					DuplicateSelectedObjects();
 					break;

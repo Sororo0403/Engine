@@ -371,10 +371,6 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					result.action = Action::RENAME_OBJECT;
 				}
 
-				if (ui.MenuItem("Cut", "Ctrl+X", true)) {
-					result.action = Action::CUT_OBJECTS;
-				}
-
 				if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
 					result.action = Action::DUPLICATE_OBJECTS;
 				}
