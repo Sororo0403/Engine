@@ -393,8 +393,7 @@ bool GameSettingsDialog::ValidateDraft() {
 		    : !value.input.IsValid()
 		        ? "Choose different supported keys for every gameplay action."
 		    : !value.lighting.IsValid()
-		        ? "Ambient light must be between 0 and 1, and the saved legacy "
-		          "lighting settings must be valid."
+		        ? "Check the lighting settings. Ambient light must be between 0 and 1."
 		        : std::format("Enter a title and a valid window size ({}-{}).",
 		                      GameConfig::kMinimumWindowDimension,
 		                      GameConfig::kMaximumWindowDimension);
