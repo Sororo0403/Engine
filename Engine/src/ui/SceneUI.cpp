@@ -125,7 +125,7 @@ void SceneUI::Synchronize(const Scene &scene,
 	if (pressed_) {
 		const auto *element = Element(elements, pressed_);
 		const auto *object = scene.FindObject(pressed_);
-		if (!Usable(scene, elements, last_, pressed_) ||
+		if (!Usable(scene, element, last_) ||
 		    object->GetParentId() != pressedParent_ ||
 		    element->canvas != pressedCanvas_ ||
 		    !SameRect(element->rect, pressedRect_) ||
@@ -231,14 +231,14 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 			next.pressed_ = 0;
 			next.pointerSequence_ = hit.blocked;
 
-			if (Usable(scene, elements, input, hit.button)) {
+			const auto *element = Element(elements, hit.button);
+			if (Usable(scene, element, input)) {
 				next.pressed_ = hit.button;
 				next.selected_ = hit.button;
 				next.pressedParent_ = scene.FindObject(hit.button)->GetParentId();
-				const auto &element = *Element(elements, hit.button);
-				next.pressedRect_ = element.rect;
-				next.pressedTransform_ = element.transform;
-				next.pressedCanvas_ = element.canvas;
+				next.pressedRect_ = element->rect;
+				next.pressedTransform_ = element->transform;
+				next.pressedCanvas_ = element->canvas;
 
 				if (!input.pointerDown) {
 					click(hit.button);
