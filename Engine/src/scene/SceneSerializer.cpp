@@ -297,7 +297,7 @@ void RewriteProjectReferences(
 
 bool SerializeScene(const Scene &scene, std::string *text,
                     const Scene *validated, std::string *error = nullptr,
-                    Json *embedded = nullptr);
+                    Json *documentOutput = nullptr);
 
 /// <summary>
 /// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
@@ -332,11 +332,11 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 		return *path.begin() == kProjectReference ? absolute : path;
 	});
 
-	if (!SerializeScene(snapshot, &text, nullptr, error)) {
+	Json document;
+	if (!SerializeScene(snapshot, nullptr, nullptr, error, &document)) {
 		return false;
 	}
 
-	auto document = Json::parse(text);
 	document["projectRoot"] =
 	    PathUtils::ToUtf8(root.lexically_relative(parent));
 	text = document.dump(2) + '\n';
@@ -438,7 +438,7 @@ class DiscardedJsonOutput final : public std::streambuf {
 };
 
 bool SerializeScene(const Scene &scene, std::string *text,
-                    const Scene *validated, std::string *error, Json *embedded) {
+                    const Scene *validated, std::string *error, Json *documentOutput) {
 	try {
 		SceneHierarchy::WorldTransforms transforms;
 
@@ -951,8 +951,8 @@ bool SerializeScene(const Scene &scene, std::string *text,
 			    {"start", fog.start}, {"end", fog.end}, {"strength", fog.strength}};
 		}
 
-		if (embedded) {
-			*embedded = std::move(document);
+		if (documentOutput) {
+			*documentOutput = std::move(document);
 		} else if (text) {
 			std::string serialized = document.dump(2);
 			serialized += '\n';
