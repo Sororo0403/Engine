@@ -1079,25 +1079,11 @@ bool EditorHistory::MoveTo(std::size_t index) {
 	try {
 		const bool succeeded =
 		    scene_.ApplyTransaction([this, index](Scene &working) {
-			    if (index < cursor_) {
-				    for (auto i = cursor_; i > index; --i) {
-					    if (!std::visit(
-					            [&working](const auto &command) {
-						            return command.Undo(working);
-					            },
-					            entries_[i - 1].command)) {
-						    return false;
-					    }
-				    }
-			    } else {
-				    for (auto i = cursor_; i < index; ++i) {
-					    if (!std::visit(
-					            [&working](const auto &command) {
-						            return command.Redo(working);
-					            },
-					            entries_[i].command)) {
-						    return false;
-					    }
+			    const bool undo = index < cursor_;
+			    for (auto cursor = cursor_; cursor != index;
+			         cursor = undo ? cursor - 1 : cursor + 1) {
+				    if (!ApplyCommandAtCursor(working, cursor, undo)) {
+					    return false;
 				    }
 			    }
 
@@ -1127,18 +1113,22 @@ bool EditorHistory::Redo() {
 	return CanRedo() && StepTo(cursor_ + 1);
 }
 
+bool EditorHistory::ApplyCommandAtCursor(Scene &scene, std::size_t cursor,
+                                        bool undo) const {
+	const auto &entry = entries_[undo ? cursor - 1 : cursor];
+	return std::visit(
+	    [&scene, undo](const auto &command) {
+		    return undo ? command.Undo(scene) : command.Redo(scene);
+	    },
+	    entry.command);
+}
+
 bool EditorHistory::StepTo(std::size_t index) {
 	const bool undo = index < cursor_;
 	const Entry &entry = entries_[undo ? index : cursor_];
 
 	try {
-		const bool succeeded = std::visit(
-		    [this, undo](const auto &command) {
-			    return undo ? command.Undo(scene_) : command.Redo(scene_);
-		    },
-		    entry.command);
-
-		if (!succeeded) {
+		if (!ApplyCommandAtCursor(scene_, cursor_, undo)) {
 			Invalidate();
 			return false;
 		}

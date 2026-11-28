@@ -756,6 +756,8 @@ class EditorHistory {
 	};
 
   private:
+	bool ApplyCommandAtCursor(Scene &scene, std::size_t cursor, bool undo) const;
+
 	// Precondition: index is a valid neighbor of cursor_.
 	bool StepTo(std::size_t index);
 
