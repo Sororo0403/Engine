@@ -420,6 +420,9 @@ class SceneSimulation {
 
 	void QueueInteractionSignals(std::vector<ActionSignal> &signals) const;
 
+	void QueueNamedInputSignals(std::span<const std::string_view> pressedActions,
+	                            std::vector<ActionSignal> &signals) const;
+
 	void CollectPendingActionSignals(float seconds, std::vector<ActionSignal> &signals);
 
 	/// <summary>

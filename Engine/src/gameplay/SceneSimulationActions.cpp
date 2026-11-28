@@ -247,6 +247,26 @@ void SceneSimulation::QueueInteractionSignals(std::vector<ActionSignal> &signals
 	}
 }
 
+void SceneSimulation::QueueNamedInputSignals(
+    std::span<const std::string_view> pressedActions, std::vector<ActionSignal> &signals) const {
+	if (pressedActions.empty()) {
+		return;
+	}
+
+	for (const auto &[id, object] : scene_.GetObjects()) {
+		if (!object.triggerActions || !SceneActivity::IsActive(scene_, id))
+			continue;
+		const auto &actions = object.triggerActions->actions;
+
+		for (std::size_t i = 0; i < actions.size(); ++i) {
+			if (actions[i].event == TriggerAction::Event::INPUT_PRESSED &&
+			    std::ranges::find(pressedActions, actions[i].inputAction) != pressedActions.end())
+				signals.push_back(
+				    {id, TriggerAction::Event::INPUT_PRESSED, 0, i});
+		}
+	}
+}
+
 bool SceneSimulation::ApplyTriggerActions(
     std::string &error, SceneObjectId *invalidObject, bool interactPressed,
     std::span<const GameActionState> namedInputs, float seconds,
@@ -280,20 +300,7 @@ bool SceneSimulation::ApplyTriggerActions(
 		signals.push_back({button, TriggerAction::Event::BUTTON_CLICK});
 	if (const auto button = ui_.GetFocusEntered())
 		signals.push_back({button, TriggerAction::Event::BUTTON_FOCUS});
-	if (!pressedActions.empty()) {
-		for (const auto &[id, object] : scene_.GetObjects()) {
-			if (!object.triggerActions || !SceneActivity::IsActive(scene_, id))
-				continue;
-			const auto &actions = object.triggerActions->actions;
-
-			for (std::size_t i = 0; i < actions.size(); ++i) {
-				if (actions[i].event == TriggerAction::Event::INPUT_PRESSED &&
-				    isPressed(actions[i].inputAction))
-					signals.push_back(
-					    {id, TriggerAction::Event::INPUT_PRESSED, 0, i});
-			}
-		}
-	}
+	QueueNamedInputSignals(pressedActions, signals);
 
 	auto fired = firedActions_;
 	std::map<SceneObjectId, bool> requested;
