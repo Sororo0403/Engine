@@ -395,6 +395,11 @@ bool SceneSimulation::ApplyTriggerActions(
 			    (!controllers_.contains(action.target) ||
 			     (action.UsesContact() && signal.other != action.target)))
 				continue;
+			// 履歴は操作の適用に成功したフレームだけ確定する。
+			if (action.once) {
+				fired.insert(key);
+			}
+
 			if (!signal.delayElapsed && action.delaySeconds > 0) {
 				if (delayedActions_.size() >= kMaximumDelayedTriggerActions) {
 					error = "Delayed Trigger Actions limit exceeded.";
@@ -406,8 +411,6 @@ bool SceneSimulation::ApplyTriggerActions(
 				delayedActions_.push_back(
 				    {{signal.receiver, signal.event, signal.other, i, true},
 				     action.delaySeconds});
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
@@ -417,15 +420,11 @@ bool SceneSimulation::ApplyTriggerActions(
 				        ? !paused
 				        : action.operation ==
 				              TriggerAction::Operation::PAUSE_GAME;
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
 			if (action.operation == TriggerAction::Operation::QUIT_GAME) {
 				quit = true;
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
@@ -441,32 +440,24 @@ bool SceneSimulation::ApplyTriggerActions(
 				    ? SceneLoadRequest{{}, {}, true}
 				    : SceneLoadRequest{PathUtils::ResolveFromExecutable(action.scenePath),
 				                       action.arrivalTag};
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
 			if (action.operation == TriggerAction::Operation::SET_CAMERA) {
 				selectedCamera = action.target;
 				cameraBlendSeconds = action.cameraBlendSeconds;
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
 			if (action.operation ==
 			    TriggerAction::Operation::LAUNCH_CHARACTER) {
 				launches[action.target] = action.launchSpeed;
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
 			if (action.operation ==
 			    TriggerAction::Operation::RESPAWN_CHARACTER) {
 				respawns.insert(action.target);
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
@@ -490,10 +481,6 @@ bool SceneSimulation::ApplyTriggerActions(
 					destinations[action.target] = action.destination;
 				}
 
-				if (action.once) {
-					fired.insert(key);
-				}
-
 				continue;
 			}
 
@@ -506,8 +493,6 @@ bool SceneSimulation::ApplyTriggerActions(
 				            TriggerAction::Operation::REVERSE_MOTION_PATH
 				        ? SceneMotion::Playback::REVERSE
 				        : SceneMotion::Playback::PAUSE;
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
@@ -522,8 +507,6 @@ bool SceneSimulation::ApplyTriggerActions(
 
 				clipPaused[action.target] =
 				    action.operation == TriggerAction::Operation::PAUSE_ANIMATION_CLIP;
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
@@ -537,29 +520,21 @@ bool SceneSimulation::ApplyTriggerActions(
 				    dispatchNow) {
 					QueueClipMarkers(*target, action.target, -1, 0, signals);
 				}
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
 			if (action.IsTransformAnimationOperation()) {
 				animationPlayback[action.target] = action.operation;
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
 			if (action.IsAnimatorOperation()) {
 				animatorPlayback[action.target] = action.operation;
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
 			if (action.operation == TriggerAction::Operation::EMIT_PARTICLES) {
 				particleBursts.push_back(action.target);
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
@@ -567,8 +542,6 @@ bool SceneSimulation::ApplyTriggerActions(
 			    TriggerAction::Operation::SEND_SCRIPT_MESSAGE) {
 				scriptMessages.push_back(
 				    {action.target, signal.receiver, action.messageName});
-				if (action.once)
-					fired.insert(key);
 				continue;
 			}
 
@@ -589,9 +562,6 @@ bool SceneSimulation::ApplyTriggerActions(
 				     action.operation == TriggerAction::Operation::PLAY_AUDIO
 				         ? SceneAudioAction::Operation::PLAY
 				         : SceneAudioAction::Operation::STOP});
-				if (action.once) {
-					fired.insert(key);
-				}
 
 				continue;
 			}
@@ -640,9 +610,6 @@ bool SceneSimulation::ApplyTriggerActions(
 				break;
 			}
 
-			if (action.once) {
-				fired.insert(key);
-			}
 		}
 	}
 
