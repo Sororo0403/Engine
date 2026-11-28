@@ -6,7 +6,6 @@
 #include "history/ColliderCommand.h"
 #include "history/CommandGroup.h"
 #include "history/ComponentCommand.h"
-#include "history/ModelPathCommand.h"
 #include "history/ObjectCommand.h"
 #include "history/ParentCommand.h"
 #include "history/RenameCommand.h"
@@ -685,7 +684,7 @@ class EditorHistory {
 	// 単独の編集操作、または複数の編集操作を保持する
 	using Command = std::variant<
 	    TransformCommand, ObjectCommand, ParentCommand, RenameCommand,
-	    ModelPathCommand, VisibilityCommand, ActiveCommand, ColliderCommand,
+	    MeshCommand, VisibilityCommand, ActiveCommand, ColliderCommand,
 	    CharacterCommand, FollowCameraCommand, TriggerActionsCommand,
 	    ScriptCommand, PointLightCommand, SpotLightCommand, MotionPathCommand,
 	    TransformAnimationCommand, ParticleEmitterCommand, AnimatorCommand,

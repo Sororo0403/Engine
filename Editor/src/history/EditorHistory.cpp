@@ -562,7 +562,7 @@ bool EditorHistory::SetMesh(SceneObjectId id,
 	}
 
 	const bool adding = !object->mesh;
-	ModelPathCommand command{id, object->mesh, value};
+	MeshCommand command{id, object->mesh, value};
 
 	if (!command.HasChanges()) {
 		return true;

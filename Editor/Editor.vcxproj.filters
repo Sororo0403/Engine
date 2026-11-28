@@ -182,9 +182,6 @@
     <ClCompile Include="src\history\VisibilityCommand.cpp">
       <Filter>src\history</Filter>
     </ClCompile>
-    <ClCompile Include="src\history\ModelPathCommand.cpp">
-      <Filter>src\history</Filter>
-    </ClCompile>
     <ClCompile Include="src\history\RenameCommand.cpp">
       <Filter>src\history</Filter>
     </ClCompile>
@@ -299,9 +296,6 @@
       <Filter>include\scene</Filter>
     </ClInclude>
     <ClInclude Include="include\history\VisibilityCommand.h">
-      <Filter>include\history</Filter>
-    </ClInclude>
-    <ClInclude Include="include\history\ModelPathCommand.h">
       <Filter>include\history</Filter>
     </ClInclude>
     <ClInclude Include="include\history\RenameCommand.h">

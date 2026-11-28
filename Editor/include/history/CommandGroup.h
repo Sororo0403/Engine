@@ -4,7 +4,6 @@
 #include "history/ActiveCommand.h"
 #include "history/ColliderCommand.h"
 #include "history/ComponentCommand.h"
-#include "history/ModelPathCommand.h"
 #include "history/ObjectCommand.h"
 #include "history/ParentCommand.h"
 #include "history/RenameCommand.h"
@@ -24,7 +23,7 @@ class CommandGroup {
   public:
 	using Command =
 	    std::variant<TransformCommand, ObjectCommand, ParentCommand,
-	                 RenameCommand, ModelPathCommand, VisibilityCommand,
+	                 RenameCommand, MeshCommand, VisibilityCommand,
 	                 ActiveCommand, ColliderCommand, CharacterCommand,
 	                 FollowCameraCommand, TriggerActionsCommand, AnimationClipCommand, ScriptCommand,
 	                 PointLightCommand, SpotLightCommand, AudioSourceCommand,

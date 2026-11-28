@@ -94,6 +94,8 @@ class ComponentCommand {
 
 using CameraCommand = ComponentCommand<CameraComponent, &SceneObject::camera>;
 
+using MeshCommand = ComponentCommand<MeshComponent, &SceneObject::mesh>;
+
 using CharacterCommand =
     ComponentCommand<CharacterSettings, &SceneObject::character>;
 using FollowCameraCommand =
