@@ -2467,6 +2467,8 @@ void EditorScene::ConfirmSceneChanges() {
 
 void EditorScene::CancelPendingAction() {
 	const auto action = std::exchange(pendingAction_, EditorAction::NONE);
+	pendingOpenPath_.clear();
+	pendingOpenObject_ = 0;
 	stage_ = DialogStage::IDLE;
 	if (action == EditorAction::OPEN) {
 		openSceneDialog_.RetrySelection();
@@ -2477,12 +2479,8 @@ void EditorScene::CancelPendingAction() {
 		recoveryDialog_.Reopen();
 		stage_ = DialogStage::RECOVERY;
 	} else if (action == EditorAction::OPEN_SCENE_CHECK_REFERENCE) {
-		pendingOpenPath_.clear();
-		pendingOpenObject_ = 0;
 		sceneCheckPanel_.Show();
 	} else if (action == EditorAction::OPEN_EXPORTED_SOURCE_SCENE) {
-		pendingOpenPath_.clear();
-		pendingOpenObject_ = 0;
 		exportResultDialog_.Reopen();
 		stage_ = DialogStage::EXPORT_RESULT;
 	} else if (action == EditorAction::NEW_PROJECT || action == EditorAction::OPEN_PROJECT) {
@@ -2497,9 +2495,7 @@ void EditorScene::CancelPendingAction() {
 }
 
 void EditorScene::ExecutePendingAction() {
-	const EditorAction action = pendingAction_;
-
-	pendingAction_ = EditorAction::NONE;
+	const auto action = std::exchange(pendingAction_, EditorAction::NONE);
 	stage_ = DialogStage::IDLE;
 
 	switch (action) {
