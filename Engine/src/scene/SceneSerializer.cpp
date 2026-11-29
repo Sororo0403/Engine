@@ -499,26 +499,28 @@ void ValidateWorldCollider(const SceneObject &object, SceneObjectId id,
 	}
 }
 
-void ValidateGameplayComponents(const SceneObject &object) {
-	if ((object.camera && !object.camera->IsValid()) ||
-	    (object.character && !object.character->IsValid()) ||
-	    (object.followCamera && !object.followCamera->IsValid()) ||
-	    (object.respawn && !object.respawn->IsValid()) ||
-	    (object.triggerActions && !object.triggerActions->IsValid()) ||
-	    (object.pointLight && !object.pointLight->IsValid()) ||
-	    (object.spotLight && !object.spotLight->IsValid()) ||
-	    (object.directionalLight && !object.directionalLight->IsValid()) ||
-	    (object.motionPath && !object.motionPath->IsValid()) ||
-	    (object.transformAnimation &&
-	     !object.transformAnimation->IsValid()) ||
-	    (object.script && !object.script->IsValid()) ||
-	    (object.animator && !object.animator->IsValid()) ||
-	    (object.particleEmitter &&
-	     !object.particleEmitter->IsValid()) ||
-	    (object.audioSource && !object.audioSource->IsValid())) {
-		throw std::runtime_error(
-		    "ゲーム用コンポーネントの設定が無効です。");
-	}
+void ValidateGameplayComponents(const SceneObject &object, SceneObjectId id) {
+	const auto validate = [id](const auto &component, std::string_view name) {
+		if (component && !component->IsValid()) {
+			throw std::runtime_error(
+			    std::format("{} の設定が無効です。物体ID: {}", name, id));
+		}
+	};
+
+	validate(object.camera, "Camera");
+	validate(object.character, "Character Controller");
+	validate(object.followCamera, "Follow Camera");
+	validate(object.respawn, "Respawn");
+	validate(object.triggerActions, "Trigger Actions");
+	validate(object.pointLight, "Point Light");
+	validate(object.spotLight, "Spot Light");
+	validate(object.directionalLight, "Directional Light");
+	validate(object.motionPath, "Motion Path");
+	validate(object.transformAnimation, "Transform Animation");
+	validate(object.script, "Lua Script");
+	validate(object.animator, "Animator");
+	validate(object.particleEmitter, "Particle Emitter");
+	validate(object.audioSource, "Audio Source");
 }
 
 Json WriteCamera(const CameraComponent &v) {
@@ -1237,7 +1239,7 @@ FogSettings ReadFog(const Json &value) {
 }
 
 // 親子合成後の形状とは別に、物体単体の設定を保存・読み込みで共通に検証する。
-void ValidateObjectSettings(const SceneObject &object) {
+void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 	if (!TransformUtils::IsValid(object.transform)) {
 		throw std::runtime_error("Transformが無効です。");
 	}
@@ -1255,7 +1257,7 @@ void ValidateObjectSettings(const SceneObject &object) {
 	if (object.collider && !ColliderUtils::IsValid(*object.collider)) {
 		throw std::runtime_error("衝突用ボックスが無効です。");
 	}
-	ValidateGameplayComponents(object);
+	ValidateGameplayComponents(object, id);
 }
 
 Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
@@ -1265,7 +1267,7 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 	Json objects = Json::array();
 
 	for (const auto &[id, object] : scene.GetObjects()) {
-		ValidateObjectSettings(object);
+		ValidateObjectSettings(object, id);
 		ValidateWorldCollider(object, id, transforms);
 
 		if (validated) {
@@ -1558,7 +1560,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	}
 
 	object.transform = ReadTransform(item.at("transform"));
-	ValidateObjectSettings(object);
+	ValidateObjectSettings(object, id);
 
 	return {id, parentId, std::move(object)};
 }
