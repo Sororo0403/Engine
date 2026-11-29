@@ -137,16 +137,17 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 	if (isCopy)
 		return rejectDestination(copyConflict);
 
-	// 元ファイルの読み込みや比較で例外が起きた場合も競合として扱う。
+	// 保存時と同じ内容を読めるまでは、編集中のファイルとの競合として扱う。
 	file_.saveConflict = true;
-	file_.saveConflict = !MatchesSavedText(FileUtils::ReadText(
+	const auto diskText = FileUtils::ReadText(
 	    path, "Could not read the scene file. It may be missing or locked. "
-	          "Use Save As or Save Copy to a different file."));
-	if (file_.saveConflict) {
+	          "Use Save As or Save Copy to a different file.");
+	if (!MatchesSavedText(diskText)) {
 		return rejectDestination(
 		    "The scene changed outside the editor. Save a copy of "
 		    "your edits or reload the scene from disk.");
 	}
+	file_.saveConflict = false;
 	return true;
 }
 
