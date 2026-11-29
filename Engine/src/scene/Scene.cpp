@@ -101,7 +101,7 @@ void Scene::Clear() {
 }
 
 void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
-	SceneObjectId nextId = nextObjectId_;
+	Scene candidate;
 
 	if (!objects.empty()) {
 		const auto largestId = objects.rbegin()->first;
@@ -114,10 +114,9 @@ void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
 			    "Scene::ReplaceObjects: 最大値の物体IDでは次のIDを発行できません。");
 		}
 
-		nextId = (std::max)(nextId, largestId + 1);
+		candidate.nextObjectId_ = largestId + 1;
 	}
 
-	Scene candidate;
 	candidate.objects_ = std::move(objects);
 	std::vector<SceneObjectId> order;
 	SceneHierarchy::EvaluationError error;
@@ -126,8 +125,7 @@ void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
 		throw std::invalid_argument("Scene::ReplaceObjects: " + error.message);
 	}
 
-	// 全IDと親子関係の確認が終わってから、保持している物体を置き換える
-	candidate.nextObjectId_ = nextId;
+	// 物体の置き換えと既存の発行済みIDの引き継ぎを、まとめて確定する。
 	AdoptValidatedObjects(candidate);
 }
 
