@@ -404,7 +404,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	    !viewport_.widgetActive && !io.WantTextInput;
 	const bool gameplayInputAllowed = editorAllowsGameInput && viewport_.windowFocused;
 	const bool uiInputAllowed = editorAllowsGameInput && visible_;
-	const bool actionsEnabled =
+	const bool namedActionsAllowed =
 	    gameplayInputAllowed && visible_ && input.IsActive() && !io.AppFocusLost;
 	const auto &keyboard = input.GetKeyboard();
 	const auto *gameViewMouse = viewport_.imageHovered ? &input.GetMouse() : nullptr;
@@ -412,7 +412,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	const auto tunedGamepad = inputBindings_.ReadGamepad(input.GetGamepad(), gamepadAllowed);
 	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
-	    actionBindings_, keyboard, gameViewMouse, gamepad, actionsEnabled, inputBindings_);
+	    actionBindings_, keyboard, gameViewMouse, gamepad, namedActionsAllowed, inputBindings_);
 	if (gameplayInputAllowed && keyboard.IsPressed(Key::ESCAPE) &&
 	    !GameActionBinding::UsesKey(actionBindings_, Key::ESCAPE)) {
 		Stop();
@@ -420,8 +420,9 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	}
 
 	// Sceneだけが表示されている間も再生し、アプリ全体のフォーカス喪失時は止める。
-	if ((!visible_ && !sceneVisible) || io.AppFocusLost ||
-	    (!sceneVisible && !viewport_.applicationFocused)) {
+	const bool pauseOutsideViews =
+	    io.AppFocusLost || (!sceneVisible && (!visible_ || !viewport_.applicationFocused));
+	if (pauseOutsideViews) {
 		session_.CancelUIInput();
 		return UpdateAudio(true, lastUpdateError_, invalidObject);
 	}
