@@ -334,6 +334,21 @@ namespace {
 constexpr auto kClipAssetFormat = "EngineAnimationClip";
 constexpr int kClipAssetVersion = 1;
 
+std::string ReadClipAssetText(const std::filesystem::path &path) {
+	const auto file = PathUtils::ResolveFromExecutable(path);
+	constexpr std::uintmax_t kMaximumBytes = 1024 * 1024;
+	const auto size = std::filesystem::file_size(file);
+	if (size > kMaximumBytes)
+		throw std::runtime_error("Animation Clip is too large.");
+
+	std::ifstream input(file, std::ios::binary);
+	std::string content(static_cast<std::size_t>(size), '\0');
+	if (!input.read(content.data(), static_cast<std::streamsize>(size)) ||
+	    input.peek() != std::char_traits<char>::eof())
+		throw std::runtime_error("Could not read Animation Clip.");
+	return content;
+}
+
 bool ValidClipAsset(const AnimationClipComponent &clip) {
 	return !clip.usesAsset && clip.IsValid() &&
 	       std::ranges::all_of(clip.tracks, [](const auto &track) {
@@ -352,18 +367,7 @@ bool AnimationClipAsset::Load(const std::filesystem::path &path,
 	try {
 		if (!IsPath(path))
 			throw std::runtime_error("Choose an Animation Clip (.clip.json).");
-		const auto file = PathUtils::ResolveFromExecutable(path);
-		constexpr std::uintmax_t kMaximumBytes = 1024 * 1024;
-		const auto size = std::filesystem::file_size(file);
-		if (size > kMaximumBytes)
-			throw std::runtime_error("Animation Clip is too large.");
-		std::ifstream input(file, std::ios::binary);
-		std::string content(static_cast<std::size_t>(size), '\0');
-		if (!input.read(content.data(), static_cast<std::streamsize>(size)) ||
-		    input.peek() != std::char_traits<char>::eof())
-			throw std::runtime_error("Could not read Animation Clip.");
-
-		const auto document = Json::parse(content);
+		const auto document = Json::parse(ReadClipAssetText(path));
 		if (document.at("format") != kClipAssetFormat ||
 		    document.at("version") != kClipAssetVersion)
 			throw std::runtime_error("Unsupported Animation Clip asset format.");
