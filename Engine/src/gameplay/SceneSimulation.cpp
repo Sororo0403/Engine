@@ -839,15 +839,15 @@ bool SceneSimulation::RunFrame(
 	if (!ui_.Update(scene_, uiInput, error))
 		return fail();
 
-	const bool paused = gamePaused_;
+	const bool pausedAtFrameStart = gamePaused_;
 	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
 	const bool pointerCaptured = uiInput.capturesGameplay && ui_.ConsumesPointer();
 	const bool gameplayInputCaptured = navigationCaptured || pointerCaptured;
-	const auto controls = paused || navigationCaptured
+	const auto controls = pausedAtFrameStart || navigationCaptured
 	                          ? CharacterInput{}
 	                          : input;
 	const auto orbit = gameplayInputCaptured ? OrbitCameraInput{} : cameraInput;
-	if (paused) {
+	if (pausedAtFrameStart) {
 		frameEvents_.clear();
 		collisions_.ClearEvents();
 	} else if (!AdvanceAndCollectCollisions(seconds, controls, orbit)) {
@@ -876,7 +876,7 @@ bool SceneSimulation::RunFrame(
 	// UIがポインターを使用した更新では、同じクリックを3D操作へ渡さない。
 	scriptViewport.pointerValid &= !pointerCaptured;
 	SceneObjectId scriptObject = 0;
-	if (!ApplyScripts(paused ? 0.f : seconds, controls, false,
+	if (!ApplyScripts(pausedAtFrameStart ? 0.f : seconds, controls, false,
 	                          error, &scriptObject, scriptActions,
 	                          &scriptViewport))
 		return fail(scriptObject);

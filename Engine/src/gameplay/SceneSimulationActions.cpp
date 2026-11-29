@@ -305,8 +305,10 @@ bool SceneSimulation::ApplyTriggerActions(
     bool blockNamedInteraction) {
 	error.clear();
 	std::vector<ActionSignal> signals;
+	// 今回の時間と接触の扱いは、操作を処理する前の一時停止状態で決まる。
+	const bool pausedAtFrameStart = gamePaused_;
 
-	if (!gamePaused_) {
+	if (!pausedAtFrameStart) {
 		CollectPendingActionSignals(seconds, signals);
 	}
 
@@ -326,7 +328,7 @@ bool SceneSimulation::ApplyTriggerActions(
 	}
 
 	std::set<std::pair<SceneObjectId, std::size_t>> occupied;
-	if (!gamePaused_)
+	if (!pausedAtFrameStart)
 		QueueOccupancySignals(signals, occupied);
 	for (const auto button : ui_.GetClicks())
 		signals.push_back({button, TriggerAction::Event::BUTTON_CLICK});
@@ -353,7 +355,7 @@ bool SceneSimulation::ApplyTriggerActions(
 	float cameraBlendSeconds = 0;
 	auto requestedScene = pendingScene_;
 	bool quit = quitRequested_;
-	bool paused = gamePaused_;
+	bool nextPaused = pausedAtFrameStart;
 
 	for (std::size_t signalIndex = 0; signalIndex < signals.size(); ++signalIndex) {
 		const auto signal = signals[signalIndex];
@@ -431,9 +433,9 @@ bool SceneSimulation::ApplyTriggerActions(
 			}
 
 			if (action.IsPauseOperation()) {
-				paused =
+				nextPaused =
 				    action.operation == TriggerAction::Operation::TOGGLE_PAUSE
-				        ? !paused
+				        ? !nextPaused
 				        : action.operation ==
 				              TriggerAction::Operation::PAUSE_GAME;
 				continue;
@@ -530,7 +532,7 @@ bool SceneSimulation::ApplyTriggerActions(
 				clipPaused.erase(action.target);
 				// 先頭のマーカーは、ボタン操作と同じ更新で発火させる。
 				// 同じクリップは1更新につき一度だけ開始し、循環するマーカーも打ち切る。
-				const bool dispatchNow = !gamePaused_ && target->animationClip &&
+				const bool dispatchNow = !pausedAtFrameStart && target->animationClip &&
 				    SceneActivity::IsActive(scene_, action.target);
 				if (animationClips.try_emplace(action.target, dispatchNow).second &&
 				    dispatchNow) {
@@ -825,9 +827,9 @@ bool SceneSimulation::ApplyTriggerActions(
 	pendingScene_ = std::move(requestedScene);
 	quitRequested_ = quit;
 	firedActions_.swap(fired);
-	if (!gamePaused_)
+	if (!pausedAtFrameStart)
 		occupiedActions_.swap(occupied);
-	gamePaused_ = paused;
+	gamePaused_ = nextPaused;
 	audioActions_.swap(audio);
 	return true;
 }
