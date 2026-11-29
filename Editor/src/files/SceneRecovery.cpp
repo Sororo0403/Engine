@@ -1,4 +1,5 @@
 #include "files/SceneRecovery.h"
+#include "gameplay/GameConfigDocument.h"
 #include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
 #include "scene/EmbeddedSceneDocument.h"
@@ -353,7 +354,7 @@ bool SceneRecovery::Read(const std::filesystem::path &path, Snapshot &snapshot,
 		Snapshot candidate;
 		candidate.sourceFile = SourceFile(data);
 		if (!EmbeddedSceneDocument::Read(candidate.scene, data.at("scene")) ||
-		    !candidate.game.Deserialize(data.at("game").dump(), error)) {
+		    !GameConfigDocument::Read(candidate.game, data.at("game"), error)) {
 			throw std::runtime_error(
 			    "The recovery scene or game settings are invalid.");
 		}

@@ -337,6 +337,7 @@ exit /b 0</Command>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\gameplay\GameConfig.h" />
+    <ClInclude Include="include\gameplay\GameConfigDocument.h" />
     <ClCompile Include="src\gameplay\GameConfig.cpp" />
     <ClInclude Include="include\gameplay\GameScriptSave.h" />
     <ClCompile Include="src\gameplay\GameScriptSave.cpp" />

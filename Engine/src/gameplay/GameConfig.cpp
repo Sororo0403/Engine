@@ -1,4 +1,5 @@
 #include "gameplay/GameConfig.h"
+#include "gameplay/GameConfigDocument.h"
 #include "graphics/lighting/ShadowSettings.h"
 #include <cmath>
 #include "graphics/camera/Camera.h"
@@ -375,15 +376,8 @@ bool GameConfig::Save(const std::filesystem::path &path,
 
 bool GameConfig::Load(const std::filesystem::path &path, std::string &error) {
 	try {
-		std::ifstream file(path, std::ios::binary);
-
-		if (!file) {
-			throw std::runtime_error("Could not open game.json.");
-		}
-
-		file.exceptions(std::ios::badbit);
-		const std::string text{std::istreambuf_iterator<char>(file), {}};
-		return Deserialize(text, error);
+		auto file = FileUtils::OpenBinaryInput(path, "Could not open game.json.");
+		return GameConfigDocument::Read(*this, nlohmann::json::parse(file), error);
 	} catch (const std::exception &e) {
 		error = e.what();
 		return false;
@@ -392,21 +386,29 @@ bool GameConfig::Load(const std::filesystem::path &path, std::string &error) {
 
 bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 	try {
-		error.clear();
-		const auto data = nlohmann::json::parse(text);
+		return GameConfigDocument::Read(*this, nlohmann::json::parse(text), error);
+	} catch (const std::exception &e) {
+		error = e.what();
+		return false;
+	}
+}
 
+bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
+                              std::string &error) {
+	try {
+		error.clear();
 		if (data.at("format") != "EngineGame" ||
 		    !data.at("version").is_number_integer() ||
-		    data.at("version") != kCurrentVersion ||
+		    data.at("version") != GameConfig::kCurrentVersion ||
 		    !data.at("width").is_number_integer() ||
 		    !data.at("height").is_number_integer()) {
 			throw std::runtime_error("Unsupported game configuration.");
 		}
 
-		if (data.at("width") < kMinimumWindowDimension ||
-		    data.at("width") > kMaximumWindowDimension ||
-		    data.at("height") < kMinimumWindowDimension ||
-		    data.at("height") > kMaximumWindowDimension) {
+		if (data.at("width") < GameConfig::kMinimumWindowDimension ||
+		    data.at("width") > GameConfig::kMaximumWindowDimension ||
+		    data.at("height") < GameConfig::kMinimumWindowDimension ||
+		    data.at("height") > GameConfig::kMaximumWindowDimension) {
 			throw std::runtime_error(
 			    "Window dimensions are outside the supported range.");
 		}
@@ -546,7 +548,7 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 			throw std::runtime_error("Game startup settings are invalid.");
 		}
 
-		*this = std::move(candidate);
+		config = std::move(candidate);
 		return true;
 	} catch (const std::exception &e) {
 		error = e.what();
