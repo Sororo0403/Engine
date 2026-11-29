@@ -270,11 +270,30 @@ nlohmann::json WriteOptionalKey(std::optional<Key> key) {
 	return key ? nlohmann::json(GameActionBinding::GetKeyName(*key)) : nlohmann::json(nullptr);
 }
 
+auto ReadInputGamepadButton(const nlohmann::json &value) {
+	return ReadButton(value, GameActionBinding::kGamepadOptions,
+	                  "Unsupported gameplay gamepad button.");
+}
+
+auto ReadInputMouseButton(const nlohmann::json &value) {
+	return ReadButton(value, GameActionBinding::kMouseOptions,
+	                  "Unsupported mouse button.");
+}
+
 nlohmann::json WriteCameraBindings(const GameInputBindings::Camera &camera) {
 	return {
 	    {"stick", kStickNames[static_cast<std::size_t>(camera.stick)]},
 	    {"rotate", WriteMouseButton(camera.rotate)}, {"mouseReset", WriteMouseButton(camera.mouseReset)},
 	    {"padReset", WriteGamepadButton(camera.padReset)}, {"wheelZoom", camera.wheelZoom}};
+}
+
+void ReadCameraBindings(GameInputBindings::Camera &camera, const nlohmann::json &settings) {
+	camera.stick = ReadIndexedChoice<GameInputBindings::MoveStick>(
+	    settings.at("stick"), kStickNames, "Unsupported camera stick.");
+	camera.rotate = ReadInputMouseButton(settings.at("rotate"));
+	camera.mouseReset = ReadInputMouseButton(settings.at("mouseReset"));
+	camera.padReset = ReadInputGamepadButton(settings.at("padReset"));
+	camera.wheelZoom = settings.at("wheelZoom").get<bool>();
 }
 
 nlohmann::json WriteUIBindings(const GameInputBindings::UI &ui) {
@@ -289,6 +308,26 @@ nlohmann::json WriteUIBindings(const GameInputBindings::UI &ui) {
 	    {"next", WriteOptionalKey(ui.next)}, {"alternateSubmit", WriteOptionalKey(ui.alternateSubmit)},
 	    {"pointer", WriteMouseButton(ui.pointer)}, {"capturesGameplay", ui.capturesGameplay},
 	    {"reverseModifier", GameInputBindings::UI::kReverseNames[static_cast<std::size_t>(ui.reverseModifier)]}};
+}
+
+void ReadUIBindings(GameInputBindings::UI &ui, const nlohmann::json &settings) {
+	const auto &keys = settings.at("keys");
+	const auto &buttons = settings.at("buttons");
+	if (!keys.is_array() || !buttons.is_array() ||
+	    keys.size() != GameInputBindings::UI::COUNT || buttons.size() != keys.size())
+		throw std::runtime_error("Invalid UI bindings.");
+	constexpr auto keyError = "Unsupported UI key.";
+	for (std::size_t i = 0; i < keys.size(); ++i) {
+		ui.keys[i] = ReadOptionalKey(keys[i], keyError);
+		ui.buttons[i] = ReadInputGamepadButton(buttons[i]);
+	}
+	ui.next = ReadOptionalKey(settings.at("next"), keyError);
+	ui.alternateSubmit = ReadOptionalKey(settings.at("alternateSubmit"), keyError);
+	ui.pointer = ReadInputMouseButton(settings.at("pointer"));
+	ui.capturesGameplay = settings.at("capturesGameplay").get<bool>();
+	ui.reverseModifier = ReadIndexedChoice<GameInputBindings::UI::ReverseModifier>(
+	    settings.at("reverseModifier"), GameInputBindings::UI::kReverseNames,
+	    "Unsupported UI reverse focus modifier.");
 }
 
 nlohmann::json WriteInputBindings(const GameInputBindings &input) {
@@ -313,6 +352,33 @@ nlohmann::json WriteInputBindings(const GameInputBindings &input) {
 	return inputJson;
 }
 
+void ReadInputBindings(GameInputBindings &input, const nlohmann::json &bindings) {
+	input.arrowMovement = bindings.at("arrowMovement").get<bool>();
+
+	for (const auto &action : GameInputBindings::kActions) {
+		const auto key = GameInputBindings::FromName(
+		    bindings.at(action.name).get<std::string>());
+
+		if (!key) {
+			throw std::runtime_error("Unsupported gameplay key.");
+		}
+
+		input.*action.member = *key;
+	}
+
+	input.leftStickDeadZone = bindings.at("leftStickDeadZone").get<float>();
+	input.rightStickDeadZone = bindings.at("rightStickDeadZone").get<float>();
+	input.axisPressThreshold = bindings.at("axisPressThreshold").get<float>();
+	input.axisReleaseThreshold = bindings.at("axisReleaseThreshold").get<float>();
+	input.moveStick = ReadIndexedChoice<GameInputBindings::MoveStick>(
+	    bindings.at("moveStick"), kStickNames, "Unsupported gameplay move stick.");
+	input.dpadMovement = bindings.at("dpadMovement").get<bool>();
+	input.gamepadJump = ReadInputGamepadButton(bindings.at("gamepadJump"));
+	input.gamepadInteract = ReadInputGamepadButton(bindings.at("gamepadInteract"));
+	ReadCameraBindings(input.camera, bindings.at("camera"));
+	ReadUIBindings(input.ui, bindings.at("ui"));
+}
+
 nlohmann::json WriteNamedActions(const std::vector<GameActionBinding> &actions) {
 	auto actionsJson = nlohmann::json::array();
 
@@ -326,6 +392,24 @@ nlohmann::json WriteNamedActions(const std::vector<GameActionBinding> &actions) 
 		actionsJson.push_back(std::move(entry));
 	}
 	return actionsJson;
+}
+
+void ReadNamedActions(std::vector<GameActionBinding> &actions, const nlohmann::json &entries) {
+	if (!entries.is_array() ||
+	    entries.size() > GameActionBinding::kMaximumCount)
+		throw std::runtime_error("Named input actions must be an array "
+		                         "of up to 32 entries.");
+	for (const auto &entry : entries) {
+		GameActionBinding action;
+		action.name = entry.at("name").get<std::string>();
+		action.keyboard = ReadOptionalKey(entry.at("keyboard"), "Unsupported action key.");
+
+		constexpr auto buttonError = "Unsupported action button or axis.";
+		action.mouse = ReadButton(entry.at("mouse"), GameActionBinding::kMouseOptions, buttonError);
+		action.gamepad = ReadButton(entry.at("gamepad"), GameActionBinding::kGamepadOptions, buttonError);
+		action.gamepadAxis = ReadButton(entry.at("gamepadAxis"), GameActionBinding::kGamepadAxisOptions, buttonError);
+		actions.push_back(std::move(action));
+	}
 }
 } // namespace
 
@@ -429,92 +513,6 @@ bool GameConfig::Load(const std::filesystem::path &path, std::string &error) {
 bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 	return ReadGameConfig(*this, error, [&] { return nlohmann::json::parse(text); });
 }
-
-namespace {
-auto ReadInputGamepadButton(const nlohmann::json &value) {
-	return ReadButton(value, GameActionBinding::kGamepadOptions,
-	                  "Unsupported gameplay gamepad button.");
-}
-
-auto ReadInputMouseButton(const nlohmann::json &value) {
-	return ReadButton(value, GameActionBinding::kMouseOptions,
-	                  "Unsupported mouse button.");
-}
-
-void ReadCameraBindings(GameInputBindings::Camera &camera, const nlohmann::json &settings) {
-	camera.stick = ReadIndexedChoice<GameInputBindings::MoveStick>(
-	    settings.at("stick"), kStickNames, "Unsupported camera stick.");
-	camera.rotate = ReadInputMouseButton(settings.at("rotate"));
-	camera.mouseReset = ReadInputMouseButton(settings.at("mouseReset"));
-	camera.padReset = ReadInputGamepadButton(settings.at("padReset"));
-	camera.wheelZoom = settings.at("wheelZoom").get<bool>();
-}
-
-void ReadUIBindings(GameInputBindings::UI &ui, const nlohmann::json &settings) {
-	const auto &keys = settings.at("keys");
-	const auto &buttons = settings.at("buttons");
-	if (!keys.is_array() || !buttons.is_array() ||
-	    keys.size() != GameInputBindings::UI::COUNT || buttons.size() != keys.size())
-		throw std::runtime_error("Invalid UI bindings.");
-	constexpr auto keyError = "Unsupported UI key.";
-	for (std::size_t i = 0; i < keys.size(); ++i) {
-		ui.keys[i] = ReadOptionalKey(keys[i], keyError);
-		ui.buttons[i] = ReadInputGamepadButton(buttons[i]);
-	}
-	ui.next = ReadOptionalKey(settings.at("next"), keyError);
-	ui.alternateSubmit = ReadOptionalKey(settings.at("alternateSubmit"), keyError);
-	ui.pointer = ReadInputMouseButton(settings.at("pointer"));
-	ui.capturesGameplay = settings.at("capturesGameplay").get<bool>();
-	ui.reverseModifier = ReadIndexedChoice<GameInputBindings::UI::ReverseModifier>(
-	    settings.at("reverseModifier"), GameInputBindings::UI::kReverseNames,
-	    "Unsupported UI reverse focus modifier.");
-}
-
-void ReadInputBindings(GameInputBindings &input, const nlohmann::json &bindings) {
-	input.arrowMovement = bindings.at("arrowMovement").get<bool>();
-
-	for (const auto &action : GameInputBindings::kActions) {
-		const auto key = GameInputBindings::FromName(
-		    bindings.at(action.name).get<std::string>());
-
-		if (!key) {
-			throw std::runtime_error("Unsupported gameplay key.");
-		}
-
-		input.*action.member = *key;
-	}
-
-	input.leftStickDeadZone = bindings.at("leftStickDeadZone").get<float>();
-	input.rightStickDeadZone = bindings.at("rightStickDeadZone").get<float>();
-	input.axisPressThreshold = bindings.at("axisPressThreshold").get<float>();
-	input.axisReleaseThreshold = bindings.at("axisReleaseThreshold").get<float>();
-	input.moveStick = ReadIndexedChoice<GameInputBindings::MoveStick>(
-	    bindings.at("moveStick"), kStickNames, "Unsupported gameplay move stick.");
-	input.dpadMovement = bindings.at("dpadMovement").get<bool>();
-	input.gamepadJump = ReadInputGamepadButton(bindings.at("gamepadJump"));
-	input.gamepadInteract = ReadInputGamepadButton(bindings.at("gamepadInteract"));
-	ReadCameraBindings(input.camera, bindings.at("camera"));
-	ReadUIBindings(input.ui, bindings.at("ui"));
-}
-
-void ReadNamedActions(std::vector<GameActionBinding> &actions, const nlohmann::json &entries) {
-	if (!entries.is_array() ||
-	    entries.size() > GameActionBinding::kMaximumCount)
-		throw std::runtime_error("Named input actions must be an array "
-		                         "of up to 32 entries.");
-	for (const auto &entry : entries) {
-		GameActionBinding action;
-		action.name = entry.at("name").get<std::string>();
-		action.keyboard = ReadOptionalKey(entry.at("keyboard"), "Unsupported action key.");
-
-		constexpr auto buttonError = "Unsupported action button or axis.";
-		action.mouse = ReadButton(entry.at("mouse"), GameActionBinding::kMouseOptions, buttonError);
-		action.gamepad = ReadButton(entry.at("gamepad"), GameActionBinding::kGamepadOptions, buttonError);
-		action.gamepadAxis = ReadButton(entry.at("gamepadAxis"), GameActionBinding::kGamepadAxisOptions, buttonError);
-		actions.push_back(std::move(action));
-	}
-}
-} // namespace
 
 bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
                               std::string &error) {
