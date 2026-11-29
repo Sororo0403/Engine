@@ -42,9 +42,13 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 	entries.push_back(std::move(startup));
 	std::set<std::filesystem::path> loadedTargets;
 	std::map<std::filesystem::path, std::filesystem::path> resolvedPaths;
+	struct Dependency {
+		const std::filesystem::path *resolvedPath;
+		SceneObjectId referringObject;
+	};
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {
-		std::vector<std::pair<const std::filesystem::path *, SceneObjectId>> targets;
+		std::vector<Dependency> dependencies;
 		const auto report = [&](SceneObjectId id, const auto &path,
 		                        const std::exception &error) {
 			auto message = DescribeDependencyError(entries[i].source, entries[i].objects.at(id),
@@ -55,6 +59,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			reportIssue(std::move(message), entries[i], id, path);
 		};
 
+		// 先に参照を書き換え、entries への追加で走査中の要素が無効になるのを防ぐ。
 		for (auto &[id, object] : entries[i].objects) {
 			SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
 				try {
@@ -62,7 +67,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 					if (cached == resolvedPaths.end()) {
 						cached = resolvedPaths.emplace(path, resolve(path)).first;
 					}
-					targets.emplace_back(&cached->second, id);
+					dependencies.push_back({&cached->second, id});
 					return cached->second;
 				} catch (const std::bad_alloc &) {
 					throw;
@@ -73,8 +78,8 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			});
 		}
 
-		for (const auto &[resolvedPath, referringId] : targets) {
-			const auto &path = *resolvedPath;
+		for (const auto &dependency : dependencies) {
+			const auto &path = *dependency.resolvedPath;
 			if (loadedTargets.contains(path))
 				continue;
 
@@ -101,7 +106,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			} catch (const std::bad_alloc &) {
 				throw;
 			} catch (const std::exception &error) {
-				report(referringId, path, error);
+				report(dependency.referringObject, path, error);
 				continue;
 			}
 			loadedTargets.insert(path);
