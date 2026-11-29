@@ -1263,16 +1263,18 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		configText = configJson.dump(2) + '\n';
 
 		GameExporter::CheckSummary result;
+		const auto &plannedFiles = plan.Files();
 		result.contentBytes = configText.size() + sceneTextBytes;
 		for (const auto &[relative, text] : assets.MaterialTexts())
 			result.contentBytes += text.size();
-		for (const auto &[relative, source] : plan.Files()) {
-			if (!source.empty()) {
-				try {
-					result.contentBytes += OutputDirectory::GetSourceSize(source);
-				} catch (const OutputFileError &issue) {
-					appendIssue(issue.what(), {}, 0, {}, {}, issue.GetPath());
-				}
+		// コピー元のない項目は生成するファイルで、その容量は計上済み。
+		for (const auto &[relative, source] : plannedFiles) {
+			if (source.empty())
+				continue;
+			try {
+				result.contentBytes += OutputDirectory::GetSourceSize(source);
+			} catch (const OutputFileError &issue) {
+				appendIssue(issue.what(), {}, 0, {}, {}, issue.GetPath());
 			}
 		}
 		if (!error.empty()) {
@@ -1298,7 +1300,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 						result.includedScenes.push_back(entry.source);
 					}
 				}
-				result.fileCount = plan.Files().size();
+				result.fileCount = plannedFiles.size();
 				*summary = std::move(result);
 			}
 			return true;
@@ -1314,7 +1316,8 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			return false;
 		}
 
-		for (const auto &[relative, source] : plan.Files()) {
+		// 起動用の実行ファイルは、素材の検証と設定の書き込みが済んでからコピーする。
+		for (const auto &[relative, source] : plannedFiles) {
 			if (!source.empty() && relative != gameExecutable) {
 				output.Copy(source, relative);
 			}
