@@ -315,7 +315,6 @@ bool SceneSimulation::StartScene(
 		working.audioRevision_ = audioRevision_ + 1;
 		working.sceneRevision_ = sceneRevision_ + 1;
 		Adopt(working);
-		scripts_.FlushLogs();
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
@@ -843,7 +842,6 @@ bool SceneSimulation::RunFrameTransaction(
 	working.lastUpdateError_.clear();
 	working.audioRevision_ = audioRevision_ + 1;
 	Adopt(working);
-	scripts_.FlushLogs();
 	return true;
 }
 
