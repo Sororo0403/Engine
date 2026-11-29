@@ -53,6 +53,12 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 	entries.push_back(std::move(startup));
 	std::set<std::filesystem::path> loadedTargets;
 	std::map<std::filesystem::path, std::filesystem::path> resolvedPaths;
+	const auto resolveCached = [&](const std::filesystem::path &path)
+	    -> const std::filesystem::path & {
+		if (const auto cached = resolvedPaths.find(path); cached != resolvedPaths.end())
+			return cached->second;
+		return resolvedPaths.emplace(path, resolve(path)).first->second;
+	};
 	struct Dependency {
 		std::reference_wrapper<const std::filesystem::path> resolvedPath;
 		SceneObjectId referringObject;
@@ -62,24 +68,22 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 		std::vector<Dependency> dependencies;
 		const auto report = [&](SceneObjectId id, const auto &path,
 		                        const std::exception &error) {
-			auto message = DescribeDependencyError(entries[i].source, entries[i].objects.at(id),
+			const auto &source = entries[i];
+			auto message = DescribeDependencyError(source.source, source.objects.at(id),
 			                                       id, path, error);
 			if (!reportIssue) {
 				throw std::runtime_error(message);
 			}
-			reportIssue(std::move(message), entries[i], id, path);
+			reportIssue(std::move(message), source, id, path);
 		};
 
 		// 先に参照を書き換え、entries への追加で走査中の要素が無効になるのを防ぐ。
 		for (auto &[id, object] : entries[i].objects) {
 			SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
 				try {
-					auto cached = resolvedPaths.find(path);
-					if (cached == resolvedPaths.end()) {
-						cached = resolvedPaths.emplace(path, resolve(path)).first;
-					}
-					dependencies.push_back({std::cref(cached->second), id});
-					return cached->second;
+					const auto &resolved = resolveCached(path);
+					dependencies.push_back({std::cref(resolved), id});
+					return resolved;
 				} catch (const std::bad_alloc &) {
 					throw;
 				} catch (const std::exception &error) {
