@@ -54,7 +54,14 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 	const bool mouseAllowed = enabled && mouse && mouse->IsConnected();
 	const bool padConnected = enabled && gamepad && gamepad->IsConnected();
 	constexpr std::size_t axisIndex = 3;
-	const std::array<bool, 4> allowed{true, mouseAllowed, padConnected, padConnected};
+	struct DeviceSample {
+		bool allowed;
+		bool down;
+		float value;
+	};
+	const auto button = [](bool allowed, bool down) {
+		return DeviceSample{allowed, down, down ? 1.f : 0.f};
+	};
 
 	for (std::size_t index = 0; index < history_.size(); ++index) {
 		auto &h = history_[index];
@@ -78,33 +85,30 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 			               ? strength > releaseThreshold
 			               : strength >= pressThreshold;
 		}
-		const std::array<bool, 4> raw{
-		    binding.keyboard && keyboard.IsDown(*binding.keyboard),
-		    mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse),
-		    padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad),
-		    axisDown};
+		const std::array samples{
+		    button(true, binding.keyboard && keyboard.IsDown(*binding.keyboard)),
+		    button(mouseAllowed, mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse)),
+		    button(padConnected, padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad)),
+		    DeviceSample{padConnected, axisDown, (std::max)(0.f, strength)}};
 		bool down = false;
 		bool cancelled = false;
 		float value = 0.f;
 
-		for (std::size_t i = 0; i < raw.size(); ++i) {
+		for (std::size_t i = 0; i < samples.size(); ++i) {
 			auto &device = h.devices[i];
-			if (!allowed[i]) {
+			const auto &sample = samples[i];
+			if (!sample.allowed) {
 				device.blocked = true;
 				cancelled = cancelled || device.held;
-			} else if (!raw[i]) {
+			} else if (!sample.down) {
 				device.blocked = false;
 			}
 
-			device.held = allowed[i] && raw[i] && !device.blocked;
+			device.held = sample.allowed && sample.down && !device.blocked;
 			down = down || device.held;
 
-			if (allowed[i] && !device.blocked) {
-				const float strengthForDevice =
-				    i == axisIndex ? (std::max)(0.f, strength)
-				                        : (device.held ? 1.f : 0.f);
-				value = (std::max)(value, strengthForDevice);
-			}
+			if (sample.allowed && !device.blocked)
+				value = (std::max)(value, sample.value);
 		}
 
 		state.down = down;
