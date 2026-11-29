@@ -164,18 +164,45 @@ bool SceneDocument::WriteScene(const std::filesystem::path &path, bool overwrite
 	return SceneSerializer::Save(scene_, path, root, writtenText, overwrite, &error_);
 }
 
+bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
+                                         bool isCopy) {
+	constexpr auto copyConflict =
+	    "Choose a copy destination that does not conflict with the active scene.";
+	if (path.native().find(L'\0') != std::wstring::npos) {
+		error_ = isCopy ? copyConflict : "Choose a valid scene path.";
+		return false;
+	}
+	if (filePath_.empty())
+		return true;
+
+	// 一時ファイルも編集中のファイルと同じ実体を指してはいけない。
+	if (PathUtils::IsSameFile(FileUtils::AtomicWriteTemporaryPath(path), filePath_)) {
+		error_ = isCopy ? copyConflict
+		                : "Choose another destination. This name conflicts with the active scene.";
+		return false;
+	}
+	if (!PathUtils::IsSameFile(path, filePath_))
+		return true;
+	if (isCopy) {
+		error_ = copyConflict;
+		return false;
+	}
+
+	// 元ファイルを読めなかった場合も、外部変更として扱う。
+	saveConflict_ = true;
+	if (ReadSceneText(path) != savedText_) {
+		error_ = "The scene changed outside the editor. Save a copy of "
+		         "your edits or reload the scene from disk.";
+		return false;
+	}
+	saveConflict_ = false;
+	return true;
+}
+
 bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
 	try {
 		const auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
-		// 書き込み用の一時ファイルも、現在の保存先と別のファイルであることを確認する
-		const auto temporaryPath = FileUtils::AtomicWriteTemporaryPath(resolvedPath);
-
-		if (resolvedPath.native().find(L'\0') != std::wstring::npos ||
-		    (!filePath_.empty() &&
-		     (PathUtils::IsSameFile(resolvedPath, filePath_) ||
-		      PathUtils::IsSameFile(temporaryPath, filePath_)))) {
-			error_ = "Choose a copy destination that does not conflict with "
-			         "the active scene.";
+		if (!CheckSaveDestination(resolvedPath, /*isCopy=*/true)) {
 			Logger::Error("SceneDocument::SaveCopy: "
 			              "現在の保存先とは別の有効なパスを指定してください。");
 			return false;
@@ -201,30 +228,8 @@ bool SceneDocument::SaveAs(const std::filesystem::path &filePath, bool overwrite
 	try {
 		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
 
-		if (resolvedPath.native().find(L'\0') != std::wstring::npos) {
-			error_ = "Choose a valid scene path.";
+		if (!CheckSaveDestination(resolvedPath, /*isCopy=*/false))
 			return false;
-		}
-
-		const auto temporaryPath = FileUtils::AtomicWriteTemporaryPath(resolvedPath);
-
-		if (!filePath_.empty() &&
-		    PathUtils::IsSameFile(temporaryPath, filePath_)) {
-			error_ = "Choose another destination. This name conflicts with the "
-			         "active scene.";
-			return false;
-		}
-
-		if (!filePath_.empty() &&
-		    PathUtils::IsSameFile(resolvedPath, filePath_)) {
-			saveConflict_ = true;
-			if (ReadSceneText(resolvedPath) != savedText_) {
-				error_ = "The scene changed outside the editor. Save a copy of "
-				         "your edits or reload the scene from disk.";
-				return false;
-			}
-			saveConflict_ = false;
-		}
 
 		std::string savedText;
 		if (!WriteScene(resolvedPath, overwrite, &savedText)) {

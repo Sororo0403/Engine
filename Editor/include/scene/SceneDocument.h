@@ -124,6 +124,7 @@ class SceneDocument {
 
   private:
 	void ClearFileAssociation();
+	bool CheckSaveDestination(const std::filesystem::path &path, bool isCopy);
 	bool WriteScene(const std::filesystem::path &path, bool overwrite,
 	                std::string *writtenText);
 
