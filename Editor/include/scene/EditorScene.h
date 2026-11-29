@@ -338,6 +338,7 @@ class EditorScene final : public IScene {
 	/// </summary>
 	/// <param name="saveAs">保存先を必ず選択するか</param>
 	void StartSave(bool saveAs);
+	void SaveSceneAsSelected(bool retryingSave);
 	void RecordSceneSave();
 
 	/// <summary>

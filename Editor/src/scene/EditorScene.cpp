@@ -2640,6 +2640,72 @@ void EditorScene::ExecutePendingAction() {
 	}
 }
 
+void EditorScene::SaveSceneAsSelected(bool retryingSave) {
+	const auto previousPath = document_.GetFilePath();
+	const auto startup = project_.GetStartupScene();
+	SaveEditorSession();
+	if (!document_.SaveAs(fileDialog_.GetSelectedPath(),
+	                     !retryingSave && !previousPath.empty() &&
+	                         fileDialog_.IsOverwriteConfirmed())) {
+		fileDialog_.RetrySelection(
+		    document_.HasSaveConflict()
+		        ? "The scene changed outside the editor. Choose a different "
+		          "file name to preserve both versions."
+		        : document_.GetError(),
+		    fileDialog_.GetSelectedPath());
+		return;
+	}
+
+	if (!failedRestoredScene_.empty() &&
+	    project_.CanUseAsStartupScene(document_.GetFilePath())) {
+		failedRestoredScene_.clear();
+	}
+	if (previousPath != document_.GetFilePath()) {
+		sceneCheckPanel_.RequestRecheckIfOpen();
+	}
+	if (playFailureReplay_ && playFailureReplay_->followsEditingScene &&
+	    playFailureReplay_->path == previousPath) {
+		playFailureReplay_->path = document_.GetFilePath();
+	}
+	if (playFailureReplay_ &&
+	    playFailureReplay_->failedScene == previousPath) {
+		playFailureReplay_->failedScene = document_.GetFilePath();
+	}
+	if (startup.empty()) {
+		exportDialog_.FollowSavedScene(project_.GetRoot(), previousPath,
+		                              document_.GetFilePath());
+	}
+	if (!startup.empty() && !previousPath.empty() &&
+	    PathUtils::IsSameFile(previousPath, startup) &&
+	    !PathUtils::IsSameFile(document_.GetFilePath(), startup)) {
+		const bool canUseSavedScene =
+		    project_.CanUseAsStartupScene(document_.GetFilePath());
+		Logger::Info(std::format(
+		    "Project startup scene: {}. {}", PathUtils::ToUtf8(startup),
+		    canUseSavedScene
+		        ? "To use the newly saved scene, select it under File > Startup Scene > Choose Startup Scene."
+		        : "Save the new scene in the project's scenes folder to use it as startup."));
+	}
+	RecordSceneSave();
+	assets_.Refresh();
+	const bool continuingExport =
+	    pendingAction_ == EditorAction::WRITE_GAME_EXPORT;
+	if (continuingExport && !startup.empty() &&
+	    !PathUtils::IsSameFile(startup, document_.GetFilePath()) &&
+	    (previousPath.empty() ||
+	     !PathUtils::IsSameFile(previousPath, document_.GetFilePath()))) {
+		pendingAction_ = EditorAction::NONE;
+		CheckGameExport(true);
+		exportDialog_.Reopen(std::format(
+		    "Saved a separate scene to {}. Export still starts from {} "
+		    "and follows the saved scene links. Review the check before exporting.",
+		    PathUtils::ToUtf8(document_.GetFilePath()), PathUtils::ToUtf8(startup)));
+		stage_ = DialogStage::EXPORT_GAME;
+		return;
+	}
+	ExecutePendingAction();
+}
+
 void EditorScene::RecordSceneSave() {
 	recentScenes_.Add(document_.GetFilePath());
 	SaveEditorSession();
@@ -3691,68 +3757,7 @@ void EditorScene::UpdateDialogs() {
 		}
 
 		if (result == FileDialogResult::ACCEPTED) {
-			const auto previousPath = document_.GetFilePath();
-			const auto startup = project_.GetStartupScene();
-			SaveEditorSession();
-			if (document_.SaveAs(fileDialog_.GetSelectedPath(),
-			                     !retryingSave && !previousPath.empty() &&
-			                         fileDialog_.IsOverwriteConfirmed())) {
-				if (!failedRestoredScene_.empty() &&
-				    project_.CanUseAsStartupScene(document_.GetFilePath())) {
-					failedRestoredScene_.clear();
-				}
-				if (previousPath != document_.GetFilePath()) {
-					sceneCheckPanel_.RequestRecheckIfOpen();
-				}
-				if (playFailureReplay_ && playFailureReplay_->followsEditingScene &&
-				    playFailureReplay_->path == previousPath) {
-					playFailureReplay_->path = document_.GetFilePath();
-				}
-				if (playFailureReplay_ &&
-				    playFailureReplay_->failedScene == previousPath) {
-					playFailureReplay_->failedScene = document_.GetFilePath();
-				}
-				if (startup.empty()) {
-					exportDialog_.FollowSavedScene(project_.GetRoot(), previousPath,
-					                              document_.GetFilePath());
-				}
-				if (!startup.empty() && !previousPath.empty() &&
-				    PathUtils::IsSameFile(previousPath, startup) &&
-				    !PathUtils::IsSameFile(document_.GetFilePath(), startup)) {
-					const bool canUseSavedScene =
-					    project_.CanUseAsStartupScene(document_.GetFilePath());
-					Logger::Info(std::format(
-					    "Project startup scene: {}. {}", PathUtils::ToUtf8(startup),
-					    canUseSavedScene
-					        ? "To use the newly saved scene, select it under File > Startup Scene > Choose Startup Scene."
-					        : "Save the new scene in the project's scenes folder to use it as startup."));
-				}
-				RecordSceneSave();
-				assets_.Refresh();
-				const bool continuingExport =
-				    pendingAction_ == EditorAction::WRITE_GAME_EXPORT;
-				if (continuingExport && !startup.empty() &&
-				    !PathUtils::IsSameFile(startup, document_.GetFilePath()) &&
-				    (previousPath.empty() ||
-				     !PathUtils::IsSameFile(previousPath, document_.GetFilePath()))) {
-					pendingAction_ = EditorAction::NONE;
-					CheckGameExport(true);
-					exportDialog_.Reopen(std::format(
-					    "Saved a separate scene to {}. Export still starts from {} "
-					    "and follows the saved scene links. Review the check before exporting.",
-					    PathUtils::ToUtf8(document_.GetFilePath()), PathUtils::ToUtf8(startup)));
-					stage_ = DialogStage::EXPORT_GAME;
-					return;
-				}
-				ExecutePendingAction();
-			} else {
-				fileDialog_.RetrySelection(
-				    document_.HasSaveConflict()
-				        ? "The scene changed outside the editor. Choose a different "
-				          "file name to preserve both versions."
-				        : document_.GetError(),
-				    fileDialog_.GetSelectedPath());
-			}
+			SaveSceneAsSelected(retryingSave);
 		}
 
 		return;
