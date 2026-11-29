@@ -279,10 +279,14 @@ bool ModelPlacement::GetSurfaceTranslation(
 
 bool ModelPlacement::IsWithinContactTolerance(double distance, double coordinateScale,
                                               float roundoffFactor) {
+	if (!std::isfinite(coordinateScale) || coordinateScale < 0.0 ||
+	    !std::isfinite(roundoffFactor) || roundoffFactor < 0.0f) {
+		return false;
+	}
 	const double tolerance = kSurfaceClearance +
 	    roundoffFactor * std::numeric_limits<float>::epsilon() *
 	        (std::max)(1.0, coordinateScale);
-	return !(distance < 0.0 || distance > tolerance);
+	return std::isfinite(tolerance) && distance >= 0.0 && distance <= tolerance;
 }
 
 bool ModelPlacement::SnapAlongSurface(const Surface &surface,
