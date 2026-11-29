@@ -162,9 +162,8 @@ bool RuntimeScene::UpdateSimulation(float seconds, bool inputActive,
 	const auto uiInput = UIInputReader::Read(
 	    keys, &mouse, gamepad, size[0], size[1], true, true, config_.input.ui);
 	return simulation_.Update(
-	    GameConfig::LimitFrameTime(seconds, config_.frameTimeLimit),
-	    characterInput, orbitInput, uiInput, actions, &invalidObject,
-	    std::span<const GameActionBinding>{config_.actions});
+	    seconds, characterInput, orbitInput, uiInput, actions, &invalidObject,
+	    std::span<const GameActionBinding>{config_.actions}, config_.frameTimeLimit);
 }
 
 bool RuntimeScene::Update(float seconds) {

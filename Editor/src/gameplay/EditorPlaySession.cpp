@@ -1,5 +1,4 @@
 #include "gameplay/EditorPlaySession.h"
-#include "gameplay/GameConfig.h"
 #include "gameplay/SceneCameraUtils.h"
 #include "gameplay/SceneScripts.h"
 #include "gameplay/SceneValidation.h"
@@ -167,9 +166,8 @@ bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
 		return true;
 	}
 
-	const float elapsed = GameConfig::LimitFrameTime(*time, frameTimeLimit);
-	return simulation_.Update(elapsed, input, cameraInput, uiInput, actions,
-	                          invalidObject, destinationBindings);
+	return simulation_.Update(*time, input, cameraInput, uiInput, actions,
+	                          invalidObject, destinationBindings, frameTimeLimit);
 }
 
 bool EditorPlaySession::IsPlaying() const {

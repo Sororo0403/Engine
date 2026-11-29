@@ -191,10 +191,6 @@ bool GameConfig::IsValidFrameTimeLimit(float limit) {
 	       limit >= kMinimumFrameTimeLimit && limit <= kMaximumFrameTimeLimit);
 }
 
-float GameConfig::LimitFrameTime(float seconds, float limit) {
-	return limit > 0.0f ? (std::min)(seconds, limit) : seconds;
-}
-
 bool GameConfig::IsValidWindowDimension(int value) {
 	return value >= kMinimumWindowDimension && value <= kMaximumWindowDimension;
 }

@@ -762,11 +762,15 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
                              const UIInput &uiInput,
                              std::span<const GameActionState> actions,
                              SceneObjectId *invalidObject,
-                             std::span<const GameActionBinding> destinationBindings) {
+                             std::span<const GameActionBinding> destinationBindings,
+                             float frameTimeLimit) {
 	failedDestination_.reset();
 	if (invalidObject) {
 		*invalidObject = 0;
 	}
+
+	if (frameTimeLimit > 0.0f)
+		seconds = (std::min)(seconds, frameTimeLimit);
 
 	if (!playing_ || !std::isfinite(seconds) || seconds < 0 ||
 	    !cameraInput.IsValid() || !uiInput.IsValid() ||

@@ -36,7 +36,6 @@ struct GameConfig {
 	static constexpr float kMinimumFrameTimeLimit = .001f;
 	static constexpr float kMaximumFrameTimeLimit = .1f;
 	static bool IsValidFrameTimeLimit(float limit);
-	static float LimitFrameTime(float seconds, float limit);
 
 	/// <summary>
 	/// ユーザー設定の保存先を識別するIDと、保存するスクリプト共有テーブルのキー
