@@ -894,15 +894,13 @@ bool SceneSimulation::ResetMovedFollowCameras(const Scene &working,
 bool SceneSimulation::CollectTeleportedObjects(
     const Scene &after, std::span<const SceneObjectId> transformed,
     std::set<SceneObjectId> &teleported, std::string &error) const {
-	for (const auto id : transformed) {
-		std::vector<SceneObjectId> subtree;
-
-		if (!SceneHierarchy::GetSubtree(scene_, id, subtree)) {
+	if (!transformed.empty()) {
+		std::vector<SceneObjectId> affected;
+		if (!SceneHierarchy::ExpandSelection(scene_, transformed, affected)) {
 			error = "Teleport hierarchy is invalid.";
 			return false;
 		}
-
-		teleported.insert(subtree.begin(), subtree.end());
+		teleported.insert(affected.begin(), affected.end());
 	}
 
 	// 追従で移動したColliderとキャラクターも瞬間移動として扱う。
