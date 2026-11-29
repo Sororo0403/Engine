@@ -250,21 +250,14 @@ void SceneRenderer::Draw(RenderTexture *target) const {
 		return;
 	}
 
-	if (target) {
-		const float clearColor[4] = {
-		    0.1f,
-		    0.1f,
-		    0.1f,
-		    1.0f,
-		};
-
-		render_.Draw(*world_, *target, clearColor,
-		             drawCanvas_ ? canvas_.get() : nullptr,
-		             particles_.get());
-	} else {
-		render_.Draw(*world_, drawCanvas_ ? canvas_.get() : nullptr,
-		             particles_.get());
+	auto *canvas = drawCanvas_ ? canvas_.get() : nullptr;
+	if (!target) {
+		render_.Draw(*world_, canvas, particles_.get());
+		return;
 	}
+
+	const float clearColor[4] = {0.1f, 0.1f, 0.1f, 1.0f};
+	render_.Draw(*world_, *target, clearColor, canvas, particles_.get());
 }
 
 bool SceneRenderer::SynchronizeObjects() {
