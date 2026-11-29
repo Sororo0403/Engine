@@ -199,10 +199,13 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 /// </summary>
 /// <param name="scene">成功時だけ置き換えるシーン</param>
 /// <param name="document">読み込むJSON</param>
-void ValidateClipAndUI(const SceneObject &object) {
-	if ((object.animationClip && !object.animationClip->IsValid()) ||
-	    !SceneUISerializer::IsValid(object))
-		throw std::runtime_error("UI component settings are invalid.");
+void ValidateClipAndUI(const SceneObject &object, SceneObjectId id) {
+	if (object.animationClip && !object.animationClip->IsValid())
+		throw std::runtime_error(
+		    std::format("Animation Clip settings are invalid. Object ID: {}.", id));
+	if (!SceneUISerializer::IsValid(object))
+		throw std::runtime_error(
+		    std::format("UI component settings are invalid. Object ID: {}.", id));
 }
 
 void ApplySceneDocument(Scene &scene, const Json &document,
@@ -1149,7 +1152,7 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 		                                {"range", light.range}};
 	}
 
-	ValidateClipAndUI(object);
+	ValidateClipAndUI(object, id);
 	SceneAnimationClipSerializer::Write(encoded, object);
 	SceneUISerializer::Write(encoded, object);
 	SceneRigidBodySerializer::Write(encoded, object);
@@ -1481,7 +1484,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 
 	SceneAnimationClipSerializer::Read(item, object);
 	SceneUISerializer::Read(item, object);
-	ValidateClipAndUI(object);
+	ValidateClipAndUI(object, id);
 	SceneRigidBodySerializer::Read(item, object);
 
 	if (item.contains("script")) {
