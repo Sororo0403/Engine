@@ -528,19 +528,18 @@ bool VisitInputIssues(const std::map<SceneObjectId, SceneObject> &objects,
 				continue;
 			const auto binding =
 			    std::ranges::find(bindings, name, &GameActionBinding::name);
-			if (binding != bindings.end() && binding->HasAssignedInput())
+			const bool isDefined = binding != bindings.end();
+			if (isDefined && binding->HasAssignedInput())
 				continue;
-			const char *problem =
-			    binding == bindings.end()
-			        ? "does not exist in Game Settings"
-			        : "has no input binding";
-			if (!visit(
-			    {.objectId = id,
-			     .message = std::format("Named input '{}' {}. Object {} (ID {}), "
-			                     "Trigger Action {}.",
-			                     name, problem,
-			                     object.name.empty() ? "Object" : object.name,
-			                     id, i + 1)}))
+			const auto *reason = isDefined ? "has no input binding"
+			                               : "does not exist in Game Settings";
+			SceneValidationIssue issue{
+			    .objectId = id,
+			    .message = std::format("Named input '{}' {}. Object {} (ID {}), Trigger Action {}.",
+			                           name, reason, object.name.empty() ? "Object" : object.name,
+			                           id, i + 1),
+			};
+			if (!visit(std::move(issue)))
 				return false;
 		}
 	}
