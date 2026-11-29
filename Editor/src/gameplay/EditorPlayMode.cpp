@@ -228,21 +228,25 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 
 	std::set<std::filesystem::path> checkedModels;
 	for (const auto &[id, object] : scene.GetObjects()) {
-		if (object.HasMesh() && (object.IsRenderable() || object.mesh->preload) &&
-		    checkedModels.insert(object.mesh->modelPath).second &&
-		    !models_.LoadUpdated(object.mesh->modelPath, failedModelFile)) {
-			error = std::format("Could not load the model for object \"{}\" "
-			                    "(ID {}). Repair its Mesh before Play.",
-			                    object.name, id);
-			if (failedModelFile && !failedModelFile->empty()) {
-				error += "\nFile to check: " + PathUtils::ToUtf8(*failedModelFile);
-			}
-			if (invalidObject) {
-				*invalidObject = id;
-			}
+		if (!object.HasMesh() || (!object.IsRenderable() && !object.mesh->preload))
+			continue;
 
-			return false;
+		const auto &modelPath = object.mesh->modelPath;
+		if (!checkedModels.insert(modelPath).second ||
+		    models_.LoadUpdated(modelPath, failedModelFile)) {
+			continue;
 		}
+
+		error = std::format("Could not load the model for object \"{}\" "
+		                    "(ID {}). Repair its Mesh before Play.",
+		                    object.name, id);
+		if (failedModelFile && !failedModelFile->empty()) {
+			error += "\nFile to check: " + PathUtils::ToUtf8(*failedModelFile);
+		}
+		if (invalidObject) {
+			*invalidObject = id;
+		}
+		return false;
 	}
 
 	std::string initialScriptData = "{}";
