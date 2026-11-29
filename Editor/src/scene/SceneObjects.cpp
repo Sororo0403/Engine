@@ -5,14 +5,14 @@
 #include "scene/SceneSerializer.h"
 #include "selection/EditorClipboard.h"
 #include <map>
-#include <string>
+#include <ranges>
 #include <utility>
 
 std::vector<SceneObjectId> SceneObjects::Append(const Scene &source,
                                                 EditorHistory &history) {
 	std::vector<SceneObjectId> originalOrder;
 	originalOrder.reserve(source.GetObjects().size());
-	for (const auto &[id, object] : source.GetObjects()) {
+	for (const auto id : source.GetObjects() | std::views::keys) {
 		originalOrder.push_back(id);
 	}
 
