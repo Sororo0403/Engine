@@ -1597,15 +1597,13 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
 
-	if (const auto it = document.find("lighting"); it != document.end()) {
-		if (!candidate.SetLighting(ReadLighting(*it))) {
-			throw std::runtime_error("シーンの照明設定が無効です。");
-		}
+	if (const auto lighting = document.find("lighting");
+	    lighting != document.end() && !candidate.SetLighting(ReadLighting(*lighting))) {
+		throw std::runtime_error("シーンの照明設定が無効です。");
 	}
-	if (const auto it = document.find("fog"); it != document.end()) {
-		if (!candidate.SetFog(ReadFog(*it))) {
-			throw std::runtime_error("シーンの霧の設定が無効です。");
-		}
+	if (const auto fog = document.find("fog");
+	    fog != document.end() && !candidate.SetFog(ReadFog(*fog))) {
+		throw std::runtime_error("シーンの霧の設定が無効です。");
 	}
 
 	const auto transforms = ValidateSceneHierarchy(candidate);
