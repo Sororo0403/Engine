@@ -1183,9 +1183,9 @@ bool ApplyAnimationClip(Scene &scene, const AnimationClipComponent &clip,
                         double seconds, std::string &error) {
 	for (const auto &track : clip.tracks) {
 		auto *target = scene.FindObject(track.target);
-		if (!target || !target->CanAnimate(track)) {
-			error = "Animation Clip target is missing a required component or "
-			        "has another transform controller.";
+		if (const auto issue = SceneValidation::InspectAnimationTarget(target, track);
+		    !issue.empty()) {
+			error = issue;
 			return false;
 		}
 

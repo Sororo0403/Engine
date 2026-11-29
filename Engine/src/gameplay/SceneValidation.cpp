@@ -230,14 +230,22 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 }
 } // namespace
 
+std::string_view SceneValidation::InspectAnimationTarget(
+    const SceneObject *object, const AnimationClipTrack &track) {
+	if (object && object->CanAnimate(track))
+		return {};
+	return "Animation Clip target is missing a required component "
+	       "or has another transform controller.";
+}
+
 std::string_view SceneValidation::InspectAnimationTargets(
     const AnimationClipComponent &clip,
     const std::map<SceneObjectId, SceneObject> &objects) {
 	for (const auto &track : clip.tracks) {
 		const auto target = objects.find(track.target);
-		if (target == objects.end() || !target->second.CanAnimate(track))
-			return "Animation Clip target is missing a required component "
-			       "or has another transform controller.";
+		const auto *object = target == objects.end() ? nullptr : &target->second;
+		if (const auto issue = InspectAnimationTarget(object, track); !issue.empty())
+			return issue;
 	}
 	return {};
 }

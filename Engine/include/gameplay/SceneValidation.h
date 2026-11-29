@@ -11,6 +11,7 @@
 class CollisionWorld;
 class Scene;
 struct AnimationClipComponent;
+struct AnimationClipTrack;
 struct GameActionBinding;
 struct SceneObject;
 
@@ -29,6 +30,10 @@ struct SceneValidationIssue {
 };
 
 namespace SceneValidation {
+/// トラックの対象を確認する。問題がなければ空文字列を返す。
+std::string_view InspectAnimationTarget(const SceneObject *object,
+                                        const AnimationClipTrack &track);
+
 /// 解決済みクリップの対象を物体一覧で確認する。問題がなければ空文字列を返す。
 std::string_view InspectAnimationTargets(
     const AnimationClipComponent &clip,
