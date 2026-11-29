@@ -70,7 +70,7 @@ void Validate(const SceneObject &object) {
 		throw std::runtime_error("UI component settings are invalid.");
 }
 
-Json WriteClipTracks(const AnimationClipComponent &clip) {
+Json WriteClipContent(const AnimationClipComponent &clip) {
 	Json tracks = Json::array();
 	for (const auto &track : clip.tracks) {
 		Json keys = Json::array();
@@ -82,7 +82,7 @@ Json WriteClipTracks(const AnimationClipComponent &clip) {
 		    {"interpolation", kClipInterpolation[static_cast<std::size_t>(track.interpolation)]},
 		    {"keys", std::move(keys)}});
 	}
-	return tracks;
+	return {{"duration", clip.duration}, {"tracks", std::move(tracks)}};
 }
 
 AnimationClipTrack ReadClipTrack(const Json &entry) {
@@ -145,10 +145,10 @@ void SceneUISerializer::Write(nlohmann::json &item, const SceneObject &object) {
 		                           {"bindings", std::move(bindings)}};
 	} else if (object.animationClip) {
 		const auto &clip = *object.animationClip;
-		item["animationClip"] = {{"duration", clip.duration},
-		                      {"playOnStart", clip.playOnStart},
-		                      {"loop", clip.loop},
-		                      {"tracks", WriteClipTracks(clip)}};
+		auto content = WriteClipContent(clip);
+		content["playOnStart"] = clip.playOnStart;
+		content["loop"] = clip.loop;
+		item["animationClip"] = std::move(content);
 	}
 
 	if (object.canvas) {
@@ -389,8 +389,7 @@ bool AnimationClipAsset::Save(const std::filesystem::path &path,
 			throw std::runtime_error("Animation Clip has an invalid filename, keys or slots.");
 
 		auto content = Json{{"format", kClipAssetFormat}, {"version", kClipAssetVersion},
-		                    {"clip", {{"duration", clip.duration},
-		                              {"tracks", WriteClipTracks(clip)}}}}.dump(2);
+		                    {"clip", WriteClipContent(clip)}}.dump(2);
 		content += '\n';
 		return FileUtils::WriteTextAtomically(path, content, error, overwrite);
 	} catch (const std::exception &e) {
