@@ -381,20 +381,21 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 			output.Copy(sourceFile, relative);
 		}
 
+		const auto copiedFile = [&](const fs::path &relative) {
+			return PackageFile(destination, destination / relative);
+		};
 		for (const auto &relative : uiTextures)
-			ValidateTexture(PackageFile(destination, destination / relative),
-			                4096);
+			ValidateTexture(copiedFile(relative), 4096);
 		for (const auto &relative : textures) {
-			ValidateTexture(PackageFile(destination, destination / relative));
+			ValidateTexture(copiedFile(relative));
 		}
 
 		for (const auto &[relative, spatial] : audio) {
-			ValidateAudio(PackageFile(destination, destination / relative),
-			              spatial);
+			ValidateAudio(copiedFile(relative), spatial);
 		}
 
 		for (const auto &relative : scripts)
-			ValidateScript(PackageFile(destination, destination / relative));
+			ValidateScript(copiedFile(relative));
 
 		// コピー後も、モデルの相対参照が取り込み先の内側で完結することを確認する。
 		for (const auto &model : importedModels) {
