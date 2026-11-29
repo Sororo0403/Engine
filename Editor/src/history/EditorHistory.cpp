@@ -20,6 +20,7 @@
 #include <format>
 #include <limits>
 #include <map>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 #include <type_traits>
@@ -138,6 +139,8 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 	if (!SceneHierarchy::ExpandSelection(scene_, objectIds, expanded))
 		return false;
 	const std::set<SceneObjectId> removed(expanded.begin(), expanded.end());
+	// 親から子へ展開した一覧を反転し、どちらの削除経路でも子を先に削除する。
+	const auto deletionOrder = expanded | std::views::reverse;
 	const auto description = objectIds.size() == 1 ? "Delete Object" : "Delete Objects";
 
 	// Prefabの所有関係と削除後の参照を、最終状態までまとめて検証する。
@@ -155,8 +158,8 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 				    }
 			    }
 
-			    for (auto it = expanded.rbegin(); it != expanded.rend(); ++it) {
-				    if (!candidate.DestroyObject(*it))
+			    for (const auto id : deletionOrder) {
+				    if (!candidate.DestroyObject(id))
 					    return false;
 			    }
 
@@ -190,8 +193,8 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 		record.operator()<&SceneObject::triggerActions>();
 	}
 
-	for (auto it = expanded.rbegin(); it != expanded.rend(); ++it) {
-		commands.emplace_back(ObjectCommand{*it, *scene_.FindObject(*it),
+	for (const auto id : deletionOrder) {
+		commands.emplace_back(ObjectCommand{id, *scene_.FindObject(id),
 		                                    ObjectCommand::Kind::DELETE});
 	}
 
