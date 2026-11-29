@@ -111,16 +111,14 @@ bool UpdateFollowCamera(
 	return true;
 }
 
-void AppendFinalContactEvents(std::vector<TriggerEvent> &motionEvents,
+void AppendFinalContactEvents(std::vector<TriggerEvent> &events,
                               const TriggerWorld &triggers) {
 	for (const auto &event : triggers.GetEvents()) {
 		// 移動中に通知済みの接触には、フレーム終端の継続通知を重ねない。
 		if (event.type == TriggerEvent::Type::STAY &&
-		    std::ranges::any_of(motionEvents, [&](const auto &prior) {
-			    return prior.contact == event.contact;
-		    }))
+		    std::ranges::find(events, event.contact, &TriggerEvent::contact) != events.end())
 			continue;
-		motionEvents.push_back(event);
+		events.push_back(event);
 	}
 }
 
