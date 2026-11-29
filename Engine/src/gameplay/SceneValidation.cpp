@@ -275,9 +275,10 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 	}
 
 	SceneHierarchy::WorldTransforms sourceTransforms;
+	std::string hierarchyError;
 
-	if (!SceneHierarchy::BuildWorldTransforms(scene, sourceTransforms)) {
-		add(0, "Parent hierarchy or composed world transform is invalid.");
+	if (!SceneHierarchy::BuildWorldTransforms(scene, sourceTransforms, nullptr, &hierarchyError)) {
+		add(0, hierarchyError);
 		return issues;
 	}
 
@@ -306,8 +307,8 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 	const auto &initial = useResolved ? resolved : scene;
 	SceneHierarchy::WorldTransforms resolvedTransforms;
 	if (useResolved &&
-	    !SceneHierarchy::BuildWorldTransforms(resolved, resolvedTransforms)) {
-		add(0, "Initial world transforms are invalid.");
+	    !SceneHierarchy::BuildWorldTransforms(resolved, resolvedTransforms, nullptr, &hierarchyError)) {
+		add(0, hierarchyError);
 		return issues;
 	}
 	const auto &transforms = useResolved ? resolvedTransforms : sourceTransforms;
