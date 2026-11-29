@@ -308,7 +308,7 @@ void SceneScripts::QueueTriggers(std::span<const TriggerEvent> events) {
 	if (instances_.empty())
 		return;
 	for (const auto &event : events)
-		if (event.type != TriggerEvent::Type::STAY)
+		if (event.IsContactChange())
 			pending_.push_back(event);
 }
 

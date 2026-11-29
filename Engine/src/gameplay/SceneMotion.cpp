@@ -344,7 +344,7 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 				if (!triggers->Update(candidate))
 					return false;
 				for (const auto &event : triggers->GetEvents()) {
-					if (event.type != TriggerEvent::Type::STAY)
+					if (event.IsContactChange())
 						events->push_back(event);
 				}
 			}

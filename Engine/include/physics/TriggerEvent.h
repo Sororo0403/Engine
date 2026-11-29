@@ -15,6 +15,11 @@ struct TriggerEvent {
 	Type type = Type::ENTER;
 
 	/// <summary>
+	/// 接触が始まったか、終わったかを確認する
+	/// </summary>
+	bool IsContactChange() const noexcept { return type != Type::STAY; }
+
+	/// <summary>
 	/// 接触の組とイベント種別が一致するか確認する
 	/// </summary>
 	/// <param name="other">比較対象</param>

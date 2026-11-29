@@ -145,7 +145,7 @@ void SceneSimulation::QueueActionSignals(
     std::span<const TriggerEvent> events,
     std::vector<ActionSignal> &signals) const {
 	for (const auto &event : events) {
-		if (event.type == TriggerEvent::Type::STAY) {
+		if (!event.IsContactChange()) {
 			continue;
 		}
 
@@ -586,7 +586,7 @@ bool SceneSimulation::ApplyTriggerActions(
 
 		// 操作が生成した検知は観察用に残し、操作の実行だけを次の正の時間の更新へ送る。
 		for (const auto &event : frameEvents_) {
-			if (event.type != TriggerEvent::Type::STAY) {
+			if (event.IsContactChange()) {
 				events.push_back(event);
 			}
 		}
@@ -977,7 +977,7 @@ bool SceneSimulation::SynchronizeSceneChanges(
 	next.QueueActionSignals(events, next.pendingActionSignals_);
 
 	for (const auto &event : events) {
-		if (event.type != TriggerEvent::Type::STAY) {
+		if (event.IsContactChange()) {
 			next.frameEvents_.push_back(event);
 			if (generated)
 				generated->push_back(event);
