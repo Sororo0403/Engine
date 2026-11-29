@@ -150,8 +150,7 @@ bool RuntimeScene::Update(float seconds) {
 	}
 
 	std::string audioError;
-	const auto audioUpdate = sceneChanged ? ScenePresentation::AudioUpdate::PREPARE_SCENE
-	                                      : ScenePresentation::AudioUpdate::SYNC;
+	const auto audioUpdate = ScenePresentation::AudioUpdateForFrame(sceneChanged);
 	if (!UpdateAudio(!inputActive, audioUpdate, audioError, invalidObject)) {
 		reportSceneError(audioError);
 		return false;

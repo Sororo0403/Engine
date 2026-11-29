@@ -450,8 +450,8 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return true;
 	}
 
-	const auto audioUpdate = session_.GetSceneRevision() != revision
-	                             ? AudioUpdate::PREPARE_SCENE : AudioUpdate::SYNC;
+	const auto audioUpdate =
+	    ScenePresentation::AudioUpdateForFrame(session_.GetSceneRevision() != revision);
 	if (!UpdateAudio(suspended, lastUpdateError_, invalidObject, audioUpdate)) {
 		return false;
 	}

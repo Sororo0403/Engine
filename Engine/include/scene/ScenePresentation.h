@@ -32,6 +32,11 @@ inline bool PrepareScene(SceneRenderer &renderer, SceneAudioPlayer &audio,
 
 enum class AudioUpdate { SYNC, PREPARE_SCENE };
 
+/// フレーム中にシーンが切り替わった場合は、新しいシーンの音声を開始する。
+inline AudioUpdate AudioUpdateForFrame(bool sceneChanged) {
+	return sceneChanged ? AudioUpdate::PREPARE_SCENE : AudioUpdate::SYNC;
+}
+
 /// 素材準備が必要な場合は音声を開始し、通常のフレームでは再生状態を同期する。
 inline bool UpdateAudio(SceneRenderer &renderer, SceneAudioPlayer &audio,
                         const CameraPose &camera, AudioUpdate update, bool paused,
