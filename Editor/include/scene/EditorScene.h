@@ -826,10 +826,10 @@ class EditorScene final : public IScene {
 		std::filesystem::path path;
 		SceneObjectId objectId = 0;
 		bool fromSceneCheck = false;
+		// 再読み込みの失敗時だけ設定する。コピーを作らなかった場合は空のパス。
+		std::optional<std::filesystem::path> reloadBackup;
 	};
 	FailedSceneOpen failedSceneOpen_;
-	std::filesystem::path reloadBackupPath_;
-	bool sceneReloadFailed_ = false;
 	std::optional<std::filesystem::path> errorTestSave_;
 	std::filesystem::path errorPlayModelFile_;
 	std::uint64_t errorPlayLogId_ = 0;

@@ -2994,8 +2994,7 @@ void EditorScene::ReloadScene(const std::filesystem::path &copy) {
 		                       PathUtils::ToUtf8(original), document_.GetError());
 		ShowError(std::move(message));
 		failedSceneOpen_.path = original;
-		reloadBackupPath_ = copy;
-		sceneReloadFailed_ = true;
+		failedSceneOpen_.reloadBackup = copy;
 		pendingAction_ = action;
 	}
 }
@@ -4225,16 +4224,16 @@ void EditorScene::UpdateDialogs() {
 
 			if (!failedSceneOpen_.path.empty()) {
 				ImGui::TextWrapped("Scene: %s", PathUtils::ToUtf8(failedSceneOpen_.path).c_str());
-				if (!reloadBackupPath_.empty()) {
+				if (const auto &backup = failedSceneOpen_.reloadBackup; backup && !backup->empty()) {
 					if (ui_.Button("Open Saved Copy")) {
-						pendingOpenPath_ = reloadBackupPath_;
+						pendingOpenPath_ = *backup;
 						ui_.CloseCurrentPopup();
 						ui_.EndPopup();
 						stage_ = DialogStage::IDLE;
 						StartAction(EditorAction::OPEN_PATH);
 						return;
 					}
-					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(reloadBackupPath_).c_str());
+					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(*backup).c_str());
 					ui_.SameLine();
 				}
 				if (!failedRestoredScene_.empty() && failedSceneOpen_.path == failedRestoredScene_) {
@@ -4247,14 +4246,13 @@ void EditorScene::UpdateDialogs() {
 					}
 					ui_.SameLine();
 				}
-				if (ui_.Button(sceneReloadFailed_ ? "Retry Reload" : "Retry Open Scene")) {
-					auto backup = std::exchange(reloadBackupPath_, {});
+				if (ui_.Button(failedSceneOpen_.reloadBackup ? "Retry Reload" : "Retry Open Scene")) {
 					auto failed = std::exchange(failedSceneOpen_, {});
 					ui_.CloseCurrentPopup();
 					ui_.EndPopup();
 					stage_ = DialogStage::IDLE;
-					if (sceneReloadFailed_) {
-						ReloadScene(backup);
+					if (failed.reloadBackup) {
+						ReloadScene(*failed.reloadBackup);
 					} else {
 						pendingOpenPath_ = std::move(failed.path);
 						const auto retry = failed.fromSceneCheck
@@ -5030,8 +5028,6 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	errorLoadingPlayScene_ = false;
 	errorScenePath_.clear();
 	failedSceneOpen_ = {};
-	reloadBackupPath_.clear();
-	sceneReloadFailed_ = false;
 	errorTestSave_.reset();
 	errorPlayModelFile_.clear();
 	errorPlayLogId_ = 0;
