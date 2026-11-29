@@ -56,22 +56,22 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 	}
 
 	try {
-		// 再生状態を置き換える前に、再実行用の領域を確保する。
-		auto snapshot = std::make_unique<Scene>();
-		snapshot->CopyFrom(scene);
-
-		if (cameraOverride != 0 &&
-		    !ApplyCameraOverride(*snapshot, cameraOverride, error, invalidObject)) {
-			return false;
+		const Scene *source = &scene;
+		Scene cameraOverrideScene;
+		if (cameraOverride != 0) {
+			cameraOverrideScene.CopyFrom(scene);
+			if (!ApplyCameraOverride(cameraOverrideScene, cameraOverride, error, invalidObject))
+				return false;
+			source = &cameraOverrideScene;
 		}
 
-		if (!simulation_.Start(*snapshot, error, fallbackPose, invalidObject,
+		if (!simulation_.Start(*source, error, fallbackPose, invalidObject,
 		                       initialScriptData)) {
 			return false;
 		}
 
 		startSnapshot_.emplace(StartSnapshot{
-		    std::move(snapshot), fallbackPose, std::move(initialScriptData)});
+		    simulation_.GetRestartSource(), fallbackPose, std::move(initialScriptData)});
 		StartPlaybackClock(false);
 		return true;
 	} catch (const std::exception &exception) {

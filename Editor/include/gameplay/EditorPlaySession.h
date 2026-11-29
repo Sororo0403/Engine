@@ -245,7 +245,7 @@ class EditorPlaySession {
 	void StartPlaybackClock(bool paused);
 	SceneSimulation simulation_;
 	struct StartSnapshot {
-		std::unique_ptr<Scene> scene;
+		std::shared_ptr<const Scene> scene;
 		CameraPose fallbackPose;
 		std::string scriptData;
 	};

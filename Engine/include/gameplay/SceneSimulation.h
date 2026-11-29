@@ -206,6 +206,11 @@ class SceneSimulation {
 		return restartSource_ && restartSource_->Contains(id);
 	}
 
+	/// 現在のシーンの開始時データ。遷移後も元の開始時データを保持できる。
+	std::shared_ptr<const Scene> GetRestartSource() const {
+		return restartSource_;
+	}
+
 	/// <summary>
 	/// 再生状態を確認する
 	/// </summary>
