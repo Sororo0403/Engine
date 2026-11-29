@@ -44,7 +44,7 @@ class SceneDocument {
 	/// <summary>
 	/// 直前のSaveまたはSaveAsで、元ファイルの外部変更や読み取り失敗を検出したか
 	/// </summary>
-	bool HasSaveConflict() const { return saveConflict_; }
+	bool HasSaveConflict() const { return file_.saveConflict; }
 
 	/// <summary>
 	/// 未保存の変更があるか取得する
@@ -133,9 +133,9 @@ class SceneDocument {
 		std::filesystem::path path;
 		std::filesystem::path loadedProjectRoot;
 		std::string savedText;
+		bool saveConflict = false;
 	};
 	FileAssociation file_;
 	std::filesystem::path projectRoot_;
 	std::string error_;
-	bool saveConflict_ = false;
 };

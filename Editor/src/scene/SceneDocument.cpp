@@ -123,7 +123,6 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 
 bool SceneDocument::Save() {
 	if (file_.path.empty()) {
-		saveConflict_ = false;
 		error_ = "Choose a scene destination with Save As first.";
 		Logger::Error("SceneDocument::Save: 保存先が未指定です。");
 		return false;
@@ -157,13 +156,13 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 	}
 
 	// 元ファイルを読めなかった場合も、外部変更として扱う。
-	saveConflict_ = true;
+	file_.saveConflict = true;
 	if (!MatchesSavedText(ReadSceneText(path))) {
 		error_ = "The scene changed outside the editor. Save a copy of "
 		         "your edits or reload the scene from disk.";
 		return false;
 	}
-	saveConflict_ = false;
+	file_.saveConflict = false;
 	return true;
 }
 
@@ -179,7 +178,7 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
                            SaveMode mode) {
 	const bool isCopy = mode == SaveMode::COPY;
 	if (!isCopy)
-		saveConflict_ = false;
+		file_.saveConflict = false;
 
 	try {
 		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
