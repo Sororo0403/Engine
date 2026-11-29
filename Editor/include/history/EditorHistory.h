@@ -764,8 +764,8 @@ class EditorHistory {
 	const Entry *EntryAtState(std::size_t index) const noexcept;
 
 
-	// index は検証済み。UNDO と REDO の移動先は現在位置の前後1件に限る。
-	enum class HistoryMove { UNDO, REDO, JUMP };
+	// index は検証済み。STEP の移動先は現在位置の前後1件に限る。
+	enum class HistoryMove { STEP, JUMP };
 	bool ApplyHistoryMove(std::size_t index, HistoryMove move);
 	void CommitTransformGroup();
 
