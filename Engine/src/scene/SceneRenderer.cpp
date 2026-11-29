@@ -30,37 +30,40 @@ bool SynchronizeLighting(const Scene &scene, const SceneHierarchy::WorldTransfor
                          const SceneActivity::States &active, float fallbackAmbient,
                          RenderWorld &world) {
 	std::string lightError;
+	SceneObjectId invalidObject = 0;
+	const auto reportFailure = [&](const char *fallback) {
+		if (invalidObject != 0) {
+			Logger::Error(std::format("SceneRenderer: 物体{}: {}", invalidObject, lightError));
+		} else {
+			Logger::Error(lightError.empty() ? fallback : lightError);
+		}
+		return false;
+	};
 	DirectionalLightsData directionalLights;
 	ShadowSettings shadows;
 
 	if (!SceneLighting::CollectDirectionalLights(scene, transforms, active,
 	                                             fallbackAmbient, directionalLights,
-	                                             shadows, lightError) ||
+	                                             shadows, lightError, &invalidObject) ||
 	    !world.SetShadows(shadows)) {
-		Logger::Error(lightError.empty() ? "Directional Light update failed."
-		                                 : lightError);
-		return false;
+		return reportFailure("Directional Light update failed.");
 	}
 	world.SetDirectionalLights(directionalLights);
 
 	std::vector<PointLightData> lights;
 
 	if (!SceneLighting::CollectPointLights(scene, transforms, active,
-	                                      lights, lightError) ||
+	                                      lights, lightError, &invalidObject) ||
 	    !world.SetPointLights(lights)) {
-		Logger::Error(lightError.empty() ? "Point Light update failed."
-		                                 : lightError);
-		return false;
+		return reportFailure("Point Light update failed.");
 	}
 
 	std::vector<SpotLightData> spotLights;
 
 	if (!SceneLighting::CollectSpotLights(scene, transforms, active,
-	                                     spotLights, lightError) ||
+	                                     spotLights, lightError, &invalidObject) ||
 	    !world.SetSpotLights(spotLights)) {
-		Logger::Error(lightError.empty() ? "Spot Light update failed."
-		                                 : lightError);
-		return false;
+		return reportFailure("Spot Light update failed.");
 	}
 	return true;
 }
