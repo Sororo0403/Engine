@@ -86,35 +86,14 @@ void RewriteReferences(Scene &scene, const std::filesystem::path &base,
 	});
 }
 
-} // namespace
-
-bool PrefabSerializer::IsPrefabPath(const std::filesystem::path &path) {
-	return PathUtils::HasTypedJsonExtension(path, ".prefab");
-}
-
-bool PrefabSerializer::Load(const std::filesystem::path &path, Scene &result,
-                            std::string &error, SceneObjectId *nextSourceId) {
+bool ReadPrefab(const std::filesystem::path &path, Scene &result,
+                std::string &error, SceneObjectId *nextSourceId,
+                auto readDocument) {
 	try {
-		if (!IsPrefabPath(path))
+		if (!PrefabSerializer::IsPrefabPath(path))
 			throw std::invalid_argument("Choose a .prefab.json asset.");
 		const auto source = PathUtils::ResolveFromExecutable(path);
-		const auto text = FileUtils::ReadText(source, "Could not open the Prefab asset.");
-		return Deserialize(text, source, result, error, nextSourceId);
-	} catch (const std::exception &exception) {
-		error = exception.what();
-		return false;
-	}
-}
-
-bool PrefabSerializer::Deserialize(std::string_view text,
-                                   const std::filesystem::path &path,
-                                   Scene &result, std::string &error,
-                                   SceneObjectId *nextSourceId) {
-	try {
-		if (!IsPrefabPath(path))
-			throw std::invalid_argument("Choose a .prefab.json asset.");
-		const auto source = PathUtils::ResolveFromExecutable(path);
-		const auto document = Json::parse(text);
+		const auto document = readDocument(source);
 		if (document.at("format") != "EnginePrefab" ||
 		    !document.at("version").is_number_integer() ||
 		    document.at("version") != 2 ||
@@ -148,6 +127,28 @@ bool PrefabSerializer::Deserialize(std::string_view text,
 		error = exception.what();
 		return false;
 	}
+}
+
+} // namespace
+
+bool PrefabSerializer::IsPrefabPath(const std::filesystem::path &path) {
+	return PathUtils::HasTypedJsonExtension(path, ".prefab");
+}
+
+bool PrefabSerializer::Load(const std::filesystem::path &path, Scene &result,
+                            std::string &error, SceneObjectId *nextSourceId) {
+	return ReadPrefab(path, result, error, nextSourceId, [](const auto &source) {
+		auto input = FileUtils::OpenBinaryInput(source, "Could not open the Prefab asset.");
+		return Json::parse(input);
+	});
+}
+
+bool PrefabSerializer::Deserialize(std::string_view text,
+                                   const std::filesystem::path &path,
+                                   Scene &result, std::string &error,
+                                   SceneObjectId *nextSourceId) {
+	return ReadPrefab(path, result, error, nextSourceId,
+	                  [text](const auto &) { return Json::parse(text); });
 }
 
 bool PrefabSerializer::Serialize(const Scene &source,
