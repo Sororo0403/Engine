@@ -125,6 +125,29 @@ AnimationClipComponent ReadClipContent(const Json &value) {
 	return clip;
 }
 
+AnimationClipComponent ReadClipPlayer(const Json &item) {
+	const auto &value = item.at("animationPlayer");
+	const auto &bindings = value.at("bindings");
+	if (item.contains("animationClip") || !bindings.is_array() ||
+	    bindings.size() > AnimationClipComponent::kMaximumTracks)
+		throw std::runtime_error("Animation Player fields are invalid.");
+
+	AnimationClipComponent player;
+	player.usesAsset = true;
+	player.asset = PathUtils::FromUtf8(value.at("asset").get<std::string>());
+	player.playOnStart = value.at("playOnStart").get<bool>();
+	player.loop = value.at("loop").get<bool>();
+	player.bindings.reserve(bindings.size());
+	for (const auto &binding : bindings) {
+		if (!binding.at("slot").is_number_unsigned() ||
+		    !binding.at("target").is_number_unsigned())
+			throw std::runtime_error("Animation Player binding is invalid.");
+		player.bindings.emplace_back(binding.at("slot").get<SceneObjectId>(),
+		                             binding.at("target").get<SceneObjectId>());
+	}
+	return player;
+}
+
 const std::array<const char *, 3> kHorizontal{"left", "center", "right"},
     kVertical{"top", "middle", "bottom"};
 const std::array<const char *, 4> kFillOrigins{"left", "right", "top",
@@ -217,25 +240,7 @@ void SceneUISerializer::Write(nlohmann::json &item, const SceneObject &object) {
 
 void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 	if (item.contains("animationPlayer")) {
-		const auto &value = item.at("animationPlayer");
-		const auto &bindings = value.at("bindings");
-		if (item.contains("animationClip") || !bindings.is_array() ||
-		    bindings.size() > AnimationClipComponent::kMaximumTracks)
-			throw std::runtime_error("Animation Player fields are invalid.");
-
-		AnimationClipComponent player;
-		player.usesAsset = true;
-		player.asset = PathUtils::FromUtf8(value.at("asset").get<std::string>());
-		player.playOnStart = value.at("playOnStart").get<bool>();
-		player.loop = value.at("loop").get<bool>();
-		for (const auto &binding : bindings) {
-			if (!binding.at("slot").is_number_unsigned() ||
-			    !binding.at("target").is_number_unsigned())
-				throw std::runtime_error("Animation Player binding is invalid.");
-			player.bindings.emplace_back(binding.at("slot").get<SceneObjectId>(),
-			                             binding.at("target").get<SceneObjectId>());
-		}
-		object.animationClip = std::move(player);
+		object.animationClip = ReadClipPlayer(item);
 	} else if (item.contains("animationClip")) {
 		const auto &value = item.at("animationClip");
 		auto clip = ReadClipContent(value);
