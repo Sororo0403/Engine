@@ -1,5 +1,6 @@
 #include "scene/SceneAssetReferences.h"
 #include "scene/Scene.h"
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -24,14 +25,10 @@ void ForEachTriggerDestination(Object &object, const Apply &apply) {
 
 template <class Script, class Apply>
 void ForEachScriptDependency(Script &script, const Apply &apply) {
-	for (auto &[name, path] : script.prefabs) {
-		(void)name;
+	for (auto &path : script.prefabs | std::views::values)
 		apply(path, Kind::PREFAB);
-	}
-	for (auto &[name, path] : script.scenes) {
-		(void)name;
+	for (auto &path : script.scenes | std::views::values)
 		apply(path, Kind::SCENE);
-	}
 }
 
 template <class Object, class Apply>
@@ -53,14 +50,10 @@ void ForEach(Object &object, const Apply &apply) {
 	if (object.mesh)
 		apply(object.mesh->modelPath, Kind::MODEL);
 	if (object.meshRenderer) {
-		for (auto &[slot, path] : object.meshRenderer->materials.slots) {
-			(void)slot;
+		for (auto &path : object.meshRenderer->materials.slots | std::views::values)
 			apply(path, Kind::ASSET);
-		}
-		for (auto &[slot, path] : object.meshRenderer->textures.slots) {
-			(void)slot;
+		for (auto &path : object.meshRenderer->textures.slots | std::views::values)
 			apply(path, Kind::ASSET);
-		}
 	}
 	if (object.audioSource)
 		apply(object.audioSource->clipPath, Kind::ASSET);
