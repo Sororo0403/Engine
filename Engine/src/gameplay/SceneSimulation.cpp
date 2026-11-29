@@ -151,26 +151,23 @@ void ClearPrefabLinks(Scene &scene) {
 
 SceneObjectId SelectInputCharacter(const Scene &scene, SceneObjectId previous = 0) {
 	// 明示指定を最優先し、同じ優先度ではID順の先頭を選ぶ。
-	enum class Priority { NONE, ACTIVE, INPUT_ENABLED, PREVIOUS, PREFERRED };
+	enum class Priority { NONE, ACTIVE, INPUT_ENABLED, PREVIOUS };
 	Priority best = Priority::NONE;
 	SceneObjectId selected = 0;
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if (!object.character || !SceneActivity::IsActive(scene, id))
 			continue;
 
-		auto priority = Priority::ACTIVE;
 		if (object.character->preferredInputTarget)
-			priority = Priority::PREFERRED;
-		else if (id == previous)
-			priority = Priority::PREVIOUS;
-		else if (object.character->inputEnabled)
-			priority = Priority::INPUT_ENABLED;
+			return id;
+
+		const auto priority = id == previous ? Priority::PREVIOUS
+		                      : object.character->inputEnabled ? Priority::INPUT_ENABLED
+		                                                       : Priority::ACTIVE;
 		if (priority > best) {
 			selected = id;
 			best = priority;
 		}
-		if (best == Priority::PREFERRED)
-			break;
 	}
 	return selected;
 }
