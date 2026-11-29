@@ -382,6 +382,7 @@ class EditorScene final : public IScene {
 	/// <param name="recovery">復旧時に優先する記録。通常の読み込みではnullptr</param>
 	void RestoreSceneViewAndSelection(const std::filesystem::path &source,
 	                                  const SceneRecovery::Snapshot *recovery = nullptr);
+	void ResetSceneViewAndSelection();
 
 	/// <summary>
 	/// 選択した素材の参照元を調べ、ごみ箱へ移すときは移動順も確認する

@@ -4946,9 +4946,7 @@ void EditorScene::OnUntitledSceneCreated() {
 	frameRequest_ = FrameRequest::NONE;
 	gizmo_.Cancel();
 	gizmoEditActive_ = false;
-	selection_.Clear();
-	cameraController_.Reset();
-	hierarchyPanel_.Clear();
+	ResetSceneViewAndSelection();
 	pendingPlayCamera_ = 0;
 	inspectorPanel_.Clear();
 }
@@ -5002,11 +5000,15 @@ bool EditorScene::OpenScene(const std::filesystem::path &path, bool reportError,
 	return true;
 }
 
-void EditorScene::RestoreSceneViewAndSelection(const std::filesystem::path &source,
-                                                const SceneRecovery::Snapshot *recovery) {
+void EditorScene::ResetSceneViewAndSelection() {
 	selection_.Clear();
 	cameraController_.Reset();
 	hierarchyPanel_.Clear();
+}
+
+void EditorScene::RestoreSceneViewAndSelection(const std::filesystem::path &source,
+                                               const SceneRecovery::Snapshot *recovery) {
+	ResetSceneViewAndSelection();
 
 	const auto *view = recovery && recovery->view ? &*recovery->view
 	                                              : preferences_.FindSceneView(source);
