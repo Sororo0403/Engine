@@ -411,11 +411,9 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		}
 		for (const auto &[path, text] : sceneTexts)
 			output.Text(path, text);
+		output.Complete();
 		imported.AdoptValidated(startup);
 		createdFolder.swap(folderReference);
-
-
-		output.Complete();
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {

@@ -73,7 +73,7 @@ class OutputDirectory {
 	/// <summary>
 	/// 出力を確定し、後片付けの対象から外す
 	/// </summary>
-	void Complete();
+	void Complete() noexcept;
 
 	/// <summary>
 	/// 今回作成した項目を逆順に片付ける。他の項目への置き換わりや追加は保持する

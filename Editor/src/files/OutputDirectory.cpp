@@ -142,7 +142,7 @@ struct OutputDirectory::Impl {
 		Write(output.Get(), text.data(), text.size(), root_ / relative);
 	}
 
-	void Complete() {
+	void Complete() noexcept {
 		entries_.clear();
 	}
 
@@ -402,7 +402,7 @@ void OutputDirectory::Text(const std::filesystem::path &relative,
 	impl_->Text(relative, text);
 }
 
-void OutputDirectory::Complete() {
+void OutputDirectory::Complete() noexcept {
 	if (impl_) {
 		impl_->Complete();
 	}
