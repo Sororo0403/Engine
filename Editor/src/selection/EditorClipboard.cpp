@@ -52,6 +52,7 @@ bool EditorClipboard::Copy(const Scene &scene,
 	const std::set<SceneObjectId> seen(sourceIds.begin(), sourceIds.end());
 	std::vector<SceneObject> objects;
 	objects.reserve(sourceIds.size());
+	std::vector<std::size_t> externalReferences;
 
 	for (const auto id : sourceIds) {
 		auto object = *scene.FindObject(id);
@@ -72,15 +73,10 @@ bool EditorClipboard::Copy(const Scene &scene,
 
 		if (!TransformUtils::IsValid(object.transform))
 			return false;
-		objects.emplace_back(std::move(object), parent);
-	}
-
-	std::vector<std::size_t> externalReferences;
-
-	for (std::size_t i = 0; i < objects.size(); ++i) {
-		if (SceneObjectReferences::HasExternal(objects[i], sourceIds)) {
-			externalReferences.push_back(i);
+		if (SceneObjectReferences::HasExternal(object, sourceIds)) {
+			externalReferences.push_back(objects.size());
 		}
+		objects.emplace_back(std::move(object), parent);
 	}
 
 	objects_.swap(objects);
