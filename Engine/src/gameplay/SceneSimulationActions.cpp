@@ -263,21 +263,19 @@ void SceneSimulation::QueueNamedInputSignals(
 }
 
 bool SceneSimulation::ApplyTriggerActions(
-    std::string &error, SceneObjectId *invalidObject, bool interactPressed,
-    std::span<const GameActionState> namedInputs, float seconds,
-    bool blockNamedInteraction) {
+    std::string &error, SceneObjectId *invalidObject, const TriggerFrameInput &frame) {
 	error.clear();
 	std::vector<ActionSignal> signals;
 	// 今回の時間と接触の扱いは、操作を処理する前の一時停止状態で決まる。
 	const bool pausedAtFrameStart = gamePaused_;
 
 	if (!pausedAtFrameStart) {
-		CollectPendingActionSignals(seconds, signals);
+		CollectPendingActionSignals(frame.seconds, signals);
 	}
 
 	std::array<std::string_view, GameActionBinding::kMaximumCount> pressedNames;
 	std::size_t pressedCount = 0;
-	for (const auto &input : namedInputs) {
+	for (const auto &input : frame.namedActions) {
 		if (input.pressed)
 			pressedNames[pressedCount++] = input.name;
 	}
@@ -286,7 +284,7 @@ bool SceneSimulation::ApplyTriggerActions(
 		return std::ranges::find(pressedActions, name) != pressedActions.end();
 	};
 
-	if (interactPressed || (!pressedActions.empty() && !blockNamedInteraction)) {
+	if (frame.interactPressed || (!pressedActions.empty() && !frame.blockNamedInteraction)) {
 		QueueInteractionSignals(signals);
 	}
 
@@ -353,8 +351,8 @@ bool SceneSimulation::ApplyTriggerActions(
 			    action.event == TriggerAction::Event::INTERACT) {
 				const bool pressed =
 				    action.inputAction.empty()
-				        ? interactPressed
-				        : !blockNamedInteraction && isPressed(action.inputAction);
+				        ? frame.interactPressed
+				        : !frame.blockNamedInteraction && isPressed(action.inputAction);
 				if (!pressed)
 					continue;
 			}

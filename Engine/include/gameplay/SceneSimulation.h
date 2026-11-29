@@ -431,21 +431,24 @@ class SceneSimulation {
 
 	void CollectPendingActionSignals(float seconds, std::vector<ActionSignal> &signals);
 
+	struct TriggerFrameInput {
+		float seconds = 0;
+		bool interactPressed = false;
+		std::span<const GameActionState> namedActions{};
+		// 範囲内の名前付きInteractだけを遮る。INPUT_PRESSEDには影響しない。
+		bool blockNamedInteraction = false;
+	};
+
 	/// <summary>
 	/// 予約済みの検知と今回の検知から操作を集め、有効設定を一括変更してから音声要求を確定する
 	/// </summary>
 	/// <param name="error">失敗理由。成功時は空</param>
 	/// <param name="invalidObject">指定時は問題のIDを設定する</param>
-	/// <param name="interactPressed">今回の既定の操作入力。現在のキャラクターが重なるTriggerへ進入・退出の後に送る</param>
-	/// <param name="namedInputs">今回の名前付き操作入力</param>
-	/// <param name="seconds">予約済みの操作を進める時間。Play開始時は0</param>
-	/// <param name="blockNamedInteraction">範囲内の名前付きInteractを遮るか。INPUT_PRESSEDには影響しない</param>
+	/// <param name="frame">今回の入力と遅延操作を進める時間。Play開始時は空</param>
 	/// <returns>true:成功 false:設定や適用先の状態が無効</returns>
 	bool ApplyTriggerActions(std::string &error,
 	                         SceneObjectId *invalidObject,
-	                         bool interactPressed = false,
-	                         std::span<const GameActionState> namedInputs = {},
-	                         float seconds = 0, bool blockNamedInteraction = false);
+	                         const TriggerFrameInput &frame);
 
 	enum class ConfigureMode { START, KEEP_STATE, KEEP_STATE_DEFER_TRIGGERS };
 

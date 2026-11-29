@@ -352,7 +352,7 @@ bool SceneSimulation::RunStartup(std::string &error, SceneObjectId *invalidObjec
 	const auto events = triggers_.GetEvents();
 	frameEvents_.assign(events.begin(), events.end());
 
-	if (!ApplyTriggerActions(error, invalidObject)) {
+	if (!ApplyTriggerActions(error, invalidObject, {})) {
 		return false;
 	}
 
@@ -857,8 +857,11 @@ bool SceneSimulation::RunFrame(
 
 	// 一時停止中も再開操作を処理する。UIが入力を使用してもグローバルな INPUT_PRESSED には元の入力を渡す。
 	SceneObjectId triggerObject = 0;
-	if (!ApplyTriggerActions(error, &triggerObject, controls.interactPressed, actions,
-	                         seconds, gameplayInputCaptured))
+	if (!ApplyTriggerActions(error, &triggerObject,
+	                         {.seconds = seconds,
+	                          .interactPressed = controls.interactPressed,
+	                          .namedActions = actions,
+	                          .blockNamedInteraction = gameplayInputCaptured}))
 		return fail(triggerObject);
 
 	auto scriptActions = actions;
