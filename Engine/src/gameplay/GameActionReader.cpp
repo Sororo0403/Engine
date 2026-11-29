@@ -56,27 +56,31 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
                        const Keyboard &keyboard, const Mouse *mouse,
                        const Gamepad *gamepad, bool enabled,
                        const GameInputBindings &input) {
-	const float pressThreshold = input.axisPressThreshold;
-	const float releaseThreshold = input.axisReleaseThreshold;
 	if (!SyncBindings(bindings)) {
 		return {};
 	}
 
-	const bool mouseAllowed = enabled && mouse && mouse->IsConnected();
-	const bool padConnected = enabled && gamepad && gamepad->IsConnected();
+	if (!enabled) {
+		for (auto &history : history_) {
+			history.devices = {};
+			history.down = false;
+		}
+		for (auto &state : states_) {
+			state.down = state.pressed = state.released = false;
+			state.value = 0.f;
+		}
+		return states_;
+	}
+
+	const float pressThreshold = input.axisPressThreshold;
+	const float releaseThreshold = input.axisReleaseThreshold;
+	const bool mouseAllowed = mouse && mouse->IsConnected();
+	const bool padConnected = gamepad && gamepad->IsConnected();
 
 	for (std::size_t index = 0; index < history_.size(); ++index) {
 		auto &history = history_[index];
 		auto &state = states_[index];
 		const auto &binding = history.binding;
-
-		if (!enabled) {
-			history.devices = {};
-			history.down = false;
-			state.down = state.pressed = state.released = false;
-			state.value = 0.f;
-			continue;
-		}
 
 		// 押下と解放で閾値を分け、復帰時も解放側の閾値まで戻るのを待つ。
 		float axisStrength = 0.f;
