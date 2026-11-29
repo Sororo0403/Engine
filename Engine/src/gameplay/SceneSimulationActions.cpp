@@ -98,7 +98,7 @@ void SceneSimulation::CopyFrom(const SceneSimulation &source) {
 	TransferState(source);
 }
 
-void SceneSimulation::Adopt(SceneSimulation &source) {
+void SceneSimulation::AdoptCandidate(SceneSimulation &source) {
 	// 検証済みの候補を、発行済みIDを保持したまま反映する。
 	scene_.AdoptValidated(source.scene_);
 	TransferState(std::move(source));
@@ -987,6 +987,6 @@ bool SceneSimulation::SynchronizeSceneChanges(
 		}
 	}
 
-	Adopt(next);
+	AdoptCandidate(next);
 	return true;
 }

@@ -314,7 +314,7 @@ bool SceneSimulation::StartScene(
 
 		working.audioRevision_ = audioRevision_ + 1;
 		working.sceneRevision_ = sceneRevision_ + 1;
-		Adopt(working);
+		AdoptCandidate(working);
 		// 開始処理全体が成功してから、候補に蓄えたLuaログを出力する。
 		scripts_.FlushLogs();
 		return true;
@@ -430,7 +430,7 @@ bool SceneSimulation::SetActive(std::span<const SceneActiveChange> changes,
 		const auto events = next.triggers_.GetEvents();
 		next.frameEvents_.assign(events.begin(), events.end());
 		next.QueueActionSignals(events, next.pendingActionSignals_);
-		Adopt(next);
+		AdoptCandidate(next);
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
@@ -843,7 +843,7 @@ bool SceneSimulation::RunFrameTransaction(
 
 	working.lastUpdateError_.clear();
 	working.audioRevision_ = audioRevision_ + 1;
-	Adopt(working);
+	AdoptCandidate(working);
 	// フレーム全体が成功してから、候補に蓄えたLuaログを出力する。
 	scripts_.FlushLogs();
 	return true;

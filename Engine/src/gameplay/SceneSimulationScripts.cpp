@@ -131,7 +131,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 	if (!startOnly)
 		next.scripts_.QueueTriggers(generated);
 	next.ApplyClipPauses(clipPauses);
-	Adopt(next);
+	AdoptCandidate(next);
 	return true;
 }
 

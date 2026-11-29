@@ -387,10 +387,11 @@ class SceneSimulation {
 	void CopyFrom(const SceneSimulation &source);
 
 	/// <summary>
-	/// 検証済みの作業結果を、公開シーン本体のアドレスを保って確定する
+	/// 検証済みの候補を、シーン本体のアドレスを保ったまま取り込む。
+	/// Luaログは保持し、開始処理またはフレーム全体の確定後に出力する。
 	/// </summary>
-	/// <param name="source">確定する作業結果</param>
-	void Adopt(SceneSimulation &source);
+	/// <param name="source">取り込む候補</param>
+	void AdoptCandidate(SceneSimulation &source);
 	template <class Source>
 	void TransferState(Source &&source);
 
