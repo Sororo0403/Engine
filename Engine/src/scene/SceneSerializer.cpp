@@ -201,12 +201,12 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 void ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot = {});
 
-bool ReadSceneWithDiagnostics(std::string_view operation, std::string *error,
-                              auto read) {
+bool WithSceneDiagnostics(std::string_view operation, std::string *error,
+                          auto process) {
 	if (error)
 		error->clear();
 	try {
-		read();
+		process();
 		return true;
 	} catch (const std::exception &failure) {
 		if (error)
@@ -1295,17 +1295,9 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 
 bool SerializeScene(const Scene &scene, const Scene *validated,
                     auto output, std::string *error = nullptr) {
-	try {
+	return WithSceneDiagnostics("Serialize", error, [&] {
 		output(BuildSceneDocument(scene, validated));
-		return true;
-	} catch (const std::exception &exception) {
-		if (error) {
-			*error = exception.what();
-		}
-		Logger::Error(
-		    std::format("SceneSerializer::Serialize: {}", exception.what()));
-		return false;
-	}
+	});
 }
 
 std::string FormatSceneDocument(const Json &document) {
@@ -1685,7 +1677,7 @@ void ReadSceneFileDocument(Scene &scene, const Json &document,
 } // namespace
 
 bool EmbeddedSceneDocument::Read(Scene &scene, const nlohmann::json &document) {
-	return ReadSceneWithDiagnostics("ReadEmbedded", nullptr, [&] {
+	return WithSceneDiagnostics("ReadEmbedded", nullptr, [&] {
 		ApplySceneDocument(scene, document);
 	});
 }
@@ -1694,7 +1686,7 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
                                   const std::filesystem::path &filePath,
                                   std::filesystem::path *projectRoot,
                                   std::string *error) {
-	return ReadSceneWithDiagnostics("Deserialize", error, [&] {
+	return WithSceneDiagnostics("Deserialize", error, [&] {
 		const auto document = Json::parse(text);
 		ReadSceneFileDocument(scene, document, filePath, projectRoot);
 	});
@@ -1703,7 +1695,7 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
 bool SceneSerializer::Load(Scene &scene,
                            const std::filesystem::path &filePath,
                            std::string *error) {
-	return ReadSceneWithDiagnostics("Load", error, [&] {
+	return WithSceneDiagnostics("Load", error, [&] {
 		auto input = FileUtils::OpenBinaryInput(PathUtils::ResolveFromExecutable(filePath),
 		                                        "シーンファイルを開けませんでした。");
 		const auto document = Json::parse(input);
