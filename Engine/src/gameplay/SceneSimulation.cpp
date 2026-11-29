@@ -135,16 +135,20 @@ bool SynchronizeCharacterCollision(const Scene &scene, SceneObjectId id,
 bool SynchronizeCharacterCollisions(
     const Scene &scene, std::map<SceneObjectId, CharacterController> &controllers,
     const RigidBodyWorld *physics, SceneObjectId inputCharacter,
-    CollisionWorld &scratch, CollisionWorld &inputWorld) {
+    CollisionWorld &scratchWorld, CollisionWorld &inputWorld) {
 	for (auto &[id, controller] : controllers) {
-		if (!SynchronizeCharacterCollision(scene, id, controller, scratch, physics)) {
+		if (!SynchronizeCharacterCollision(scene, id, controller, scratchWorld, physics)) {
 			return false;
 		}
 		if (id == inputCharacter) {
-			inputWorld = std::move(scratch);
+			// 操作対象自身を除いた衝突ワールドを、次の処理でも使う。
+			inputWorld = std::move(scratchWorld);
 		}
 	}
-	return inputCharacter || inputWorld.Rebuild(scene, {}, nullptr, physics);
+	if (inputCharacter != 0) {
+		return true;
+	}
+	return inputWorld.Rebuild(scene, {}, nullptr, physics);
 }
 
 void ClearPrefabLinks(Scene &scene) {
@@ -1037,17 +1041,17 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 			return false;
 		}
 
-		auto world = world_;
+		auto scratchWorld = world_;
 		FrameRespawns respawns;
 		SceneCameraUtils::FollowObstacleCache cameraObstacles(working);
 		const auto advanceCharacter = [&](SceneObjectId id, const SceneObject &object,
 		                                  CharacterController &controller) {
 			if (!object.collider || !object.character ||
-			    !SynchronizeCharacterCollision(working, id, controller, world, physics.GetWorld()) ||
-			    !controller.Update(seconds, id == character_ ? controls.character : CharacterInput{}, world))
+			    !SynchronizeCharacterCollision(working, id, controller, scratchWorld, physics.GetWorld()) ||
+			    !controller.Update(seconds, id == character_ ? controls.character : CharacterInput{}, scratchWorld))
 				return false;
 			if (object.respawn && object.respawn->HasCrossed(controller.GetPosition()) &&
-			    !respawns.Teleport(working, id, controller, spawns_.at(id), world)) {
+			    !respawns.Teleport(working, id, controller, spawns_.at(id), scratchWorld)) {
 				return false;
 			}
 			if (!SceneHierarchy::SetWorldPosition(working, id, controller.GetPosition()))
@@ -1102,7 +1106,7 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 
 		CollisionWorld inputWorld;
 		if (!SynchronizeCharacterCollisions(working, controllers, physics.GetWorld(),
-		                                    character_, world, inputWorld)) {
+		                                    character_, scratchWorld, inputWorld)) {
 			return false;
 		}
 
