@@ -165,20 +165,19 @@ bool SceneSimulation::CanApplyScriptChangesWithoutSync(
 		    if (startOnly)
 			    return false;
 
-		    auto compared = newObject;
-		    if (compared.audioSource && oldObject.audioSource)
-			    compared.audioSource->volume = oldObject.audioSource->volume;
-
 		    const bool moved = !TransformUtils::AreEqual(oldObject.transform,
 		                                                newObject.transform);
 		    const bool standaloneCamera =
 		        moved && after.first == camera_ && !cameraTransition_ &&
 		        IsStandaloneCamera(candidate, camera_, newObject);
-		    if (moved) {
-			    if (!standaloneCamera && needsTransformSync(after.first))
-				    return false;
-			    compared.transform = oldObject.transform;
-		    }
+		    if (moved && !standaloneCamera && needsTransformSync(after.first))
+			    return false;
+
+		    // 同期不要と判定した姿勢と音量を除いて、残りの設定を比較する。
+		    auto compared = newObject;
+		    compared.transform = oldObject.transform;
+		    if (compared.audioSource && oldObject.audioSource)
+			    compared.audioSource->volume = oldObject.audioSource->volume;
 		    if (!oldObject.HasSameSimulationSettings(compared))
 			    return false;
 		    if (standaloneCamera) {
