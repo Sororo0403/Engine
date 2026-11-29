@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 /// <summary>
 /// 再生・一時停止・1フレーム実行のゲーム時間を管理する
@@ -46,18 +47,19 @@ class PlaybackClock {
 			return {FrameAction::IDLE};
 		}
 
-		if (firstFrame_) {
-			firstFrame_ = false;
-			// 通常再生では初期化時間を除外する。コマ送りは固定時間で進める。
-			if (state_ == State::PLAYING)
+		const bool firstFrame = std::exchange(firstFrame_, false);
+		switch (state_) {
+		case State::PLAYING:
+			// 通常再生の初回だけ、起動にかかった時間を除外する。
+			if (firstFrame)
 				return {FrameAction::SKIP_INITIAL};
-		}
-
-		if (state_ == State::PLAYING)
 			return {FrameAction::ADVANCE, (std::min)(seconds, kMaximumFrameSeconds)};
-		if (state_ == State::STEP_REQUESTED) {
+		case State::STEP_REQUESTED:
 			state_ = State::PAUSED;
 			return {FrameAction::ADVANCE, kStepSeconds};
+		case State::STOPPED:
+		case State::PAUSED:
+			return {FrameAction::IDLE};
 		}
 		return {FrameAction::IDLE};
 	}
