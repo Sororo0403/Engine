@@ -1,7 +1,6 @@
 #pragma once
 
 #include "gameplay/GameActionState.h"
-#include <array>
 #include <vector>
 
 class Keyboard;
@@ -44,7 +43,9 @@ class GameActionReader {
 
 	struct History {
 		GameActionBinding binding;
-		std::array<DeviceHistory, 4> devices{};
+		struct {
+			DeviceHistory keyboard, mouse, button, axis;
+		} devices{};
 		bool down = false;
 	};
 

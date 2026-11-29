@@ -53,15 +53,6 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 
 	const bool mouseAllowed = enabled && mouse && mouse->IsConnected();
 	const bool padConnected = enabled && gamepad && gamepad->IsConnected();
-	constexpr std::size_t axisIndex = 3;
-	struct DeviceSample {
-		bool allowed;
-		bool down;
-		float value;
-	};
-	const auto button = [](bool allowed, bool down) {
-		return DeviceSample{allowed, down, down ? 1.f : 0.f};
-	};
 
 	for (std::size_t index = 0; index < history_.size(); ++index) {
 		auto &h = history_[index];
@@ -69,7 +60,7 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		const auto &binding = h.binding;
 
 		if (!enabled) {
-			h.devices.fill(DeviceHistory{});
+			h.devices = {};
 			h.down = false;
 			state.down = state.pressed = state.released = false;
 			state.value = 0.f;
@@ -81,35 +72,37 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		bool axisDown = false;
 		if (padConnected && binding.gamepadAxis) {
 			strength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
-			axisDown = (h.devices[axisIndex].held || h.devices[axisIndex].blocked)
+			axisDown = (h.devices.axis.held || h.devices.axis.blocked)
 			               ? strength > releaseThreshold
 			               : strength >= pressThreshold;
 		}
-		const std::array samples{
-		    button(true, binding.keyboard && keyboard.IsDown(*binding.keyboard)),
-		    button(mouseAllowed, mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse)),
-		    button(padConnected, padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad)),
-		    DeviceSample{padConnected, axisDown, (std::max)(0.f, strength)}};
 		bool down = false;
 		bool cancelled = false;
 		float value = 0.f;
 
-		for (std::size_t i = 0; i < samples.size(); ++i) {
-			auto &device = h.devices[i];
-			const auto &sample = samples[i];
-			if (!sample.allowed) {
+		const auto sample = [&](DeviceHistory &device, bool allowed, bool held, float strength) {
+			if (!allowed) {
 				device.blocked = true;
 				cancelled = cancelled || device.held;
-			} else if (!sample.down) {
+			} else if (!held) {
 				device.blocked = false;
 			}
 
-			device.held = sample.allowed && sample.down && !device.blocked;
+			device.held = allowed && held && !device.blocked;
 			down = down || device.held;
 
-			if (sample.allowed && !device.blocked)
-				value = (std::max)(value, sample.value);
-		}
+			if (allowed && !device.blocked)
+				value = (std::max)(value, strength);
+		};
+		const auto sampleButton = [&](DeviceHistory &device, bool allowed, bool held) {
+			sample(device, allowed, held, held ? 1.f : 0.f);
+		};
+		sampleButton(h.devices.keyboard, true, binding.keyboard && keyboard.IsDown(*binding.keyboard));
+		sampleButton(h.devices.mouse, mouseAllowed,
+		             mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse));
+		sampleButton(h.devices.button, padConnected,
+		             padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad));
+		sample(h.devices.axis, padConnected, axisDown, (std::max)(0.f, strength));
 
 		state.down = down;
 		state.pressed = down && !h.down;
