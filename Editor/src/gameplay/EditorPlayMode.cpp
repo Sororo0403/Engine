@@ -282,10 +282,14 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 void EditorPlayMode::ResetPlayFrameState() {
 	actionReader_.Reset();
 	lastUpdateError_.clear();
+	ClearPreparedGameView();
+	focusRequested_ = true;
+}
+
+void EditorPlayMode::ClearPreparedGameView() {
 	preparedFrame_ = PreparedFrame::NONE;
 	visible_ = false;
 	viewport_ = {};
-	focusRequested_ = true;
 }
 
 bool EditorPlayMode::PrepareScenePresentation(std::string &error,
@@ -369,10 +373,8 @@ void EditorPlayMode::Stop() {
 	renderer_.ClearPrefabResources();
 	audioPlayer_.Stop();
 	session_.Stop();
-	preparedFrame_ = PreparedFrame::NONE;
-	visible_ = false;
+	ClearPreparedGameView();
 	focusRequested_ = false;
-	viewport_ = {};
 }
 
 bool EditorPlayMode::Update(float seconds, const InputSystem &input,

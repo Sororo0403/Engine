@@ -184,6 +184,7 @@ class EditorPlayMode {
 
   private:
 	void ResetPlayFrameState();
+	void ClearPreparedGameView();
 	bool PrepareScenePresentation(std::string &error, SceneObjectId *invalidObject);
 	bool UpdateAudio(bool suspended, std::string &error, SceneObjectId *invalidObject,
 	                 bool sceneChanged = false);
