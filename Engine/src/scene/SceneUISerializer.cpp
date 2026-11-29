@@ -324,6 +324,9 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 }
 
 namespace {
+constexpr auto kClipAssetFormat = "EngineAnimationClip";
+constexpr int kClipAssetVersion = 1;
+
 bool ValidClipAsset(const AnimationClipComponent &clip) {
 	return !clip.usesAsset && clip.IsValid() &&
 	       std::ranges::all_of(clip.tracks, [](const auto &track) {
@@ -354,8 +357,8 @@ bool AnimationClipAsset::Load(const std::filesystem::path &path,
 			throw std::runtime_error("Could not read Animation Clip.");
 
 		const auto document = Json::parse(content);
-		if (document.at("format") != "EngineAnimationClip" ||
-		    document.at("version") != 1)
+		if (document.at("format") != kClipAssetFormat ||
+		    document.at("version") != kClipAssetVersion)
 			throw std::runtime_error("Unsupported Animation Clip asset format.");
 		auto loaded = ReadClipContent(document.at("clip"));
 		loaded.playOnStart = false;
@@ -378,7 +381,7 @@ bool AnimationClipAsset::Save(const std::filesystem::path &path,
 		if (!IsPath(path) || !ValidClipAsset(clip))
 			throw std::runtime_error("Animation Clip has an invalid filename, keys or slots.");
 
-		auto content = Json{{"format", "EngineAnimationClip"}, {"version", 1},
+		auto content = Json{{"format", kClipAssetFormat}, {"version", kClipAssetVersion},
 		                    {"clip", {{"duration", clip.duration},
 		                              {"tracks", WriteClipTracks(clip)}}}}.dump(2);
 		content += '\n';
