@@ -155,11 +155,10 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 	}
 
 	struct SurfaceHit {
-		double distance = std::numeric_limits<double>::infinity();
+		SurfaceIntersection intersection;
 		AxisAlignedBox box;
-		DirectX::XMFLOAT3 normal{};
 	};
-	SurfaceHit closest;
+	std::optional<SurfaceHit> closest;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		AxisAlignedBox box;
@@ -170,15 +169,17 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 		}
 
 		const auto hit = IntersectSurface(ray, box);
-		if (!hit || hit->distance >= closest.distance) {
+		if (!hit || !std::isfinite(hit->distance) ||
+		    (closest && hit->distance >= closest->intersection.distance)) {
 			continue;
 		}
 
-		closest = {hit->distance, box, hit->normal};
+		closest = SurfaceHit{*hit, box};
 	}
 
-	if (std::isfinite(closest.distance)) {
-		const auto &[distance, box, normal] = closest;
+	if (closest) {
+		const auto &[intersection, box] = *closest;
+		const auto &[distance, normal] = intersection;
 		result.position = PointAlongRay(ray, distance);
 		// 面に垂直な成分はレイの丸め誤差を含めず、ボックスの面と一致させる。
 		result.normal = normal;
