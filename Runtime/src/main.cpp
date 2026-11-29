@@ -17,6 +17,19 @@
 namespace {
 constexpr bool kEnableDebugLines = false;
 
+struct LaunchOptions {
+	std::optional<GameScriptSaveLocation> saveLocation;
+	bool showErrorDialog;
+};
+
+LaunchOptions ReadLaunchOptions(std::wstring_view arguments) {
+	if (arguments == GameLaunchArguments::EditorFresh)
+		return {std::nullopt, false};
+	if (arguments == GameLaunchArguments::EditorTest)
+		return {GameScriptSaveLocation::EDITOR_TEST, false};
+	return {GameScriptSaveLocation::GAME, true};
+}
+
 /// <summary>
 /// 起動ウィンドウを作らず、実行ファイルと同じ場所へビルド構成と対応形式を記録する
 /// </summary>
@@ -57,13 +70,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR commandLine, int) {
 	if (arguments == L"--write-build-info") {
 		return WriteBuildInfo();
 	}
-	std::optional<GameScriptSaveLocation> saveLocation = GameScriptSaveLocation::GAME;
-	if (arguments == GameLaunchArguments::EditorFresh) {
-		saveLocation.reset();
-	} else if (arguments == GameLaunchArguments::EditorTest) {
-		saveLocation = GameScriptSaveLocation::EDITOR_TEST;
-	}
-	const bool launchedFromEditor = saveLocation != GameScriptSaveLocation::GAME;
+	const auto launch = ReadLaunchOptions(arguments);
 
 	GameConfig game;
 	std::string error;
@@ -77,7 +84,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR commandLine, int) {
 			Logger::Error("Could not load game.json: " + error);
 			Logger::Finalize();
 		}
-		if (!launchedFromEditor) {
+		if (launch.showErrorDialog) {
 			const auto text = StringConversion::Utf8ToWide(error);
 			MessageBoxW(nullptr, text.c_str(), L"Could not start game",
 			            MB_OK | MB_ICONERROR);
@@ -94,11 +101,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR commandLine, int) {
 	config.enableUI = false;
 	config.enableDebugLines = kEnableDebugLines;
 	config.enableGamepad = game.gamepadEnabled;
-	const auto result = Engine::Run(config, [&game, saveLocation](const EngineContext &context) {
+	const auto result = Engine::Run(config, [&game, saveLocation = launch.saveLocation](const EngineContext &context) {
 		return std::make_unique<RuntimeScene>(context, std::move(game), saveLocation);
 	});
 
-	if (result != 0 && !launchedFromEditor) {
+	if (result != 0 && launch.showErrorDialog) {
 		MessageBoxW(nullptr, L"Could not run the game. See logs/Engine.log.",
 		            L"Game", MB_OK | MB_ICONERROR);
 	}
