@@ -1316,20 +1316,19 @@ std::string FormatSceneDocument(const Json &document) {
 	return text;
 }
 
-/// <summary>
-/// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
-/// </summary>
-Json BuildSceneFileDocument(const Scene &scene,
-                            const std::filesystem::path &file,
-                            const std::filesystem::path &projectRoot) {
+// ファイル保存と素材参照の書き換えで、同じ保存用テキストを生成する。
+// プロジェクト内のシーンでは、同じプロジェクト内の素材を相対パスで記録する。
+std::string BuildSceneFileText(const Scene &scene,
+                               const std::filesystem::path &file,
+                               const std::filesystem::path &projectRoot) {
 	if (projectRoot.empty()) {
-		return BuildSceneDocument(scene);
+		return FormatSceneDocument(BuildSceneDocument(scene));
 	}
 
 	const auto root = std::filesystem::weakly_canonical(projectRoot);
 	const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
 	if (TryProjectRelativePath(root, sceneDirectory / file.filename()).empty()) {
-		return BuildSceneDocument(scene);
+		return FormatSceneDocument(BuildSceneDocument(scene));
 	}
 
 	Scene snapshot;
@@ -1340,7 +1339,7 @@ Json BuildSceneFileDocument(const Scene &scene,
 
 	auto document = BuildSceneDocument(snapshot);
 	document[kProjectRootField] = PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
-	return document;
+	return FormatSceneDocument(document);
 }
 
 void ValidateJsonOutput(const Json &document) {
@@ -1379,7 +1378,7 @@ bool SceneSerializer::SerializeForFile(
     const std::filesystem::path &projectRoot) {
 	return WithSceneDiagnostics("SerializeForFile", nullptr, [&] {
 		const auto targetPath = PathUtils::ResolveFromExecutable(filePath);
-		text = FormatSceneDocument(BuildSceneFileDocument(scene, targetPath, projectRoot));
+		text = BuildSceneFileText(scene, targetPath, projectRoot);
 	});
 }
 
@@ -1390,7 +1389,7 @@ bool SceneSerializer::Save(const Scene &scene,
                            std::string *error) {
 	return WithSceneDiagnostics("Save", error, [&] {
 		const auto targetPath = PathUtils::ResolveFromExecutable(filePath);
-		auto text = FormatSceneDocument(BuildSceneFileDocument(scene, targetPath, projectRoot));
+		auto text = BuildSceneFileText(scene, targetPath, projectRoot);
 		std::filesystem::create_directories(targetPath.parent_path());
 
 		std::string writeError;
