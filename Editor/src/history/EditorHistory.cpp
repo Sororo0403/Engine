@@ -860,19 +860,26 @@ bool EditorHistory::CanRedo() const {
 }
 
 std::string_view EditorHistory::GetUndoDescription() const {
-	return CanUndo() ? entries_[cursor_ - 1].description : std::string_view{};
+	return CanUndo() ? EntryAtState(cursor_)->description : std::string_view{};
 }
 
 std::string_view EditorHistory::GetRedoDescription() const {
-	return CanRedo() ? entries_[cursor_].description : std::string_view{};
+	return CanRedo() ? EntryAtState(cursor_ + 1)->description : std::string_view{};
 }
 
 std::size_t EditorHistory::GetStateCount() const {
 	return entries_.size() + 1;
 }
 
-std::uint64_t EditorHistory::StateAt(std::size_t index) const noexcept {
-	return index == 0 ? initialState_ : entries_[index - 1].state;
+const EditorHistory::Entry *EditorHistory::EntryAtState(std::size_t index) const noexcept {
+	assert(index <= entries_.size());
+	// 状態の位置は適用済みの操作数を表し、開始地点には操作がない。
+	return index == 0 ? nullptr : &entries_[index - 1];
+}
+
+std::uint64_t EditorHistory::GetCurrentStateId() const noexcept {
+	const auto *entry = EntryAtState(cursor_);
+	return entry ? entry->state : initialState_;
 }
 
 std::optional<EditorHistory::State>
@@ -881,8 +888,10 @@ EditorHistory::GetState(std::size_t index) const {
 		return std::nullopt;
 	}
 
-	return State{index == 0 ? "History Start" : entries_[index - 1].description,
-	             index == cursor_, StateAt(index) == savedState_};
+	const auto *entry = EntryAtState(index);
+	const auto stateId = entry ? entry->state : initialState_;
+	return State{entry ? entry->description : "History Start",
+	             index == cursor_, stateId == savedState_};
 }
 
 bool EditorHistory::MoveTo(std::size_t index) {

@@ -113,9 +113,7 @@ class EditorHistory {
 	/// <summary>
 	/// 現在の確定済み編集状態を識別する。履歴をリセットするまで有効
 	/// </summary>
-	std::uint64_t GetCurrentStateId() const noexcept {
-		return StateAt(cursor_);
-	}
+	std::uint64_t GetCurrentStateId() const noexcept;
 
 	/// <summary>
 	/// 履歴の指定地点の表示情報を取得する
@@ -759,7 +757,7 @@ class EditorHistory {
 	bool ApplyCommandGroup(std::vector<CommandGroup::Command> commands,
 	                       std::string_view description);
 
-	std::uint64_t StateAt(std::size_t index) const noexcept;
+	const Entry *EntryAtState(std::size_t index) const noexcept;
 
 
 	// index は検証済み。atomicRange が false の場合は前後1件に限る。
