@@ -8,6 +8,31 @@
 #include <set>
 #include <utility>
 
+namespace {
+std::set<SceneObjectId> CollectSimulationTransformIds(const Scene &scene) {
+	std::set<SceneObjectId> required;
+	// 実行状態がワールド姿勢を参照する物体と、その祖先を記録する。
+	const auto includeAncestors = [&](SceneObjectId id) {
+		while (id && required.insert(id).second) {
+			const auto *object = scene.FindObject(id);
+			id = object ? object->GetParentId() : 0;
+		}
+	};
+	for (const auto &[id, object] : scene.GetObjects()) {
+		if (object.collider || object.rigidBody || object.character ||
+		    object.camera || object.motionPath || object.transformAnimation ||
+		    object.animator || object.particleEmitter || object.audioSource ||
+		    object.audioListener || object.directionalLight ||
+		    object.pointLight || object.spotLight) {
+			includeAncestors(id);
+		}
+		if (object.followCamera)
+			includeAncestors(object.followCamera->target);
+	}
+	return required;
+}
+} // namespace
+
 bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
                                    ScriptPhase phase, std::string &error,
                                    SceneObjectId *invalidObject,
@@ -109,27 +134,8 @@ bool SceneSimulation::CanApplyScriptChangesWithoutSync(
 	const auto &afterObjects = candidate.GetObjects();
 	std::optional<std::set<SceneObjectId>> simulationTransforms;
 	const auto needsTransformSync = [&](SceneObjectId id) {
-		if (!simulationTransforms) {
-			auto &required = simulationTransforms.emplace();
-			// 実行状態がワールド姿勢を参照する物体と、その祖先を記録する。
-			const auto includeAncestors = [&](SceneObjectId current) {
-				while (current && required.insert(current).second) {
-					const auto *object = candidate.FindObject(current);
-					current = object ? object->GetParentId() : 0;
-				}
-			};
-			for (const auto &[objectId, object] : afterObjects) {
-				if (object.collider || object.rigidBody || object.character ||
-				    object.camera || object.motionPath || object.transformAnimation ||
-				    object.animator || object.particleEmitter || object.audioSource ||
-				    object.audioListener || object.directionalLight ||
-				    object.pointLight || object.spotLight) {
-					includeAncestors(objectId);
-				}
-				if (object.followCamera)
-					includeAncestors(object.followCamera->target);
-			}
-		}
+		if (!simulationTransforms)
+			simulationTransforms = CollectSimulationTransformIds(candidate);
 		return simulationTransforms->contains(id);
 	};
 	// 描画と音量だけが変わるフレームは、物理やTriggerの状態を保つ。
