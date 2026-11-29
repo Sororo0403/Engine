@@ -6,23 +6,32 @@ namespace {
 using SceneAssetReferences::Kind;
 
 template <class Object, class Apply>
-void ForEach(Object &object, const Apply &apply) {
+void ForEachTriggerDestination(Object &object, const Apply &apply) {
 	if (object.triggerActions)
 		for (auto &action : object.triggerActions->actions)
 			if (action.operation == TriggerAction::Operation::LOAD_SCENE)
 				apply(action.scenePath, Kind::SCENE);
+}
+
+template <class Script, class Apply>
+void ForEachScriptDependency(Script &script, const Apply &apply) {
+	for (auto &[name, path] : script.prefabs) {
+		(void)name;
+		apply(path, Kind::PREFAB);
+	}
+	for (auto &[name, path] : script.scenes) {
+		(void)name;
+		apply(path, Kind::SCENE);
+	}
+}
+
+template <class Object, class Apply>
+void ForEach(Object &object, const Apply &apply) {
+	ForEachTriggerDestination(object, apply);
 	if (object.script) {
 		apply(object.script->asset, Kind::ASSET);
-		for (auto &[name, path] : object.script->prefabs) {
-			(void)name;
-			apply(path, Kind::PREFAB);
-		}
-		for (auto &[name, path] : object.script->scenes) {
-			(void)name;
-			apply(path, Kind::SCENE);
-		}
+		ForEachScriptDependency(*object.script, apply);
 	}
-
 	if (object.animationClip && object.animationClip->usesAsset)
 		apply(object.animationClip->asset, Kind::ASSET);
 
@@ -87,10 +96,13 @@ void SceneAssetReferences::RewriteSceneDependencies(
         &rewrite) {
 	if (!rewrite)
 		throw std::invalid_argument("An asset reference resolver is required.");
-	ForEach(object, [&](auto &path, Kind kind) {
-		if ((kind == Kind::SCENE || kind == Kind::PREFAB) && !path.empty())
+	const auto apply = [&](auto &path, Kind) {
+		if (!path.empty())
 			path = rewrite(path);
-	});
+	};
+	if (object.script)
+		ForEachScriptDependency(*object.script, apply);
+	ForEachTriggerDestination(object, apply);
 }
 
 void SceneAssetReferences::Rewrite(

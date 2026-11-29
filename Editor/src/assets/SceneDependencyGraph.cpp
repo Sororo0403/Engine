@@ -2,6 +2,7 @@
 #include "platform/windows/PathUtils.h"
 #include "scene/PrefabSerializer.h"
 #include "scene/Scene.h"
+#include "scene/SceneAssetReferences.h"
 #include <algorithm>
 #include <format>
 #include <new>
@@ -50,38 +51,21 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 		};
 
 		for (auto &[id, object] : entries[i].objects) {
-			const auto addTarget = [&](std::filesystem::path &path) {
+			SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
 				try {
 					auto cached = resolvedPaths.find(path);
 					if (cached == resolvedPaths.end()) {
 						cached = resolvedPaths.emplace(path, resolve(path)).first;
 					}
-					path = cached->second;
 					targets.emplace_back(&cached->second, id);
+					return cached->second;
 				} catch (const std::bad_alloc &) {
 					throw;
 				} catch (const std::exception &error) {
 					report(id, path, error);
+					return path;
 				}
-			};
-			if (object.script)
-				for (auto *bindings :
-				     {&object.script->prefabs, &object.script->scenes})
-					for (auto &[name, path] : *bindings) {
-						(void)name;
-
-						if (!path.empty()) {
-							addTarget(path);
-						}
-					}
-			if (!object.triggerActions)
-				continue;
-			for (auto &action : object.triggerActions->actions) {
-				if (action.operation != TriggerAction::Operation::LOAD_SCENE ||
-				    action.scenePath.empty())
-					continue;
-				addTarget(action.scenePath);
-			}
+			});
 		}
 
 		for (const auto &[resolvedPath, referringId] : targets) {
