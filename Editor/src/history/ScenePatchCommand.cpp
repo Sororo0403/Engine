@@ -2,31 +2,29 @@
 
 #include "scene/Scene.h"
 #include "scene/SceneSerializer.h"
-#include <set>
 #include <utility>
 
 ScenePatchCommand::ScenePatchCommand(const Scene &before, const Scene &after) {
-	std::set<SceneObjectId> ids;
+	const auto &previous = before.GetObjects();
+	const auto &current = after.GetObjects();
+	auto old = previous.begin();
+	auto next = current.begin();
 
-	for (const auto &[id, object] : before.GetObjects()) {
-		(void)object;
-		ids.insert(id);
-	}
-
-	for (const auto &[id, object] : after.GetObjects()) {
-		(void)object;
-		ids.insert(id);
-	}
-
-	for (const auto id : ids) {
-		const auto *old = before.FindObject(id), *next = after.FindObject(id);
-
-		if (old && next && *old == *next) {
-			continue;
+	// 両方の一覧をID順に進め、片方だけにある物体は削除・追加として記録する。
+	while (old != previous.end() || next != current.end()) {
+		if (next == current.end() ||
+		    (old != previous.end() && old->first < next->first)) {
+			changes_.emplace_back(old->first, old->second, std::nullopt);
+			++old;
+		} else if (old == previous.end() || next->first < old->first) {
+			changes_.emplace_back(next->first, std::nullopt, next->second);
+			++next;
+		} else {
+			if (!(old->second == next->second))
+				changes_.emplace_back(old->first, old->second, next->second);
+			++old;
+			++next;
 		}
-
-		changes_.emplace_back(id, old ? std::optional{*old} : std::nullopt,
-		                      next ? std::optional{*next} : std::nullopt);
 	}
 }
 
