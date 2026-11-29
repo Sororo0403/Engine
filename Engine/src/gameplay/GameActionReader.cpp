@@ -66,7 +66,7 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 	if (!enabled) {
 		for (auto &history : history_) {
 			history.devices = {};
-			history.down = false;
+			history.wasDown = false;
 		}
 		for (auto &state : states_) {
 			state.down = state.pressed = state.released = false;
@@ -89,16 +89,16 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		float value = 0.f;
 		bool releaseSuppressed = false;
 
-		const auto sample = [&](DeviceHistory &device, bool allowed, bool held, float strength) {
+		const auto sample = [&](DeviceHistory &device, bool allowed, bool physicalDown, float strength) {
 			// 切断や入力無効化で押下が途切れても、解放イベントは出さない。
-			releaseSuppressed |= device.Update(allowed, held);
+			releaseSuppressed |= device.Update(allowed, physicalDown);
 			down |= device.held;
 
 			if (allowed && !device.blocked)
 				value = (std::max)(value, strength);
 		};
-		const auto sampleButton = [&](DeviceHistory &device, bool allowed, bool held) {
-			sample(device, allowed, held, held ? 1.f : 0.f);
+		const auto sampleButton = [&](DeviceHistory &device, bool allowed, bool physicalDown) {
+			sample(device, allowed, physicalDown, physicalDown ? 1.f : 0.f);
 		};
 		sampleButton(history.devices.keyboard, true, binding.keyboard && keyboard.IsDown(*binding.keyboard));
 		sampleButton(history.devices.mouse, mouseAllowed,
@@ -112,16 +112,17 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		bool axisDown = false;
 		if (padConnected && binding.gamepadAxis) {
 			axisStrength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
-			axisDown = axis.held || axis.blocked ? axisStrength > releaseThreshold
-			                                    : axisStrength >= pressThreshold;
+			const bool waitingForRelease = axis.held || axis.blocked;
+			axisDown = waitingForRelease ? axisStrength > releaseThreshold
+			                             : axisStrength >= pressThreshold;
 		}
 		sample(axis, padConnected, axisDown, (std::max)(0.f, axisStrength));
 
-		state.pressed = down && !history.down;
-		state.released = !down && history.down && !releaseSuppressed;
+		state.pressed = down && !history.wasDown;
+		state.released = !down && history.wasDown && !releaseSuppressed;
 		state.down = down;
 		state.value = value;
-		history.down = down;
+		history.wasDown = down;
 	}
 
 	return states_;

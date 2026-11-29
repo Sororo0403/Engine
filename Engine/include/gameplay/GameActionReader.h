@@ -37,7 +37,7 @@ class GameActionReader {
 	bool SyncBindings(std::span<const GameActionBinding> bindings);
 
 	struct DeviceHistory {
-		// 入力が途切れたかどうかを返し、押し直せる状態へ更新する。
+		// 押下中だった機器が無効になり、操作を取り消したときだけtrueを返す。
 		bool Update(bool allowed, bool physicalDown);
 
 		bool blocked = true;
@@ -49,7 +49,7 @@ class GameActionReader {
 		struct {
 			DeviceHistory keyboard, mouse, button, axis;
 		} devices{};
-		bool down = false;
+		bool wasDown = false;
 	};
 
 	std::vector<History> history_;
