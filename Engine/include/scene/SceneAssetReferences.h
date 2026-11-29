@@ -37,4 +37,8 @@ void Rewrite(Scene &scene, const std::function<std::filesystem::path(
 /// </summary>
 void Rewrite(SceneObject &object, const std::function<std::filesystem::path(
                                       const std::filesystem::path &)> &rewrite);
+
+/// 遷移先とプレハブのパスだけを書き換える。
+void RewriteSceneDependencies(SceneObject &object,
+    const std::function<std::filesystem::path(const std::filesystem::path &)> &rewrite);
 } // namespace SceneAssetReferences

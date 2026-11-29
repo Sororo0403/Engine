@@ -261,28 +261,11 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 
 		for (auto &entry : graph) {
 			for (auto &[id, object] : entry.objects) {
-				if (object.triggerActions)
-					for (auto &action : object.triggerActions->actions) {
-						if (action.operation ==
-						        TriggerAction::Operation::LOAD_SCENE &&
-						    !action.scenePath.empty())
-							action.scenePath = AssetFolders::MakeReference(
-							    options.assetRoot,
-							    destination /
-							        PathUtils::RelativeInside(
-							            sourceRoot, action.scenePath));
-					}
-				if (object.script)
-					for (auto *bindings :
-					     {&object.script->prefabs, &object.script->scenes})
-						for (auto &[name, path] : *bindings) {
-							(void)name;
-							if (!path.empty())
-								path = AssetFolders::MakeReference(
-								    options.assetRoot,
-								    destination / PathUtils::RelativeInside(
-								                      sourceRoot, path));
-						}
+				SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
+					return AssetFolders::MakeReference(
+					    options.assetRoot, destination / PathUtils::RelativeInside(sourceRoot, path));
+				});
+
 				if (object.image && !object.image->texture.empty()) {
 					const auto relative = addFile(object.image->texture);
 					if (uiTextures.insert(relative).second)

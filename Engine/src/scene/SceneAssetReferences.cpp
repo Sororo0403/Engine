@@ -81,6 +81,18 @@ void SceneAssetReferences::Rewrite(
 	RewritePaths(object, rewrite);
 }
 
+void SceneAssetReferences::RewriteSceneDependencies(
+    SceneObject &object,
+    const std::function<std::filesystem::path(const std::filesystem::path &)>
+        &rewrite) {
+	if (!rewrite)
+		throw std::invalid_argument("An asset reference resolver is required.");
+	ForEach(object, [&](auto &path, Kind kind) {
+		if ((kind == Kind::SCENE || kind == Kind::PREFAB) && !path.empty())
+			path = rewrite(path);
+	});
+}
+
 void SceneAssetReferences::Rewrite(
     Scene &scene,
     const std::function<std::filesystem::path(const std::filesystem::path &)>
