@@ -482,17 +482,6 @@ void ValidatePrefabLinks(const Scene &scene) {
 } // namespace
 
 namespace {
-class DiscardedJsonOutput final : public std::streambuf {
-  protected:
-	std::streamsize xsputn(const char *, std::streamsize count) override {
-		return count;
-	}
-
-	int_type overflow(int_type character) override {
-		return traits_type::not_eof(character);
-	}
-};
-
 void ValidateWorldTransformsAndColliders(const Scene &scene) {
 	SceneHierarchy::WorldTransforms transforms;
 	SceneHierarchy::EvaluationError error;
@@ -1366,6 +1355,18 @@ std::string BuildSceneFileText(const Scene &scene,
 	return FormatSceneDocument(BuildSceneDocument(scene));
 }
 
+class DiscardedJsonOutput final : public std::streambuf {
+  protected:
+	std::streamsize xsputn(const char *, std::streamsize count) override {
+		return count;
+	}
+
+	int_type overflow(int_type character) override {
+		return traits_type::not_eof(character);
+	}
+};
+
+// テキストを保存せず、UTF-8などのJSON出力時のエラーを検出する。
 void ValidateJsonOutput(const Json &document) {
 	DiscardedJsonOutput buffer;
 	std::ostream output(&buffer);
