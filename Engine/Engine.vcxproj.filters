@@ -855,8 +855,8 @@
     <ClInclude Include="src\scene\SceneTriggerActionsSerializer.h">
       <Filter>src\scene</Filter>
     </ClInclude>
-    <ClInclude Include="src\scene\EmbeddedSceneDocument.h">
-      <Filter>src\scene</Filter>
+    <ClInclude Include="include\scene\EmbeddedSceneDocument.h">
+      <Filter>include\scene</Filter>
     </ClInclude>
     <ClCompile Include="src\scene\SceneUISerializer.cpp">
       <Filter>src\scene</Filter>

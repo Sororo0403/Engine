@@ -1,5 +1,5 @@
 #include "scene/PrefabSerializer.h"
-#include "EmbeddedSceneDocument.h"
+#include "scene/EmbeddedSceneDocument.h"
 #include "platform/windows/PathUtils.h"
 #include "platform/windows/FileUtils.h"
 #include "scene/Scene.h"

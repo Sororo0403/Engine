@@ -1,5 +1,5 @@
 #include "scene/SceneSerializer.h"
-#include "EmbeddedSceneDocument.h"
+#include "scene/EmbeddedSceneDocument.h"
 #include "SceneRigidBodySerializer.h"
 #include "SceneScriptSerializer.h"
 #include "SceneTriggerActionsSerializer.h"
@@ -1393,7 +1393,10 @@ bool SceneSerializer::Serialize(const Scene &scene, std::string &text) {
 }
 
 bool EmbeddedSceneDocument::Write(const Scene &scene, nlohmann::json &document) {
-	return SerializeSceneJson(scene, document);
+	return SerializeScene(scene, nullptr, [&](Json value) {
+		ValidateJsonOutput(value);
+		document = std::move(value);
+	});
 }
 
 bool SceneSerializer::Validate(const Scene &scene) {

@@ -5,6 +5,7 @@
 #include "history/EditorHistory.h"
 #include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
+#include "scene/EmbeddedSceneDocument.h"
 #include "scene/Scene.h"
 #include "scene/SceneHierarchy.h"
 #include "scene/SceneObjectReferences.h"
@@ -28,13 +29,13 @@ using IdMap = std::map<SceneObjectId, SceneObjectId>;
 /// <param name="scene">変換するシーン</param>
 /// <returns>検証済みJSON。無効なデータは例外</returns>
 Json Document(const Scene &scene) {
-	std::string text;
+	Json document;
 
-	if (!SceneSerializer::Serialize(scene, text)) {
+	if (!EmbeddedSceneDocument::Write(scene, document)) {
 		throw std::runtime_error("Could not encode the Prefab scene.");
 	}
 
-	return Json::parse(text);
+	return document;
 }
 
 /// <summary>
@@ -434,7 +435,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 	Scene result;
 
-	if (!SceneSerializer::Deserialize(result, document.dump())) {
+	if (!EmbeddedSceneDocument::Read(result, document)) {
 		throw std::runtime_error(
 		    "Prefab update conflicts with the current hierarchy or transforms. "
 		    "The scene was kept.");
