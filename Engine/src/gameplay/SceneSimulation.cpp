@@ -877,17 +877,22 @@ bool SceneSimulation::RunFrameInPlace(
 
 bool SceneSimulation::ApplyPendingScene(
     std::span<const GameActionBinding> destinationBindings) {
-	std::string error;
-	const auto *request = std::get_if<SceneLoadRequest>(&*pendingScene_);
-	if (!request) {
-		if (StartScene(*origin_.snapshot, error, fallbackPose_, nullptr,
-		               sharedScriptData_, origin_.path))
-			return true;
-		lastUpdateError_ = std::move(error);
-		return false;
+	if (const auto *request = std::get_if<SceneLoadRequest>(&*pendingScene_)) {
+		return LoadSceneDestination(*request, destinationBindings);
 	}
+	std::string error;
+	if (StartScene(*origin_.snapshot, error, fallbackPose_, nullptr,
+	               sharedScriptData_, origin_.path))
+		return true;
+	lastUpdateError_ = std::move(error);
+	return false;
+}
 
-	const auto &path = request->path;
+bool SceneSimulation::LoadSceneDestination(
+    const SceneLoadRequest &request,
+    std::span<const GameActionBinding> destinationBindings) {
+	std::string error;
+	const auto &path = request.path;
 	failedDestination_ = FailedSceneDestination{path, 0, {}};
 	const auto reportPreparationFailure = [&] {
 		if (failedDestination_)
@@ -904,7 +909,7 @@ bool SceneSimulation::ApplyPendingScene(
 
 	auto &failure = *failedDestination_;
 	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &failure.objectId) ||
-	    !PlaceSceneArrival(destination, request->arrivalTag, error, failure.objectId)) {
+	    !PlaceSceneArrival(destination, request.arrivalTag, error, failure.objectId)) {
 		return reportPreparationFailure();
 	}
 

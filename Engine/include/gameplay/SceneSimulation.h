@@ -393,6 +393,9 @@ class SceneSimulation {
 	              std::span<const GameActionState> actions, SceneObjectId *invalidObject);
 
 	bool ApplyPendingScene(std::span<const GameActionBinding> destinationBindings);
+	struct SceneLoadRequest;
+	bool LoadSceneDestination(const SceneLoadRequest &request,
+	                          std::span<const GameActionBinding> destinationBindings);
 
 	bool AdvanceAndCollectCollisions(float seconds, const CharacterInput &input,
 	                                 const OrbitCameraInput &cameraInput);
