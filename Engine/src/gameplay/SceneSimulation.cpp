@@ -10,6 +10,7 @@
 #include "scene/SceneHierarchy.h"
 #include "scene/SceneSerializer.h"
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <exception>
 #include <format>
@@ -997,8 +998,7 @@ bool SceneSimulation::AdvanceCameraTransition(
 }
 
 bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
-	if (!playing_ || !std::isfinite(seconds) || seconds < 0)
-		return false;
+	assert(playing_ && std::isfinite(seconds) && seconds >= 0);
 	lastUpdateError_.clear();
 
 	Scene working;
