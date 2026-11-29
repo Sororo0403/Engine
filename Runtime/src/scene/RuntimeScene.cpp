@@ -123,22 +123,21 @@ bool RuntimeScene::Update(float seconds) {
 
 	const bool advanced = AdvanceGame(seconds, inputActive, invalidObject);
 	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
-	const auto reportSceneError = [&](std::string_view reason) {
+	const auto reportSceneError = [&](std::string_view reason, SceneObjectId object) {
 		const auto *loaded = simulation_.GetLoadedScenePath();
 		const auto &path = loaded ? *loaded : config_.scenePath;
-		const bool hasDestination = sceneChanged && loaded;
-		auto message = std::format("{}\n{}{}", reason,
-		                           hasDestination ? SceneRunDiagnostics::Destination : SceneRunDiagnostics::Running,
-		                           PathUtils::ToUtf8(path));
+		const auto heading = sceneChanged && loaded ? SceneRunDiagnostics::Destination
+		                                            : SceneRunDiagnostics::Running;
+		auto message = std::format("{}\n{}{}", reason, heading, PathUtils::ToUtf8(path));
 		LogSceneError(std::move(message), path,
-		              simulation_.HasSourceObject(invalidObject) ? invalidObject : 0);
+		              simulation_.HasSourceObject(object) ? object : 0);
 	};
 
 	if (!advanced) {
 		if (const auto failed = simulation_.GetFailedSceneDestination()) {
 			LogSceneError(simulation_.GetLastUpdateError(), failed->path, failed->objectId);
 		} else {
-			reportSceneError(simulation_.GetLastUpdateError());
+			reportSceneError(simulation_.GetLastUpdateError(), invalidObject);
 		}
 		return false;
 	}
@@ -152,13 +151,13 @@ bool RuntimeScene::Update(float seconds) {
 	std::string audioError;
 	const auto audioUpdate = ScenePresentation::AudioUpdateForFrame(sceneChanged);
 	if (!UpdateAudio(!inputActive, audioUpdate, audioError, invalidObject)) {
-		reportSceneError(audioError);
+		reportSceneError(audioError, invalidObject);
 		return false;
 	}
 
 	std::string renderError;
 	if (!renderer_.UpdateGameView(simulation_, renderError)) {
-		reportSceneError(renderError);
+		reportSceneError(renderError, invalidObject);
 		return false;
 	}
 	return true;
