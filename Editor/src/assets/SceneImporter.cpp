@@ -11,6 +11,7 @@
 #include "scene/EmbeddedSceneDocument.h"
 #include "scene/PrefabSerializer.h"
 #include "scene/Scene.h"
+#include "scene/SceneAssetReferences.h"
 #include "scene/SceneSerializer.h"
 #include "scripting/LuaScript.h"
 #include <Windows.h>
@@ -159,65 +160,10 @@ std::string ReadPackageJson(const fs::path &file) {
 	return text;
 }
 
-/// <summary>
-/// モデル・画像・音声・材質参照を、読み込み前にパッケージ内の絶対パスへ揃える
-/// </summary>
-/// <param name="document">入力シーンのJSON。形式の詳細検証はSceneSerializerで行う</param>
-/// <param name="root">パッケージの基準フォルダ</param>
-void ResolveReferences(Json &document, const fs::path &root,
-                       const fs::path &base = {}) {
-	if (document.at("version") != SceneSerializer::kCurrentVersion)
-		throw std::runtime_error("Unsupported packaged scene version.");
-	const auto resolve = [&](Json &value) {
-		const auto path = PathUtils::FromUtf8(value.get<std::string>());
-
-		if (!path.empty()) {
-			value = PathUtils::ToUtf8(
-			    PackageFile(root, path.is_absolute()
-			                          ? path
-			                          : (base.empty() ? root : base) / path));
-		}
-	};
-
-	for (auto &object : document.at("objects")) {
-		if (object.contains("particleEmitter"))
-			resolve(object.at("particleEmitter").at("texture"));
-		if (object.contains("image"))
-			resolve(object.at("image").at("texture"));
-		if (auto script = object.find("script"); script != object.end()) {
-			for (auto &entry : script->at("scenes"))
-				resolve(entry.at("path"));
-			for (auto &entry : script->at("prefabs"))
-				resolve(entry.at("path"));
-			resolve(script->at("asset"));
-		}
-		if (object.contains("animationPlayer"))
-			resolve(object.at("animationPlayer").at("asset"));
-		if (object.contains("triggerActions")) {
-			for (auto &action : object.at("triggerActions").at("actions")) {
-				if (action.at("operation") == "loadScene")
-					resolve(action.at("scene"));
-			}
-		}
-
-		if (object.contains("audioSource")) {
-			resolve(object.at("audioSource").at("clip"));
-		}
-
-		if (object.contains("mesh")) {
-			resolve(object.at("mesh").at("model"));
-		}
-
-		if (object.contains("meshRenderer")) {
-			auto &renderer = object.at("meshRenderer");
-			if (renderer.contains("materials"))
-				for (auto &binding : renderer.at("materials"))
-					resolve(binding.at("path"));
-			for (auto &binding : renderer.at("textures")) {
-				resolve(binding.at("path"));
-			}
-		}
-	}
+void ResolvePackageReferences(Scene &scene, const fs::path &root) {
+	SceneAssetReferences::Rewrite(scene, [&](const auto &path) {
+		return PackageFile(root, path);
+	});
 }
 } // namespace
 
@@ -249,9 +195,9 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		const auto loadScene = [&](const fs::path &path, Scene &scene,
 		                           const char *errorMessage) {
 			auto document = Json::parse(ReadPackageJson(path));
-			ResolveReferences(document, sourceRoot);
 			if (!EmbeddedSceneDocument::Read(scene, document))
 				throw std::runtime_error(errorMessage);
+			ResolvePackageReferences(scene, sourceRoot);
 		};
 		Scene candidate;
 		loadScene(sceneFile, candidate,
@@ -303,12 +249,10 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 			    loadScene(path, loaded, "Could not read an imported destination scene.");
 		    },
 		    [&](const auto &path, Scene &loaded, SceneObjectId &counter) {
-			    auto document = Json::parse(ReadPackageJson(path));
-			    ResolveReferences(document.at("scene"), sourceRoot,
-			                      path.parent_path());
-			    if (!PrefabSerializer::Deserialize(document.dump(), path,
+			    if (!PrefabSerializer::Deserialize(ReadPackageJson(path), path,
 			                                       loaded, problem, &counter))
 				    throw std::runtime_error(problem);
+			    ResolvePackageReferences(loaded, sourceRoot);
 		    });
 		const auto reference = [&](const fs::path &path) {
 			const auto target = destination / addFile(path);
@@ -346,6 +290,9 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 					object.image->texture = AssetFolders::MakeReference(
 					    options.assetRoot, destination / relative);
 				}
+
+				if (object.text && !object.text->fontAsset.empty())
+					object.text->fontAsset = reference(object.text->fontAsset);
 
 				if (object.particleEmitter &&
 				    !object.particleEmitter->texture.empty()) {
