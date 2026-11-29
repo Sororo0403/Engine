@@ -870,23 +870,22 @@ bool SceneSimulation::ResetMovedFollowCameras(const Scene &working,
 	std::set<SceneObjectId> followMoved;
 
 	for (const auto id : updateOrder_) {
-		if (!working.Contains(id))
+		const auto *object = working.FindObject(id);
+		if (!object || !object->followCamera || !SceneActivity::IsActive(working, id))
 			continue;
-		const auto &object = *working.FindObject(id);
-		if (object.followCamera && SceneActivity::IsActive(working, id) &&
-		    (moved(id) || moved(object.followCamera->target) ||
-		     followMoved.contains(id) ||
-		     followMoved.contains(object.followCamera->target))) {
-			next.followPoses_.erase(id);
-			std::vector<SceneObjectId> subtree;
 
-			if (!SceneHierarchy::GetSubtree(working, id, subtree)) {
-				error = "Teleport Follow Camera hierarchy is invalid.";
-				return false;
-			}
+		const auto target = object->followCamera->target;
+		if (!moved(id) && !moved(target) &&
+		    !followMoved.contains(id) && !followMoved.contains(target))
+			continue;
 
-			followMoved.insert(subtree.begin(), subtree.end());
+		next.followPoses_.erase(id);
+		std::vector<SceneObjectId> subtree;
+		if (!SceneHierarchy::GetSubtree(working, id, subtree)) {
+			error = "Teleport Follow Camera hierarchy is invalid.";
+			return false;
 		}
+		followMoved.insert(subtree.begin(), subtree.end());
 	}
 	return true;
 }
