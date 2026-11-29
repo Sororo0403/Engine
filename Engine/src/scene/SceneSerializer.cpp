@@ -1665,9 +1665,10 @@ bool SceneSerializer::Load(Scene &scene,
                            const std::filesystem::path &filePath,
                            std::string *error) {
 	return WithSceneDiagnostics("Load", error, [&] {
-		auto input = FileUtils::OpenBinaryInput(PathUtils::ResolveFromExecutable(filePath),
+		const auto source = PathUtils::ResolveFromExecutable(filePath);
+		auto input = FileUtils::OpenBinaryInput(source,
 		                                        "シーンファイルを開けませんでした。");
 		const auto document = Json::parse(input);
-		ReadSceneFileDocument(scene, document, filePath, nullptr);
+		ReadSceneFileDocument(scene, document, source, nullptr);
 	});
 }
