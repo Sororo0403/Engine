@@ -4,6 +4,7 @@
 #include <Windows.h>
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -112,6 +113,21 @@ class StagedFile {
 	bool staged_ = true;
 };
 } // namespace
+
+std::ifstream FileUtils::OpenBinaryInput(const std::filesystem::path &path,
+                                        const char *openError) {
+	std::ifstream input(path, std::ios::binary);
+	if (!input)
+		throw std::runtime_error(openError);
+	input.exceptions(std::ios::badbit);
+	return input;
+}
+
+std::string FileUtils::ReadText(const std::filesystem::path &path,
+                               const char *openError) {
+	auto input = OpenBinaryInput(path, openError);
+	return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
 
 std::filesystem::path FileUtils::AtomicWriteTemporaryPath(std::filesystem::path path) {
 	path += L".tmp";

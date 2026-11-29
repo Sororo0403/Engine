@@ -2,11 +2,19 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <span>
 #include <string>
 #include <string_view>
 
 namespace FileUtils {
+/// 指定パスをバイナリで開く。開けない場合は指定の文言で例外を投げる。
+std::ifstream OpenBinaryInput(const std::filesystem::path &path,
+                              const char *openError);
+
+/// 改行や文字コードを変換せず、指定ファイルの内容を取得する。
+std::string ReadText(const std::filesystem::path &path, const char *openError);
+
 /// アトミック保存で使う一時ファイルのパスを取得する。
 std::filesystem::path AtomicWriteTemporaryPath(std::filesystem::path path);
 

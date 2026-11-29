@@ -1,14 +1,13 @@
 #include "scene/PrefabSerializer.h"
 #include "EmbeddedSceneDocument.h"
 #include "platform/windows/PathUtils.h"
+#include "platform/windows/FileUtils.h"
 #include "scene/Scene.h"
 #include "scene/SceneAssetReferences.h"
 #include "scene/SceneHierarchy.h"
 #include "scene/SceneObjectReferences.h"
 #include "scene/SceneSerializer.h"
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -99,12 +98,7 @@ bool PrefabSerializer::Load(const std::filesystem::path &path, Scene &result,
 		if (!IsPrefabPath(path))
 			throw std::invalid_argument("Choose a .prefab.json asset.");
 		const auto source = PathUtils::ResolveFromExecutable(path);
-		std::ifstream file(source, std::ios::binary);
-		if (!file)
-			throw std::runtime_error("Could not open the Prefab asset.");
-		file.exceptions(std::ios::badbit);
-		const std::string text{std::istreambuf_iterator<char>(file),
-		                       std::istreambuf_iterator<char>()};
+		const auto text = FileUtils::ReadText(source, "Could not open the Prefab asset.");
 		return Deserialize(text, source, result, error, nextSourceId);
 	} catch (const std::exception &exception) {
 		error = exception.what();

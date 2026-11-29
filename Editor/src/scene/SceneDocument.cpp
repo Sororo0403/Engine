@@ -7,9 +7,6 @@
 
 #include <exception>
 #include <format>
-#include <fstream>
-#include <iterator>
-#include <stdexcept>
 
 namespace {
 /// <summary>
@@ -18,17 +15,9 @@ namespace {
 /// <param name="path">読み込む絶対パス</param>
 /// <returns>ファイルの内容。開けない場合や読み取り失敗は例外</returns>
 std::string ReadSceneText(const std::filesystem::path &path) {
-	std::ifstream input(path, std::ios::binary);
-
-	if (!input) {
-		throw std::runtime_error(
-		    "Could not read the scene file. It may be missing or locked. "
-		    "Use Save As or Save Copy to a different file.");
-	}
-
-	input.exceptions(std::ios::badbit);
-	return {std::istreambuf_iterator<char>(input),
-	        std::istreambuf_iterator<char>()};
+	return FileUtils::ReadText(
+	    path, "Could not read the scene file. It may be missing or locked. "
+	          "Use Save As or Save Copy to a different file.");
 }
 } // namespace
 

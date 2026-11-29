@@ -22,8 +22,6 @@
 
 #include <exception>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <limits>
 #include <map>
 #include <ostream>
@@ -1767,14 +1765,8 @@ bool SceneSerializer::Load(Scene &scene,
                            const std::filesystem::path &filePath,
                            std::string *error) {
 	return ReadSceneWithDiagnostics("Load", error, [&] {
-		std::ifstream input(PathUtils::ResolveFromExecutable(filePath),
-		                    std::ios::binary);
-
-		if (!input) {
-			throw std::runtime_error("シーンファイルを開けませんでした。");
-		}
-
-		input.exceptions(std::ios::badbit);
+		auto input = FileUtils::OpenBinaryInput(PathUtils::ResolveFromExecutable(filePath),
+		                                        "シーンファイルを開けませんでした。");
 		const auto document = Json::parse(input);
 		return ReadSceneFileDocument(scene, document, filePath, nullptr, error);
 	});
