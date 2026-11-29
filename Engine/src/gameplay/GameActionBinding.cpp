@@ -1,4 +1,5 @@
 #include "gameplay/GameActionBinding.h"
+#include "ValidateGameActions.h"
 #include "platform/windows/StringConversion.h"
 #include <algorithm>
 
@@ -16,24 +17,11 @@ bool GameActionBinding::IsValidName(std::string_view name) {
 }
 
 bool GameActionBinding::IsValid(std::span<const GameActionBinding> bindings) {
-	if (bindings.size() > kMaximumCount)
-		return false;
-	for (std::size_t i = 0; i < bindings.size(); ++i) {
-		const auto &b = bindings[i];
-		if (!IsValidName(b.name) ||
-		    (b.keyboard && GetKeyName(*b.keyboard).empty()) ||
-		    (b.mouse &&
-		     static_cast<std::size_t>(*b.mouse) >= kMouseOptions.size()) ||
-		    (b.gamepad &&
-		     static_cast<std::size_t>(*b.gamepad) >= kGamepadOptions.size()) ||
-		    (b.gamepadAxis && static_cast<std::size_t>(*b.gamepadAxis) >=
-		                          kGamepadAxisOptions.size()))
-			return false;
-		for (std::size_t j = 0; j < i; ++j) {
-			if (b.name == bindings[j].name)
-				return false;
-		}
-	}
-
-	return true;
+	return GameActionDetail::ValidateActions(bindings, [](const GameActionBinding &binding) {
+		return (!binding.keyboard || !GetKeyName(*binding.keyboard).empty()) &&
+		       (!binding.mouse || static_cast<std::size_t>(*binding.mouse) < kMouseOptions.size()) &&
+		       (!binding.gamepad || static_cast<std::size_t>(*binding.gamepad) < kGamepadOptions.size()) &&
+		       (!binding.gamepadAxis ||
+		        static_cast<std::size_t>(*binding.gamepadAxis) < kGamepadAxisOptions.size());
+	});
 }
