@@ -78,6 +78,15 @@ bool TryLocalTransform(const DirectX::XMFLOAT4X4 &world,
 	return TransformUtils::TryFromWorldMatrix(relative, local);
 }
 
+bool ApplyLocalTransform(SceneObject &object, const Transform &local,
+                         const SceneWorldTransform &parent) {
+	SceneWorldTransform world;
+	if (!Compose(local, &parent, world))
+		return false;
+	object.transform = local;
+	return true;
+}
+
 bool CollectSelectionIds(const Scene &scene, std::span<const SceneObjectId> ids,
                          std::set<SceneObjectId> &selected) {
 	for (const auto id : ids) {
@@ -303,13 +312,10 @@ bool SceneHierarchy::SetParent(Scene &scene, SceneObjectId id,
 		}
 	}
 
-	SceneWorldTransform candidate;
-
-	if (!Compose(local, &parentWorld, candidate)) {
+	if (!ApplyLocalTransform(*object, local, parentWorld)) {
 		return false;
 	}
 
-	object->transform = local;
 	object->parentId_ = parent;
 	return true;
 }
@@ -324,15 +330,8 @@ bool SceneHierarchy::SetWorldTransform(Scene &scene, SceneObjectId id,
 	}
 
 	Transform local;
-	SceneWorldTransform candidate;
-
-	if (!TryLocalTransform(matrix, parent, local) ||
-	    !Compose(local, &parent, candidate)) {
-		return false;
-	}
-
-	object->transform = local;
-	return true;
+	return TryLocalTransform(matrix, parent, local) &&
+	       ApplyLocalTransform(*object, local, parent);
 }
 
 bool SceneHierarchy::SetWorldPosition(Scene &scene, SceneObjectId id,
@@ -352,14 +351,7 @@ bool SceneHierarchy::SetWorldPosition(Scene &scene, SceneObjectId id,
 	    &local.translation,
 	    DirectX::XMVector3TransformCoord(DirectX::XMLoadFloat3(&position),
 	                                     DirectX::XMLoadFloat4x4(&inverse)));
-	SceneWorldTransform candidate;
-
-	if (!Compose(local, &parent, candidate)) {
-		return false;
-	}
-
-	object->transform = local;
-	return true;
+	return ApplyLocalTransform(*object, local, parent);
 }
 
 bool SceneHierarchy::LookAt(Scene &scene, SceneObjectId id,
@@ -438,14 +430,7 @@ bool SceneHierarchy::SetWorldPose(Scene &scene, SceneObjectId id,
 	        XMMatrixRotationQuaternion(XMLoadFloat4(&parent.rotation)));
 	XMStoreFloat4(&local.rotation,
 	              XMQuaternionNormalize(XMQuaternionRotationMatrix(relative)));
-	SceneWorldTransform candidate;
-
-	if (!Compose(local, &parent, candidate)) {
-		return false;
-	}
-
-	object->transform = local;
-	return true;
+	return ApplyLocalTransform(*object, local, parent);
 }
 
 bool SceneHierarchy::SetWorldPositions(
