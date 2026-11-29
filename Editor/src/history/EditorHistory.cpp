@@ -26,6 +26,16 @@
 #include <utility>
 
 namespace {
+bool PendingValueChanged(const auto &edit, const SceneObject &object) {
+	using Edit = std::decay_t<decltype(edit)>;
+	if constexpr (std::is_same_v<Edit, Transform>)
+		return !TransformUtils::AreEqual(edit, object.transform);
+	else if constexpr (std::is_same_v<Edit, std::string>)
+		return edit != object.name;
+	else
+		return edit.before != object.*Edit::member;
+}
+
 bool IsValidColliderEdit(const Scene &scene, SceneObjectId id,
                          const std::optional<Collider> &collider) {
 	AxisAlignedBox bounds;
@@ -714,16 +724,7 @@ bool EditorHistory::HasPendingChanges() const {
 	}
 
 	return std::visit(
-	    [object](const auto &edit) {
-		    using Edit = std::decay_t<decltype(edit)>;
-		    if constexpr (std::is_same_v<Edit, Transform>) {
-			    return !TransformUtils::AreEqual(edit, object->transform);
-		    } else if constexpr (std::is_same_v<Edit, std::string>) {
-			    return edit != object->name;
-		    } else {
-			    return edit.before != object->*Edit::member;
-		    }
-	    },
+	    [object](const auto &edit) { return PendingValueChanged(edit, *object); },
 	    pending_->before);
 }
 
@@ -820,14 +821,14 @@ void EditorHistory::CommitEdit() {
 			    const auto &after = object->transform;
 			    if (!TransformUtils::IsValid(after))
 				    return false;
-			    TransformCommand command{id, edit, after};
-			    if (command.HasChanges())
-				    RecordAppliedEdit(std::move(command), "Transform Object");
+			    if (PendingValueChanged(edit, *object))
+				    RecordAppliedEdit(TransformCommand{id, edit, after},
+				                      "Transform Object");
 		    } else if constexpr (std::is_same_v<Edit, std::string>) {
 			    // 空の名前で確定した場合は、編集開始時点の名前へ戻す
 			    if (object->name.empty())
 				    object->name.swap(edit);
-			    else if (edit != object->name)
+			    else if (PendingValueChanged(edit, *object))
 				    RecordAppliedEdit(RenameCommand{id, edit, object->name},
 				                      "Rename Object");
 		    } else {
@@ -838,7 +839,7 @@ void EditorHistory::CommitEdit() {
 			    } else if (after && !after->IsValid()) {
 				    return false;
 			    }
-			    if (edit.before != after)
+			    if (PendingValueChanged(edit, *object))
 				    RecordAppliedEdit(typename Edit::EditCommand{id, edit.before, after},
 				                      edit.description);
 		    }
