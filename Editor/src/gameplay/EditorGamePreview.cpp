@@ -5,8 +5,6 @@
 #include "math/TransformUtils.h"
 #include "scene/SceneActivity.h"
 #include <exception>
-#include <utility>
-#include <vector>
 
 bool EditorGamePreview::Prepare(const Scene &source, const CameraPose &fallback) {
 	try {
@@ -49,7 +47,7 @@ bool EditorGamePreview::Prepare(const Scene &source, const CameraPose &fallback)
 			return false;
 		}
 
-		scene_.CopyFrom(resolved);
+		scene_.AdoptValidated(resolved);
 		pose_ = pose;
 		settings_ = settings;
 		return true;
