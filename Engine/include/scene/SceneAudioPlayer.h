@@ -78,7 +78,7 @@ class SceneAudioPlayer {
 	                    std::string &error);
 	bool UpdateSpatialState(const SceneAudioFrame &frame, std::string &error);
 	bool UpdateSources(const SceneAudioFrame &frame, bool paused, std::string &error,
-	                   SceneObjectId &current, SceneObjectId *invalidObject);
+	                   SceneObjectId &current);
 
 	/// <summary>
 	/// 音源一覧を検証・読み込みし、必要な差分を所有再生へ反映する

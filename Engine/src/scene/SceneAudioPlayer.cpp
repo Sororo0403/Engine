@@ -123,8 +123,7 @@ bool SceneAudioPlayer::UpdateSpatialState(const SceneAudioFrame &frame,
 }
 
 bool SceneAudioPlayer::UpdateSources(const SceneAudioFrame &frame, bool paused,
-                                     std::string &error, SceneObjectId &current,
-                                     SceneObjectId *invalidObject) {
+                                     std::string &error, SceneObjectId &current) {
 	for (const auto &source : frame.sources) {
 		current = source.id;
 		auto &entry = entries_.at(source.id);
@@ -135,8 +134,6 @@ bool SceneAudioPlayer::UpdateSources(const SceneAudioFrame &frame, bool paused,
 			entry.handle = audio_.Play(entry.clip, settings, error);
 
 			if (!entry.handle) {
-				if (invalidObject)
-					*invalidObject = current;
 				Stop();
 				return false;
 			}
@@ -145,11 +142,8 @@ bool SceneAudioPlayer::UpdateSources(const SceneAudioFrame &frame, bool paused,
 			continue;
 		}
 
-		if (!UpdatePlayback(entry.handle, source.playback.volume, paused, error)) {
-			if (invalidObject)
-				*invalidObject = current;
+		if (!UpdatePlayback(entry.handle, source.playback.volume, paused, error))
 			return false;
-		}
 	}
 	return true;
 }
@@ -196,6 +190,11 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		return false;
 
 	SceneObjectId current = 0;
+	const auto failAtCurrentSource = [&] {
+		if (invalidObject)
+			*invalidObject = current;
+		return false;
+	};
 
 	try {
 		if (!restart && actionRevision_ &&
@@ -206,21 +205,14 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			return false;
 		}
 
-		const bool applyRequests = restart || !actionRevision_ ||
-		                           actions.revision != *actionRevision_;
-		if (applyRequests && !ValidateAudioRequests(scene_, actions, current, error)) {
-			if (invalidObject)
-				*invalidObject = current;
-			return false;
-		}
+		const bool applyRequests = restart || actionRevision_ != actions.revision;
+		if (applyRequests && !ValidateAudioRequests(scene_, actions, current, error))
+			return failAtCurrentSource();
 
 		std::map<SceneObjectId, Entry> next;
 
-		if (!PrepareEntries(frame, restart, next, current, error)) {
-			if (invalidObject)
-				*invalidObject = current;
-			return false;
-		}
+		if (!PrepareEntries(frame, restart, next, current, error))
+			return failAtCurrentSource();
 
 		// 再生開始前に要求を順に反映し、各音源には最後の要求を残す。
 		if (applyRequests) {
@@ -237,17 +229,15 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		if (!UpdateSpatialState(frame, error))
 			return false;
 
-		if (!UpdateSources(frame, paused, error, current, invalidObject))
-			return false;
+		if (!UpdateSources(frame, paused, error, current))
+			return failAtCurrentSource();
 
 		actionRevision_ = actions.revision;
 		return true;
 	} catch (const std::exception &exception) {
 		error = std::format("Scene audio object ID {}: {}", current,
 		                    exception.what());
-		if (invalidObject)
-			*invalidObject = current;
-		return false;
+		return failAtCurrentSource();
 	}
 }
 
