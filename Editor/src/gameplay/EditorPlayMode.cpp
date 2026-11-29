@@ -156,30 +156,32 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		ui.EndDisabled();
 	}
 
-	{
-		const auto layout =
-		    GameViewLayout::Fit(ui.GetContentSize(), gameWidth_, gameHeight_);
-
-		if (layout) {
-			if (!texture_) {
-				texture_ = render_.CreateRenderTexture(gameWidth_, gameHeight_);
-			}
-
-			if (texture_ && texture_->Resize(gameWidth_, gameHeight_)) {
-				const auto cursor = ImGui::GetCursorPos();
-				ImGui::SetCursorPos(
-				    {cursor.x + layout->offset.x, cursor.y + layout->offset.y});
-				ui.Image(*texture_, layout->size.x, layout->size.y);
-				viewport_ = ui.GetViewportInput();
-				visible_ = true;
-			} else {
-				action = Action::RENDER_ERROR;
-			}
-		}
+	if (!DrawGameViewImage(ui)) {
+		action = Action::RENDER_ERROR;
 	}
 
 	ui.EndWindow();
 	return action;
+}
+
+bool EditorPlayMode::DrawGameViewImage(const ImGuiSystem &ui) {
+	const auto layout = GameViewLayout::Fit(ui.GetContentSize(), gameWidth_, gameHeight_);
+	if (!layout) {
+		return true;
+	}
+	if (!texture_) {
+		texture_ = render_.CreateRenderTexture(gameWidth_, gameHeight_);
+	}
+	if (!texture_ || !texture_->Resize(gameWidth_, gameHeight_)) {
+		return false;
+	}
+
+	const auto cursor = ImGui::GetCursorPos();
+	ImGui::SetCursorPos({cursor.x + layout->offset.x, cursor.y + layout->offset.y});
+	ui.Image(*texture_, layout->size.x, layout->size.y);
+	viewport_ = ui.GetViewportInput();
+	visible_ = true;
+	return true;
 }
 
 bool EditorPlayMode::Start(const Scene &scene, std::string &error,
