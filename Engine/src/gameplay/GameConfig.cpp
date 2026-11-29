@@ -236,15 +236,32 @@ bool GameConfig::HasValidStartupSettings() const {
 
 bool GameConfig::Serialize(std::string &text, std::string &error) const {
 	try {
+		nlohmann::json document;
+		if (!GameConfigDocument::Write(*this, document, error))
+			return false;
+		auto serialized = document.dump(2);
+		serialized += '\n';
+		text.swap(serialized);
+		return true;
+	} catch (const std::exception &e) {
+		error = e.what();
+		return false;
+	}
+}
+
+bool GameConfigDocument::Write(const GameConfig &config, nlohmann::json &document,
+                               std::string &error) {
+	try {
 		error.clear();
 
-		if (!IsValid()) {
+		if (!config.IsValid()) {
 			throw std::runtime_error("Game startup settings are invalid.");
 		}
 
 		auto vector = [](const auto &v) {
 			return nlohmann::json::array({v.x, v.y, v.z});
 		};
+		const auto &input = config.input;
 		nlohmann::json inputJson{{"arrowMovement", input.arrowMovement}};
 
 		for (const auto &action : GameInputBindings::kActions) {
@@ -292,7 +309,7 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 
 		auto actionsJson = nlohmann::json::array();
 
-		for (const auto &action : actions) {
+		for (const auto &action : config.actions) {
 			nlohmann::json entry{{"name", action.name},
 			                     {"keyboard", optionalKey(action.keyboard)},
 			                     {"mouse", mouseButton(action.mouse)},
@@ -308,24 +325,25 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 
 		// Keep the required lighting keys for existing version 19 readers.
 		const ShadowSettings shadows;
-		const nlohmann::json data = {
+		const auto &cameraPose = config.fallbackCamera;
+		document = {
 		    {"format", "EngineGame"},
-		    {"version", kCurrentVersion},
-		    {"gamepadEnabled", gamepadEnabled},
-		    {"fullscreen", fullscreen},
-		    {"verticalSync", verticalSync},
-		    {"frameTimeLimit", frameTimeLimit},
-		    {"rigidBodyGravity", rigidBodyGravity},
-		    {"cameraRelativeMovement", cameraRelativeMovement},
-		    {"input", inputJson},
-		    {"actions", actionsJson},
-		    {"settingsId", settingsId},
-		    {"persistentScriptKeys", persistentScriptKeys},
+		    {"version", GameConfig::kCurrentVersion},
+		    {"gamepadEnabled", config.gamepadEnabled},
+		    {"fullscreen", config.fullscreen},
+		    {"verticalSync", config.verticalSync},
+		    {"frameTimeLimit", config.frameTimeLimit},
+		    {"rigidBodyGravity", config.rigidBodyGravity},
+		    {"cameraRelativeMovement", config.cameraRelativeMovement},
+		    {"input", std::move(inputJson)},
+		    {"actions", std::move(actionsJson)},
+		    {"settingsId", config.settingsId},
+		    {"persistentScriptKeys", config.persistentScriptKeys},
 		    {"lighting",
 		     {{"direction", {1.0f, -1.0f, 1.0f}},
 		      {"color", {1.0f, 1.0f, 1.0f}},
 		      {"intensity", 0.8f},
-		      {"ambient", lighting.ambient},
+		      {"ambient", config.lighting.ambient},
 		      {"shadows",
 		       {{"enabled", shadows.enabled},
 		        {"resolution", shadows.resolution},
@@ -333,17 +351,14 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 		        {"strength", shadows.strength},
 		        {"bias", shadows.bias},
 		        {"normalBias", shadows.normalBias}}}}},
-		    {"title", title},
-		    {"width", width},
-		    {"height", height},
-		    {"scene", PathUtils::ToUtf8(scenePath)},
+		    {"title", config.title},
+		    {"width", config.width},
+		    {"height", config.height},
+		    {"scene", PathUtils::ToUtf8(config.scenePath)},
 		    {"camera",
-		     {{"position", vector(fallbackCamera.position)},
-		      {"target", vector(fallbackCamera.target)},
-		      {"up", vector(fallbackCamera.up)}}}};
-		std::string serialized = data.dump(2);
-		serialized += '\n';
-		text = std::move(serialized);
+		     {{"position", vector(cameraPose.position)},
+		      {"target", vector(cameraPose.target)},
+		      {"up", vector(cameraPose.up)}}}};
 		return true;
 	} catch (const std::exception &e) {
 		error = e.what();

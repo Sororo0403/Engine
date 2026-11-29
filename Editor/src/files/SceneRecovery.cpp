@@ -231,10 +231,10 @@ bool SceneRecovery::Record(const Scene &scene,
 		}
 
 		Json sceneDocument;
-		std::string gameText;
+		Json gameDocument;
 
 		if (!EmbeddedSceneDocument::Write(scene, sceneDocument) ||
-		    !game.Serialize(gameText, error)) {
+		    !GameConfigDocument::Write(game, gameDocument, error)) {
 			throw std::runtime_error(
 			    "The editing scene or game settings could not be recorded.");
 		}
@@ -251,7 +251,7 @@ bool SceneRecovery::Record(const Scene &scene,
 		          {"sourceFile", PathUtils::ToUtf8(sourceFile)},
 		          {"capturedUtc", Timestamp()},
 		          {"scene", std::move(sceneDocument)},
-		          {"game", Json::parse(gameText)},
+		          {"game", std::move(gameDocument)},
 		          {"assetDirectory", PathUtils::ToUtf8(assets.GetDirectory())},
 		          {"assetDirectories", std::move(directories)}};
 		if (view) {
