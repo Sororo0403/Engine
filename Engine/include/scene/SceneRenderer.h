@@ -244,6 +244,10 @@ class SceneRenderer {
 	bool UpdateSimulationEffects(const SceneSimulation &simulation,
 	                             std::string &error);
 
+	/// ゲーム画面にシミュレーションの描画状態を反映する。
+	bool SynchronizeGameView(const SceneSimulation &simulation, std::string &error,
+	                         std::optional<float> fallbackAmbient = std::nullopt);
+
   private:
 	/// <summary>
 	/// シーン上の物体と対応する描画物体の情報

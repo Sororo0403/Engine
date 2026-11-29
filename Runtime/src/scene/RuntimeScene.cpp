@@ -224,13 +224,10 @@ bool RuntimeScene::UpdateAudio(bool sceneChanged, bool paused, std::string &erro
 }
 
 bool RuntimeScene::UpdateRendering(std::string &error) {
-	if (!renderer_.UpdateSimulationEffects(simulation_, error))
+	if (!renderer_.SynchronizeGameView(simulation_, error))
 		return false;
 
-	const bool renderReady =
-	       renderer_.SetUIButtonVisuals(simulation_.GetUI().GetVisuals()) &&
-	       renderer_.SetCamera(simulation_.GetCameraPose(), simulation_.GetCameraSettings()) &&
-	       renderer_.Update();
+	const bool renderReady = renderer_.Update();
 	if (!renderReady) {
 		error = "Could not prepare the scene for rendering.";
 	}

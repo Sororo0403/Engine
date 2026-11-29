@@ -474,11 +474,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return true;
 	}
 
-	if (!session_.UpdateRenderingEffects(renderer_, lastUpdateError_))
-		return false;
-	if (!renderer_.SetUIButtonVisuals(session_.GetUI().GetVisuals()) ||
-	    !renderer_.SetFallbackAmbient(fallbackAmbient_) ||
-	    !renderer_.SetCamera(session_.GetCameraPose(), session_.GetCameraSettings()) ||
+	if (!session_.SynchronizeGameView(renderer_, fallbackAmbient_, lastUpdateError_) ||
 	    !renderer_.Update(texture_->GetWidth(), texture_->GetHeight())) {
 		return false;
 	}
