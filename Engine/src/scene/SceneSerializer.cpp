@@ -1613,12 +1613,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	return {id, parentId, std::move(object)};
 }
 
-/// <summary>
-/// 解析したシーンドキュメントを検証し、全件成功した場合だけ反映する
-/// </summary>
-/// <param name="scene">読み込み先</param>
-/// <param name="document">現行形式のシーンJSON</param>
-/// <returns>true:成功 false:内容が無効</returns>
+// 物体をIDで索引化し、重複を検出する。親子関係は全件取得後に検証する。
 std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
 	if (!items.is_array()) {
 		throw std::runtime_error("objectsには配列が必要です。");
@@ -1637,7 +1632,7 @@ std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
 	return objects;
 }
 
-void ReadValidatedScene(Scene &candidate, const Json &document,
+void ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot) {
 	if (!document.is_object() || document.at("format") != "EngineScene" ||
 	    !document.at("version").is_number_integer() ||
@@ -1652,6 +1647,7 @@ void ReadValidatedScene(Scene &candidate, const Json &document,
 	if (document.value("legacyDirectionalLight", false))
 		throw std::runtime_error("The scene requires legacy lighting migration.");
 
+	Scene candidate;
 	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
 
@@ -1680,12 +1676,6 @@ void ReadValidatedScene(Scene &candidate, const Json &document,
 	}
 
 	ValidatePrefabLinks(candidate);
-}
-
-void ApplySceneDocument(Scene &scene, const Json &document,
-                        const std::filesystem::path &projectRoot) {
-	Scene candidate;
-	ReadValidatedScene(candidate, document, projectRoot);
 
 	// 全データの読み込みに成功してから、現在のシーンへ反映する。
 	scene.AdoptValidated(candidate);
