@@ -44,6 +44,16 @@ template <class T, class F> void Visit(T &object, F visit) {
 		}
 	}
 }
+
+void ClearMatchingTargets(SceneObject &object, auto matches) noexcept {
+	if (object.prefabLink && matches(object.prefabLink->root))
+		object.prefabLink.reset();
+
+	Visit(object, [&](SceneObjectId &target) {
+		if (target != 0 && matches(target))
+			target = 0;
+	});
+}
 } // namespace
 
 void SceneObjectReferences::Remap(
@@ -79,32 +89,14 @@ bool SceneObjectReferences::HasExternal(
 
 void SceneObjectReferences::ClearExternal(
     SceneObject &object, std::span<const SceneObjectId> allowed) noexcept {
-	if (object.prefabLink &&
-	    std::find(allowed.begin(), allowed.end(), object.prefabLink->root) ==
-	        allowed.end()) {
-		object.prefabLink.reset();
-	}
-
-	Visit(object, [&](SceneObjectId &target) {
-		if (target != 0 && std::find(allowed.begin(), allowed.end(), target) ==
-		                       allowed.end()) {
-			target = 0;
-		}
+	ClearMatchingTargets(object, [&](SceneObjectId target) {
+		return std::ranges::find(allowed, target) == allowed.end();
 	});
 }
 
 void SceneObjectReferences::ClearTargets(
     SceneObject &object, std::span<const SceneObjectId> removed) noexcept {
-	if (object.prefabLink &&
-	    std::find(removed.begin(), removed.end(), object.prefabLink->root) !=
-	        removed.end()) {
-		object.prefabLink.reset();
-	}
-
-	Visit(object, [&](SceneObjectId &target) {
-		if (std::find(removed.begin(), removed.end(), target) !=
-		    removed.end()) {
-			target = 0;
-		}
+	ClearMatchingTargets(object, [&](SceneObjectId target) {
+		return std::ranges::find(removed, target) != removed.end();
 	});
 }
