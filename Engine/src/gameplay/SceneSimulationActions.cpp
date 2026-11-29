@@ -95,7 +95,7 @@ void SceneSimulation::CopyFrom(const SceneSimulation &source) {
 	animations_ = source.animations_;
 	particles_ = source.particles_;
 	animators_ = source.animators_;
-	loadAnimatorModel_ = source.loadAnimatorModel_;
+	resourceLoaders_ = source.resourceLoaders_;
 	rigidBodyGravity_ = source.rigidBodyGravity_;
 	physics_ = source.physics_;
 	scripts_ = source.scripts_;
@@ -111,7 +111,6 @@ void SceneSimulation::CopyFrom(const SceneSimulation &source) {
 	cameraTransition_ = source.cameraTransition_;
 	fallbackPose_ = source.fallbackPose_;
 	cameraSettings_ = source.cameraSettings_;
-	preparePrefabResources_ = source.preparePrefabResources_;
 	playing_ = source.playing_;
 	frameEvents_ = source.frameEvents_;
 	audioActions_ = source.audioActions_;
@@ -142,7 +141,7 @@ void SceneSimulation::Adopt(SceneSimulation &source) {
 	animations_ = std::move(source.animations_);
 	particles_ = std::move(source.particles_);
 	animators_ = std::move(source.animators_);
-	loadAnimatorModel_ = std::move(source.loadAnimatorModel_);
+	resourceLoaders_ = std::move(source.resourceLoaders_);
 	rigidBodyGravity_ = source.rigidBodyGravity_;
 	physics_ = std::move(source.physics_);
 	scripts_ = std::move(source.scripts_);
@@ -158,7 +157,6 @@ void SceneSimulation::Adopt(SceneSimulation &source) {
 	cameraTransition_ = std::move(source.cameraTransition_);
 	fallbackPose_ = source.fallbackPose_;
 	cameraSettings_ = source.cameraSettings_;
-	preparePrefabResources_ = std::move(source.preparePrefabResources_);
 	playing_ = source.playing_;
 	frameEvents_ = std::move(source.frameEvents_);
 	audioActions_ = std::move(source.audioActions_);

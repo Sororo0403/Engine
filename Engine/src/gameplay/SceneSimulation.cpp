@@ -301,8 +301,7 @@ bool SceneSimulation::StartScene(
 		SceneSimulation working;
 		working.restartSource_ = initialScene;
 		working.loadedScenePath_ = std::move(loadedScenePath);
-		working.preparePrefabResources_ = preparePrefabResources_;
-		working.loadAnimatorModel_ = loadAnimatorModel_;
+		working.resourceLoaders_ = resourceLoaders_;
 		working.rigidBodyGravity_ = rigidBodyGravity_;
 		working.sharedScriptData_ = initialScriptData;
 		Scene candidate;
@@ -666,12 +665,12 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 		auto ui = preserve ? ui_ : SceneUI{};
 		if (!ui.Refresh(working, error))
 			return false;
-		if (preparePrefabResources_ &&
-		    !preparePrefabResources_(scripts.GetPrefabScenes(), error))
+		if (resourceLoaders_.preparePrefabs &&
+		    !resourceLoaders_.preparePrefabs(scripts.GetPrefabScenes(), error))
 			return false;
 		auto animators = animators_;
 		if (!animators.Configure(working, preserve, error, invalidObject,
-		                         loadAnimatorModel_, scripts.GetPrefabScenes()))
+		                         resourceLoaders_.loadAnimatorModel, scripts.GetPrefabScenes()))
 			return false;
 		// 全候補が有効な場合だけ確定し、失敗時は再生シーンと実行状態をすべて保持する。
 		scene_.AdoptValidated(working);

@@ -108,14 +108,14 @@ bool SceneRenderer::PrepareSceneModels(std::string &error, SceneObjectId *invali
 
 void SceneRenderer::ConfigureSimulationResources(SceneSimulation &simulation,
                                                  AudioClipManager &clips) {
-	simulation.SetAnimatorModelLoading(
-	    [this](const std::filesystem::path &path, std::string &error) {
+	simulation.SetResourceLoaders({
+	    .loadAnimatorModel = [this](const std::filesystem::path &path, std::string &error) {
 		    return models_.LoadAnimationData(path, error);
-	    });
-	simulation.SetPrefabResourcePreparation(
-	    [this, &clips](auto prefabs, std::string &error) {
+	    },
+	    .preparePrefabs = [this, &clips](auto prefabs, std::string &error) {
 		    return PreparePrefabResources(prefabs, clips, error);
-	    });
+	    },
+	});
 }
 
 bool SceneRenderer::PreparePrefabResources(

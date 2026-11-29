@@ -48,14 +48,6 @@ class SceneSimulation {
 
 
 	/// <summary>
-	/// モデルの所有側と同じ骨・クリップを読み込む処理を登録する。Stopでも保持する
-	/// </summary>
-	/// <param name="load">GPUの利用完了後に呼ぶ読み込み。空はCPUだけの検証用読み込み</param>
-	void SetAnimatorModelLoading(SceneAnimators::LoadModel load) {
-		loadAnimatorModel_ = std::move(load);
-	}
-
-	/// <summary>
 	/// 現在適用中の骨・ノード姿勢を描画用の共有参照で取得する
 	/// </summary>
 	/// <param name="poses">成功時だけ置き換える物体と姿勢の一覧</param>
@@ -117,12 +109,14 @@ class SceneSimulation {
 	using PreparePrefabResources = std::function<bool(
 	    std::span<const std::shared_ptr<const Scene>>, std::string &)>;
 
-	/// <summary>
-	/// 描画・音声を所有する層から素材準備を登録する。停止しても登録を保持する
-	/// </summary>
-	/// <param name="prepare">GPU完了後に呼ぶ準備処理。空の場合はCPUの検証だけを行う</param>
-	void SetPrefabResourcePreparation(PreparePrefabResources prepare) {
-		preparePrefabResources_ = std::move(prepare);
+	struct ResourceLoaders {
+		SceneAnimators::LoadModel loadAnimatorModel;
+		PreparePrefabResources preparePrefabs;
+	};
+
+	/// 描画・音声側の素材準備を登録する。空の処理はCPU側の検証に任せ、停止後も登録を保持する。
+	void SetResourceLoaders(ResourceLoaders loaders) {
+		resourceLoaders_ = std::move(loaders);
 	}
 
 	/// <summary>
@@ -529,7 +523,7 @@ class SceneSimulation {
 	SceneAnimations animations_;
 	SceneParticles particles_;
 	SceneAnimators animators_;
-	SceneAnimators::LoadModel loadAnimatorModel_;
+	ResourceLoaders resourceLoaders_;
 	DirectX::XMFLOAT3 rigidBodyGravity_{0, -9.8f, 0};
 	ScenePhysics physics_;
 	SceneScripts scripts_;
@@ -554,7 +548,6 @@ class SceneSimulation {
 	std::optional<CameraTransition> cameraTransition_;
 	CameraPose fallbackPose_{};
 	CameraSettings cameraSettings_{};
-	PreparePrefabResources preparePrefabResources_;
 	bool playing_ = false;
 	std::vector<TriggerEvent> frameEvents_;
 	std::vector<SceneAudioAction> audioActions_;
