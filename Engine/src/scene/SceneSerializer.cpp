@@ -1595,13 +1595,7 @@ void ValidateSceneDocumentHeader(const Json &document,
 		throw std::runtime_error("The scene requires legacy lighting migration.");
 }
 
-void ApplySceneDocument(Scene &scene, const Json &document,
-                        const std::filesystem::path &projectRoot) {
-	ValidateSceneDocumentHeader(document, projectRoot);
-	Scene candidate;
-	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
-	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
-
+void ReadSceneEnvironment(const Json &document, Scene &candidate) {
 	if (const auto lighting = document.find("lighting");
 	    lighting != document.end() && !candidate.SetLighting(ReadLighting(*lighting))) {
 		throw std::runtime_error("シーンの照明設定が無効です。");
@@ -1610,7 +1604,15 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	    fog != document.end() && !candidate.SetFog(ReadFog(*fog))) {
 		throw std::runtime_error("シーンの霧の設定が無効です。");
 	}
+}
 
+void ApplySceneDocument(Scene &scene, const Json &document,
+                        const std::filesystem::path &projectRoot) {
+	ValidateSceneDocumentHeader(document, projectRoot);
+	Scene candidate;
+	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
+	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
+	ReadSceneEnvironment(document, candidate);
 	const auto transforms = ValidateSceneHierarchy(candidate);
 
 	for (const auto &[id, object] : candidate.GetObjects()) {
