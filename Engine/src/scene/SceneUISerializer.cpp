@@ -399,16 +399,19 @@ bool AnimationClipAsset::Resolve(const AnimationClipComponent &player,
 	AnimationClipComponent loaded;
 	if (!Load(player.asset, loaded, error))
 		return false;
+	std::array<SceneObjectId, AnimationClipComponent::kMaximumTracks + 1> targets{};
+	for (const auto &[slot, target] : player.bindings)
+		targets[slot] = target;
+
 	std::array<bool, AnimationClipComponent::kMaximumTracks + 1> missingSlots{};
 	for (auto &track : loaded.tracks) {
-		const auto binding = std::ranges::find_if(player.bindings, [&](const auto &entry) {
-			return entry.first == track.target;
-		});
-		if (binding == player.bindings.end() || binding->second == 0) {
-			missingSlots[track.target] = true;
+		const auto slot = track.target;
+		const auto target = targets[slot];
+		if (!target) {
+			missingSlots[slot] = true;
 			continue;
 		}
-		track.target = binding->second;
+		track.target = target;
 	}
 
 	std::string missingBindings;
