@@ -128,7 +128,7 @@ bool SceneDocument::Save() {
 		return false;
 	}
 
-	return SaveTo(file_.path, SaveMode::REPLACE);
+	return SaveTo(file_.path, SaveMode::ALLOW_OVERWRITE);
 }
 
 bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
@@ -169,7 +169,7 @@ bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
 }
 
 bool SceneDocument::SaveAs(const std::filesystem::path &filePath, bool overwrite) {
-	return SaveTo(filePath, overwrite ? SaveMode::REPLACE : SaveMode::CREATE);
+	return SaveTo(filePath, overwrite ? SaveMode::ALLOW_OVERWRITE : SaveMode::NO_OVERWRITE);
 }
 
 bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
@@ -194,7 +194,7 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 		std::string savedText;
 		if (!SceneSerializer::Save(scene_, resolvedPath, root,
 		                           isCopy ? nullptr : &savedText,
-		                           mode == SaveMode::REPLACE, &error_)) {
+		                           mode == SaveMode::ALLOW_OVERWRITE, &error_)) {
 			error_ = std::format("Could not save {} to {}.\n{}",
 			                     isCopy ? "a scene copy" : "the scene",
 			                     PathUtils::ToUtf8(resolvedPath), error_);

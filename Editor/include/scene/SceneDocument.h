@@ -120,7 +120,8 @@ class SceneDocument {
 	const EditorHistory &GetHistory() const;
 
   private:
-	enum class SaveMode { REPLACE, CREATE, COPY };
+	// コピー保存だけは、成功しても編集中のファイルとの関連付けを変更しない。
+	enum class SaveMode { ALLOW_OVERWRITE, NO_OVERWRITE, COPY };
 
 	void ClearFileAssociation();
 	bool CheckSaveDestination(const std::filesystem::path &path, SaveMode mode);
