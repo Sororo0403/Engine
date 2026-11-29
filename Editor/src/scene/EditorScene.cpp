@@ -2640,12 +2640,16 @@ void EditorScene::ExecutePendingAction() {
 	}
 }
 
+void EditorScene::RecordSceneSave() {
+	recentScenes_.Add(document_.GetFilePath());
+	SaveEditorSession();
+	ClearRecovery();
+}
+
 void EditorScene::StartSave(bool saveAs) {
 	if (!saveAs && !document_.GetFilePath().empty()) {
 		if (document_.Save()) {
-			recentScenes_.Add(document_.GetFilePath());
-			SaveEditorSession();
-			ClearRecovery();
+			RecordSceneSave();
 			const auto &savedPath = document_.GetFilePath();
 			const auto &scenes = assets_.GetScenes();
 			const auto &targets = assets_.GetSceneTargets();
@@ -3723,9 +3727,7 @@ void EditorScene::UpdateDialogs() {
 					        ? "To use the newly saved scene, select it under File > Startup Scene > Choose Startup Scene."
 					        : "Save the new scene in the project's scenes folder to use it as startup."));
 				}
-				recentScenes_.Add(document_.GetFilePath());
-				SaveEditorSession();
-				ClearRecovery();
+				RecordSceneSave();
 				assets_.Refresh();
 				const bool continuingExport =
 				    pendingAction_ == EditorAction::WRITE_GAME_EXPORT;

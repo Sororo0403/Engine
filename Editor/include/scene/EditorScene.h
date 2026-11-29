@@ -338,6 +338,7 @@ class EditorScene final : public IScene {
 	/// </summary>
 	/// <param name="saveAs">保存先を必ず選択するか</param>
 	void StartSave(bool saveAs);
+	void RecordSceneSave();
 
 	/// <summary>
 	/// シーンの場所に近い、開く・保存ダイアログの初期フォルダを取得する
