@@ -274,10 +274,13 @@ bool GameConfigDocument::Write(const GameConfig &config, nlohmann::json &documen
 			    GameInputBindings::GetName(input.*action.member);
 		}
 
-		const auto gamepadButton = [](const auto &button) -> nlohmann::json {
+		const auto optionalButton = [](const auto &button, const auto &options) -> nlohmann::json {
 			if (!button)
 				return nullptr;
-			return GameActionBinding::kGamepadOptions[static_cast<std::size_t>(*button)].name;
+			return options[static_cast<std::size_t>(*button)].name;
+		};
+		const auto gamepadButton = [&](const auto &button) {
+			return optionalButton(button, GameActionBinding::kGamepadOptions);
 		};
 		inputJson["moveStick"] = kStickNames[static_cast<std::size_t>(input.moveStick)];
 		inputJson["dpadMovement"] = input.dpadMovement;
@@ -288,9 +291,8 @@ bool GameConfigDocument::Write(const GameConfig &config, nlohmann::json &documen
 		inputJson["gamepadJump"] = gamepadButton(input.gamepadJump);
 		inputJson["gamepadInteract"] = gamepadButton(input.gamepadInteract);
 
-		const auto mouseButton = [](const auto &button) -> nlohmann::json {
-			return button ? nlohmann::json(GameActionBinding::kMouseOptions[static_cast<std::size_t>(*button)].name)
-			              : nlohmann::json(nullptr);
+		const auto mouseButton = [&](const auto &button) {
+			return optionalButton(button, GameActionBinding::kMouseOptions);
 		};
 		const auto optionalKey = [](const auto &key) -> nlohmann::json {
 			return key ? nlohmann::json(GameActionBinding::GetKeyName(*key)) : nlohmann::json(nullptr);
@@ -319,12 +321,8 @@ bool GameConfigDocument::Write(const GameConfig &config, nlohmann::json &documen
 			                     {"keyboard", optionalKey(action.keyboard)},
 			                     {"mouse", mouseButton(action.mouse)},
 			                     {"gamepad", gamepadButton(action.gamepad)},
-			                     {"gamepadAxis", nullptr}};
-			if (action.gamepadAxis)
-				entry["gamepadAxis"] =
-				    GameActionBinding::kGamepadAxisOptions
-				        [static_cast<std::size_t>(*action.gamepadAxis)]
-				            .name;
+			                     {"gamepadAxis", optionalButton(action.gamepadAxis,
+			                                                    GameActionBinding::kGamepadAxisOptions)}};
 			actionsJson.push_back(std::move(entry));
 		}
 
