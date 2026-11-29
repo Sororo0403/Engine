@@ -245,8 +245,7 @@ bool SceneSimulation::Start(const Scene &source, std::string &error,
                             const CameraPose &fallbackPose,
                             SceneObjectId *invalidObject,
                             std::string_view initialScriptData) {
-	return StartScene(source, error, fallbackPose, invalidObject, false,
-	                  initialScriptData);
+	return StartScene(source, error, fallbackPose, invalidObject, initialScriptData);
 }
 
 bool SceneSimulation::Validate(const Scene &source, std::string &error,
@@ -283,11 +282,10 @@ bool SceneSimulation::ValidateArrival(Scene &&runtime, std::string_view tag,
 	}
 }
 
-bool SceneSimulation::StartScene(const Scene &source, std::string &error,
-                                 const CameraPose &fallbackPose,
-                                 SceneObjectId *invalidObject,
-                                 bool preserveSharedData,
-                                 std::string_view initialScriptData) {
+bool SceneSimulation::StartScene(
+    const Scene &source, std::string &error, const CameraPose &fallbackPose,
+    SceneObjectId *invalidObject, std::string_view initialScriptData,
+    std::shared_ptr<const std::filesystem::path> loadedScenePath) {
 	if (invalidObject)
 		*invalidObject = 0;
 	try {
@@ -312,15 +310,11 @@ bool SceneSimulation::StartScene(const Scene &source, std::string &error,
 
 		SceneSimulation working;
 		working.restartSource_ = initialScene;
-		if (preserveSharedData) {
-			working.loadedScenePath_ = loadedScenePath_;
-		}
+		working.loadedScenePath_ = std::move(loadedScenePath);
 		working.preparePrefabResources_ = preparePrefabResources_;
 		working.loadAnimatorModel_ = loadAnimatorModel_;
 		working.rigidBodyGravity_ = rigidBodyGravity_;
-		working.sharedScriptData_ =
-		    preserveSharedData ? std::string_view(sharedScriptData_)
-		                       : initialScriptData;
+		working.sharedScriptData_ = initialScriptData;
 		Scene candidate;
 		candidate.CopyFrom(*initialScene);
 		if (!working.Configure(candidate, error, fallbackPose,
@@ -926,24 +920,18 @@ bool SceneSimulation::ApplyPendingScene(
 		return false;
 	}
 
-	const auto &source =
-	    request.restart ? *restartSource_ : destination;
-	SceneSimulation destinationSimulation;
-	destinationSimulation.CopyFrom(*this);
-	if (!request.restart) {
-		destinationSimulation.loadedScenePath_ =
-		    std::make_shared<const std::filesystem::path>(request.path);
-	}
+	const auto &source = request.restart ? *restartSource_ : destination;
+	auto path = request.restart ? loadedScenePath_
+	                            : std::make_shared<const std::filesystem::path>(request.path);
 
 	SceneObjectId destinationObject = 0;
-	if (!destinationSimulation.StartScene(source, error, fallbackPose_,
-	                                      &destinationObject, true)) {
+	if (!StartScene(source, error, fallbackPose_, &destinationObject,
+	                sharedScriptData_, std::move(path))) {
 		lastUpdateError_ = DescribeSceneStartFailure(
 		    destination, destinationObject, std::move(error), failedDestination_);
 		return false;
 	}
 
-	Adopt(destinationSimulation);
 	return true;
 }
 

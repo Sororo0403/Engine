@@ -339,13 +339,13 @@ class SceneSimulation {
 	/// <param name="error">成功時は空、失敗時は理由</param>
 	/// <param name="fallbackPose">Cameraがない場合の姿勢</param>
 	/// <param name="invalidObject">指定時は問題の物体ID</param>
-	/// <param name="preserveSharedData">true:シーン遷移 false:新しいPlayを開始する</param>
-	/// <param name="initialScriptData">新規開始時の共有テーブルを表すJSONオブジェクト</param>
+	/// <param name="initialScriptData">開始時に使う共有テーブルのJSONオブジェクト</param>
+	/// <param name="loadedScenePath">開始成功後に公開する遷移先のパス</param>
 	/// <returns>true:開始成功 false:失敗。全実行状態を保持する</returns>
 	bool StartScene(const Scene &source, std::string &error,
 	                const CameraPose &fallbackPose,
-	                SceneObjectId *invalidObject, bool preserveSharedData,
-	                std::string_view initialScriptData = "{}");
+	                SceneObjectId *invalidObject, std::string_view initialScriptData,
+	                std::shared_ptr<const std::filesystem::path> loadedScenePath = {});
 
 	/// <summary>
 	/// 次の正の時間の更新で操作を受け取るTrigger Actionsと、その原因イベント
