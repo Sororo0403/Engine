@@ -7,6 +7,11 @@
 namespace HistoryDetail {
 enum class Direction { UNDO, REDO };
 
+// カーソルは適用済みの操作数。Undoは直前、Redoは次の操作を選ぶ。
+inline std::size_t NextCommandIndex(std::size_t cursor, Direction direction) {
+	return direction == Direction::UNDO ? cursor - 1 : cursor;
+}
+
 bool ApplyCommand(Scene &scene, const auto &entry, Direction direction) {
 	return std::visit(
 	    [&scene, direction](const auto &command) {
@@ -26,8 +31,7 @@ bool ApplyRangeTransaction(Scene &scene, std::size_t from, std::size_t to,
 		const bool undo = to < from;
 		const auto direction = undo ? Direction::UNDO : Direction::REDO;
 		for (auto cursor = from; cursor != to; cursor = undo ? cursor - 1 : cursor + 1) {
-			// Undoは直前に適用した操作、Redoは次の未適用の操作を使う。
-			const auto commandIndex = undo ? cursor - 1 : cursor;
+			const auto commandIndex = NextCommandIndex(cursor, direction);
 			if (!ApplyCommand(working, commandAt(commandIndex), direction)) {
 				return false;
 			}

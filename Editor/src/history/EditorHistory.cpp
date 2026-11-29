@@ -924,9 +924,9 @@ bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
 			applied = HistoryDetail::ApplyRangeTransaction(scene_, cursor_, index, commandAt);
 		} else {
 			assert(undo ? cursor_ - index == 1 : index - cursor_ == 1);
-			const auto &entry = *EntryAtState(std::max(cursor_, index));
 			const auto direction = undo ? HistoryDetail::Direction::UNDO
 			                            : HistoryDetail::Direction::REDO;
+			const auto &entry = entries_[HistoryDetail::NextCommandIndex(cursor_, direction)];
 			applied = HistoryDetail::ApplyCommand(scene_, entry.command, direction);
 		}
 		if (!applied) {
