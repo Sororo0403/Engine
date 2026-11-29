@@ -5,6 +5,7 @@
 #include "scene/Scene.h"
 
 #include <cmath>
+#include <format>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -127,7 +128,8 @@ bool CollectSelectionIds(const Scene &scene, std::span<const SceneObjectId> ids,
 } // namespace
 
 bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
-                                        std::vector<SceneObjectId> &order) {
+                                        std::vector<SceneObjectId> &order,
+                                        std::string *error) {
 	std::vector<SceneObjectId> result;
 	result.reserve(scene.GetObjects().size());
 	enum class Visit { VISITING, COMPLETE };
@@ -142,13 +144,19 @@ bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
 			const auto [visit, inserted] =
 			    visits.try_emplace(current, Visit::VISITING);
 			if (!inserted) {
-				if (visit->second == Visit::VISITING)
+				if (visit->second == Visit::VISITING) {
+					if (error)
+						*error = std::format("親子関係が循環しています。物体ID: {}", current);
 					return false;
+				}
 				break;
 			}
 			const auto *node = current == id ? &object : scene.FindObject(current);
-			if (!node)
+			if (!node) {
+				if (error)
+					*error = std::format("親の物体が存在しません。親ID: {}", current);
 				return false;
+			}
 			pending.emplace_back(current, &visit->second);
 			current = node->GetParentId();
 		}
@@ -163,6 +171,8 @@ bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
 	}
 
 	order.swap(result);
+	if (error)
+		error->clear();
 	return true;
 }
 

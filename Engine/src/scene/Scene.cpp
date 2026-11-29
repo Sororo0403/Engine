@@ -120,10 +120,10 @@ void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
 	Scene candidate;
 	candidate.objects_ = std::move(objects);
 	std::vector<SceneObjectId> order;
+	std::string error;
 
-	if (!SceneHierarchy::GetEvaluationOrder(candidate, order)) {
-		throw std::invalid_argument(
-		    "Scene::ReplaceObjects: 親子関係が無効です。");
+	if (!SceneHierarchy::GetEvaluationOrder(candidate, order, &error)) {
+		throw std::invalid_argument("Scene::ReplaceObjects: " + error);
 	}
 
 	// 全IDと親子関係の確認が終わってから、保持している物体を置き換える

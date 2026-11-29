@@ -5,6 +5,7 @@
 
 #include <map>
 #include <span>
+#include <string>
 #include <vector>
 
 class Scene;
@@ -18,7 +19,8 @@ using WorldTransforms = std::map<SceneObjectId, SceneWorldTransform>;
 /// <param name="scene">確認するシーン。変更しない</param>
 /// <param name="order">成功時だけ置き換える、全物体の評価順</param>
 /// <returns>true:有効 false:親が存在しない、または循環している</returns>
-bool GetEvaluationOrder(const Scene &scene, std::vector<SceneObjectId> &order);
+bool GetEvaluationOrder(const Scene &scene, std::vector<SceneObjectId> &order,
+                        std::string *error = nullptr);
 
 /// <summary>
 /// 直下の子を物体IDの昇順で列挙する
