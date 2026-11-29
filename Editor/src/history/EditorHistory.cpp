@@ -329,8 +329,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 
 		SceneHierarchy::WorldTransforms transforms;
 		std::vector<SceneObjectId> order;
-		if (!SceneHierarchy::BuildWorldTransforms(working, transforms) ||
-		    !SceneHierarchy::GetEvaluationOrder(working, order))
+		if (!SceneHierarchy::BuildWorldTransforms(working, transforms, &order))
 			return false;
 		const std::set<SceneObjectId> created(createdIds.begin(),
 		                                      createdIds.end());

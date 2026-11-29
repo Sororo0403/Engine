@@ -64,8 +64,10 @@ bool ExpandSelection(const Scene &scene, std::span<const SceneObjectId> ids,
 /// </summary>
 /// <param name="scene">読み取り専用のシーン</param>
 /// <param name="transforms">成功時だけ置き換えるワールド変形の対応表</param>
+/// <param name="evaluationOrder">指定時は成功した変形計算に使った親子の評価順を返す</param>
 /// <returns>true:成功 false:親子関係や変形が無効、または逆行列を有限値で表現できない</returns>
-bool BuildWorldTransforms(const Scene &scene, WorldTransforms &transforms);
+bool BuildWorldTransforms(const Scene &scene, WorldTransforms &transforms,
+                         std::vector<SceneObjectId> *evaluationOrder = nullptr);
 
 /// <summary>
 /// 指定物体と祖先だけをたどり、ワールド行列と向きを取得する

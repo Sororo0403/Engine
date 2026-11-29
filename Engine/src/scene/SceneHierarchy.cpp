@@ -185,7 +185,8 @@ bool SceneHierarchy::ExpandSelection(const Scene &scene,
 }
 
 bool SceneHierarchy::BuildWorldTransforms(const Scene &scene,
-                                          WorldTransforms &transforms) {
+                                          WorldTransforms &transforms,
+                                          std::vector<SceneObjectId> *evaluationOrder) {
 	std::vector<SceneObjectId> order;
 
 	if (!GetEvaluationOrder(scene, order)) {
@@ -208,6 +209,8 @@ bool SceneHierarchy::BuildWorldTransforms(const Scene &scene,
 	}
 
 	transforms.swap(result);
+	if (evaluationOrder)
+		evaluationOrder->swap(order);
 	return true;
 }
 
