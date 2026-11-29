@@ -11,29 +11,22 @@
 namespace {
 bool ApplyCameraOverride(Scene &snapshot, SceneObjectId cameraOverride,
                          std::string &error, SceneObjectId *invalidObject) {
-	if (!SceneCameraUtils::IsActiveCamera(snapshot, cameraOverride)) {
-		error = "Choose an existing active Camera for Play.";
-
+	const auto fail = [&](std::string_view message, SceneObjectId object) {
+		error = message;
 		if (invalidObject) {
-			*invalidObject = cameraOverride;
+			*invalidObject = object;
 		}
-
 		return false;
+	};
+	if (!SceneCameraUtils::IsActiveCamera(snapshot, cameraOverride)) {
+		return fail("Choose an existing active Camera for Play.", cameraOverride);
 	}
 
 	// Primaryの重複など、元のシーンの問題を上書き指定で隠さない。
 	// 指定Cameraを使うため、未使用の予備姿勢は標準値で検証する。
-	const auto issues =
-	    SceneValidation::Inspect(snapshot, CameraPose{});
-
+	const auto issues = SceneValidation::Inspect(snapshot, CameraPose{});
 	if (!issues.empty()) {
-		error = issues.front().message;
-
-		if (invalidObject) {
-			*invalidObject = issues.front().objectId;
-		}
-
-		return false;
+		return fail(issues.front().message, issues.front().objectId);
 	}
 
 	return SceneCameraUtils::SetPrimary(snapshot, cameraOverride);
