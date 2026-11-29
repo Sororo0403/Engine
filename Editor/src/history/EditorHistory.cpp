@@ -696,7 +696,7 @@ bool EditorHistory::ApplyTransform(SceneObjectId objectId,
 		return true;
 	}
 
-	return ApplyAndRecord(command, description);
+	return ApplyAndRecord(std::move(command), description);
 }
 
 bool EditorHistory::HasPendingChanges() const {
@@ -1020,13 +1020,12 @@ void EditorHistory::RecordAppliedEdit(Command command, std::string_view descript
 	AppendPrepared(std::move(command), next, description);
 }
 
-template <class EditCommand>
-bool EditorHistory::ApplyAndRecord(EditCommand &command, std::string_view description) {
+bool EditorHistory::ApplyAndRecord(Command command, std::string_view description) {
 	const auto next = PrepareAppend();
-	if (!command.Redo(scene_)) {
+	if (!HistoryDetail::ApplyCommand(scene_, command, /*undo=*/false)) {
 		return false;
 	}
-	AppendPrepared(Command{std::move(command)}, next, description);
+	AppendPrepared(std::move(command), next, description);
 	return true;
 }
 
@@ -1035,8 +1034,7 @@ bool EditorHistory::ApplyCommandGroup(std::vector<CommandGroup::Command> command
 	if (commands.empty())
 		return true;
 
-	CommandGroup group{std::move(commands)};
-	return ApplyAndRecord(group, description);
+	return ApplyAndRecord(CommandGroup{std::move(commands)}, description);
 }
 
 void EditorHistory::AppendPrepared(Command command, std::uint64_t nextState,
@@ -1167,7 +1165,7 @@ bool EditorHistory::ApplyComponentChange(
 		return true;
 	}
 
-	return ApplyAndRecord(command, description);
+	return ApplyAndRecord(std::move(command), description);
 }
 
 bool EditorHistory::SetRespawn(SceneObjectId id,
@@ -1273,7 +1271,7 @@ bool EditorHistory::SetTexturePath(SceneObjectId id, std::uint32_t slot,
 
 	TextureSlotsCommand command{id, object->meshRenderer->textures,
 	                            std::move(next)};
-	return ApplyAndRecord(command, "Assign Texture");
+	return ApplyAndRecord(std::move(command), "Assign Texture");
 }
 
 bool EditorHistory::SetTriggerActions(
@@ -1319,7 +1317,7 @@ bool EditorHistory::SetSceneLighting(std::optional<LightingSettings> lighting,
 	}
 
 	SceneLightingCommand command{scene_.GetLighting(), lighting, scene_.GetFog(), fog};
-	return ApplyAndRecord(command, "Edit Scene Lighting");
+	return ApplyAndRecord(std::move(command), "Edit Scene Lighting");
 }
 
 bool EditorHistory::SetPointLight(SceneObjectId id,
