@@ -61,17 +61,22 @@ bool ScenePatchCommand::Apply(Scene &scene, bool undo) const {
 		}
 	}
 
-	return scene.ApplyTransaction([&](Scene &candidate) {
-		auto objects = std::move(candidate).TakeObjects();
+	auto objects = scene.GetObjects();
+	for (const auto &[id, before, after] : changes_) {
+		const auto &value = undo ? before : after;
+		objects.erase(id);
+		if (value)
+			objects.try_emplace(id, *value);
+	}
 
-		for (const auto &[id, before, after] : changes_) {
-			const auto &value = undo ? before : after;
-			objects.erase(id);
-			if (value)
-				objects.try_emplace(id, *value);
-		}
+	Scene candidate;
+	candidate.ReplaceObjects(std::move(objects));
+	if (!candidate.SetLighting(scene.GetLighting()) ||
+	    !candidate.SetFog(scene.GetFog()) ||
+	    !SceneSerializer::Validate(candidate))
+		return false;
 
-		candidate.ReplaceObjects(std::move(objects));
-		return SceneSerializer::Validate(candidate);
-	});
+	// シーン全体を検証した後、この履歴が扱う物体だけを反映する。
+	scene.AdoptValidatedObjects(candidate);
+	return true;
 }
