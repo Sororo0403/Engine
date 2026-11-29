@@ -110,9 +110,12 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 				continue;
 			}
 			loadedTargets.insert(path);
-			entries.push_back({path, std::move(target).TakeObjects(), prefab, counter,
-			                   target.GetLighting(),
-			                   target.GetFog()});
+			entries.push_back({.source = path,
+			                   .objects = std::move(target).TakeObjects(),
+			                   .prefab = prefab,
+			                   .nextSourceId = counter,
+			                   .lighting = target.GetLighting(),
+			                   .fog = target.GetFog()});
 		}
 	}
 
