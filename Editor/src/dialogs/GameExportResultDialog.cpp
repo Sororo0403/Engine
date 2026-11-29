@@ -1,5 +1,6 @@
 #include "dialogs/GameExportResultDialog.h"
 #include "gameplay/GameConfig.h"
+#include "gameplay/GameLaunchArguments.h"
 #include "graphics/ui/ImGuiSystem.h"
 #include "platform/windows/PathUtils.h"
 #include "platform/windows/ShellUtils.h"
@@ -421,7 +422,8 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	std::error_code status;
 	const auto size = std::filesystem::file_size(directory_ / kGameLogPath, status);
 	run.launchFailed = !run.process.Start(directory_ / L"Game.exe", launchError,
-	                                      freshStart ? L"--editor-launch-fresh" : L"--editor-launch");
+	                                      freshStart ? GameLaunchArguments::EditorFresh
+	                                                 : GameLaunchArguments::EditorTest);
 	if (run.launchFailed) {
 		run.status = "Could not launch Game.exe: " + launchError;
 		return false;

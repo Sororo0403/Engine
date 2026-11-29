@@ -659,6 +659,9 @@
     <ClInclude Include="include\gameplay\GameConfig.h">
       <Filter>include\gameplay</Filter>
     </ClInclude>
+    <ClInclude Include="include\gameplay\GameLaunchArguments.h">
+      <Filter>include\gameplay</Filter>
+    </ClInclude>
     <ClInclude Include="include\gameplay\GameConfigDocument.h">
       <Filter>include\gameplay</Filter>
     </ClInclude>

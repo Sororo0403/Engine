@@ -1,5 +1,6 @@
 #include "core/Engine.h"
 #include "core/Logger.h"
+#include "gameplay/GameLaunchArguments.h"
 #include "platform/windows/PathUtils.h"
 #include "platform/windows/StringConversion.h"
 #include "scene/RuntimeScene.h"
@@ -51,15 +52,15 @@ int WriteBuildInfo() {
 
 } // namespace
 
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
-	const std::string_view arguments = commandLine ? commandLine : "";
-	if (arguments == "--write-build-info") {
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR commandLine, int) {
+	const std::wstring_view arguments = commandLine ? commandLine : L"";
+	if (arguments == L"--write-build-info") {
 		return WriteBuildInfo();
 	}
 	std::optional<GameScriptSaveLocation> saveLocation = GameScriptSaveLocation::GAME;
-	if (arguments == "--editor-launch-fresh") {
+	if (arguments == GameLaunchArguments::EditorFresh) {
 		saveLocation.reset();
-	} else if (arguments == "--editor-launch") {
+	} else if (arguments == GameLaunchArguments::EditorTest) {
 		saveLocation = GameScriptSaveLocation::EDITOR_TEST;
 	}
 	const bool launchedFromEditor = saveLocation != GameScriptSaveLocation::GAME;
