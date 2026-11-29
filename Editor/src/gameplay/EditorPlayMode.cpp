@@ -490,10 +490,17 @@ void EditorPlayMode::Draw() const {
 	if (!texture_)
 		return;
 
-	if (preparedFrame_ == PreparedFrame::PREVIEW) {
+	switch (preparedFrame_) {
+	case PreparedFrame::NONE:
+		return;
+	case PreparedFrame::PREVIEW:
 		previewRenderer_.Draw(texture_.get());
-	} else if (preparedFrame_ == PreparedFrame::PLAY && IsPlaying()) {
-		renderer_.Draw(texture_.get());
+		return;
+	case PreparedFrame::PLAY:
+		if (IsPlaying()) {
+			renderer_.Draw(texture_.get());
+		}
+		return;
 	}
 }
 
