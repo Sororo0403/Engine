@@ -262,15 +262,11 @@ void SceneRenderer::Draw(RenderTexture *target) const {
 
 bool SceneRenderer::SynchronizeObjects() {
 	SceneHierarchy::WorldTransforms transforms;
-
-	if (!SceneHierarchy::BuildWorldTransforms(scene_, transforms)) {
-		Logger::Error("SceneRenderer: 親子関係またはワールド変形が無効です。");
-		return false;
-	}
-
 	SceneActivity::States active;
 
-	if (!SceneActivity::BuildStates(scene_, active)) {
+	if (!SceneHierarchy::BuildWorldTransforms(scene_, transforms) ||
+	    !SceneActivity::BuildStates(scene_, active)) {
+		Logger::Error("SceneRenderer: 親子関係またはワールド変形が無効です。");
 		return false;
 	}
 
