@@ -761,7 +761,7 @@ class EditorHistory {
 
 	std::uint64_t StateAt(std::size_t index) const noexcept;
 
-	bool ApplyCommandAtCursor(Scene &scene, std::size_t cursor, bool undo) const;
+	bool ApplyCommandsTo(Scene &scene, std::size_t index) const;
 
 	// Precondition: index is a valid neighbor of cursor_.
 	bool StepTo(std::size_t index);

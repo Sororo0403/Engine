@@ -1,4 +1,5 @@
 #include "history/CommandGroup.h"
+#include "ApplyHistoryRange.h"
 
 #include "scene/Scene.h"
 
@@ -20,30 +21,21 @@ void CommandGroup::RewriteObjects(
 }
 
 bool CommandGroup::Undo(Scene &scene) const {
-	return Apply(scene, true);
+	return Apply(scene, commands_.size(), 0);
 }
 
 bool CommandGroup::Redo(Scene &scene) const {
-	return Apply(scene, false);
+	return Apply(scene, 0, commands_.size());
 }
 
-bool CommandGroup::Apply(Scene &scene, bool undo) const {
-	if (commands_.empty()) {
+bool CommandGroup::Apply(Scene &scene, std::size_t from, std::size_t to) const {
+	if (from == to) {
 		return true;
 	}
 
-	return scene.ApplyTransaction([this, undo](Scene &working) {
-		for (std::size_t step = 0; step < commands_.size(); ++step) {
-			const auto index = undo ? commands_.size() - 1 - step : step;
-			const bool succeeded = std::visit(
-			    [&working, undo](const auto &command) {
-				    return undo ? command.Undo(working) : command.Redo(working);
-			    },
-			    commands_[index]);
-			if (!succeeded) {
-				return false;
-			}
-		}
-		return true;
+	return scene.ApplyTransaction([this, from, to](Scene &working) {
+		return HistoryDetail::ApplyRange(
+		    working, from, to,
+		    [this](std::size_t index) -> const Command & { return commands_[index]; });
 	});
 }

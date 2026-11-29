@@ -1,4 +1,5 @@
 #include "history/EditorHistory.h"
+#include "ApplyHistoryRange.h"
 #include "scripting/LuaScript.h"
 
 #include "core/Logger.h"
@@ -912,15 +913,7 @@ bool EditorHistory::MoveTo(std::size_t index) {
 	try {
 		const bool succeeded =
 		    scene_.ApplyTransaction([this, index](Scene &working) {
-			    const bool undo = index < cursor_;
-			    for (auto cursor = cursor_; cursor != index;
-			         cursor = undo ? cursor - 1 : cursor + 1) {
-				    if (!ApplyCommandAtCursor(working, cursor, undo)) {
-					    return false;
-				    }
-			    }
-
-			    return true;
+			    return ApplyCommandsTo(working, index);
 		    });
 
 		return FinishHistoryMove(index, succeeded);
@@ -938,21 +931,19 @@ bool EditorHistory::Redo() {
 	return CanRedo() && StepTo(cursor_ + 1);
 }
 
-bool EditorHistory::ApplyCommandAtCursor(Scene &scene, std::size_t cursor,
-                                        bool undo) const {
-	const auto &entry = entries_[undo ? cursor - 1 : cursor];
-	return std::visit(
-	    [&scene, undo](const auto &command) {
-		    return undo ? command.Undo(scene) : command.Redo(scene);
-	    },
-	    entry.command);
+bool EditorHistory::ApplyCommandsTo(Scene &scene, std::size_t index) const {
+	return HistoryDetail::ApplyRange(
+	    scene, cursor_, index,
+	    [this](std::size_t commandIndex) -> const Command & {
+		    return entries_[commandIndex].command;
+	    });
 }
 
 bool EditorHistory::StepTo(std::size_t index) {
 	const bool undo = index < cursor_;
 
 	try {
-		return FinishHistoryMove(index, ApplyCommandAtCursor(scene_, cursor_, undo));
+		return FinishHistoryMove(index, ApplyCommandsTo(scene_, index));
 	} catch (const std::exception &error) {
 		// 復元時の確保失敗では、再試行できるよう履歴を保持する
 		Logger::Error(std::format("EditorHistory::{}: {}",
