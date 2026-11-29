@@ -1406,28 +1406,19 @@ struct SceneObjectRecord {
 	SceneObject object;
 };
 
-SceneObjectRecord ReadSceneObject(const Json &item) {
-	const Json &idValue = item.at("id");
-
-	if (!idValue.is_number_unsigned()) {
+SceneObjectId ReadObjectId(const Json &value, std::string_view field) {
+	if (!value.is_number_unsigned())
 		throw std::runtime_error(
-		    "物体のIDには符号なし整数が必要です。");
-	}
+		    std::format("{} には符号なし整数が必要です。", field));
+	return value.get<SceneObjectId>();
+}
 
-	const SceneObjectId id = idValue.get<SceneObjectId>();
+SceneObjectRecord ReadSceneObject(const Json &item) {
+	const auto id = ReadObjectId(item.at("id"), "物体ID");
+	const auto parentId = ReadObjectId(item.at("parent"), "親ID");
 
 	SceneObject object;
-
 	object.active = item.at("active").get<bool>();
-
-	const auto &parent = item.at("parent");
-
-	if (!parent.is_number_unsigned()) {
-		throw std::runtime_error("親IDには0以上の整数が必要です。");
-	}
-
-	const SceneObjectId parentId = parent.get<SceneObjectId>();
-
 	object.name = item.at("name").get<std::string>();
 	object.tag = item.at("tag").get<std::string>();
 
@@ -1578,7 +1569,7 @@ std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
 		const bool inserted = objects.try_emplace(id, std::move(object), parentId).second;
 
 		if (!inserted) {
-			throw std::runtime_error("物体のIDが重複しています。");
+			throw std::runtime_error(std::format("物体IDが重複しています: {}", id));
 		}
 	}
 	return objects;
