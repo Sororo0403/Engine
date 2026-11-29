@@ -163,9 +163,10 @@ class EditorHistory {
 	void Invalidate();
 
 	/// <summary>
-	/// 履歴と編集状態をクリアし、変更なしの状態へ戻す
+	/// 履歴と編集状態をクリアして、新しい初期状態を作る
 	/// </summary>
-	void Reset();
+	/// <param name="modified">初期状態を未保存の変更として扱うか</param>
+	void Reset(bool modified = false);
 
 	/// <summary>
 	/// 確定済みの履歴を複製し、移動前のパスを参照する値を書き換える

@@ -81,22 +81,22 @@ void SceneDocument::ApplyAssetRename(Scene &scene, std::filesystem::path path,
 	history_.ApplyAssetRewrite(preparedHistory);
 }
 
-void SceneDocument::New() {
-	scene_.Clear();
+void SceneDocument::ClearFileAssociation() {
 	filePath_.clear();
 	fileProjectRoot_.clear();
 	savedText_.clear();
 	error_.clear();
+}
+
+void SceneDocument::New() {
+	scene_.Clear();
+	ClearFileAssociation();
 	history_.Reset();
 }
 
 void SceneDocument::SetUntitled() {
-	filePath_.clear();
-	fileProjectRoot_.clear();
-	savedText_.clear();
-	error_.clear();
-	history_.Reset();
-	history_.Invalidate();
+	ClearFileAssociation();
+	history_.Reset(/*modified=*/true);
 }
 
 bool SceneDocument::Open(const std::filesystem::path &filePath,

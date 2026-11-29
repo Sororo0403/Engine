@@ -123,6 +123,7 @@ class SceneDocument {
 	const EditorHistory &GetHistory() const;
 
   private:
+	void ClearFileAssociation();
 	bool WriteScene(const std::filesystem::path &path, bool overwrite,
 	                std::string *writtenText);
 
