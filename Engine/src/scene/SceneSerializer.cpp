@@ -1413,7 +1413,7 @@ bool SceneSerializer::Save(const Scene &scene,
                            const std::filesystem::path &projectRoot,
                            std::string *savedText, bool overwrite,
                            std::string *error) {
-	return WithSceneDiagnostics("Save", error, [&] {
+	const bool saved = WithSceneDiagnostics("Save", error, [&] {
 		const auto targetPath = PathUtils::ResolveFromExecutable(filePath);
 		auto text = BuildSceneFileText(scene, targetPath, projectRoot);
 		std::filesystem::create_directories(targetPath.parent_path());
@@ -1427,9 +1427,15 @@ bool SceneSerializer::Save(const Scene &scene,
 		if (savedText) {
 			savedText->swap(text);
 		}
-
-		Logger::Info("シーンを保存しました。");
 	});
+	if (saved) {
+		// 書き込み完了後の通知に失敗しても、保存結果は成功のまま返す。
+		try {
+			Logger::Info("シーンを保存しました。");
+		} catch (const std::exception &) {
+		}
+	}
+	return saved;
 }
 
 namespace {
