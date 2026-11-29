@@ -1579,8 +1579,8 @@ std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
 	return objects;
 }
 
-void ApplySceneDocument(Scene &scene, const Json &document,
-                        const std::filesystem::path &projectRoot) {
+void ValidateSceneDocumentHeader(const Json &document,
+                                 const std::filesystem::path &projectRoot) {
 	if (!document.is_object() || document.at("format") != kSceneFormat ||
 	    !document.at("version").is_number_integer() ||
 	    document.at("version") != SceneSerializer::kCurrentVersion) {
@@ -1593,7 +1593,11 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 
 	if (document.value("legacyDirectionalLight", false))
 		throw std::runtime_error("The scene requires legacy lighting migration.");
+}
 
+void ApplySceneDocument(Scene &scene, const Json &document,
+                        const std::filesystem::path &projectRoot) {
+	ValidateSceneDocumentHeader(document, projectRoot);
 	Scene candidate;
 	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
