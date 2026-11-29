@@ -738,14 +738,6 @@ void SceneSimulation::Stop() {
 	respawnCount_ = 0;
 }
 
-bool SceneSimulation::UpdateWithControls(
-    float seconds, const SceneControls &controls, const UIInput &uiInput,
-    std::span<const GameActionState> actions, SceneObjectId *invalidObject,
-    std::span<const GameActionBinding> destinationBindings, float frameTimeLimit) {
-	return Update(seconds, controls.character, controls.orbit, uiInput, actions,
-	              invalidObject, destinationBindings, frameTimeLimit);
-}
-
 bool SceneSimulation::Update(float seconds, const CharacterInput &input,
                              const OrbitCameraInput &cameraInput,
                              const UIInput &uiInput,
@@ -753,6 +745,14 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
                              SceneObjectId *invalidObject,
                              std::span<const GameActionBinding> destinationBindings,
                              float frameTimeLimit) {
+	return UpdateWithControls(seconds, {input, cameraInput}, uiInput, actions,
+	                          invalidObject, destinationBindings, frameTimeLimit);
+}
+
+bool SceneSimulation::UpdateWithControls(
+    float seconds, const SceneControls &controls, const UIInput &uiInput,
+    std::span<const GameActionState> actions, SceneObjectId *invalidObject,
+    std::span<const GameActionBinding> destinationBindings, float frameTimeLimit) {
 	failedDestination_.reset();
 	if (invalidObject) {
 		*invalidObject = 0;
@@ -769,7 +769,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		lastUpdateError_ = "Simulation time must be finite and non-negative.";
 		return false;
 	}
-	if (!cameraInput.IsValid() || !uiInput.IsValid() ||
+	if (!controls.orbit.IsValid() || !uiInput.IsValid() ||
 	    !GameActionState::IsValid(actions)) {
 		lastUpdateError_ = "Camera, UI, or named action input is invalid.";
 		return false;
@@ -778,7 +778,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		if (quitRequested_)
 			return true;
 		if (seconds == 0) {
-			if (!gamePaused_ && !Advance(seconds, input, cameraInput)) {
+			if (!gamePaused_ && !Advance(seconds, controls.character, controls.orbit)) {
 				lastUpdateError_ = "The zero-time simulation update failed.";
 				return false;
 			}
@@ -791,7 +791,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		if (pendingScene_) {
 			return ApplyPendingScene(destinationBindings);
 		}
-		return RunFrameTransaction(seconds, input, cameraInput, uiInput, actions, invalidObject);
+		return RunFrameTransaction(seconds, controls, uiInput, actions, invalidObject);
 	} catch (const std::exception &exception) {
 		lastUpdateError_ = exception.what();
 		return false;
@@ -799,7 +799,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 }
 
 bool SceneSimulation::RunFrameTransaction(
-    float seconds, const CharacterInput &input, const OrbitCameraInput &cameraInput,
+    float seconds, const SceneControls &controls,
     const UIInput &uiInput, std::span<const GameActionState> actions,
     SceneObjectId *invalidObject) {
 	if (audioRevision_ == (std::numeric_limits<std::uint64_t>::max)()) {
@@ -810,7 +810,7 @@ bool SceneSimulation::RunFrameTransaction(
 	SceneSimulation working;
 	working.CopyFrom(*this);
 	working.audioActions_.clear();
-	if (!working.RunFrameInPlace(seconds, input, cameraInput, uiInput, actions, invalidObject)) {
+	if (!working.RunFrameInPlace(seconds, controls, uiInput, actions, invalidObject)) {
 		lastUpdateError_ = std::move(working.lastUpdateError_);
 		return false;
 	}
@@ -823,7 +823,7 @@ bool SceneSimulation::RunFrameTransaction(
 }
 
 bool SceneSimulation::RunFrameInPlace(
-    float seconds, const CharacterInput &input, const OrbitCameraInput &cameraInput,
+    float seconds, const SceneControls &frameControls,
     const UIInput &uiInput, std::span<const GameActionState> actions,
     SceneObjectId *invalidObject) {
 	std::string error;
@@ -843,8 +843,8 @@ bool SceneSimulation::RunFrameInPlace(
 	const bool gameplayInputCaptured = navigationCaptured || pointerCaptured;
 	const auto controls = pausedAtFrameStart || navigationCaptured
 	                          ? CharacterInput{}
-	                          : input;
-	const auto orbit = gameplayInputCaptured ? OrbitCameraInput{} : cameraInput;
+	                          : frameControls.character;
+	const auto orbit = gameplayInputCaptured ? OrbitCameraInput{} : frameControls.orbit;
 	if (pausedAtFrameStart) {
 		frameEvents_.clear();
 		collisions_.ClearEvents();

@@ -393,13 +393,13 @@ class SceneSimulation {
 	template <class Source>
 	void TransferState(Source &&source);
 
-	bool RunFrameTransaction(float seconds, const CharacterInput &input,
-	                 const OrbitCameraInput &cameraInput, const UIInput &uiInput,
-	                 std::span<const GameActionState> actions, SceneObjectId *invalidObject);
+	bool RunFrameTransaction(float seconds, const SceneControls &controls,
+	                         const UIInput &uiInput, std::span<const GameActionState> actions,
+	                         SceneObjectId *invalidObject);
 
-	bool RunFrameInPlace(float seconds, const CharacterInput &input,
-	              const OrbitCameraInput &cameraInput, const UIInput &uiInput,
-	              std::span<const GameActionState> actions, SceneObjectId *invalidObject);
+	bool RunFrameInPlace(float seconds, const SceneControls &frameControls,
+	                     const UIInput &uiInput, std::span<const GameActionState> actions,
+	                     SceneObjectId *invalidObject);
 
 	bool ApplyPendingScene(std::span<const GameActionBinding> destinationBindings);
 	struct SceneLoadRequest;
