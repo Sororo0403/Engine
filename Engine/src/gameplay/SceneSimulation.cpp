@@ -286,17 +286,19 @@ bool SceneSimulation::StartScene(
 			return false;
 		}
 
-		SceneSimulation working;
-		working.origin_.path = std::move(loadedScenePath);
+		// 開始時のシーンを再利用できるのは、そのシーン自身から再開する場合。
+		std::shared_ptr<const Scene> startSnapshot;
 		if (&source == origin_.snapshot.get()) {
-			working.origin_.snapshot = origin_.snapshot;
+			startSnapshot = origin_.snapshot;
 		} else {
 			auto snapshot = std::make_shared<Scene>();
 			snapshot->CopyFrom(source);
 			ClearPrefabLinks(*snapshot);
-			working.origin_.snapshot = std::move(snapshot);
+			startSnapshot = std::move(snapshot);
 		}
 
+		SceneSimulation working;
+		working.origin_ = {std::move(startSnapshot), std::move(loadedScenePath)};
 		working.resourceLoaders_ = resourceLoaders_;
 		working.rigidBodyGravity_ = rigidBodyGravity_;
 		working.sharedScriptData_ = initialScriptData;
