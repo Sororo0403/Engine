@@ -106,12 +106,6 @@ bool UpdateFollowCamera(
 	return true;
 }
 
-std::string AddDestinationContext(std::string error,
-                                  const std::filesystem::path &path) {
-	error += "\nDestination scene: " + PathUtils::ToUtf8(path);
-	return error;
-}
-
 void AppendFinalContactEvents(std::vector<TriggerEvent> &motionEvents,
                               const TriggerWorld &triggers) {
 	for (const auto &event : triggers.GetEvents()) {
@@ -899,6 +893,12 @@ bool SceneSimulation::ApplyPendingScene(
 
 	const auto &path = request->path;
 	failedDestination_ = FailedSceneDestination{path, 0, {}};
+	const auto reportPreparationFailure = [&] {
+		if (failedDestination_)
+			error += "\nDestination scene: " + PathUtils::ToUtf8(failedDestination_->path);
+		lastUpdateError_ = std::move(error);
+		return false;
+	};
 	Scene destination;
 	if (!SceneSerializer::Load(destination, path, &error)) {
 		lastUpdateError_ = "Could not load destination scene: " +
@@ -909,8 +909,7 @@ bool SceneSimulation::ApplyPendingScene(
 	auto &failure = *failedDestination_;
 	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &failure.objectId) ||
 	    !PlaceSceneArrival(destination, request->arrivalTag, error, failure.objectId)) {
-		lastUpdateError_ = AddDestinationContext(std::move(error), path);
-		return false;
+		return reportPreparationFailure();
 	}
 
 	SceneObjectId destinationObject = 0;
@@ -920,16 +919,12 @@ bool SceneSimulation::ApplyPendingScene(
 	}
 
 	// 開始後のログ出力で例外が起きた場合は、既に遷移が確定している。
-	if (failedDestination_) {
-		if (destination.Contains(destinationObject)) {
-			failedDestination_->objectId = destinationObject;
-			failedDestination_->scriptPath =
-			    SceneScripts::FindFailedScript(destination, destinationObject, error);
-		}
-		error = AddDestinationContext(std::move(error), failedDestination_->path);
+	if (failedDestination_ && destination.Contains(destinationObject)) {
+		failedDestination_->objectId = destinationObject;
+		failedDestination_->scriptPath =
+		    SceneScripts::FindFailedScript(destination, destinationObject, error);
 	}
-	lastUpdateError_ = std::move(error);
-	return false;
+	return reportPreparationFailure();
 }
 
 bool SceneSimulation::AdvanceAndCollectCollisions(
