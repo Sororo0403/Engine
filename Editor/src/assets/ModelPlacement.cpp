@@ -71,6 +71,9 @@ std::optional<std::size_t> ModelPlacement::Surface::GetNormalAxis() const {
 }
 
 namespace {
+constexpr std::array kComponents{
+    &DirectX::XMFLOAT3::x, &DirectX::XMFLOAT3::y, &DirectX::XMFLOAT3::z};
+
 /// <summary>
 /// ボックスとの最初の交点と外向き法線を求める。内部からは出口の面を使用する
 /// </summary>
@@ -177,15 +180,13 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 		    static_cast<float>(ray.origin.y + ray.direction.y * distance),
 		    static_cast<float>(ray.origin.z + ray.direction.z * distance)};
 		// 面に垂直な成分はレイの丸め誤差を含めず、ボックスの面と一致させる。
-		if (normal.x != 0.0f) {
-			result.position.x = normal.x > 0.0f ? box.maximum.x : box.minimum.x;
-		} else if (normal.y != 0.0f) {
-			result.position.y = normal.y > 0.0f ? box.maximum.y : box.minimum.y;
-		} else {
-			result.position.z = normal.z > 0.0f ? box.maximum.z : box.minimum.z;
-		}
-
 		result.normal = normal;
+		const auto axis = result.GetNormalAxis();
+		if (!axis)
+			return false;
+		const auto component = kComponents[*axis];
+		const auto &face = normal.*component > 0.0f ? box.maximum : box.minimum;
+		result.position.*component = face.*component;
 		result.onSurface = true;
 	}
 
@@ -301,9 +302,8 @@ bool ModelPlacement::SnapAlongSurface(const Surface &surface,
 		const auto axis = surface.GetNormalAxis();
 		if (!axis)
 			return false;
-		const std::array components{&DirectX::XMFLOAT3::x, &DirectX::XMFLOAT3::y,
-		                            &DirectX::XMFLOAT3::z};
-		snapped.*components[*axis] = position.*components[*axis];
+		const auto component = kComponents[*axis];
+		snapped.*component = position.*component;
 	}
 
 	position = snapped;
