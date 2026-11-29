@@ -772,14 +772,14 @@ bool SceneSimulation::UpdateWithControls(
 		*invalidObject = 0;
 	}
 
-	if (frameTimeLimit > 0.0f)
-		seconds = (std::min)(seconds, frameTimeLimit);
+	const float frameSeconds =
+	    frameTimeLimit > 0.0f ? (std::min)(seconds, frameTimeLimit) : seconds;
 
 	if (!playing_) {
 		lastUpdateError_ = "Start Play before updating the simulation.";
 		return false;
 	}
-	if (!std::isfinite(seconds) || seconds < 0) {
+	if (!std::isfinite(frameSeconds) || frameSeconds < 0) {
 		lastUpdateError_ = "Simulation time must be finite and non-negative.";
 		return false;
 	}
@@ -791,14 +791,14 @@ bool SceneSimulation::UpdateWithControls(
 	try {
 		if (quitRequested_)
 			return true;
-		if (seconds == 0) {
+		if (frameSeconds == 0) {
 			return RefreshWithoutAdvancingTime(controls);
 		}
 
 		if (pendingScene_) {
 			return ApplyPendingScene(destinationBindings);
 		}
-		return RunFrameTransaction(seconds, controls, uiInput, actions, invalidObject);
+		return RunFrameTransaction(frameSeconds, controls, uiInput, actions, invalidObject);
 	} catch (const std::exception &exception) {
 		lastUpdateError_ = exception.what();
 		return false;
