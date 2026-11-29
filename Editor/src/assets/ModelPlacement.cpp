@@ -138,7 +138,7 @@ std::optional<SurfaceIntersection> IntersectSurface(const Ray &ray, const AxisAl
 	}
 
 	const auto &hit = entry.distance >= 0.0 ? entry : exit;
-	if (hit.distance < 0.0 || hit.distance > ray.maxDistance) {
+	if (!(hit.distance >= 0.0 && hit.distance <= ray.maxDistance)) {
 		return std::nullopt;
 	}
 
@@ -169,8 +169,7 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 		}
 
 		const auto hit = IntersectSurface(ray, box);
-		if (!hit || !std::isfinite(hit->distance) ||
-		    (closest && hit->distance >= closest->intersection.distance)) {
+		if (!hit || (closest && hit->distance >= closest->intersection.distance)) {
 			continue;
 		}
 
