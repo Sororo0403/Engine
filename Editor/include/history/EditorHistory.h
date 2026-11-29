@@ -781,7 +781,8 @@ class EditorHistory {
 
 	template <class T, std::optional<T> SceneObject::*Member, bool T::*Preferred>
 	bool SetPreferredComponent(SceneObjectId id, const std::optional<T> &before,
-	                           const std::optional<T> &value, std::string_view description);
+	                           const std::optional<T> &value, std::string_view selectionDescription,
+	                           std::string_view editDescription = {});
 
 	bool ApplyTransform(SceneObjectId objectId, const Transform &transform,
 	                    std::string_view description);

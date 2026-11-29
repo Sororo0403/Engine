@@ -1063,7 +1063,7 @@ std::uint64_t EditorHistory::AllocateState() {
 template <class T, std::optional<T> SceneObject::*Member, bool T::*Preferred>
 bool EditorHistory::SetPreferredComponent(
     SceneObjectId id, const std::optional<T> &before, const std::optional<T> &value,
-    std::string_view description) {
+    std::string_view selectionDescription, std::string_view editDescription) {
 	using EditCommand = ComponentCommand<T, Member>;
 	std::vector<CommandGroup::Command> commands;
 	EditCommand target{id, before, value};
@@ -1071,15 +1071,22 @@ bool EditorHistory::SetPreferredComponent(
 		commands.emplace_back(std::move(target));
 	}
 
+	bool selectionChanged = !before || !((*before).*Preferred);
 	for (const auto &[otherId, object] : scene_.GetObjects()) {
 		const auto &component = object.*Member;
 		if (otherId == id || !component || !((*component).*Preferred)) {
 			continue;
 		}
+		if (!component->IsValid())
+			return false;
+
 		auto disabled = *component;
 		disabled.*Preferred = false;
 		commands.emplace_back(EditCommand{otherId, component, disabled});
+		selectionChanged = true;
 	}
+	const auto description = selectionChanged || editDescription.empty()
+	                             ? selectionDescription : editDescription;
 	return ApplyCommandGroup(std::move(commands), description);
 }
 
@@ -1202,37 +1209,9 @@ bool EditorHistory::SetCamera(SceneObjectId id,
 			return false;
 		}
 
-		const bool adding = !object->camera;
-		const bool activating = adding || !object->camera->primary;
-		std::vector<CommandGroup::Command> commands;
-		CameraCommand target{id, object->camera, value};
-
-		if (target.HasChanges()) {
-			commands.emplace_back(std::move(target));
-		}
-
-		bool clearedOther = false;
-
-		for (const auto &[otherId, other] : scene_.GetObjects()) {
-			if (otherId == id || !other.camera || !other.camera->primary) {
-				continue;
-			}
-
-			if (!other.camera->IsValid()) {
-				return false;
-			}
-
-			auto disabled = *other.camera;
-			disabled.primary = false;
-			commands.emplace_back(
-			    CameraCommand{otherId, other.camera, disabled});
-			clearedOther = true;
-		}
-
-		return ApplyCommandGroup(std::move(commands),
-		    adding                       ? "Add Camera"
-		    : activating || clearedOther ? "Set Primary Camera"
-		    : "Edit Camera");
+		return SetPreferredComponent<CameraComponent, &SceneObject::camera, &CameraComponent::primary>(
+		    id, object->camera, value, object->camera ? "Set Primary Camera" : "Add Camera",
+		    "Edit Camera");
 	}
 
 	return ApplyComponentChange<CameraComponent, &SceneObject::camera>(
