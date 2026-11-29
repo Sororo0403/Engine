@@ -132,22 +132,20 @@ bool SceneAudioPlayer::UpdateSources(const SceneAudioFrame &frame, bool paused,
 		current = source.id;
 		auto &entry = entries_.at(source.id);
 
-		if (entry.pending && audio_.IsAvailable()) {
-			auto settings = source.playback;
-			settings.startPaused = paused;
-			entry.handle = audio_.Play(entry.clip, settings, error);
-
-			if (!entry.handle) {
-				Stop();
+		if (!entry.pending || !audio_.IsAvailable()) {
+			if (!UpdatePlayback(entry.handle, source.playback.volume, paused, error))
 				return false;
-			}
-
-			entry.pending = false;
 			continue;
 		}
 
-		if (!UpdatePlayback(entry.handle, source.playback.volume, paused, error))
+		auto settings = source.playback;
+		settings.startPaused = paused;
+		entry.handle = audio_.Play(entry.clip, settings, error);
+		if (!entry.handle) {
+			Stop();
 			return false;
+		}
+		entry.pending = false;
 	}
 	return true;
 }
