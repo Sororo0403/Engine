@@ -132,8 +132,7 @@ bool SceneDocument::Save() {
 }
 
 bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
-                                         SaveMode mode) {
-	const bool isCopy = mode == SaveMode::COPY;
+                                         bool isCopy) {
 	constexpr auto copyConflict =
 	    "Choose a copy destination that does not conflict with the active scene.";
 	const auto rejectDestination = [&](const char *message) {
@@ -155,12 +154,12 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 
 	// 元ファイルの読み込みや比較で例外が起きた場合も競合として扱う。
 	file_.saveConflict = true;
-	if (!MatchesSavedText(ReadSceneText(path))) {
+	file_.saveConflict = !MatchesSavedText(ReadSceneText(path));
+	if (file_.saveConflict) {
 		return rejectDestination(
 		    "The scene changed outside the editor. Save a copy of "
 		    "your edits or reload the scene from disk.");
 	}
-	file_.saveConflict = false;
 	return true;
 }
 
@@ -181,7 +180,7 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 	try {
 		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
 
-		if (!CheckSaveDestination(resolvedPath, mode)) {
+		if (!CheckSaveDestination(resolvedPath, isCopy)) {
 			if (isCopy)
 				Logger::Error("SceneDocument::SaveCopy: "
 				              "現在の保存先とは別の有効なパスを指定してください。");

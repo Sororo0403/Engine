@@ -124,7 +124,7 @@ class SceneDocument {
 	enum class SaveMode { ALLOW_OVERWRITE, NO_OVERWRITE, COPY };
 
 	void ClearFileAssociation();
-	bool CheckSaveDestination(const std::filesystem::path &path, SaveMode mode);
+	bool CheckSaveDestination(const std::filesystem::path &path, bool isCopy);
 	bool SaveTo(const std::filesystem::path &path, SaveMode mode);
 
 	Scene scene_;
