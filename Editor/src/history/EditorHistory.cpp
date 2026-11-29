@@ -127,7 +127,8 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 	std::vector<SceneObjectId> expanded;
 	if (!SceneHierarchy::ExpandSelection(scene_, objectIds, expanded))
 		return false;
-	std::set<SceneObjectId> seen(expanded.begin(), expanded.end());
+	const std::set<SceneObjectId> removed(expanded.begin(), expanded.end());
+	const auto description = objectIds.size() == 1 ? "Delete Object" : "Delete Objects";
 
 	// Prefabの所有関係と削除後の参照を、最終状態までまとめて検証する。
 	if (std::ranges::any_of(scene_.GetObjects(), [](const auto &entry) {
@@ -138,7 +139,7 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 			    for (const auto &[id, object] : candidate.GetObjects()) {
 				    (void)object;
 
-				    if (!seen.contains(id)) {
+				    if (!removed.contains(id)) {
 					    SceneObjectReferences::ClearTargets(
 					        *candidate.FindObject(id), expanded);
 				    }
@@ -151,40 +152,32 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 
 			    return true;
 		    },
-		    objectIds.size() == 1 ? "Delete Object" : "Delete Objects");
+		    description);
 	}
 
 	std::vector<CommandGroup::Command> commands;
-	commands.reserve(objectIds.size());
+	commands.reserve(expanded.size());
 
 	// Undoでは削除物体を先に復元し、その後で残る物体の参照を戻す。
 	for (const auto &[id, object] : scene_.GetObjects()) {
-		if (seen.contains(id)) {
+		if (removed.contains(id)) {
 			continue;
 		}
 
 		auto cleared = object;
 		SceneObjectReferences::ClearTargets(cleared, expanded);
 
-		if (cleared.script != object.script) {
-			commands.emplace_back(
-			    ScriptCommand{id, object.script, cleared.script});
-		}
-
-		if (cleared.followCamera != object.followCamera) {
-			commands.emplace_back(FollowCameraCommand{id, object.followCamera,
-			                                          cleared.followCamera});
-		}
-
-		if (cleared.animationClip != object.animationClip) {
-			commands.emplace_back(AnimationClipCommand{
-			    id, object.animationClip, cleared.animationClip});
-		}
-
-		if (cleared.triggerActions != object.triggerActions) {
-			commands.emplace_back(TriggerActionsCommand{
-			    id, object.triggerActions, cleared.triggerActions});
-		}
+		const auto record = [&]<auto Member>() {
+			const auto &before = object.*Member;
+			const auto &after = cleared.*Member;
+			using T = std::remove_cvref_t<decltype(before)>::value_type;
+			if (before != after)
+				commands.emplace_back(ComponentCommand<T, Member>{id, before, after});
+		};
+		record.operator()<&SceneObject::script>();
+		record.operator()<&SceneObject::followCamera>();
+		record.operator()<&SceneObject::animationClip>();
+		record.operator()<&SceneObject::triggerActions>();
 	}
 
 	for (auto it = expanded.rbegin(); it != expanded.rend(); ++it) {
@@ -192,7 +185,7 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 		                                    ObjectCommand::Kind::DELETE});
 	}
 
-	return ApplyCommandGroup(std::move(commands), objectIds.size() == 1 ? "Delete Object" : "Delete Objects");
+	return ApplyCommandGroup(std::move(commands), description);
 }
 
 std::vector<SceneObjectId>
