@@ -10,6 +10,16 @@
 #include <cmath>
 #include <limits>
 
+namespace {
+DirectX::XMFLOAT3 PointAlongRay(const Ray &ray, double distance) {
+	return {
+	    static_cast<float>(ray.origin.x + ray.direction.x * distance),
+	    static_cast<float>(ray.origin.y + ray.direction.y * distance),
+	    static_cast<float>(ray.origin.z + ray.direction.z * distance),
+	};
+}
+}
+
 bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
                                         float planeHeight) {
 	if (!std::isfinite(planeHeight) || !MathUtils::IsFinite(ray.origin) ||
@@ -41,11 +51,7 @@ bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
 		}
 	}
 
-	const DirectX::XMFLOAT3 result{
-	    static_cast<float>(ray.origin.x + direction.x * distance),
-	    static_cast<float>(ray.origin.y + direction.y * distance),
-	    static_cast<float>(ray.origin.z + direction.z * distance),
-	};
+	const auto result = PointAlongRay(ray, distance);
 
 	if (!MathUtils::IsFinite(result)) {
 		return false;
@@ -175,10 +181,7 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 
 	if (std::isfinite(closest.distance)) {
 		const auto &[distance, box, normal] = closest;
-		result.position = {
-		    static_cast<float>(ray.origin.x + ray.direction.x * distance),
-		    static_cast<float>(ray.origin.y + ray.direction.y * distance),
-		    static_cast<float>(ray.origin.z + ray.direction.z * distance)};
+		result.position = PointAlongRay(ray, distance);
 		// 面に垂直な成分はレイの丸め誤差を含めず、ボックスの面と一致させる。
 		result.normal = normal;
 		const auto axis = result.GetNormalAxis();
