@@ -1411,11 +1411,7 @@ bool EditorHistory::ApplySceneChanges(
 
 	std::optional<Entry> entry;
 	const bool applied = scene_.ApplyTransaction([&](Scene &candidate) {
-		if (!operation(candidate)) {
-			return false;
-		}
-
-		if (!SceneSerializer::Validate(candidate)) {
+		if (!operation(candidate) || !SceneSerializer::Validate(candidate)) {
 			return false;
 		}
 
@@ -1427,11 +1423,15 @@ bool EditorHistory::ApplySceneChanges(
 		return true;
 	});
 
-	if (applied && entry) {
+	if (!applied)
+		return false;
+
+	// シーンに反映できた差分だけを、予約済みの履歴へ追加する。
+	if (entry) {
 		AppendPrepared(std::move(*entry));
 	}
 
-	return applied;
+	return true;
 }
 
 bool EditorHistory::SetScript(SceneObjectId id,
