@@ -50,6 +50,8 @@ class ObjectCommand {
 	}
 
   private:
+	bool Apply(Scene &scene, Kind operation) const;
+
 	/// <summary>
 	/// 現在の物体が記録したデータと一致する場合だけ削除する
 	/// </summary>

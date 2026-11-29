@@ -10,19 +10,16 @@ ObjectCommand::ObjectCommand(SceneObjectId objectId, SceneObject object,
 }
 
 bool ObjectCommand::Undo(Scene &scene) const {
-	if (kind_ == Kind::CREATE) {
-		return Remove(scene);
-	}
-
-	return scene.RestoreObject(objectId_, object_);
+	return Apply(scene, kind_ == Kind::CREATE ? Kind::DELETE : Kind::CREATE);
 }
 
 bool ObjectCommand::Redo(Scene &scene) const {
-	if (kind_ == Kind::CREATE) {
-		return scene.RestoreObject(objectId_, object_);
-	}
+	return Apply(scene, kind_);
+}
 
-	return Remove(scene);
+bool ObjectCommand::Apply(Scene &scene, Kind operation) const {
+	return operation == Kind::CREATE ? scene.RestoreObject(objectId_, object_)
+	                                 : Remove(scene);
 }
 
 bool ObjectCommand::Remove(Scene &scene) const {
