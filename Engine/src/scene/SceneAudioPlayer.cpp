@@ -177,10 +177,10 @@ bool SceneAudioPlayer::PrepareEntries(const SceneAudioFrame &frame, bool restart
 }
 
 void SceneAudioPlayer::ReplaceEntries(std::map<SceneObjectId, Entry> &next) {
-	for (const auto &[id, entry] : entries_) {
+	for (auto &[id, entry] : entries_) {
 		const auto kept = next.find(id);
 		if (kept == next.end() || kept->second.handle != entry.handle)
-			audio_.Stop(entry.handle);
+			ReleasePlayback(entry);
 	}
 	entries_.swap(next);
 }
@@ -251,8 +251,8 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 }
 
 void SceneAudioPlayer::Stop() {
-	for (const auto &[id, entry] : entries_)
-		audio_.Stop(entry.handle);
+	for (auto &[id, entry] : entries_)
+		ReleasePlayback(entry);
 	entries_.clear();
 	actionRevision_.reset();
 }
