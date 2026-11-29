@@ -91,20 +91,19 @@ bool RuntimeScene::UpdateAudio(bool suspended, ScenePresentation::AudioUpdate up
 bool RuntimeScene::AdvanceGame(float seconds, bool inputActive,
                                SceneObjectId &invalidObject) {
 	const auto &keys = input_.GetKeyboard();
-	const auto &mouse = input_.GetMouse();
-	// 機器自体の有効化は起動時に行い、ここではウィンドウの入力状態を使う。
-	const auto tunedGamepad = config_.input.ReadGamepad(input_.GetGamepad(), inputActive);
-	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
-	// 非アクティブになったフレームも、名前付き入力の押下履歴は解除する。
-	const auto actions = actionReader_.Read(
-	    config_.actions, keys, &mouse, gamepad, inputActive, config_.input);
-
 	if (!inputActive) {
-		// 名前付き入力と同じフレームで、実行中のUI操作も解除する。
+		// 入力が無効な間はシーンを進めず、名前付き入力とUI操作を解除する。
+		actionReader_.Read(config_.actions, keys, nullptr, nullptr, false, config_.input);
 		if (!simulation_.IsQuitRequested())
 			simulation_.CancelUIInput();
 		return true;
 	}
+
+	const auto &mouse = input_.GetMouse();
+	const auto tunedGamepad = config_.input.ReadGamepad(input_.GetGamepad(), true);
+	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
+	const auto actions = actionReader_.Read(
+	    config_.actions, keys, &mouse, gamepad, true, config_.input);
 
 	const auto controls = SceneControls::Read(
 	    keys, &mouse, gamepad, config_.input, simulation_.GetCameraPose(),
