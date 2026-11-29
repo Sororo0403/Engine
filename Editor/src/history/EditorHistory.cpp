@@ -225,15 +225,11 @@ EditorHistory::DuplicateObjects(std::span<const SceneObjectId> objectIds) {
 			return {};
 		}
 
-		SceneObject object = *source;
-
-		if (object.name.empty()) {
-			object.name = "Object";
+		auto &copy = copies.emplace_back(*source);
+		if (copy.name.empty()) {
+			copy.name = "Object";
 		}
-
-		object.name += " Copy";
-
-		copies.push_back(std::move(object));
+		copy.name += " Copy";
 	}
 
 	return CreateObjects(std::move(copies), expanded);
