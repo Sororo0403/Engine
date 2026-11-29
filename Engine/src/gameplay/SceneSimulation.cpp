@@ -785,7 +785,9 @@ bool SceneSimulation::UpdateWithControls(
 			return true;
 		if (seconds == 0) {
 			if (!gamePaused_ && !Advance(seconds, controls)) {
-				lastUpdateError_ = "The zero-time simulation update failed.";
+				if (lastUpdateError_.empty()) {
+					lastUpdateError_ = "The zero-time simulation update failed.";
+				}
 				return false;
 			}
 
@@ -999,153 +1001,148 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 		return false;
 	lastUpdateError_.clear();
 
-	try {
-		Scene working;
-		working.CopyFrom(scene_);
-		auto controllers = controllers_;
-		auto animations = animations_;
-		if (!animations.Advance(working, seconds, lastUpdateError_)) {
-			return false;
-		}
-
-		auto clips = animationClips_;
-		auto clipSignals = pendingActionSignals_;
-		if (!AdvanceAnimationClips(working, seconds, clips, clipSignals,
-		                           lastUpdateError_))
-			return false;
-
-		auto motion = motion_;
-		// 時間を進める更新だけが Trigger の接触履歴とイベントを作り直す。
-		auto triggers = seconds > 0 ? std::optional{triggers_} : std::nullopt;
-		std::vector<TriggerEvent> triggerEvents;
-		if (!motion.Advance(working, seconds, controllers, triggers ? &*triggers : nullptr,
-		                    triggers ? &triggerEvents : nullptr))
-			return false;
-		auto physics = physics_;
-		if (!physics.Advance(working, seconds, lastUpdateError_)) {
-			return false;
-		}
-
-		auto follows = followPoses_;
-		auto orbits = orbitStates_;
-		if (const auto found = orbits.find(camera_);
-		    found != orbits.end() &&
-		    !found->second.Update(seconds, controls.orbit,
-		                          *working.FindObject(camera_)->followCamera)) {
-			return false;
-		}
-
-		auto scratchWorld = world_;
-		FrameRespawns respawns;
-		SceneCameraUtils::FollowObstacleCache cameraObstacles(working);
-		const auto advanceCharacter = [&](SceneObjectId id, const SceneObject &object,
-		                                  CharacterController &controller) {
-			if (!object.collider || !object.character ||
-			    !SynchronizeCharacterCollision(working, id, controller, scratchWorld, physics.GetWorld()) ||
-			    !controller.Update(seconds, id == character_ ? controls.character : CharacterInput{}, scratchWorld))
-				return false;
-			if (object.respawn && object.respawn->HasCrossed(controller.GetPosition()) &&
-			    !respawns.Teleport(working, id, controller, spawns_.at(id), scratchWorld)) {
-				return false;
-			}
-			if (!SceneHierarchy::SetWorldPosition(working, id, controller.GetPosition()))
-				return false;
-			cameraObstacles.TransformChanged(id);
-			return true;
-		};
-		// 親と追従対象を先に更新する。カメラを親にしたキャラクターも同じ依存順で処理する。
-		for (const auto id : updateOrder_) {
-			const auto *object = working.FindObject(id);
-			if (!object)
-				return false;
-			if (!SceneActivity::IsActive(working, id))
-				continue;
-			// 親の追従・移動を反映した後も、動的な剛体のワールド姿勢を保持する。
-			if (object->HasEnabledRigidBody()) {
-				if (!physics.ApplyBodyPose(working, id))
-					return false;
-				cameraObstacles.TransformChanged(id);
-			}
-
-			if (const auto entry = controllers.find(id);
-			    entry != controllers.end() && !advanceCharacter(id, *object, entry->second)) {
-				return false;
-			}
-
-			if (object->followCamera &&
-			    !UpdateFollowCamera(working, id, *object, seconds, respawns.characters,
-			                        orbits, follows, cameraObstacles))
-				return false;
-		}
-
-		auto pose = pose_;
-
-		if (camera_) {
-			if (!SceneCameraUtils::GetWorldPose(working, camera_, pose))
-				return false;
-			if (!Camera::IsValidPose(pose))
-				return false;
-		}
-
-		auto transition = cameraTransition_;
-		if (!AdvanceCameraTransition(seconds, transition, pose)) {
-			return false;
-		}
-
-		// 落下復帰の位置を剛体にも反映し、次のフレームで復帰距離を速度に変換しない。
-		if (!respawns.characters.empty() && physics.GetWorld() &&
-		    !physics.Configure(working, true, lastUpdateError_)) {
-			return false;
-		}
-
-		CollisionWorld inputWorld;
-		if (!SynchronizeCharacterCollisions(working, controllers, physics.GetWorld(),
-		                                    character_, scratchWorld, inputWorld)) {
-			return false;
-		}
-
-		// 落下復帰の瞬間移動経路は検知せず、終点の接触だけ処理する。
-		if (triggers && !triggers->Update(working, respawns.movedSubtrees))
-			return false;
-
-		auto particles = particles_;
-		if (!particles.Advance(working, seconds, lastUpdateError_))
-			return false;
-		auto animators = animators_;
-		if (!animators.Advance(working, seconds, lastUpdateError_))
-			return false;
-
-		if (triggers) {
-			AppendFinalContactEvents(triggerEvents, *triggers);
-			// 接触イベントの組み立てまで成功してから、作業中の状態を反映する。
-			frameEvents_ = std::move(triggerEvents);
-			triggers_ = std::move(*triggers);
-		}
-
-		scene_.AdoptValidated(working);
-		controllers_.swap(controllers);
-		motion_ = std::move(motion);
-		animations_ = std::move(animations);
-		animationClips_ = std::move(clips);
-		pendingActionSignals_.swap(clipSignals);
-		particles_ = std::move(particles);
-		animators_ = std::move(animators);
-		physics_ = std::move(physics);
-		world_ = std::move(inputWorld);
-		followPoses_ = std::move(follows);
-		orbitStates_ = std::move(orbits);
-		pose_ = pose;
-		cameraTransition_ = transition;
-
-		if (respawns.characters.contains(character_)) {
-			++respawnCount_;
-		}
-
-		return true;
-	} catch (const std::exception &exception) {
-		lastUpdateError_ = exception.what();
+	Scene working;
+	working.CopyFrom(scene_);
+	auto controllers = controllers_;
+	auto animations = animations_;
+	if (!animations.Advance(working, seconds, lastUpdateError_)) {
 		return false;
 	}
+
+	auto clips = animationClips_;
+	auto clipSignals = pendingActionSignals_;
+	if (!AdvanceAnimationClips(working, seconds, clips, clipSignals,
+	                           lastUpdateError_))
+		return false;
+
+	auto motion = motion_;
+	// 時間を進める更新だけが Trigger の接触履歴とイベントを作り直す。
+	auto triggers = seconds > 0 ? std::optional{triggers_} : std::nullopt;
+	std::vector<TriggerEvent> triggerEvents;
+	if (!motion.Advance(working, seconds, controllers, triggers ? &*triggers : nullptr,
+	                    triggers ? &triggerEvents : nullptr))
+		return false;
+	auto physics = physics_;
+	if (!physics.Advance(working, seconds, lastUpdateError_)) {
+		return false;
+	}
+
+	auto follows = followPoses_;
+	auto orbits = orbitStates_;
+	if (const auto found = orbits.find(camera_);
+	    found != orbits.end() &&
+	    !found->second.Update(seconds, controls.orbit,
+	                          *working.FindObject(camera_)->followCamera)) {
+		return false;
+	}
+
+	auto scratchWorld = world_;
+	FrameRespawns respawns;
+	SceneCameraUtils::FollowObstacleCache cameraObstacles(working);
+	const auto advanceCharacter = [&](SceneObjectId id, const SceneObject &object,
+	                                  CharacterController &controller) {
+		if (!object.collider || !object.character ||
+		    !SynchronizeCharacterCollision(working, id, controller, scratchWorld, physics.GetWorld()) ||
+		    !controller.Update(seconds, id == character_ ? controls.character : CharacterInput{}, scratchWorld))
+			return false;
+		if (object.respawn && object.respawn->HasCrossed(controller.GetPosition()) &&
+		    !respawns.Teleport(working, id, controller, spawns_.at(id), scratchWorld)) {
+			return false;
+		}
+		if (!SceneHierarchy::SetWorldPosition(working, id, controller.GetPosition()))
+			return false;
+		cameraObstacles.TransformChanged(id);
+		return true;
+	};
+	// 親と追従対象を先に更新する。カメラを親にしたキャラクターも同じ依存順で処理する。
+	for (const auto id : updateOrder_) {
+		const auto *object = working.FindObject(id);
+		if (!object)
+			return false;
+		if (!SceneActivity::IsActive(working, id))
+			continue;
+		// 親の追従・移動を反映した後も、動的な剛体のワールド姿勢を保持する。
+		if (object->HasEnabledRigidBody()) {
+			if (!physics.ApplyBodyPose(working, id))
+				return false;
+			cameraObstacles.TransformChanged(id);
+		}
+
+		if (const auto entry = controllers.find(id);
+		    entry != controllers.end() && !advanceCharacter(id, *object, entry->second)) {
+			return false;
+		}
+
+		if (object->followCamera &&
+		    !UpdateFollowCamera(working, id, *object, seconds, respawns.characters,
+		                        orbits, follows, cameraObstacles))
+			return false;
+	}
+
+	auto pose = pose_;
+
+	if (camera_) {
+		if (!SceneCameraUtils::GetWorldPose(working, camera_, pose))
+			return false;
+		if (!Camera::IsValidPose(pose))
+			return false;
+	}
+
+	auto transition = cameraTransition_;
+	if (!AdvanceCameraTransition(seconds, transition, pose)) {
+		return false;
+	}
+
+	// 落下復帰の位置を剛体にも反映し、次のフレームで復帰距離を速度に変換しない。
+	if (!respawns.characters.empty() && physics.GetWorld() &&
+	    !physics.Configure(working, true, lastUpdateError_)) {
+		return false;
+	}
+
+	CollisionWorld inputWorld;
+	if (!SynchronizeCharacterCollisions(working, controllers, physics.GetWorld(),
+	                                    character_, scratchWorld, inputWorld)) {
+		return false;
+	}
+
+	// 落下復帰の瞬間移動経路は検知せず、終点の接触だけ処理する。
+	if (triggers && !triggers->Update(working, respawns.movedSubtrees))
+		return false;
+
+	auto particles = particles_;
+	if (!particles.Advance(working, seconds, lastUpdateError_))
+		return false;
+	auto animators = animators_;
+	if (!animators.Advance(working, seconds, lastUpdateError_))
+		return false;
+
+	if (triggers) {
+		AppendFinalContactEvents(triggerEvents, *triggers);
+		// 接触イベントの組み立てまで成功してから、作業中の状態を反映する。
+		frameEvents_ = std::move(triggerEvents);
+		triggers_ = std::move(*triggers);
+	}
+
+	scene_.AdoptValidated(working);
+	controllers_.swap(controllers);
+	motion_ = std::move(motion);
+	animations_ = std::move(animations);
+	animationClips_ = std::move(clips);
+	pendingActionSignals_.swap(clipSignals);
+	particles_ = std::move(particles);
+	animators_ = std::move(animators);
+	physics_ = std::move(physics);
+	world_ = std::move(inputWorld);
+	followPoses_ = std::move(follows);
+	orbitStates_ = std::move(orbits);
+	pose_ = pose;
+	cameraTransition_ = transition;
+
+	if (respawns.characters.contains(character_)) {
+		++respawnCount_;
+	}
+
+	return true;
 }
 
 std::optional<CharacterRuntimeState>
