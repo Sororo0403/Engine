@@ -11,6 +11,7 @@
 #include <string>
 
 class SceneRenderer;
+class AudioClipManager;
 
 /// <summary>
 /// 編集シーンの開始時データを保持し、再生・再実行・一時停止の状態を管理する
@@ -26,13 +27,8 @@ class EditorPlaySession {
 	}
 
 
-	/// <summary>
-	/// 描画と同じモデル内クリップを準備する処理を登録する
-	/// </summary>
-	/// <param name="load">モデル所有側の読み込み処理。StopとRestartでも保持する</param>
-	void SetAnimatorModelLoading(SceneAnimators::LoadModel load) {
-		simulation_.SetAnimatorModelLoading(std::move(load));
-	}
+	/// 試遊の素材準備を描画と音声素材の管理先に接続する。
+	void ConfigureResources(SceneRenderer &renderer, AudioClipManager &clips);
 
 	/// 試遊中のアニメーター姿勢とパーティクルを描画へ反映する。
 	bool UpdateRenderingEffects(SceneRenderer &renderer, std::string &error) const;
@@ -47,15 +43,6 @@ class EditorPlaySession {
 	/// <returns>次の更新まで有効な共有データ</returns>
 	std::string_view GetSharedScriptData() const {
 		return simulation_.GetSharedScriptData();
-	}
-
-	/// <summary>
-	/// 宣言されたPrefab素材の準備を描画・音声の所有側へ委ねる
-	/// </summary>
-	/// <param name="prepare">GPU完了後に呼ぶ準備処理</param>
-	void SetPrefabResourcePreparation(
-	    SceneSimulation::PreparePrefabResources prepare) {
-		simulation_.SetPrefabResourcePreparation(std::move(prepare));
 	}
 
 	/// <summary>

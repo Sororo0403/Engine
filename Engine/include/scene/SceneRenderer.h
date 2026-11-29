@@ -210,6 +210,10 @@ class SceneRenderer {
 	/// <remarks>シーン読み込み後、最初の描画前に呼ぶ</remarks>
 	bool PrepareSceneModels(std::string &error, SceneObjectId *invalidObject = nullptr);
 
+	/// 実行時の Animator と Prefab の素材を、描画と共通の管理先から準備する。
+	/// 登録後は描画と音声素材の管理先がシミュレーションの実行中も有効であること。
+	void ConfigureSimulationResources(SceneSimulation &simulation, AudioClipManager &clips);
+
 	/// <summary>
 	/// 宣言されたPrefabのモデル・材質・音声・UI画像を生成前に準備する
 	/// </summary>

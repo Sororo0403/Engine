@@ -46,6 +46,10 @@ bool ApplyCameraOverride(Scene &snapshot, SceneObjectId cameraOverride,
 }
 }
 
+void EditorPlaySession::ConfigureResources(SceneRenderer &renderer, AudioClipManager &clips) {
+	renderer.ConfigureSimulationResources(simulation_, clips);
+}
+
 bool EditorPlaySession::Start(const Scene &scene, std::string &error,
                               const CameraPose &fallbackPose,
                               SceneObjectId *invalidObject,

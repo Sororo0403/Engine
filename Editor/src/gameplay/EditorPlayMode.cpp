@@ -25,14 +25,7 @@ EditorPlayMode::EditorPlayMode(ModelManager &models, RenderSystem &render,
       previewRenderer_(preview_.GetScene(), models, render,
                        SceneRenderer::ModelLoadFailure::SKIP),
       render_(render), models_(models) {
-	session_.SetAnimatorModelLoading(
-	    [&models](const std::filesystem::path &path, std::string &error) {
-		    return models.LoadAnimationData(path, error);
-	    });
-	session_.SetPrefabResourcePreparation(
-	    [this, &clips](auto prefabs, std::string &error) {
-		    return renderer_.PreparePrefabResources(prefabs, clips, error);
-	    });
+	session_.ConfigureResources(renderer_, clips);
 }
 
 EditorPlayMode::~EditorPlayMode() = default;

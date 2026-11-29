@@ -32,15 +32,7 @@ RuntimeScene::RuntimeScene(const EngineContext &context, GameConfig config,
       renderer_(simulation_.GetScene(), context.models, context.render),
       audioPlayer_(simulation_.GetScene(), context.audioClips, context.audio) {
 	simulation_.SetRigidBodyGravity(config_.rigidBodyGravity);
-	simulation_.SetAnimatorModelLoading(
-	    [&models = context.models](const std::filesystem::path &path,
-	                               std::string &error) {
-		    return models.LoadAnimationData(path, error);
-	    });
-	simulation_.SetPrefabResourcePreparation(
-	    [this, &clips = context.audioClips](auto prefabs, std::string &error) {
-		    return renderer_.PreparePrefabResources(prefabs, clips, error);
-	    });
+	renderer_.ConfigureSimulationResources(simulation_, context.audioClips);
 }
 
 bool RuntimeScene::Initialize() {
