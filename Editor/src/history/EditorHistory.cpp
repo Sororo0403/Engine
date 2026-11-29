@@ -957,8 +957,10 @@ void EditorHistory::ClearEdits() noexcept {
 }
 
 void EditorHistory::Invalidate() {
+	// 新しい開始地点を確保できてから、古い履歴を破棄する。
+	const auto newInitialState = AllocateState();
 	ClearEdits();
-	initialState_ = AllocateState();
+	initialState_ = newInitialState;
 }
 
 void EditorHistory::Reset(bool modified) {
