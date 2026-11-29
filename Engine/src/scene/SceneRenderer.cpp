@@ -526,6 +526,8 @@ bool SceneRenderer::SynchronizeObjects() {
 			return false;
 		// 親子の合成結果を、描画・選択・外接ボックスで共通に使用する。
 		if (!world_->SetWorldMatrix(renderObject.handle, transforms.at(id).matrix)) {
+			Logger::Error(
+			    std::format("SceneRenderer: 物体{}のワールド変形を反映できませんでした。", id));
 			return false;
 		}
 
