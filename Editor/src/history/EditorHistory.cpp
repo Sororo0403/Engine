@@ -900,19 +900,20 @@ bool EditorHistory::MoveTo(std::size_t index) {
 		return true;
 	}
 
-	return ApplyHistoryMove(index, HistoryMove::JUMP);
+	// 履歴パネルからの移動は、隣の状態を選んだ場合も同じ巻き戻しの経路を通す。
+	return ApplyHistoryMove(index, HistoryMove::TRANSACTIONAL_JUMP);
 }
 
 bool EditorHistory::Undo() {
-	return CanUndo() && ApplyHistoryMove(cursor_ - 1, HistoryMove::STEP);
+	return CanUndo() && ApplyHistoryMove(cursor_ - 1, HistoryMove::SINGLE_STEP);
 }
 
 bool EditorHistory::Redo() {
-	return CanRedo() && ApplyHistoryMove(cursor_ + 1, HistoryMove::STEP);
+	return CanRedo() && ApplyHistoryMove(cursor_ + 1, HistoryMove::SINGLE_STEP);
 }
 
 bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
-	const bool jump = move == HistoryMove::JUMP;
+	const bool jump = move == HistoryMove::TRANSACTIONAL_JUMP;
 	const bool undo = index < cursor_;
 	try {
 		bool applied;
@@ -922,6 +923,7 @@ bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
 			};
 			applied = HistoryDetail::ApplyRangeTransaction(scene_, cursor_, index, commandAt);
 		} else {
+			assert(undo ? cursor_ - index == 1 : index - cursor_ == 1);
 			const auto &entry = *EntryAtState(std::max(cursor_, index));
 			const auto direction = undo ? HistoryDetail::Direction::UNDO
 			                            : HistoryDetail::Direction::REDO;
