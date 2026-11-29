@@ -1261,18 +1261,19 @@ bool SceneSimulation::PlayAnimationClip(SceneObjectId id, std::string &error,
 		return false;
 	}
 
-	if (std::ranges::any_of(object->animationClip->tracks,
-	                       &AnimationClipTrack::IsTransform)) {
+	const auto &clip = *object->animationClip;
+	if (std::ranges::any_of(clip.tracks, &AnimationClipTrack::IsTransform)) {
 		Scene candidate;
 		candidate.CopyFrom(scene_);
-		if (!ApplyAnimationClip(candidate, *object->animationClip, 0, error) ||
+		if (!ApplyAnimationClip(candidate, clip, 0, error) ||
 		    !SynchronizeSceneChanges(candidate, {}, error, nullptr))
 			return false;
-	} else if (!ApplyAnimationClip(scene_, *object->animationClip, 0, error)) {
+	} else if (!ApplyAnimationClip(scene_, clip, 0, error)) {
 		return false;
 	}
 
 	animationClips_[id] = {};
+	// 姿勢の同期で物体が入れ替わるため、マーカーは反映後の物体から読む。
 	if (queueStartMarkers)
 		QueueClipMarkers(*scene_.FindObject(id), id, -1, 0,
 		                 pendingActionSignals_);
