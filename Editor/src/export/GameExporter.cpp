@@ -734,6 +734,16 @@ fs::path FindClipDiagnosticAsset(const Scene &scene, const CameraPose &fallback,
 	                                  : PathUtils::ResolveFromExecutable(match->assetPath);
 }
 
+bool ValidateExportSimulation(const Scene &scene, const GameConfig &config,
+                              bool startup, std::string &error, SceneObjectId &id) {
+	if (!startup)
+		return SceneSimulation::Validate(scene, error, config.fallbackCamera, id);
+
+	SceneSimulation simulation;
+	simulation.SetRigidBodyGravity(config.rigidBodyGravity);
+	return simulation.Start(scene, error, config.fallbackCamera, &id);
+}
+
 bool ProcessExport(const Scene &scene, const GameExportOptions &options,
                    std::string &error, bool writeOutput,
                    std::vector<GameExportIssue> *issues,
@@ -1086,14 +1096,8 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			Scene candidate;
 			const auto validateSimulation = [&] {
 				candidate.ReplaceObjects(entry.objects);
-				if (&entry != &graph.front()) {
-					return SceneSimulation::Validate(
-					    candidate, issue, options.config.fallbackCamera, invalidObject);
-				}
-				SceneSimulation check;
-				check.SetRigidBodyGravity(options.config.rigidBodyGravity);
-				return check.Start(candidate, issue, options.config.fallbackCamera,
-				                   &invalidObject);
+				return ValidateExportSimulation(candidate, options.config,
+				                                &entry == &graph.front(), issue, invalidObject);
 			};
 			if (canCheckSimulation && !validateSimulation()) {
 				const auto scriptPath = FindScriptDiagnosticAsset(candidate, invalidObject, issue);
