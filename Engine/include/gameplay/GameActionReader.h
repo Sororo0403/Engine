@@ -44,12 +44,14 @@ class GameActionReader {
 		bool held = false;
 	};
 
+	struct PressHistory {
+		DeviceHistory keyboard, mouse, button, axis;
+		bool wasDown = false;
+	};
+
 	struct History {
 		GameActionBinding binding;
-		struct {
-			DeviceHistory keyboard, mouse, button, axis;
-		} devices{};
-		bool wasDown = false;
+		PressHistory presses{};
 	};
 
 	std::vector<History> history_;

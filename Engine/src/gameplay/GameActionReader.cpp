@@ -68,8 +68,7 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		for (std::size_t index = 0; index < history_.size(); ++index) {
 			auto &history = history_[index];
 			auto &state = states_[index];
-			history.devices = {};
-			history.wasDown = false;
+			history.presses = {};
 			state.down = state.pressed = state.released = false;
 			state.value = 0.f;
 		}
@@ -85,6 +84,7 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		auto &history = history_[index];
 		auto &state = states_[index];
 		const auto &binding = history.binding;
+		auto &presses = history.presses;
 
 		bool down = false;
 		float value = 0.f;
@@ -101,14 +101,14 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		const auto sampleButton = [&](DeviceHistory &device, bool allowed, bool physicalDown) {
 			sample(device, allowed, physicalDown, physicalDown ? 1.f : 0.f);
 		};
-		sampleButton(history.devices.keyboard, true, binding.keyboard && keyboard.IsDown(*binding.keyboard));
-		sampleButton(history.devices.mouse, mouseAllowed,
+		sampleButton(presses.keyboard, true, binding.keyboard && keyboard.IsDown(*binding.keyboard));
+		sampleButton(presses.mouse, mouseAllowed,
 		             mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse));
-		sampleButton(history.devices.button, padConnected,
+		sampleButton(presses.button, padConnected,
 		             padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad));
 
 		// 押下中も入力復帰時も、解放閾値まで戻るのを待つ。
-		auto &axis = history.devices.axis;
+		auto &axis = presses.axis;
 		float axisStrength = 0.f;
 		bool axisDown = false;
 		if (padConnected && binding.gamepadAxis) {
@@ -119,11 +119,11 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		}
 		sample(axis, padConnected, axisDown, (std::max)(0.f, axisStrength));
 
-		state.pressed = down && !history.wasDown;
-		state.released = !down && history.wasDown && !releaseSuppressed;
+		state.pressed = down && !presses.wasDown;
+		state.released = !down && presses.wasDown && !releaseSuppressed;
 		state.down = down;
 		state.value = value;
-		history.wasDown = down;
+		presses.wasDown = down;
 	}
 
 	return states_;
@@ -145,7 +145,7 @@ bool GameActionReader::SyncBindings(std::span<const GameActionBinding> bindings)
 	for (const auto &binding : bindings) {
 		// 順番だけ変わった操作も、割り当てが同じなら押下履歴を引き継ぐ。
 		const auto previous = std::ranges::find(history_, binding, &History::binding);
-		nextHistory.push_back(previous == history_.end() ? History{binding} : *previous);
+		nextHistory.push_back({binding, previous == history_.end() ? PressHistory{} : previous->presses});
 		nextStates.push_back({binding.name});
 	}
 	history_.swap(nextHistory);
