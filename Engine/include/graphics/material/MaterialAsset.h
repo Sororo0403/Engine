@@ -46,7 +46,7 @@ bool Serialize(const MaterialAsset &asset, std::string &text,
                std::string &error);
 
 /// <summary>
-/// version 1・2の材質を読み込む。version 1はLitとする。失敗時は現在値を保持する
+/// version 2の材質を読み込む。失敗時は現在値を保持する
 /// </summary>
 /// <param name="path">絶対パスまたは実行ファイル基準の相対パス</param>
 /// <param name="asset">成功時に置き換える材質</param>

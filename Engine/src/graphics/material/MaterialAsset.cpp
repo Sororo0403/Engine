@@ -1,10 +1,32 @@
 #include "graphics/material/MaterialAsset.h"
 #include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
+#include <array>
 #include <fstream>
 #include <json.hpp>
 #include <stdexcept>
-#include <vector>
+
+namespace {
+constexpr char kMaterialFormat[] = "EngineMaterial";
+constexpr int kMaterialVersion = 2;
+
+template <std::size_t Count>
+std::array<float, Count> ReadMaterialValues(const nlohmann::json &array) {
+	if (!array.is_array() || array.size() != Count) {
+		throw std::runtime_error("Invalid material parameter array.");
+	}
+
+	std::array<float, Count> result{};
+	for (std::size_t i = 0; i < Count; ++i) {
+		const auto &value = array[i];
+		if (!value.is_number()) {
+			throw std::runtime_error("Material parameters must be numbers.");
+		}
+		result[i] = value.get<float>();
+	}
+	return result;
+}
+} // namespace
 
 bool MaterialAsset::IsValid() const {
 	if (!data.IsValid() || baseColorTexture.has_root_path()) {
@@ -31,8 +53,8 @@ bool MaterialSerializer::Serialize(const MaterialAsset &asset,
 
 		const auto &v = asset.data;
 		nlohmann::json json{
-		    {"format", "EngineMaterial"},
-		    {"version", 2},
+		    {"format", kMaterialFormat},
+		    {"version", kMaterialVersion},
 		    {"shading", v.shadingMode == MaterialData::ShadingMode::UNLIT
 		                    ? "Unlit"
 		                    : "Lit"},
@@ -58,35 +80,15 @@ bool MaterialSerializer::Load(const std::filesystem::path &path,
 		                   std::ios::binary);
 		const auto json = nlohmann::json::parse(file);
 
-		if (json.at("format") != "EngineMaterial" ||
+		if (json.at("format") != kMaterialFormat ||
 		    !json.at("version").is_number_integer() ||
-		    json.at("version") != 2) {
+		    json.at("version") != kMaterialVersion) {
 			throw std::runtime_error("Unsupported material format or version.");
 		}
 
-		auto values = [&json](const char *key, std::size_t count) {
-			const auto &array = json.at(key);
-
-			if (!array.is_array() || array.size() != count) {
-				throw std::runtime_error("Invalid material parameter array.");
-			}
-
-			std::vector<float> result;
-
-			for (const auto &value : array) {
-				if (!value.is_number()) {
-					throw std::runtime_error(
-					    "Material parameters must be numbers.");
-				}
-
-				result.push_back(value.get<float>());
-			}
-
-			return result;
-		};
-		const auto color = values("baseColor", 4);
-		const auto scale = values("uvScale", 2);
-		const auto offset = values("uvOffset", 2);
+		const auto color = ReadMaterialValues<4>(json.at("baseColor"));
+		const auto scale = ReadMaterialValues<2>(json.at("uvScale"));
+		const auto offset = ReadMaterialValues<2>(json.at("uvOffset"));
 		MaterialAsset loaded;
 
 		const auto shading = json.at("shading").get<std::string>();
