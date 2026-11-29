@@ -41,14 +41,17 @@ float AxisValue(GameActionBinding::GamepadAxis axis,
 } // namespace
 
 bool GameActionReader::DeviceHistory::Update(bool allowed, bool physicalDown) {
-	const bool cancelled = !allowed && held;
 	if (!allowed) {
+		const bool cancelled = held;
+		held = false;
 		blocked = true;
-	} else if (!physicalDown) {
-		blocked = false;
+		return cancelled;
 	}
-	held = allowed && physicalDown && !blocked;
-	return cancelled;
+
+	if (!physicalDown)
+		blocked = false;
+	held = physicalDown && !blocked;
+	return false;
 }
 
 std::span<const GameActionState>
