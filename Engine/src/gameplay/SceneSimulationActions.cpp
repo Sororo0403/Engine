@@ -314,7 +314,7 @@ void SceneSimulation::QueueNamedInputSignals(
 bool SceneSimulation::ApplyTriggerActions(
     std::string &error, SceneObjectId *invalidObject, bool interactPressed,
     std::span<const GameActionState> namedInputs, float seconds,
-    bool uiConsumesInput) {
+    bool blockNamedInteraction) {
 	error.clear();
 	std::vector<ActionSignal> signals;
 
@@ -333,7 +333,7 @@ bool SceneSimulation::ApplyTriggerActions(
 		return std::ranges::find(pressedActions, name) != pressedActions.end();
 	};
 
-	if (interactPressed || (!pressedActions.empty() && !uiConsumesInput)) {
+	if (interactPressed || (!pressedActions.empty() && !blockNamedInteraction)) {
 		QueueInteractionSignals(signals);
 	}
 
@@ -401,7 +401,7 @@ bool SceneSimulation::ApplyTriggerActions(
 				const bool pressed =
 				    action.inputAction.empty()
 				        ? interactPressed
-				        : !uiConsumesInput && isPressed(action.inputAction);
+				        : !blockNamedInteraction && isPressed(action.inputAction);
 				if (!pressed)
 					continue;
 			}

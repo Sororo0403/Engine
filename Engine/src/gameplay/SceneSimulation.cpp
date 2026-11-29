@@ -837,13 +837,11 @@ bool SceneSimulation::UpdateFrame(
 	const bool paused = gamePaused_;
 	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
 	const bool pointerCaptured = uiInput.capturesGameplay && ui_.ConsumesPointer();
+	const bool gameplayInputCaptured = navigationCaptured || pointerCaptured;
 	const auto controls = paused || navigationCaptured
 	                          ? CharacterInput{}
 	                          : input;
-	const auto orbit =
-	    (navigationCaptured || pointerCaptured)
-	        ? OrbitCameraInput{}
-	        : cameraInput;
+	const auto orbit = gameplayInputCaptured ? OrbitCameraInput{} : cameraInput;
 	if (paused) {
 		frameEvents_.clear();
 		collisions_.ClearEvents();
@@ -852,18 +850,23 @@ bool SceneSimulation::UpdateFrame(
 	}
 
 	std::string error;
-	const bool uiConsumesInput = navigationCaptured || pointerCaptured;
-	if (!ApplyTriggerActions(error, nullptr, controls.interactPressed, actions, seconds, uiConsumesInput)) {
+	// グローバルな INPUT_PRESSED には元の入力を渡し、名前付き INTERACT だけを抑止する。
+	if (!ApplyTriggerActions(error, nullptr, controls.interactPressed, actions,
+	                         seconds, gameplayInputCaptured)) {
 		lastUpdateError_ = std::move(error);
 		return false;
 	}
 
-	std::vector<GameActionState> scriptActions(actions.begin(), actions.end());
-	if (uiConsumesInput) {
-		for (auto &action : scriptActions) {
+	auto scriptActions = actions;
+	std::vector<GameActionState> capturedActions;
+	if (gameplayInputCaptured) {
+		// Lua には操作名を残し、押下・解放・入力値だけを無効にする。
+		capturedActions.assign(actions.begin(), actions.end());
+		for (auto &action : capturedActions) {
 			action.down = action.pressed = action.released = false;
 			action.value = 0;
 		}
+		scriptActions = capturedActions;
 	}
 
 	auto scriptViewport = uiInput;
