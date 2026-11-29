@@ -165,6 +165,20 @@ void ResolvePackageReferences(Scene &scene, const fs::path &root) {
 		return PackageFile(root, path);
 	});
 }
+
+std::string EncodeImportedAsset(const SceneDependencyGraph::Entry &entry,
+                                const Scene &scene, const fs::path &destination,
+                                std::string &problem) {
+	std::string text;
+	if (entry.prefab) {
+		if (!PrefabSerializer::Serialize(scene, std::nullopt, destination, text,
+		                                 problem, entry.nextSourceId))
+			throw std::runtime_error(problem);
+	} else if (!SceneSerializer::Serialize(scene, text)) {
+		throw std::runtime_error("Could not encode an imported scene.");
+	}
+	return text;
+}
 } // namespace
 
 bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
@@ -360,16 +374,8 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 				    "An imported scene path conflicts with an asset.");
 			Scene loaded;
 			std::move(entry).RestoreScene(loaded);
-			std::string text;
-
-			if (entry.prefab) {
-				if (!PrefabSerializer::Serialize(loaded, std::nullopt,
-				                                 destination / relative, text,
-				                                 problem, entry.nextSourceId))
-					throw std::runtime_error(problem);
-			} else if (!SceneSerializer::Serialize(loaded, text))
-				throw std::runtime_error("Could not encode an imported scene.");
-			sceneTexts.emplace_back(relative, std::move(text));
+			sceneTexts.emplace_back(
+			    relative, EncodeImportedAsset(entry, loaded, destination / relative, problem));
 			if (&entry == &graph.front()) {
 				startup.Swap(loaded);
 			}
