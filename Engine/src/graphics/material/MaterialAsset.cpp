@@ -9,6 +9,8 @@
 namespace {
 constexpr char kMaterialFormat[] = "EngineMaterial";
 constexpr int kMaterialVersion = 2;
+constexpr char kLitShading[] = "Lit";
+constexpr char kUnlitShading[] = "Unlit";
 
 template <std::size_t Count>
 std::array<float, Count> ReadMaterialValues(const nlohmann::json &array) {
@@ -56,8 +58,8 @@ bool MaterialSerializer::Serialize(const MaterialAsset &asset,
 		    {"format", kMaterialFormat},
 		    {"version", kMaterialVersion},
 		    {"shading", v.shadingMode == MaterialData::ShadingMode::UNLIT
-		                    ? "Unlit"
-		                    : "Lit"},
+		                    ? kUnlitShading
+		                    : kLitShading},
 		    {"baseColor",
 		     {v.baseColor.x, v.baseColor.y, v.baseColor.z, v.baseColor.w}},
 		    {"uvScale", {v.uvScale.x, v.uvScale.y}},
@@ -92,9 +94,9 @@ bool MaterialSerializer::Load(const std::filesystem::path &path,
 		MaterialAsset loaded;
 
 		const auto shading = json.at("shading").get<std::string>();
-		if (shading == "Lit") {
+		if (shading == kLitShading) {
 			loaded.data.shadingMode = MaterialData::ShadingMode::LIT;
-		} else if (shading == "Unlit") {
+		} else if (shading == kUnlitShading) {
 			loaded.data.shadingMode = MaterialData::ShadingMode::UNLIT;
 		} else {
 			throw std::runtime_error("Unsupported material shading mode.");
