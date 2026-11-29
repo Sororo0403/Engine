@@ -915,15 +915,21 @@ bool EditorHistory::Redo() {
 }
 
 bool EditorHistory::ApplyHistoryMove(std::size_t index, bool atomicRange) {
-	const auto operation = atomicRange ? "MoveTo" : index < cursor_ ? "Undo" : "Redo";
+	const bool undo = index < cursor_;
+	const auto operation = atomicRange ? "MoveTo" : undo ? "Undo" : "Redo";
 	try {
-		const auto commandAt = [this](std::size_t i) -> const Command & {
-			return entries_[i].command;
-		};
-		const auto apply = [&](Scene &working) {
-			return HistoryDetail::ApplyRange(working, cursor_, index, commandAt);
-		};
-		const bool applied = atomicRange ? scene_.ApplyTransaction(apply) : apply(scene_);
+		bool applied;
+		if (atomicRange) {
+			const auto commandAt = [this](std::size_t i) -> const Command & {
+				return entries_[i].command;
+			};
+			applied = scene_.ApplyTransaction([&](Scene &working) {
+				return HistoryDetail::ApplyRange(working, cursor_, index, commandAt);
+			});
+		} else {
+			const auto commandIndex = undo ? index : cursor_;
+			applied = HistoryDetail::ApplyCommand(scene_, entries_[commandIndex].command, undo);
+		}
 		if (!applied) {
 			Invalidate();
 			return false;
