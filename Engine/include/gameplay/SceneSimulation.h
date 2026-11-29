@@ -412,11 +412,9 @@ class SceneSimulation {
 	/// 操作の処理前に、物理・追従・復帰とTriggerの更新を行う
 	/// </summary>
 	/// <param name="seconds">有効な経過時間</param>
-	/// <param name="input">移動とジャンプ</param>
-	/// <param name="cameraInput">Primary Cameraの旋回入力</param>
+	/// <param name="controls">移動・ジャンプとPrimary Cameraの旋回入力</param>
 	/// <returns>true:更新成功 false:更新失敗</returns>
-	bool Advance(float seconds, const CharacterInput &input,
-	             const OrbitCameraInput &cameraInput);
+	bool Advance(float seconds, const SceneControls &controls);
 
 	/// <summary>
 	/// 進入・退出を、発生時に有効なTrigger Actionsの受信先へ振り分ける

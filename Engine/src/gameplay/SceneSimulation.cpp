@@ -778,7 +778,7 @@ bool SceneSimulation::UpdateWithControls(
 		if (quitRequested_)
 			return true;
 		if (seconds == 0) {
-			if (!gamePaused_ && !Advance(seconds, controls.character, controls.orbit)) {
+			if (!gamePaused_ && !Advance(seconds, controls)) {
 				lastUpdateError_ = "The zero-time simulation update failed.";
 				return false;
 			}
@@ -943,7 +943,7 @@ bool SceneSimulation::LoadSceneDestination(
 
 bool SceneSimulation::AdvanceAndCollectCollisions(
     float seconds, const SceneControls &controls) {
-	if (!Advance(seconds, controls.character, controls.orbit)) {
+	if (!Advance(seconds, controls)) {
 		if (lastUpdateError_.empty()) {
 			lastUpdateError_ =
 			    "Simulation update failed. Check active physics and camera settings.";
@@ -968,8 +968,7 @@ bool SceneSimulation::AdvanceAndCollectCollisions(
 	return true;
 }
 
-bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
-                              const OrbitCameraInput &cameraInput) {
+bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 	if (!playing_ || !std::isfinite(seconds) || seconds < 0)
 		return false;
 	lastUpdateError_.clear();
@@ -1012,7 +1011,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 		auto orbits = orbitStates_;
 		if (const auto found = orbits.find(camera_);
 		    found != orbits.end() &&
-		    !found->second.Update(seconds, cameraInput,
+		    !found->second.Update(seconds, controls.orbit,
 		                          *working.FindObject(camera_)->followCamera)) {
 			return false;
 		}
@@ -1038,7 +1037,7 @@ bool SceneSimulation::Advance(float seconds, const CharacterInput &input,
 				auto &next = entry->second;
 				if (!object->collider || !object->character ||
 				    !SynchronizeCharacterCollision(working, id, next, world, physics.GetWorld()) ||
-				    !next.Update(seconds, id == character_ ? input : CharacterInput{}, world))
+				    !next.Update(seconds, id == character_ ? controls.character : CharacterInput{}, world))
 					return false;
 				if (object->respawn && object->respawn->HasCrossed(next.GetPosition())) {
 					if (!next.Teleport(spawns_.at(id), world) ||
