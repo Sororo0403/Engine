@@ -1142,7 +1142,8 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 		}
 
 		return true;
-	} catch (const std::exception &) {
+	} catch (const std::exception &exception) {
+		lastUpdateError_ = exception.what();
 		return false;
 	}
 }
