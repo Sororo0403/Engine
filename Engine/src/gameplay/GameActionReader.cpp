@@ -40,6 +40,17 @@ float AxisValue(GameActionBinding::GamepadAxis axis,
 }
 } // namespace
 
+bool GameActionReader::DeviceHistory::Update(bool allowed, bool physicalDown) {
+	const bool cancelled = !allowed && held;
+	if (!allowed) {
+		blocked = true;
+	} else if (!physicalDown) {
+		blocked = false;
+	}
+	held = allowed && physicalDown && !blocked;
+	return cancelled;
+}
+
 std::span<const GameActionState>
 GameActionReader::Read(std::span<const GameActionBinding> bindings,
                        const Keyboard &keyboard, const Mouse *mouse,
@@ -81,15 +92,8 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		float value = 0.f;
 
 		const auto sample = [&](DeviceHistory &device, bool allowed, bool held, float strength) {
-			if (!allowed) {
-				// 切断や入力無効化で押下が途切れても、解放イベントは出さない。
-				device.blocked = true;
-				releaseSuppressed |= device.held;
-			} else if (!held) {
-				device.blocked = false;
-			}
-
-			device.held = allowed && held && !device.blocked;
+			// 切断や入力無効化で押下が途切れても、解放イベントは出さない。
+			releaseSuppressed |= device.Update(allowed, held);
 			down = down || device.held;
 
 			if (allowed && !device.blocked)
