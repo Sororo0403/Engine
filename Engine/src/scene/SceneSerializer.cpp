@@ -482,21 +482,19 @@ class DiscardedJsonOutput final : public std::streambuf {
 	}
 };
 
-SceneHierarchy::WorldTransforms ValidateSceneHierarchy(const Scene &scene) {
+void ValidateSceneHierarchy(const Scene &scene) {
 	SceneHierarchy::WorldTransforms transforms;
 	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms)) {
 		throw std::runtime_error("親子関係または合成後の変形が無効です。");
 	}
-	return transforms;
-}
 
-void ValidateWorldCollider(const SceneObject &object, SceneObjectId id,
-                           const SceneHierarchy::WorldTransforms &transforms) {
-	AxisAlignedBox bounds;
-	if (object.collider &&
-	    !ColliderUtils::GetWorldBounds(*object.collider, transforms.at(id).matrix, bounds)) {
-		throw std::runtime_error(std::format(
-		    "親子合成後のコライダー形状が無効です。物体ID: {}", id));
+	for (const auto &[id, object] : scene.GetObjects()) {
+		AxisAlignedBox bounds;
+		if (object.collider &&
+		    !ColliderUtils::GetWorldBounds(*object.collider, transforms.at(id).matrix, bounds)) {
+			throw std::runtime_error(std::format(
+			    "親子合成後のコライダー形状が無効です。物体ID: {}", id));
+		}
 	}
 }
 
@@ -1271,14 +1269,13 @@ void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 }
 
 Json BuildSceneObjects(const Scene &scene, const Scene *baseline = nullptr) {
-	const auto transforms = ValidateSceneHierarchy(scene);
+	ValidateSceneHierarchy(scene);
 
 	ValidatePrefabLinks(scene);
 	Json objects = Json::array();
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		ValidateObjectSettings(object, id);
-		ValidateWorldCollider(object, id, transforms);
 
 		// 差分検証でも全件の設定を検証し、同一の物体はJSONへの変換だけ省く。
 		const auto *previous = baseline ? baseline->FindObject(id) : nullptr;
@@ -1621,11 +1618,7 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
 	ReadSceneEnvironment(document, candidate);
-	const auto transforms = ValidateSceneHierarchy(candidate);
-
-	for (const auto &[id, object] : candidate.GetObjects()) {
-		ValidateWorldCollider(object, id, transforms);
-	}
+	ValidateSceneHierarchy(candidate);
 
 	if (!projectRoot.empty()) {
 		RewriteProjectReferences(candidate, [&](const auto &path) {
