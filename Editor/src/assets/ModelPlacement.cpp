@@ -209,21 +209,14 @@ bool ModelPlacement::GetSurfaceTranslation(
 	                             surface.normal.z};
 	const std::array<float, 3> p{surface.position.x, surface.position.y,
 	                             surface.position.z};
-	std::size_t axis = 0;
-
-	while (axis < n.size() && n[axis] == 0.0f) {
-		++axis;
-	}
-
-	if (axis == n.size() || std::abs(n[axis]) != 1.0f) {
+	const auto isNonzero = [](float component) { return component != 0.0f; };
+	const auto normalAxis = std::ranges::find_if(n, isNonzero);
+	// 接地面の法線は、いずれか一軸だけが±1であることが前提。
+	if (normalAxis == n.end() || std::abs(*normalAxis) != 1.0f ||
+	    std::ranges::any_of(normalAxis + 1, n.end(), isNonzero)) {
 		return false;
 	}
-
-	for (std::size_t i = axis + 1; i < n.size(); ++i) {
-		if (n[i] != 0.0f) {
-			return false;
-		}
-	}
+	const auto axis = static_cast<std::size_t>(normalAxis - n.begin());
 
 	double support = std::numeric_limits<double>::infinity();
 	double opposite = -std::numeric_limits<double>::infinity();
