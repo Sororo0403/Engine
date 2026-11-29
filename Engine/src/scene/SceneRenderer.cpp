@@ -278,16 +278,15 @@ const MaterialAsset *SceneRenderer::LoadSharedMaterialFile(const std::filesystem
 	auto [cached, fresh] = materialFiles_.try_emplace(file);
 	auto &record = cached->second;
 	if (fresh || record.modified != modified || record.size != size) {
+		MaterialFile next{.modified = modified, .size = size};
 		MaterialAsset asset;
 		std::string problem;
-		if (MaterialSerializer::Load(file, asset, problem))
-			record.asset = std::move(asset);
-		else {
-			record.asset.reset();
+		if (MaterialSerializer::Load(file, asset, problem)) {
+			next.asset = std::move(asset);
+		} else {
 			Logger::Error(MaterialLoadError(file, problem));
 		}
-		record.modified = modified;
-		record.size = size;
+		record = std::move(next);
 	}
 	return record.asset ? &*record.asset : nullptr;
 }
