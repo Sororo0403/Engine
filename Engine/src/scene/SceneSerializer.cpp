@@ -233,8 +233,9 @@ std::filesystem::path TryProjectRelativePath(const std::filesystem::path &root,
 /// <summary>
 /// シーンの格納場所から、保存データに記録されたプロジェクトのルートを解決する
 /// </summary>
-std::filesystem::path ReadProjectRoot(const Json &document,
-                                      const std::filesystem::path &filePath) {
+// シーンファイルを基準に、素材参照の復元に使うプロジェクトルートを解決する。
+std::filesystem::path ResolveSceneProjectRoot(
+    const Json &document, const std::filesystem::path &filePath) {
 	const auto rootField = document.find(kProjectRootField);
 	if (rootField == document.end()) {
 		return {};
@@ -243,18 +244,17 @@ std::filesystem::path ReadProjectRoot(const Json &document,
 		throw std::runtime_error("The scene project root must be a string.");
 	}
 
-	const auto relative = PathUtils::FromUtf8(rootField->get<std::string>());
-
-	if (filePath.empty() || relative.empty() ||
-	    !std::ranges::all_of(relative, [](const auto &part) {
+	const auto relativeRoot = PathUtils::FromUtf8(rootField->get<std::string>());
+	if (filePath.empty() || relativeRoot.empty() ||
+	    !std::ranges::all_of(relativeRoot, [](const auto &part) {
 		    return part == L"." || part == L"..";
 	    })) {
 		throw std::runtime_error("The scene has an invalid project root.");
 	}
 
-	const auto file = PathUtils::ResolveFromExecutable(filePath);
-	const auto parent = std::filesystem::weakly_canonical(file.parent_path());
-	return std::filesystem::canonical(parent / relative);
+	const auto sceneDirectory = std::filesystem::weakly_canonical(
+	    PathUtils::ResolveFromExecutable(filePath).parent_path());
+	return std::filesystem::canonical(sceneDirectory / relativeRoot);
 }
 
 const Json &RequireSceneObjects(const Json &document) {
@@ -1637,7 +1637,7 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 std::filesystem::path ParseAndApplySceneFile(
     Scene &scene, auto &input, const std::filesystem::path &filePath) {
 	const auto document = Json::parse(input);
-	auto root = ReadProjectRoot(document, filePath);
+	auto root = ResolveSceneProjectRoot(document, filePath);
 	ApplySceneDocument(scene, document, root);
 	return root;
 }
