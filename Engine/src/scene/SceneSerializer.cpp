@@ -1634,16 +1634,12 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	scene.AdoptValidated(candidate);
 }
 
-void ParseAndApplySceneFile(Scene &scene, auto &input,
-                           const std::filesystem::path &filePath,
-                           std::filesystem::path *projectRoot) {
+std::filesystem::path ParseAndApplySceneFile(
+    Scene &scene, auto &input, const std::filesystem::path &filePath) {
 	const auto document = Json::parse(input);
 	auto root = ReadProjectRoot(document, filePath);
 	ApplySceneDocument(scene, document, root);
-
-	if (projectRoot) {
-		projectRoot->swap(root);
-	}
+	return root;
 }
 
 } // namespace
@@ -1659,7 +1655,10 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
                                   std::filesystem::path *projectRoot,
                                   std::string *error) {
 	return WithSceneDiagnostics("Deserialize", error, [&] {
-		ParseAndApplySceneFile(scene, text, filePath, projectRoot);
+		auto root = ParseAndApplySceneFile(scene, text, filePath);
+		if (projectRoot) {
+			projectRoot->swap(root);
+		}
 	});
 }
 
@@ -1670,6 +1669,6 @@ bool SceneSerializer::Load(Scene &scene,
 		const auto source = PathUtils::ResolveFromExecutable(filePath);
 		auto input = FileUtils::OpenBinaryInput(source,
 		                                        "シーンファイルを開けませんでした。");
-		ParseAndApplySceneFile(scene, input, source, nullptr);
+		ParseAndApplySceneFile(scene, input, source);
 	});
 }
