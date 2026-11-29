@@ -45,42 +45,9 @@ Json Document(const Scene &scene) {
 /// <returns>根のID。設定や階層が無効な場合は例外</returns>
 SceneObjectId RootOf(const Scene &source) {
 	SceneObjectId root = 0;
-	std::vector<SceneObjectId> ids;
-
-	for (const auto &[id, object] : source.GetObjects()) {
-		ids.push_back(id);
-
-		if (object.prefabLink) {
-			throw std::runtime_error(
-			    "Unpack nested Prefabs before saving this asset.");
-		}
-
-		if (!object.GetParentId()) {
-			if (root) {
-				throw std::runtime_error("A Prefab must have one root.");
-			}
-
-			root = id;
-		}
-	}
-
-	std::vector<SceneObjectId> subtree;
-
-	if (!root || !SceneHierarchy::GetSubtree(source, root, subtree) ||
-	    subtree.size() != ids.size()) {
-		throw std::runtime_error("The Prefab hierarchy is invalid.");
-	}
-
-	for (const auto &[id, object] : source.GetObjects()) {
-		(void)id;
-
-		if (SceneObjectReferences::HasExternal(object, ids)) {
-			throw std::runtime_error(
-			    "A Prefab asset cannot reference objects outside its root.");
-		}
-	}
-
-	Document(source);
+	std::string error;
+	if (!PrefabSerializer::Validate(source, root, error))
+		throw std::runtime_error(error);
 	return root;
 }
 
