@@ -49,6 +49,38 @@ void InspectLighting(const Scene &scene, const SceneHierarchy::WorldTransforms &
 	}
 }
 
+const AnimationClipComponent *InspectAnimationClip(
+    const Scene &scene, SceneObjectId id, const SceneObject &object,
+    AnimationClipComponent &resolvedClip, const auto &add) {
+	if (!object.animationClip)
+		return nullptr;
+
+	const auto *clip = &*object.animationClip;
+	if (clip->usesAsset) {
+		std::string issue;
+		if (!AnimationClipAsset::Resolve(*clip, resolvedClip, issue)) {
+			add(id, issue);
+			return nullptr;
+		}
+		clip = &resolvedClip;
+	}
+
+	if (!clip->IsValid()) {
+		add(id, "Animation Clip settings are invalid.");
+		return clip;
+	}
+
+	for (const auto &track : clip->tracks) {
+		const auto *target = scene.FindObject(track.target);
+		if (!target || !target->CanAnimate(track)) {
+			add(id, "Animation Clip target is missing a required "
+			        "component or has another transform controller.");
+			break;
+		}
+	}
+	return clip;
+}
+
 void InspectTriggerActions(const Scene &scene, SceneObjectId id,
                            const SceneObject &object,
                            const AnimationClipComponent *clip, const auto &add) {
@@ -317,32 +349,8 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 		}
 
 		AnimationClipComponent resolvedClip;
-		const auto *clip = object.animationClip ? &*object.animationClip : nullptr;
-		if (clip && clip->usesAsset) {
-			std::string issue;
-			if (AnimationClipAsset::Resolve(*clip, resolvedClip, issue))
-				clip = &resolvedClip;
-			else {
-				add(id, issue);
-				clip = nullptr;
-			}
-		}
-
-		if (clip) {
-			if (!clip->IsValid()) {
-				add(id, "Animation Clip settings are invalid.");
-			} else {
-				for (const auto &track : clip->tracks) {
-					const auto *target = scene.FindObject(track.target);
-					if (!target || !target->CanAnimate(track)) {
-						add(id, "Animation Clip target is missing a required "
-						        "component or has another transform controller.");
-						break;
-					}
-				}
-			}
-		}
-
+		const auto *clip =
+		    InspectAnimationClip(scene, id, object, resolvedClip, add);
 		InspectTriggerActions(scene, id, object, clip, add);
 
 		if (object.character) {
