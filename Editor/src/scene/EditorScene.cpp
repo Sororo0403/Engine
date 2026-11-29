@@ -2570,9 +2570,10 @@ void EditorScene::ExecutePendingAction() {
 	case EditorAction::OPEN_PATH:
 	case EditorAction::OPEN_SCENE_CHECK_REFERENCE: {
 		const auto object = std::exchange(pendingOpenObject_, SceneObjectId{0});
-		if (!failedRestoredScene_.empty() && pendingOpenPath_ == failedRestoredScene_) {
+		auto path = std::exchange(pendingOpenPath_, std::filesystem::path{});
+		if (!failedRestoredScene_.empty() && path == failedRestoredScene_) {
 			std::error_code status;
-			const auto resolved = std::filesystem::canonical(pendingOpenPath_, status);
+			const auto resolved = std::filesystem::canonical(path, status);
 			if (!status) {
 				try {
 					PathUtils::RelativeInside(project_.GetRoot(), resolved);
@@ -2582,16 +2583,16 @@ void EditorScene::ExecutePendingAction() {
 				}
 			}
 		}
-		if (OpenScene(pendingOpenPath_, false)) {
+		if (OpenScene(path, false)) {
 			SaveEditorSession();
 			if (object != 0) {
 				RevealReferenceObject(object);
 			}
 		} else {
 			ShowError(std::format("Could not open {}. The current scene was kept.\n{}",
-			                      PathUtils::ToUtf8(pendingOpenPath_),
+			                      PathUtils::ToUtf8(path),
 			                      document_.GetError()));
-			failedOpenScenePath_ = pendingOpenPath_;
+			failedOpenScenePath_ = std::move(path);
 			failedOpenSceneObject_ = object;
 			failedSceneCheckReference_ = action == EditorAction::OPEN_SCENE_CHECK_REFERENCE;
 		}
