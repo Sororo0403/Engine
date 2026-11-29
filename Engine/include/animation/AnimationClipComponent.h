@@ -147,43 +147,50 @@ struct AnimationClipComponent {
 				    tracks[j].property == track.property)
 					return false;
 
-			float previous = -1;
-			const AnimationClipKey *previousKey = nullptr;
-			for (const auto &key : track.keys) {
-				if (!std::isfinite(key.seconds) || key.seconds < 0 ||
-				    key.seconds > duration || key.seconds <= previous ||
-				    !std::ranges::all_of(key.value, [](float value) {
-					    return std::isfinite(value) && std::abs(value) <= 100000;
-				    }) ||
-				    (track.property == AnimationClipTrack::Property::OPACITY &&
-				     (key.value[0] < 0 || key.value[0] > 1)) ||
-				    (track.property == AnimationClipTrack::Property::UI_ROTATION &&
-				     std::abs(key.value[0]) > 36000))
-					return false;
-				if (track.property == AnimationClipTrack::Property::ROTATION) {
-					const auto &v = key.value;
-					const float squared = v[0] * v[0] + v[1] * v[1] +
-					                      v[2] * v[2] + v[3] * v[3];
-					if (std::abs(squared - 1) > .001f)
-						return false;
-				}
-				if (track.property == AnimationClipTrack::Property::SCALE) {
-					for (std::size_t axis = 0; axis < 3; ++axis) {
-						const auto value = key.value[axis];
-						if (std::abs(value) < .001f || std::abs(value) > 1000 ||
-						    (previousKey &&
-						     track.interpolation != AnimationClipTrack::Interpolation::STEP &&
-						     std::signbit(value) != std::signbit(previousKey->value[axis])))
-							return false;
-					}
-				}
-				previous = key.seconds;
-				previousKey = &key;
-			}
+			if (!HasValidKeys(track, duration))
+				return false;
 		}
 
 		return true;
 	}
 
 	bool operator==(const AnimationClipComponent &) const = default;
+
+private:
+	static bool HasValidKeys(const AnimationClipTrack &track, float duration) {
+		float previous = -1;
+		const AnimationClipKey *previousKey = nullptr;
+		for (const auto &key : track.keys) {
+			if (!std::isfinite(key.seconds) || key.seconds < 0 ||
+			    key.seconds > duration || key.seconds <= previous ||
+			    !std::ranges::all_of(key.value, [](float value) {
+				    return std::isfinite(value) && std::abs(value) <= 100000;
+			    }) ||
+			    (track.property == AnimationClipTrack::Property::OPACITY &&
+			     (key.value[0] < 0 || key.value[0] > 1)) ||
+			    (track.property == AnimationClipTrack::Property::UI_ROTATION &&
+			     std::abs(key.value[0]) > 36000))
+				return false;
+			if (track.property == AnimationClipTrack::Property::ROTATION) {
+				const auto &v = key.value;
+				const float squared = v[0] * v[0] + v[1] * v[1] +
+				                      v[2] * v[2] + v[3] * v[3];
+				if (std::abs(squared - 1) > .001f)
+					return false;
+			}
+			if (track.property == AnimationClipTrack::Property::SCALE) {
+				for (std::size_t axis = 0; axis < 3; ++axis) {
+					const auto value = key.value[axis];
+					if (std::abs(value) < .001f || std::abs(value) > 1000 ||
+					    (previousKey &&
+					     track.interpolation != AnimationClipTrack::Interpolation::STEP &&
+					     std::signbit(value) != std::signbit(previousKey->value[axis])))
+						return false;
+				}
+			}
+			previous = key.seconds;
+			previousKey = &key;
+		}
+		return true;
+	}
 };
