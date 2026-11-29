@@ -9,31 +9,28 @@
 /// </summary>
 class PlaybackClock {
   public:
-	// Stop and Start also discard any queued single-frame advance.
+	// 停止・開始は予約済みのコマ送りを取り消す。
 	void Stop() {
 		state_ = State::STOPPED;
-		stepRequested_ = false;
 	}
 
 	void Start(bool paused = false) {
 		state_ = paused ? State::PAUSED : State::PLAYING;
-		stepRequested_ = false;
 	}
 
 	void TogglePause() {
 		if (state_ == State::STOPPED)
 			return;
 		state_ = IsPaused() ? State::PLAYING : State::PAUSED;
-		stepRequested_ = false;
 	}
 
 	void RequestStep() {
 		if (IsPaused())
-			stepRequested_ = true;
+			state_ = State::STEP_REQUESTED;
 	}
 
 	bool IsPaused() const {
-		return state_ == State::PAUSED;
+		return state_ == State::PAUSED || state_ == State::STEP_REQUESTED;
 	}
 
 	std::optional<float> Advance(float seconds) {
@@ -43,8 +40,8 @@ class PlaybackClock {
 
 		if (state_ == State::PLAYING)
 			return (std::min)(seconds, kMaximumFrameSeconds);
-		if (IsPaused() && stepRequested_) {
-			stepRequested_ = false;
+		if (state_ == State::STEP_REQUESTED) {
+			state_ = State::PAUSED;
 			return kStepSeconds;
 		}
 		return std::nullopt;
@@ -54,7 +51,6 @@ class PlaybackClock {
 	static constexpr float kMaximumFrameSeconds = 0.1f;
 
   private:
-	enum class State { STOPPED, PLAYING, PAUSED };
+	enum class State { STOPPED, PLAYING, PAUSED, STEP_REQUESTED };
 	State state_ = State::STOPPED;
-	bool stepRequested_ = false;
 };
