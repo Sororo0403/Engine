@@ -85,34 +85,43 @@ Json WriteClipTracks(const AnimationClipComponent &clip) {
 	return tracks;
 }
 
+AnimationClipTrack ReadClipTrack(const Json &entry) {
+	const auto &keys = entry.at("keys");
+	const auto &target = entry.at("target");
+	if (!target.is_number_unsigned() || !keys.is_array() ||
+	    keys.size() > AnimationClipComponent::kMaximumKeys)
+		throw std::runtime_error("Animation Clip track is invalid.");
+
+	AnimationClipTrack track;
+	track.target = target.get<SceneObjectId>();
+	track.property = ReadChoice<AnimationClipTrack::Property>(
+	    entry.at("property"), kClipProperties);
+	track.interpolation = ReadChoice<AnimationClipTrack::Interpolation>(
+	    entry.at("interpolation"), kClipInterpolation);
+	track.keys.clear();
+	track.keys.reserve(keys.size());
+	for (const auto &key : keys) {
+		const auto &time = key.at("time");
+		if (!time.is_number())
+			throw std::runtime_error("Animation Clip time must be numeric.");
+		const auto sample = ReadArray<4>(key.at("value"));
+		track.keys.push_back({time.get<float>(), sample});
+	}
+	return track;
+}
+
 AnimationClipComponent ReadClipContent(const Json &value) {
 	const auto &tracks = value.at("tracks");
-	if (!value.at("duration").is_number() || !tracks.is_array() ||
+	const auto &duration = value.at("duration");
+	if (!duration.is_number() || !tracks.is_array() ||
 	    tracks.size() > AnimationClipComponent::kMaximumTracks)
 		throw std::runtime_error("Animation Clip fields are invalid.");
 
 	AnimationClipComponent clip;
-	clip.duration = value.at("duration").get<float>();
-	for (const auto &entry : tracks) {
-		const auto &keys = entry.at("keys");
-		if (!entry.at("target").is_number_unsigned() || !keys.is_array() ||
-		    keys.size() > AnimationClipComponent::kMaximumKeys)
-			throw std::runtime_error("Animation Clip track is invalid.");
-
-		AnimationClipTrack track;
-		track.target = entry.at("target").get<SceneObjectId>();
-		track.property = ReadChoice<AnimationClipTrack::Property>(entry.at("property"), kClipProperties);
-		track.interpolation = ReadChoice<AnimationClipTrack::Interpolation>(
-		    entry.at("interpolation"), kClipInterpolation);
-		track.keys.clear();
-		for (const auto &key : keys) {
-			if (!key.at("time").is_number())
-				throw std::runtime_error("Animation Clip time must be numeric.");
-			const auto sample = ReadArray<4>(key.at("value"));
-			track.keys.push_back({key.at("time").get<float>(), sample});
-		}
-		clip.tracks.push_back(std::move(track));
-	}
+	clip.duration = duration.get<float>();
+	clip.tracks.reserve(tracks.size());
+	for (const auto &entry : tracks)
+		clip.tracks.push_back(ReadClipTrack(entry));
 	return clip;
 }
 
