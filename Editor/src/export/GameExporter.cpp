@@ -707,6 +707,22 @@ void ValidateExportedAssets(const std::vector<SceneDependencyGraph::Entry> &grap
 		}
 }
 
+fs::path FindClipDiagnosticAsset(const Scene &scene, const CameraPose &fallback,
+                                 SceneObjectId id, std::string_view message) {
+	const auto *object = scene.FindObject(id);
+	if (!object || !object->animationClip || !object->animationClip->usesAsset)
+		return {};
+
+	// 再生用のクリップを展開する前の検査から、同じ指摘の編集元を取得する。
+	const auto diagnostics = SceneValidation::Inspect(scene, fallback, false);
+	const auto match = std::ranges::find_if(diagnostics, [&](const auto &diagnostic) {
+		return diagnostic.objectId == id && diagnostic.message == message &&
+		       !diagnostic.assetPath.empty();
+	});
+	return match == diagnostics.end() ? fs::path{}
+	                                  : PathUtils::ResolveFromExecutable(match->assetPath);
+}
+
 bool ProcessExport(const Scene &scene, const GameExportOptions &options,
                    std::string &error, bool writeOutput,
                    std::vector<GameExportIssue> *issues,
@@ -1077,21 +1093,10 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 						scriptPath.clear();
 					}
 				}
-				fs::path assetPath;
-				if (const auto *object = candidate.FindObject(invalidObject);
-				    scriptPath.empty() && object && object->animationClip &&
-				    object->animationClip->usesAsset) {
-					// 再生用のクリップを展開する前の検査から、同じ指摘の編集元を取得する。
-					const auto diagnostics = SceneValidation::Inspect(
-					    candidate, options.config.fallbackCamera, false);
-					const auto match = std::ranges::find_if(diagnostics, [&](const auto &diagnostic) {
-						return diagnostic.objectId == invalidObject && diagnostic.message == issue &&
-						       !diagnostic.assetPath.empty();
-					});
-					if (match != diagnostics.end()) {
-						assetPath = PathUtils::ResolveFromExecutable(match->assetPath);
-					}
-				}
+				const auto assetPath = scriptPath.empty()
+				    ? FindClipDiagnosticAsset(candidate, options.config.fallbackCamera,
+				                              invalidObject, issue)
+				    : fs::path{};
 				reportObjectIssue(describe(invalidObject) + "\n" + issue, entry,
 				                  invalidObject, scriptPath, assetPath);
 			}
