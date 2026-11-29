@@ -764,10 +764,9 @@ class EditorHistory {
 
 	bool ApplyCommandsTo(Scene &scene, std::size_t index) const;
 
-	// Precondition: index is a valid neighbor of cursor_.
-	bool StepTo(std::size_t index);
+	// index は検証済み。atomicRange が false の場合は前後1件に限る。
+	bool ApplyHistoryMove(std::size_t index, bool atomicRange);
 	void CommitTransformGroup();
-	bool FinishHistoryMove(std::size_t index, bool applied);
 
 	template <auto Member>
 	bool BeginComponentEdit(SceneObjectId id, std::string_view description);

@@ -900,25 +900,15 @@ bool EditorHistory::MoveTo(std::size_t index) {
 		return true;
 	}
 
-	try {
-		const bool succeeded =
-		    scene_.ApplyTransaction([this, index](Scene &working) {
-			    return ApplyCommandsTo(working, index);
-		    });
-
-		return FinishHistoryMove(index, succeeded);
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("EditorHistory::MoveTo: {}", error.what()));
-		return false;
-	}
+	return ApplyHistoryMove(index, /*atomicRange=*/true);
 }
 
 bool EditorHistory::Undo() {
-	return CanUndo() && StepTo(cursor_ - 1);
+	return CanUndo() && ApplyHistoryMove(cursor_ - 1, /*atomicRange=*/false);
 }
 
 bool EditorHistory::Redo() {
-	return CanRedo() && StepTo(cursor_ + 1);
+	return CanRedo() && ApplyHistoryMove(cursor_ + 1, /*atomicRange=*/false);
 }
 
 bool EditorHistory::ApplyCommandsTo(Scene &scene, std::size_t index) const {
@@ -929,27 +919,23 @@ bool EditorHistory::ApplyCommandsTo(Scene &scene, std::size_t index) const {
 	    });
 }
 
-bool EditorHistory::StepTo(std::size_t index) {
-	const bool undo = index < cursor_;
-
+bool EditorHistory::ApplyHistoryMove(std::size_t index, bool atomicRange) {
+	const auto operation = atomicRange ? "MoveTo" : index < cursor_ ? "Undo" : "Redo";
 	try {
-		return FinishHistoryMove(index, ApplyCommandsTo(scene_, index));
+		const auto apply = [this, index](Scene &working) {
+			return ApplyCommandsTo(working, index);
+		};
+		if (!(atomicRange ? scene_.ApplyTransaction(apply) : apply(scene_))) {
+			Invalidate();
+			return false;
+		}
+		cursor_ = index;
+		return true;
 	} catch (const std::exception &error) {
 		// 復元時の確保失敗では、再試行できるよう履歴を保持する
-		Logger::Error(std::format("EditorHistory::{}: {}",
-		                          undo ? "Undo" : "Redo", error.what()));
+		Logger::Error(std::format("EditorHistory::{}: {}", operation, error.what()));
 		return false;
 	}
-}
-
-bool EditorHistory::FinishHistoryMove(std::size_t index, bool applied) {
-	if (!applied) {
-		Invalidate();
-		return false;
-	}
-
-	cursor_ = index;
-	return true;
 }
 
 bool EditorHistory::IsModified() const {
