@@ -30,11 +30,13 @@ bool ApplyRangeTransaction(Scene &scene, std::size_t from, std::size_t to,
 	return scene.ApplyTransaction([&](Scene &working) {
 		const bool undo = to < from;
 		const auto direction = undo ? Direction::UNDO : Direction::REDO;
-		for (auto cursor = from; cursor != to; cursor = undo ? cursor - 1 : cursor + 1) {
+		for (auto cursor = from; cursor != to;) {
 			const auto commandIndex = NextCommandIndex(cursor, direction);
 			if (!ApplyCommand(working, commandAt(commandIndex), direction)) {
 				return false;
 			}
+			// Undo後は操作の直前、Redo後は操作の直後を指す。
+			cursor = undo ? commandIndex : commandIndex + 1;
 		}
 		return true;
 	});
