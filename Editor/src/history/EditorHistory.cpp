@@ -872,7 +872,11 @@ const EditorHistory::Entry *EditorHistory::EntryAtState(std::size_t index) const
 }
 
 std::uint64_t EditorHistory::GetCurrentStateId() const noexcept {
-	const auto *entry = EntryAtState(cursor_);
+	return GetStateId(cursor_);
+}
+
+std::uint64_t EditorHistory::GetStateId(std::size_t index) const noexcept {
+	const auto *entry = EntryAtState(index);
 	return entry ? entry->state : initialState_;
 }
 
@@ -883,9 +887,8 @@ EditorHistory::GetState(std::size_t index) const {
 	}
 
 	const auto *entry = EntryAtState(index);
-	const auto stateId = entry ? entry->state : initialState_;
 	return State{entry ? entry->description : "History Start",
-	             index == cursor_, stateId == savedState_, index > cursor_};
+	             index == cursor_, GetStateId(index) == savedState_, index > cursor_};
 }
 
 bool EditorHistory::MoveTo(std::size_t index) {

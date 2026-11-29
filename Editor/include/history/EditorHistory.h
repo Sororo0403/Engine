@@ -762,6 +762,7 @@ class EditorHistory {
 	                       std::string_view description);
 
 	const Entry *EntryAtState(std::size_t index) const noexcept;
+	std::uint64_t GetStateId(std::size_t index) const noexcept;
 
 
 	// index は検証済み。STEP の移動先は現在位置の前後1件に限る。
