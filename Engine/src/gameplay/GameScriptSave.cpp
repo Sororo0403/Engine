@@ -21,7 +21,7 @@ void GameScriptSave::Load(const GameConfig &config, GameScriptSaveLocation locat
 
 void GameScriptSave::Update(const GameConfig &config, std::string_view current,
                             Clock::time_point now) {
-	if (path_.empty() || current == observedData_ || now < nextWrite_)
+	if (path_.empty() || current == lastProcessedData_ || now < retryAfter_)
 		return;
 
 	auto settings = config.SelectScriptSettings(current);
@@ -30,12 +30,12 @@ void GameScriptSave::Update(const GameConfig &config, std::string_view current,
 		if (!GameConfig::SaveScriptSettings(path_, settings, error)) {
 			Logger::Warning("Could not save game script settings: " +
 			                PathUtils::ToUtf8(path_) + "\n" + error, path_);
-			nextWrite_ = now + std::chrono::seconds(1);
+			retryAfter_ = now + std::chrono::seconds(1);
 			return;
 		}
 		savedData_ = std::move(settings);
 	}
-	// 保存済みの値に戻った場合も、再試行の待ち時間を解除する。
-	observedData_ = current;
-	nextWrite_ = {};
+	// 書き込みが不要な場合も確認済みとし、次のフレームでの再比較を省く。
+	lastProcessedData_ = current;
+	retryAfter_ = {};
 }

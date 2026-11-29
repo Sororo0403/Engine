@@ -20,7 +20,7 @@ class GameScriptSave {
 
   private:
 	std::filesystem::path path_;
-	std::string observedData_;
+	std::string lastProcessedData_;
 	std::string savedData_ = "{}";
-	Clock::time_point nextWrite_{};
+	Clock::time_point retryAfter_{};
 };
