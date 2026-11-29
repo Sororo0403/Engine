@@ -347,6 +347,8 @@ class SceneSimulation {
 	                SceneObjectId *invalidObject, std::string_view initialScriptData,
 	                std::shared_ptr<const std::filesystem::path> loadedScenePath = {});
 
+	bool RunStartup(std::string &error, SceneObjectId *invalidObject);
+
 	/// <summary>
 	/// 次の正の時間の更新で操作を受け取るTrigger Actionsと、その原因イベント
 	/// </summary>

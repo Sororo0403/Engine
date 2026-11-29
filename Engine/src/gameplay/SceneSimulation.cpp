@@ -322,38 +322,9 @@ bool SceneSimulation::StartScene(
 			return false;
 		}
 
-		std::vector<SceneObjectId> autoplay;
-		for (const auto &[id, object] : working.scene_.GetObjects()) {
-			if (object.animationClip && object.animationClip->playOnStart &&
-			    SceneActivity::IsActive(working.scene_, id))
-				autoplay.push_back(id);
-		}
-
-		for (const auto id : autoplay) {
-			if (!working.PlayAnimationClip(id, error)) {
-				if (invalidObject)
-					*invalidObject = id;
-				return false;
-			}
-		}
-
-		if (!working.ApplyScripts(0, CharacterInput{}, true, error,
-		                          invalidObject))
+		if (!working.RunStartup(error, invalidObject))
 			return false;
 
-		if (!working.triggers_.Reset(working.scene_)) {
-			error = "Initial Script trigger shapes are invalid.";
-			return false;
-		}
-
-		const auto events = working.triggers_.GetEvents();
-		working.frameEvents_.assign(events.begin(), events.end());
-
-		if (!working.ApplyTriggerActions(error, invalidObject)) {
-			return false;
-		}
-
-		working.scripts_.QueueTriggers(working.frameEvents_);
 		working.audioRevision_ = audioRevision_ + 1;
 		working.sceneRevision_ = sceneRevision_ + 1;
 		Adopt(working);
@@ -365,6 +336,41 @@ bool SceneSimulation::StartScene(
 	}
 }
 
+bool SceneSimulation::RunStartup(std::string &error, SceneObjectId *invalidObject) {
+	// クリップ開始時にシーンを置き換える場合があるため、先に対象IDを集める。
+	std::vector<SceneObjectId> autoplay;
+	for (const auto &[id, object] : scene_.GetObjects()) {
+		if (object.animationClip && object.animationClip->playOnStart &&
+		    SceneActivity::IsActive(scene_, id))
+			autoplay.push_back(id);
+	}
+
+	for (const auto id : autoplay) {
+		if (!PlayAnimationClip(id, error)) {
+			if (invalidObject)
+				*invalidObject = id;
+			return false;
+		}
+	}
+
+	if (!ApplyScripts(0, {}, true, error, invalidObject))
+		return false;
+
+	if (!triggers_.Reset(scene_)) {
+		error = "Initial Script trigger shapes are invalid.";
+		return false;
+	}
+
+	const auto events = triggers_.GetEvents();
+	frameEvents_.assign(events.begin(), events.end());
+
+	if (!ApplyTriggerActions(error, invalidObject)) {
+		return false;
+	}
+
+	scripts_.QueueTriggers(frameEvents_);
+	return true;
+}
 
 bool SceneSimulation::SetActive(SceneObjectId id, bool active,
                                 std::string &error,
