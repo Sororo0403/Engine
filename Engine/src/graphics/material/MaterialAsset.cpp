@@ -2,6 +2,7 @@
 #include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
 #include <array>
+#include <format>
 #include <fstream>
 #include <json.hpp>
 #include <stdexcept>
@@ -13,16 +14,17 @@ constexpr char kLitShading[] = "Lit";
 constexpr char kUnlitShading[] = "Unlit";
 
 template <std::size_t Count>
-std::array<float, Count> ReadMaterialValues(const nlohmann::json &array) {
+std::array<float, Count> ReadMaterialValues(const nlohmann::json &document, const char *key) {
+	const auto &array = document.at(key);
 	if (!array.is_array() || array.size() != Count) {
-		throw std::runtime_error("Invalid material parameter array.");
+		throw std::runtime_error(std::format("Material {} must be an array of {} numbers.", key, Count));
 	}
 
 	std::array<float, Count> result{};
 	for (std::size_t i = 0; i < Count; ++i) {
 		const auto &value = array[i];
 		if (!value.is_number()) {
-			throw std::runtime_error("Material parameters must be numbers.");
+			throw std::runtime_error(std::format("Material {}[{}] must be a number.", key, i));
 		}
 		result[i] = value.get<float>();
 	}
@@ -88,9 +90,9 @@ bool MaterialSerializer::Load(const std::filesystem::path &path,
 			throw std::runtime_error("Unsupported material format or version.");
 		}
 
-		const auto color = ReadMaterialValues<4>(json.at("baseColor"));
-		const auto scale = ReadMaterialValues<2>(json.at("uvScale"));
-		const auto offset = ReadMaterialValues<2>(json.at("uvOffset"));
+		const auto color = ReadMaterialValues<4>(json, "baseColor");
+		const auto scale = ReadMaterialValues<2>(json, "uvScale");
+		const auto offset = ReadMaterialValues<2>(json, "uvOffset");
 		MaterialAsset loaded;
 
 		const auto shading = json.at("shading").get<std::string>();
