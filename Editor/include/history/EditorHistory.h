@@ -764,7 +764,7 @@ class EditorHistory {
 	const Entry *EntryAtState(std::size_t index) const noexcept;
 
 
-	// index は検証済み。atomicRange が false の場合は前後1件に限る。
+	// index は検証済み。UNDO と REDO の移動先は現在位置の前後1件に限る。
 	enum class HistoryMove { UNDO, REDO, JUMP };
 	bool ApplyHistoryMove(std::size_t index, HistoryMove move);
 	void CommitTransformGroup();

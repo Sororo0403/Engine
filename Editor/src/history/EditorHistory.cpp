@@ -916,7 +916,6 @@ bool EditorHistory::Redo() {
 
 bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
 	const bool jump = move == HistoryMove::JUMP;
-	const bool undo = move == HistoryMove::UNDO;
 	try {
 		bool applied;
 		if (jump) {
@@ -925,8 +924,8 @@ bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
 			};
 			applied = HistoryDetail::ApplyRangeTransaction(scene_, cursor_, index, commandAt);
 		} else {
-			const auto commandIndex = undo ? index : cursor_;
-			applied = HistoryDetail::ApplyCommand(scene_, entries_[commandIndex].command, undo);
+			const auto &entry = *EntryAtState(std::max(cursor_, index));
+			applied = HistoryDetail::ApplyCommand(scene_, entry.command, index < cursor_);
 		}
 		if (!applied) {
 			Invalidate();
@@ -936,7 +935,7 @@ bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
 		return true;
 	} catch (const std::exception &error) {
 		// 復元時の確保失敗では、再試行できるよう履歴を保持する
-		const auto operation = jump ? "MoveTo" : undo ? "Undo" : "Redo";
+		const auto operation = jump ? "MoveTo" : move == HistoryMove::UNDO ? "Undo" : "Redo";
 		Logger::Error(std::format("EditorHistory::{}: {}", operation, error.what()));
 		return false;
 	}
