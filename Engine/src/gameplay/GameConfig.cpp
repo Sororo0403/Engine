@@ -424,14 +424,15 @@ bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
 			throw std::runtime_error("Unsupported game configuration.");
 		}
 
-		const auto &width = data.at("width");
-		if (!width.is_number_integer()) {
-			throw std::runtime_error("Unsupported game configuration.");
-		}
-		const auto &height = data.at("height");
-		if (!height.is_number_integer()) {
-			throw std::runtime_error("Unsupported game configuration.");
-		}
+		const auto readIntegerDimension = [&](const char *key) -> const nlohmann::json & {
+			const auto &value = data.at(key);
+			if (!value.is_number_integer()) {
+				throw std::runtime_error("Unsupported game configuration.");
+			}
+			return value;
+		};
+		const auto &width = readIntegerDimension("width");
+		const auto &height = readIntegerDimension("height");
 
 		// 大きな整数が int への変換で切り詰められる前に範囲を確認する。
 		const auto inRange = [](const auto &value) {
