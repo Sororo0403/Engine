@@ -100,8 +100,8 @@ bool RuntimeScene::AdvanceGame(float seconds, bool inputActive,
 	const auto size = render_.GetWindowSize();
 	const auto uiInput = UIInputReader::Read(
 	    keys, &mouse, gamepad, size[0], size[1], true, true, config_.input.ui);
-	return simulation_.Update(seconds, controls.character, controls.orbit, uiInput, actions,
-	                          &invalidObject, config_.actions, config_.frameTimeLimit);
+	return simulation_.UpdateWithControls(seconds, controls, uiInput, actions, &invalidObject,
+	                                      config_.actions, config_.frameTimeLimit);
 }
 
 bool RuntimeScene::Update(float seconds) {

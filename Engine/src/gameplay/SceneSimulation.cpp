@@ -1,4 +1,5 @@
 #include "gameplay/SceneSimulation.h"
+#include "gameplay/SceneControls.h"
 #include "animation/AnimationClipAsset.h"
 #include "gameplay/SceneCameraUtils.h"
 #include "gameplay/SceneValidation.h"
@@ -735,6 +736,14 @@ void SceneSimulation::Stop() {
 	followPoses_.clear();
 	orbitStates_.clear();
 	respawnCount_ = 0;
+}
+
+bool SceneSimulation::UpdateWithControls(
+    float seconds, const SceneControls &controls, const UIInput &uiInput,
+    std::span<const GameActionState> actions, SceneObjectId *invalidObject,
+    std::span<const GameActionBinding> destinationBindings, float frameTimeLimit) {
+	return Update(seconds, controls.character, controls.orbit, uiInput, actions,
+	              invalidObject, destinationBindings, frameTimeLimit);
 }
 
 bool SceneSimulation::Update(float seconds, const CharacterInput &input,

@@ -32,6 +32,8 @@
 #include <variant>
 #include <vector>
 
+struct SceneControls;
+
 /// <summary>
 /// 編集シーンから独立した再生用シーンで、移動・追従・復帰を実行する
 /// </summary>
@@ -178,6 +180,13 @@ class SceneSimulation {
 	            SceneObjectId *invalidObject,
 	            std::span<const GameActionBinding> destinationBindings,
 	            float frameTimeLimit = 0.0f);
+
+	/// 試遊・配布版で読み取った移動とカメラ操作を一組で受け取る。
+	bool UpdateWithControls(float seconds, const SceneControls &controls,
+	                        const UIInput &uiInput, std::span<const GameActionState> actions,
+	                        SceneObjectId *invalidObject,
+	                        std::span<const GameActionBinding> destinationBindings,
+	                        float frameTimeLimit);
 
 	/// <summary>
 	/// 開始・再開始・シーン遷移のたびに増える識別値を取得する。失敗では変えない

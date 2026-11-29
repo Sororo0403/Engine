@@ -1,6 +1,5 @@
 #include "gameplay/EditorPlaySession.h"
 #include "gameplay/SceneCameraUtils.h"
-#include "gameplay/SceneControls.h"
 #include "gameplay/SceneScripts.h"
 #include "gameplay/SceneValidation.h"
 #include "scene/SceneRenderer.h"
@@ -155,8 +154,8 @@ bool EditorPlaySession::Update(float seconds, const SceneControls &controls,
 		return true;
 	}
 
-	return simulation_.Update(frame.seconds, controls.character, controls.orbit, uiInput, actions,
-	                          invalidObject, destinationBindings, frameTimeLimit);
+	return simulation_.UpdateWithControls(frame.seconds, controls, uiInput, actions,
+	                                      invalidObject, destinationBindings, frameTimeLimit);
 }
 
 bool EditorPlaySession::IsPlaying() const {
