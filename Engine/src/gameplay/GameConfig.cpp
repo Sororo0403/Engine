@@ -42,13 +42,14 @@ std::optional<decltype(Option::button)> ReadButton(
 	throw std::runtime_error(error);
 }
 
-GameInputBindings::MoveStick ReadStick(const nlohmann::json &value,
-                                      const char *error) {
+template <class Choice>
+Choice ReadIndexedChoice(const nlohmann::json &value, const auto &names,
+                         const char *error) {
 	const auto &name = value.get_ref<const std::string &>();
-	const auto found = std::ranges::find(kStickNames, name);
-	if (found == kStickNames.end())
+	const auto found = std::ranges::find(names, name);
+	if (found == names.end())
 		throw std::runtime_error(error);
-	return static_cast<GameInputBindings::MoveStick>(found - kStickNames.begin());
+	return static_cast<Choice>(found - names.begin());
 }
 
 /// <summary>
@@ -478,8 +479,8 @@ bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
 			candidate.input.rightStickDeadZone = bindings.at("rightStickDeadZone").get<float>();
 			candidate.input.axisPressThreshold = bindings.at("axisPressThreshold").get<float>();
 			candidate.input.axisReleaseThreshold = bindings.at("axisReleaseThreshold").get<float>();
-			candidate.input.moveStick = ReadStick(bindings.at("moveStick"),
-			                                      "Unsupported gameplay move stick.");
+			candidate.input.moveStick = ReadIndexedChoice<GameInputBindings::MoveStick>(
+			    bindings.at("moveStick"), kStickNames, "Unsupported gameplay move stick.");
 			candidate.input.dpadMovement = bindings.at("dpadMovement").get<bool>();
 			const auto readGamepad = [](const nlohmann::json &value) {
 				return ReadButton(value, GameActionBinding::kGamepadOptions,
@@ -495,7 +496,8 @@ bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
 			{
 				const auto &settings = bindings.at("camera");
 				auto &camera = candidate.input.camera;
-				camera.stick = ReadStick(settings.at("stick"), "Unsupported camera stick.");
+				camera.stick = ReadIndexedChoice<GameInputBindings::MoveStick>(
+				    settings.at("stick"), kStickNames, "Unsupported camera stick.");
 				camera.rotate = readMouse(settings.at("rotate"));
 				camera.mouseReset = readMouse(settings.at("mouseReset"));
 				camera.padReset = readGamepad(settings.at("padReset"));
@@ -518,12 +520,9 @@ bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
 				ui.alternateSubmit = ReadOptionalKey(settings.at("alternateSubmit"), keyError);
 				ui.pointer = readMouse(settings.at("pointer"));
 				ui.capturesGameplay = settings.at("capturesGameplay").get<bool>();
-				const auto &name = settings.at("reverseModifier").get_ref<const std::string &>();
-				const auto &names = GameInputBindings::UI::kReverseNames;
-				const auto entry = std::ranges::find(names, name);
-				if (entry == names.end())
-					throw std::runtime_error("Unsupported UI reverse focus modifier.");
-				ui.reverseModifier = static_cast<GameInputBindings::UI::ReverseModifier>(entry - names.begin());
+				ui.reverseModifier = ReadIndexedChoice<GameInputBindings::UI::ReverseModifier>(
+				    settings.at("reverseModifier"), GameInputBindings::UI::kReverseNames,
+				    "Unsupported UI reverse focus modifier.");
 			}
 		}
 
