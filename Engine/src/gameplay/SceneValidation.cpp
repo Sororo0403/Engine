@@ -515,8 +515,9 @@ SceneValidation::InspectInputs(const Scene &scene,
 }
 
 namespace {
+// 問題を見つけるたびに通知する。通知先がfalseを返すと、それ以降は検査しない。
 bool VisitInputIssues(const std::map<SceneObjectId, SceneObject> &objects,
-                      std::span<const GameActionBinding> bindings, auto visit) {
+                      std::span<const GameActionBinding> bindings, auto onIssue) {
 	for (const auto &[id, object] : objects) {
 		if (!object.triggerActions)
 			continue;
@@ -539,7 +540,7 @@ bool VisitInputIssues(const std::map<SceneObjectId, SceneObject> &objects,
 			                           name, reason, object.name.empty() ? "Object" : object.name,
 			                           id, i + 1),
 			};
-			if (!visit(std::move(issue)))
+			if (!onIssue(std::move(issue)))
 				return false;
 		}
 	}
@@ -565,10 +566,11 @@ bool SceneValidation::ValidateInputs(
 	if (invalidObject)
 		*invalidObject = 0;
 
-	return VisitInputIssues(scene.GetObjects(), bindings, [&](SceneValidationIssue issue) {
+	const auto reportFirstIssue = [&](SceneValidationIssue issue) {
 		error = std::move(issue.message);
 		if (invalidObject)
 			*invalidObject = issue.objectId;
 		return false;
-	});
+	};
+	return VisitInputIssues(scene.GetObjects(), bindings, reportFirstIssue);
 }
