@@ -48,6 +48,159 @@ void InspectLighting(const Scene &scene, const SceneHierarchy::WorldTransforms &
 		add(invalidLight, lightError);
 	}
 }
+
+void InspectTriggerActions(const Scene &scene, SceneObjectId id,
+                           const SceneObject &object,
+                           const AnimationClipComponent *clip, const auto &add) {
+	if (!object.triggerActions)
+		return;
+	if (!object.triggerActions->IsValid()) {
+		add(id, "Trigger Actions settings are invalid.");
+		return;
+	}
+
+	bool requiresTrigger = false, requiresButton = false;
+
+	for (const auto &action : object.triggerActions->actions) {
+		requiresButton |= action.UsesButton();
+		requiresTrigger |= action.UsesContact();
+	}
+
+	if (requiresTrigger &&
+	    (!object.collider || !object.collider->isTrigger))
+		add(id, "Contact Trigger Actions require a Collider with "
+		        "Is Trigger enabled.");
+	if (requiresButton && !object.button)
+		add(id,
+		    "Button Trigger Actions require a UI Button.");
+	const auto &actions = object.triggerActions->actions;
+	for (std::size_t index = 0; index < actions.size(); ++index) {
+		const auto &action = actions[index];
+		const bool marker = action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER;
+		if (TriggerAction::IsAnimationClipEvent(action.event) && !clip) {
+			add(id, std::format("Trigger Action {} requires an Animation Clip.", index + 1));
+			continue;
+		}
+		if (marker && action.clipTime > clip->duration) {
+			add(id, std::format("Trigger Action {} sets its Animation Clip marker at {} s, "
+			                    "past the clip duration of {} s.",
+			                    index + 1, action.clipTime, clip->duration),
+			    object.animationClip->usesAsset ? object.animationClip->asset
+			                                    : std::filesystem::path{});
+			continue;
+		}
+
+		if (action.event == TriggerAction::Event::INPUT_PRESSED &&
+		    action.inputAction.empty()) {
+			add(id, "Input Pressed requires a named input action.");
+			break;
+		}
+
+		if (action.operation ==
+		    TriggerAction::Operation::LOAD_SCENE) {
+			if (action.scenePath.empty())
+				add(id, "Load Scene requires a destination scene "
+				        "asset.");
+			continue;
+		}
+
+		if (!action.UsesTarget())
+			continue;
+		if (!scene.Contains(action.target)) {
+			add(id, "Trigger Actions require an existing target "
+			        "for each action.");
+			break;
+		}
+
+		if (action.UsesDestination() &&
+		    !scene.Contains(action.destination)) {
+			add(id,
+			    "Teleport and Set Checkpoint require an existing "
+			    "destination.");
+			break;
+		}
+
+		const auto &target = *scene.FindObject(action.target);
+		if (action.operation ==
+		        TriggerAction::Operation::SET_CHECKPOINT &&
+		    (!target.character || !target.respawn)) {
+			add(id, "Set Checkpoint requires a target with "
+			        "Character Controller and Respawn.");
+			break;
+		}
+
+		if (action.operation ==
+		        TriggerAction::Operation::SET_CAMERA &&
+		    !target.camera) {
+			add(id, "Set Camera requires a target with a Camera "
+			        "component.");
+			break;
+		}
+
+		if (action.IsAnimationClipOperation() &&
+		    !target.animationClip) {
+			add(id, "Animation Clip controls require a target with Animation Clip.");
+			break;
+		}
+
+		if (action.IsMotionPathOperation() && !target.motionPath) {
+			add(id, "Motion Path Trigger Actions require a target "
+			        "with a Motion Path.");
+			break;
+		}
+
+		if (action.IsTransformAnimationOperation() &&
+		    !target.transformAnimation) {
+			add(id, "Transform Animation Trigger Actions require a "
+			        "target with Transform Animation.");
+			break;
+		}
+
+		if (action.operation ==
+		        TriggerAction::Operation::EMIT_PARTICLES &&
+		    !target.particleEmitter) {
+			add(id, "Emit Particles requires a target with a "
+			        "Particle Emitter.");
+			break;
+		}
+
+		if (action.operation ==
+		        TriggerAction::Operation::LAUNCH_CHARACTER &&
+		    !target.character) {
+			add(id, "Launch Character requires a target with a "
+			        "Character Controller.");
+			break;
+		}
+		if (action.operation ==
+		        TriggerAction::Operation::RESPAWN_CHARACTER &&
+		    (!target.character || !target.respawn)) {
+			add(id, "Respawn Character requires a target with "
+			        "Character Controller and Respawn.");
+			break;
+		}
+		if (action.IsAnimatorOperation() && !target.animator) {
+			add(id, "Animator Trigger Actions require a target "
+			        "with an Animator.");
+			break;
+		}
+
+		if (action.operation ==
+		        TriggerAction::Operation::SEND_SCRIPT_MESSAGE &&
+		    (action.messageName.empty() || !target.script ||
+		     !target.script->enabled ||
+		     target.script->asset.empty())) {
+			add(id, "Send Script Message requires a name and a "
+			        "target with an enabled Lua Script.");
+			break;
+		}
+
+		if (action.IsAudioOperation() && !target.audioSource) {
+			add(id, "Audio Trigger Actions require an Audio Source "
+			        "on their target.");
+			break;
+		}
+	}
+}
 } // namespace
 
 std::vector<SceneValidationIssue>
@@ -190,153 +343,7 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 			}
 		}
 
-		if (object.triggerActions) {
-			if (!object.triggerActions->IsValid()) {
-				add(id, "Trigger Actions settings are invalid.");
-			} else if (!object.triggerActions->actions.empty()) {
-				bool requiresTrigger = false, requiresButton = false;
-
-				for (const auto &action : object.triggerActions->actions) {
-					requiresButton |= action.UsesButton();
-					requiresTrigger |= action.UsesContact();
-				}
-
-				if (requiresTrigger &&
-				    (!object.collider || !object.collider->isTrigger))
-					add(id, "Contact Trigger Actions require a Collider with "
-					        "Is Trigger enabled.");
-				if (requiresButton && !object.button)
-					add(id,
-					    "Button Trigger Actions require a UI Button.");
-				const auto &actions = object.triggerActions->actions;
-				for (std::size_t index = 0; index < actions.size(); ++index) {
-					const auto &action = actions[index];
-					const bool marker = action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER;
-					if (TriggerAction::IsAnimationClipEvent(action.event) && !clip) {
-						add(id, std::format("Trigger Action {} requires an Animation Clip.", index + 1));
-						continue;
-					}
-					if (marker && action.clipTime > clip->duration) {
-						add(id, std::format("Trigger Action {} sets its Animation Clip marker at {} s, "
-						                    "past the clip duration of {} s.",
-						                    index + 1, action.clipTime, clip->duration),
-						    object.animationClip->usesAsset ? object.animationClip->asset
-						                                    : std::filesystem::path{});
-						continue;
-					}
-
-					if (action.event == TriggerAction::Event::INPUT_PRESSED &&
-					    action.inputAction.empty()) {
-						add(id, "Input Pressed requires a named input action.");
-						break;
-					}
-
-					if (action.operation ==
-					    TriggerAction::Operation::LOAD_SCENE) {
-						if (action.scenePath.empty())
-							add(id, "Load Scene requires a destination scene "
-							        "asset.");
-						continue;
-					}
-
-					if (!action.UsesTarget())
-						continue;
-					if (!scene.Contains(action.target)) {
-						add(id, "Trigger Actions require an existing target "
-						        "for each action.");
-						break;
-					}
-
-					if (action.UsesDestination() &&
-					    !scene.Contains(action.destination)) {
-						add(id,
-						    "Teleport and Set Checkpoint require an existing "
-						    "destination.");
-						break;
-					}
-
-					const auto &target = *scene.FindObject(action.target);
-					if (action.operation ==
-					        TriggerAction::Operation::SET_CHECKPOINT &&
-					    (!target.character || !target.respawn)) {
-						add(id, "Set Checkpoint requires a target with "
-						        "Character Controller and Respawn.");
-						break;
-					}
-
-					if (action.operation ==
-					        TriggerAction::Operation::SET_CAMERA &&
-					    !target.camera) {
-						add(id, "Set Camera requires a target with a Camera "
-						        "component.");
-						break;
-					}
-
-					if (action.IsAnimationClipOperation() &&
-					    !target.animationClip) {
-						add(id, "Animation Clip controls require a target with Animation Clip.");
-						break;
-					}
-
-					if (action.IsMotionPathOperation() && !target.motionPath) {
-						add(id, "Motion Path Trigger Actions require a target "
-						        "with a Motion Path.");
-						break;
-					}
-
-					if (action.IsTransformAnimationOperation() &&
-					    !target.transformAnimation) {
-						add(id, "Transform Animation Trigger Actions require a "
-						        "target with Transform Animation.");
-						break;
-					}
-
-					if (action.operation ==
-					        TriggerAction::Operation::EMIT_PARTICLES &&
-					    !target.particleEmitter) {
-						add(id, "Emit Particles requires a target with a "
-						        "Particle Emitter.");
-						break;
-					}
-
-					if (action.operation ==
-					        TriggerAction::Operation::LAUNCH_CHARACTER &&
-					    !target.character) {
-						add(id, "Launch Character requires a target with a "
-						        "Character Controller.");
-						break;
-					}
-					if (action.operation ==
-					        TriggerAction::Operation::RESPAWN_CHARACTER &&
-					    (!target.character || !target.respawn)) {
-						add(id, "Respawn Character requires a target with "
-						        "Character Controller and Respawn.");
-						break;
-					}
-					if (action.IsAnimatorOperation() && !target.animator) {
-						add(id, "Animator Trigger Actions require a target "
-						        "with an Animator.");
-						break;
-					}
-
-					if (action.operation ==
-					        TriggerAction::Operation::SEND_SCRIPT_MESSAGE &&
-					    (action.messageName.empty() || !target.script ||
-					     !target.script->enabled ||
-					     target.script->asset.empty())) {
-						add(id, "Send Script Message requires a name and a "
-						        "target with an enabled Lua Script.");
-						break;
-					}
-
-					if (action.IsAudioOperation() && !target.audioSource) {
-						add(id, "Audio Trigger Actions require an Audio Source "
-						        "on their target.");
-						break;
-					}
-				}
-			}
-		}
+		InspectTriggerActions(scene, id, object, clip, add);
 
 		if (object.character) {
 			if (!object.collider || object.collider->isTrigger ||
