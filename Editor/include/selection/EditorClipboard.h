@@ -38,7 +38,7 @@ class EditorClipboard {
 
 	/// <summary>
 	/// 元のシーンの置き換えに合わせ、コピー範囲外の物体への参照を解除する。
-	/// コピー範囲内の参照とTransform・Collider・レンズ設定・Character設定・追従設定・復帰設定・Trigger Actionsのコピーは保持する
+	/// コピー範囲内の参照と、物体の設定は保持する
 	/// </summary>
 	void DetachExternalReferences() noexcept;
 
@@ -80,6 +80,6 @@ class EditorClipboard {
 	std::vector<SceneObject> objects_;
 	std::vector<SceneObjectId> sourceIds_;
 	// シーンを置き換えた後に確保を行わず、外部参照だけを解除するための添字
-	std::vector<std::size_t> externalReferences_;
+	std::vector<std::size_t> objectsWithExternalReferences_;
 	std::optional<Transform> transform_;
 };

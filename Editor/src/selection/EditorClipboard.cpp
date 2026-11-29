@@ -52,7 +52,7 @@ bool EditorClipboard::Copy(const Scene &scene,
 	const std::set<SceneObjectId> seen(sourceIds.begin(), sourceIds.end());
 	std::vector<SceneObject> objects;
 	objects.reserve(sourceIds.size());
-	std::vector<std::size_t> externalReferences;
+	std::vector<std::size_t> objectsWithExternalReferences;
 
 	for (const auto id : sourceIds) {
 		auto object = *scene.FindObject(id);
@@ -74,14 +74,14 @@ bool EditorClipboard::Copy(const Scene &scene,
 		if (!TransformUtils::IsValid(object.transform))
 			return false;
 		if (SceneObjectReferences::HasExternal(object, sourceIds)) {
-			externalReferences.push_back(objects.size());
+			objectsWithExternalReferences.push_back(objects.size());
 		}
 		objects.emplace_back(std::move(object), parent);
 	}
 
 	objects_.swap(objects);
 	sourceIds_.swap(sourceIds);
-	externalReferences_.swap(externalReferences);
+	objectsWithExternalReferences_.swap(objectsWithExternalReferences);
 	return true;
 }
 
@@ -94,11 +94,11 @@ std::span<const SceneObjectId> EditorClipboard::GetSourceIds() const {
 }
 
 void EditorClipboard::DetachExternalReferences() noexcept {
-	for (const auto index : externalReferences_) {
+	for (const auto index : objectsWithExternalReferences_) {
 		SceneObjectReferences::ClearExternal(objects_[index], sourceIds_);
 	}
 
-	externalReferences_.clear();
+	objectsWithExternalReferences_.clear();
 }
 
 bool EditorClipboard::HasObjects() const {
@@ -121,6 +121,6 @@ const Transform *EditorClipboard::GetTransform() const {
 void EditorClipboard::Clear() {
 	objects_.clear();
 	sourceIds_.clear();
-	externalReferences_.clear();
+	objectsWithExternalReferences_.clear();
 	transform_.reset();
 }
