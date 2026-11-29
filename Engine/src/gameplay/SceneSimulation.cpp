@@ -894,9 +894,8 @@ bool SceneSimulation::LoadSceneDestination(
 	std::string error;
 	const auto &path = request.path;
 	failedDestination_ = FailedSceneDestination{path, 0, {}};
-	const auto reportPreparationFailure = [&] {
-		if (failedDestination_)
-			error += "\nDestination scene: " + PathUtils::ToUtf8(failedDestination_->path);
+	const auto reportDestinationFailure = [&] {
+		error += "\nDestination scene: " + PathUtils::ToUtf8(failedDestination_->path);
 		lastUpdateError_ = std::move(error);
 		return false;
 	};
@@ -910,7 +909,7 @@ bool SceneSimulation::LoadSceneDestination(
 	auto &failure = *failedDestination_;
 	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &failure.objectId) ||
 	    !PlaceSceneArrival(destination, request.arrivalTag, error, failure.objectId)) {
-		return reportPreparationFailure();
+		return reportDestinationFailure();
 	}
 
 	SceneObjectId destinationObject = 0;
@@ -920,12 +919,16 @@ bool SceneSimulation::LoadSceneDestination(
 	}
 
 	// 開始後のログ出力で例外が起きた場合は、既に遷移が確定している。
-	if (failedDestination_ && destination.Contains(destinationObject)) {
+	if (!failedDestination_) {
+		lastUpdateError_ = std::move(error);
+		return false;
+	}
+	if (destination.Contains(destinationObject)) {
 		failedDestination_->objectId = destinationObject;
 		failedDestination_->scriptPath =
 		    SceneScripts::FindFailedScript(destination, destinationObject, error);
 	}
-	return reportPreparationFailure();
+	return reportDestinationFailure();
 }
 
 bool SceneSimulation::AdvanceAndCollectCollisions(
