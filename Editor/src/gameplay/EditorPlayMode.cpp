@@ -391,12 +391,13 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	lastUpdateError_.clear();
 	const auto &io = ImGui::GetIO();
 	const bool inputSuppressed = inputBlocked || suspended;
-	const bool gameInputAllowed =
+	const bool editorAllowsGameInput =
 	    !inputSuppressed && viewport_.applicationFocused &&
 	    !viewport_.widgetActive && !io.WantTextInput;
-	const bool gameViewInputEnabled = gameInputAllowed && viewport_.windowFocused;
+	const bool gameplayInputAllowed = editorAllowsGameInput && viewport_.windowFocused;
+	const bool uiInputAllowed = editorAllowsGameInput && visible_;
 	const bool actionsEnabled =
-	    gameViewInputEnabled && visible_ && input.IsActive() && !io.AppFocusLost;
+	    gameplayInputAllowed && visible_ && input.IsActive() && !io.AppFocusLost;
 	const auto &keyboard = input.GetKeyboard();
 	const auto *gameViewMouse = viewport_.imageHovered ? &input.GetMouse() : nullptr;
 	const bool gamepadAllowed = !inputSuppressed && gamepadEnabled_;
@@ -404,7 +405,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
 	    actionBindings_, keyboard, gameViewMouse, gamepad, actionsEnabled, inputBindings_);
-	if (gameViewInputEnabled && keyboard.IsPressed(Key::ESCAPE) &&
+	if (gameplayInputAllowed && keyboard.IsPressed(Key::ESCAPE) &&
 	    !GameActionBinding::UsesKey(actionBindings_, Key::ESCAPE)) {
 		Stop();
 		return true;
@@ -426,12 +427,12 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		session_.CancelUIInput();
 	} else {
 		const auto controls =
-		    gameViewInputEnabled
+		    gameplayInputAllowed
 		        ? SceneControls::Read(keyboard, gameViewMouse,
 		                              gamepad, inputBindings_, session_.GetCameraPose(),
 		                              cameraRelativeMovement_, session_.GetInputCharacterSettings())
 		        : SceneControls{};
-		const auto uiInput = ReadGameViewUIInput(input, gamepad, gameInputAllowed && visible_);
+		const auto uiInput = ReadGameViewUIInput(input, gamepad, uiInputAllowed);
 
 		if (!session_.Update(seconds, controls, uiInput, actions, invalidObject,
 		                     actionBindings_, frameTimeLimit_)) {
