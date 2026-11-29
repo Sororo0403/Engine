@@ -170,11 +170,10 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 void Scene::CopyFrom(const Scene &source) {
 	Scene candidate;
 	candidate.ReplaceObjects(source.objects_);
-	const auto next = (std::max)(nextObjectId_, source.nextObjectId_);
-	objects_.swap(candidate.objects_);
-	lighting_ = source.lighting_;
-	fog_ = source.fog_;
-	nextObjectId_ = next;
+	candidate.lighting_ = source.lighting_;
+	candidate.fog_ = source.fog_;
+	candidate.PreserveIssuedIds(source);
+	AdoptValidated(candidate);
 }
 
 bool Scene::SetLighting(std::optional<LightingSettings> lighting) {
