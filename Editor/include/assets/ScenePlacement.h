@@ -27,8 +27,4 @@ class ScenePlacement {
 	                  ModelManager &models,
 	                  std::optional<DirectX::XMFLOAT3> grid,
 	                  float planeHeight);
-
-  private:
-	static constexpr float kSurfaceClearance = 0.0001f;
-	static constexpr float kRoundoffFactor = 8.0f;
 };

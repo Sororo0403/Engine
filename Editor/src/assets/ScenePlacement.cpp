@@ -111,6 +111,53 @@ bool CenteredBounds(const Scene &scene, ModelManager &models, Corners &bounds,
 
 	return MathUtils::IsFinite(center);
 }
+// 最終のfloat加算後の形状を調べ、面との距離を許容範囲内に収める。
+bool FitsSurface(const Scene &scene, ModelManager &models,
+                 const ModelPlacement::Surface &surface,
+                 const DirectX::XMFLOAT3 &center, const DirectX::XMFLOAT3 &delta) {
+	constexpr float kSurfaceClearance = 0.0001f;
+	constexpr float kRoundoffFactor = 8.0f;
+	const std::array<float, 3> normal{
+	    surface.normal.x, surface.normal.y, surface.normal.z};
+	const std::array<float, 3> at{
+	    surface.position.x, surface.position.y, surface.position.z};
+	const auto nonzero = std::ranges::find_if(normal, [](float value) { return value != 0; });
+	if (nonzero == normal.end()) {
+		return false;
+	}
+	const auto axis = static_cast<std::size_t>(nonzero - normal.begin());
+
+	double closestDistance = std::numeric_limits<double>::infinity();
+	double largestDistance = 0;
+
+	const bool validBounds = VisitBounds(scene, models, [&](const Corners &box) {
+		for (const auto &point : box) {
+			if (!MathUtils::IsFinite(point)) {
+				return false;
+			}
+
+			const std::array<float, 3> value{point.x, point.y, point.z};
+			const double distance =
+			    (double(value[axis]) - at[axis]) * normal[axis];
+			closestDistance = (std::min)(closestDistance, distance);
+			largestDistance = (std::max)(largestDistance, std::abs(distance));
+		}
+		return true;
+	});
+	if (!validBounds)
+		return false;
+
+	const std::array<float, 3> originalCenter{center.x, center.y,
+	                                          center.z};
+	const std::array<float, 3> movement{delta.x, delta.y, delta.z};
+	const double tolerance =
+	    kSurfaceClearance +
+	    kRoundoffFactor * std::numeric_limits<float>::epsilon() *
+	        (std::max)({1.0, std::abs(double(at[axis])), largestDistance,
+	                    std::abs(double(originalCenter[axis])),
+	                    std::abs(double(movement[axis]))});
+	return !(closestDistance < 0 || closestDistance > tolerance);
+}
 } // namespace
 
 bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
@@ -162,53 +209,11 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 			}
 		}
 
-		// 最終のfloat加算後も、全形状が面の内側へ入り込んでいないことを確認する。
-		if (surface.onSurface) {
-			const std::array<float, 3> normal{
-			    surface.normal.x, surface.normal.y, surface.normal.z};
-			const std::array<float, 3> at{
-			    surface.position.x, surface.position.y, surface.position.z};
-			const auto nonzero = std::ranges::find_if(normal, [](float value) { return value != 0; });
-			if (nonzero == normal.end()) {
-				return false;
-			}
-			const auto axis = static_cast<std::size_t>(nonzero - normal.begin());
-
-			double closestDistance = std::numeric_limits<double>::infinity();
-			double largestDistance = 0;
-
-			const bool validBounds = VisitBounds(working, models, [&](const Corners &box) {
-				for (const auto &point : box) {
-					if (!MathUtils::IsFinite(point)) {
-						return false;
-					}
-
-					const std::array<float, 3> value{point.x, point.y, point.z};
-					const double distance =
-					    (double(value[axis]) - at[axis]) * normal[axis];
-					closestDistance = (std::min)(closestDistance, distance);
-					largestDistance = (std::max)(largestDistance, std::abs(distance));
-				}
-				return true;
-			});
-			if (!validBounds)
-				return false;
-
-			const std::array<float, 3> originalCenter{center.x, center.y,
-			                                          center.z};
-			const std::array<float, 3> movement{delta.x, delta.y, delta.z};
-			const double tolerance =
-			    kSurfaceClearance +
-			    kRoundoffFactor * std::numeric_limits<float>::epsilon() *
-			        (std::max)({1.0, std::abs(double(at[axis])), largestDistance,
-			                    std::abs(double(originalCenter[axis])),
-			                    std::abs(double(movement[axis]))});
-			if (closestDistance < 0 || closestDistance > tolerance) {
-				return false;
-			}
-		} else if (!VisitBounds(working, models, [](const Corners &) { return true; })) {
+		const bool validBounds = surface.onSurface
+		    ? FitsSurface(working, models, surface, center, delta)
+		    : VisitBounds(working, models, [](const Corners &) { return true; });
+		if (!validBounds)
 			return false;
-		}
 
 		return SceneSerializer::Validate(working);
 	});
