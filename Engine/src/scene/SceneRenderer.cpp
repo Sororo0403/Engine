@@ -265,6 +265,33 @@ void SceneRenderer::Draw(RenderTexture *target) const {
 	render_.Draw(*world_, *target, clearColor, canvas, particles_.get());
 }
 
+const MaterialAsset *SceneRenderer::LoadSharedMaterialFile(const std::filesystem::path &file) {
+	std::error_code error;
+	const auto modified = std::filesystem::last_write_time(file, error);
+	if (error) {
+		materialFiles_.erase(file);
+		return nullptr;
+	}
+	const auto size = std::filesystem::file_size(file, error);
+	if (error)
+		return nullptr;
+	auto [cached, fresh] = materialFiles_.try_emplace(file);
+	auto &record = cached->second;
+	if (fresh || record.modified != modified || record.size != size) {
+		MaterialAsset asset;
+		std::string problem;
+		if (MaterialSerializer::Load(file, asset, problem))
+			record.asset = std::move(asset);
+		else {
+			record.asset.reset();
+			Logger::Error(MaterialLoadError(file, problem));
+		}
+		record.modified = modified;
+		record.size = size;
+	}
+	return record.asset ? &*record.asset : nullptr;
+}
+
 bool SceneRenderer::SynchronizeObjects() {
 	SceneHierarchy::WorldTransforms transforms;
 	SceneActivity::States active;
@@ -303,31 +330,7 @@ bool SceneRenderer::SynchronizeObjects() {
 		auto [entry, inserted] = sharedMaterials.try_emplace(file, nullptr);
 		if (!inserted)
 			return entry->second;
-		std::error_code error;
-		const auto modified = std::filesystem::last_write_time(file, error);
-		if (error) {
-			materialFiles_.erase(file);
-			return nullptr;
-		}
-		const auto size = std::filesystem::file_size(file, error);
-		if (error)
-			return nullptr;
-		auto [cached, fresh] = materialFiles_.try_emplace(file);
-		auto &record = cached->second;
-		if (fresh || record.modified != modified || record.size != size) {
-			MaterialAsset asset;
-			std::string problem;
-			if (MaterialSerializer::Load(file, asset, problem))
-				record.asset = std::move(asset);
-			else {
-				record.asset.reset();
-				Logger::Error(MaterialLoadError(file, problem));
-			}
-			record.modified = modified;
-			record.size = size;
-		}
-		if (record.asset)
-			entry->second = &*record.asset;
+		entry->second = LoadSharedMaterialFile(file);
 		return entry->second;
 	};
 
