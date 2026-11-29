@@ -212,13 +212,9 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 		const auto *object = issue.objectId != 0 ? scene.FindObject(issue.objectId) : nullptr;
 		const bool canSelectObject = object != nullptr;
-		bool revealAsset = false;
-		if (canSelectObject) {
-			if (ui.Button("Select Object")) {
-				lastIssue_ = i;
-				requested = {};
-				requested.objectId = issue.objectId;
-			}
+		if (canSelectObject && ui.Button("Select Object")) {
+			lastIssue_ = i;
+			requested = Request{.objectId = issue.objectId};
 		}
 
 		if (!issue.assetPath.empty()) {
@@ -240,6 +236,7 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			                        : issue.destinationObjectId != 0 ? "Show Destination Object"
 			                                                        : "Open Referenced Scene";
 			bool openAsset = false;
+			bool revealAsset = false;
 			if (canSelectObject) {
 				ImGui::SetItemTooltip("Right-click for asset actions.");
 			} else if ((script || sceneFile) && assetExists()) {
@@ -286,8 +283,7 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 					if ((reloadModel || isReferencedTexture) && fileExists &&
 					    ui.MenuItem(reloadModel ? "Reload Model" : "Reload Texture")) {
 						lastIssue_ = i;
-						requested = {};
-						requested.reloadPath = modelDependency ? issue.modelPath : issue.assetPath;
+						requested = Request{.reloadPath = modelDependency ? issue.modelPath : issue.assetPath};
 					}
 				}
 				ImGui::EndPopup();
@@ -298,13 +294,12 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			}
 			if (openAsset) {
 				lastIssue_ = i;
-				requested = {};
 				if (script) {
-					requested.scriptPath = issue.assetPath;
-					requested.scriptDiagnostic = issue.message;
+					requested = Request{.scriptPath = issue.assetPath,
+					                    .scriptDiagnostic = issue.message};
 				} else {
-					requested.scenePath = issue.assetPath;
-					requested.destinationObjectId = issue.destinationObjectId;
+					requested = Request{.scenePath = issue.assetPath,
+					                    .destinationObjectId = issue.destinationObjectId};
 				}
 			}
 		}
