@@ -796,7 +796,10 @@ bool SceneSimulation::UpdateWithControls(
 		}
 
 		if (pendingScene_) {
-			return ApplyPendingScene(destinationBindings);
+			if (std::holds_alternative<SceneRestartRequest>(*pendingScene_))
+				return RestartCurrentScene();
+			return LoadSceneDestination(std::get<SceneLoadRequest>(*pendingScene_),
+			                            destinationBindings);
 		}
 		return RunFrameTransaction(frameSeconds, controls, uiInput, actions, invalidObject);
 	} catch (const std::exception &exception) {
@@ -905,19 +908,14 @@ bool SceneSimulation::RunFrameInPlace(
 	return true;
 }
 
-bool SceneSimulation::ApplyPendingScene(
-    std::span<const GameActionBinding> destinationBindings) {
-	if (std::holds_alternative<SceneRestartRequest>(*pendingScene_)) {
-		// 現在のシーンを開始時の状態に戻し、共有スクリプトデータは引き継ぐ。
-		std::string error;
-		if (StartScene(*origin_.snapshot, error, fallbackPose_, nullptr,
-		               sharedScriptData_, origin_.path))
-			return true;
-		lastUpdateError_ = std::move(error);
-		return false;
-	}
-	return LoadSceneDestination(std::get<SceneLoadRequest>(*pendingScene_),
-	                            destinationBindings);
+bool SceneSimulation::RestartCurrentScene() {
+	// 現在のシーンを開始時の状態に戻し、共有スクリプトデータは引き継ぐ。
+	std::string error;
+	if (StartScene(*origin_.snapshot, error, fallbackPose_, nullptr,
+	               sharedScriptData_, origin_.path))
+		return true;
+	lastUpdateError_ = std::move(error);
+	return false;
 }
 
 bool SceneSimulation::LoadSceneDestination(

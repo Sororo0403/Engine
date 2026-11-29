@@ -404,7 +404,7 @@ class SceneSimulation {
 	                     const UIInput &uiInput, std::span<const GameActionState> actions,
 	                     SceneObjectId *invalidObject);
 
-	bool ApplyPendingScene(std::span<const GameActionBinding> destinationBindings);
+	bool RestartCurrentScene();
 	struct SceneLoadRequest;
 	bool LoadSceneDestination(const SceneLoadRequest &request,
 	                          std::span<const GameActionBinding> destinationBindings);
