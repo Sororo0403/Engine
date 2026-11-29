@@ -752,6 +752,8 @@ class EditorHistory {
 	};
 
   private:
+	void ClearEdits() noexcept;
+
 	template <class EditCommand>
 	bool ApplyAndRecord(EditCommand &command, std::string_view description);
 

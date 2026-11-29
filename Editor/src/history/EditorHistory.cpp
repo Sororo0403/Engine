@@ -961,14 +961,24 @@ void EditorHistory::MarkSaved() {
 	savedState_ = GetCurrentStateId();
 }
 
-void EditorHistory::Invalidate() {
+void EditorHistory::ClearEdits() noexcept {
 	pending_.reset();
 	pendingTransforms_.reset();
 
 	entries_.clear();
 	cursor_ = 0;
+}
 
+void EditorHistory::Invalidate() {
+	ClearEdits();
 	initialState_ = AllocateState();
+}
+
+void EditorHistory::Reset(bool modified) {
+	ClearEdits();
+	savedState_ = 0;
+	nextState_ = 1;
+	initialState_ = modified ? AllocateState() : savedState_;
 }
 
 std::unique_ptr<EditorHistory> EditorHistory::PrepareAssetRewrite(
@@ -994,18 +1004,6 @@ void EditorHistory::VisitStoredObjects(
 	const SceneAssetReferences::ObjectRewrite inspect = visit;
 	for (const auto &entry : entries_)
 		HistoryDetail::VisitStoredObjects(entry.command, inspect);
-}
-
-void EditorHistory::Reset(bool modified) {
-	pending_.reset();
-	pendingTransforms_.reset();
-
-	entries_.clear();
-	cursor_ = 0;
-
-	savedState_ = 0;
-	nextState_ = 1;
-	initialState_ = modified ? AllocateState() : savedState_;
 }
 
 std::uint64_t EditorHistory::PrepareAppend() {
