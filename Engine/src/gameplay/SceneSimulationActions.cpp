@@ -850,15 +850,14 @@ void SceneSimulation::RemapTriggerHistory(const Scene &working,
 
 	next.firedActions_ = std::move(fired);
 	next.occupiedActions_ = std::move(occupied);
-	std::erase_if(
-	    next.delayedActions_, [&](const DelayedTriggerAction &delayed) {
-		    const auto index = delayedIndices.find(
-		        {delayed.signal.receiver, *delayed.signal.actionIndex});
-		    return index == delayedIndices.end() || !index->second;
-	    });
-	for (auto &delayed : next.delayedActions_)
-		delayed.signal.actionIndex = delayedIndices.at(
-		    {delayed.signal.receiver, *delayed.signal.actionIndex});
+	for (auto &delayed : next.delayedActions_) {
+		auto &signal = delayed.signal;
+		const auto mapped = delayedIndices.find({signal.receiver, *signal.actionIndex});
+		signal.actionIndex = mapped == delayedIndices.end() ? std::nullopt : mapped->second;
+	}
+	std::erase_if(next.delayedActions_, [](const DelayedTriggerAction &delayed) {
+		return !delayed.signal.actionIndex;
+	});
 }
 
 bool SceneSimulation::ResetMovedFollowCameras(const Scene &working,
