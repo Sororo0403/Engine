@@ -3,6 +3,7 @@
 #include "scene/Scene.h"
 #include "scene/SceneSerializer.h"
 #include <set>
+#include <utility>
 
 ScenePatchCommand::ScenePatchCommand(const Scene &before, const Scene &after) {
 	std::set<SceneObjectId> ids;
@@ -24,30 +25,40 @@ ScenePatchCommand::ScenePatchCommand(const Scene &before, const Scene &after) {
 			continue;
 		}
 
-		before_.emplace_back(id, old ? std::optional{*old} : std::nullopt);
-		after_.emplace_back(id, next ? std::optional{*next} : std::nullopt);
+		changes_.emplace_back(id, old ? std::optional{*old} : std::nullopt,
+		                      next ? std::optional{*next} : std::nullopt);
 	}
 }
 
 bool ScenePatchCommand::HasChanges() const {
-	return !before_.empty();
+	return !changes_.empty();
 }
 
 bool ScenePatchCommand::Undo(Scene &scene) const {
-	return Apply(scene, after_, before_);
+	return Apply(scene, true);
 }
 
 bool ScenePatchCommand::Redo(Scene &scene) const {
-	return Apply(scene, before_, after_);
+	return Apply(scene, false);
 }
 
-bool ScenePatchCommand::Apply(Scene &scene, const Values &expected,
-                              const Values &values) const {
-	for (const auto &[id, value] : expected) {
+void ScenePatchCommand::RewriteObjects(
+    const SceneAssetReferences::ObjectRewrite &rewrite) {
+	for (auto member : {&Change::before, &Change::after}) {
+		for (auto &change : changes_) {
+			if (auto &object = change.*member)
+				rewrite(*object);
+		}
+	}
+}
+
+bool ScenePatchCommand::Apply(Scene &scene, bool undo) const {
+	for (const auto &[id, before, after] : changes_) {
+		const auto &expected = undo ? after : before;
 		const auto *current = scene.FindObject(id);
 
-		if ((bool(current) != bool(value)) ||
-		    (current && !(*current == *value))) {
+		if ((bool(current) != bool(expected)) ||
+		    (current && !(*current == *expected))) {
 			return false;
 		}
 	}
@@ -55,13 +66,11 @@ bool ScenePatchCommand::Apply(Scene &scene, const Values &expected,
 	return scene.ApplyTransaction([&](Scene &candidate) {
 		auto objects = candidate.GetObjects();
 
-		for (const auto &[id, value] : values) {
-			if (value) {
-				objects.erase(id);
+		for (const auto &[id, before, after] : changes_) {
+			const auto &value = undo ? before : after;
+			objects.erase(id);
+			if (value)
 				objects.try_emplace(id, *value);
-			} else {
-				objects.erase(id);
-			}
 		}
 
 		candidate.ReplaceObjects(std::move(objects));

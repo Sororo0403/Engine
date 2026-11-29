@@ -3,7 +3,6 @@
 
 #include "scene/SceneObject.h"
 #include <optional>
-#include <utility>
 #include <vector>
 class Scene;
 
@@ -42,28 +41,21 @@ class ScenePatchCommand {
 	/// <summary>
 	/// 履歴に保持する値の素材参照を更新する
 	/// </summary>
-	void RewriteObjects(const SceneAssetReferences::ObjectRewrite &rewrite) {
-		for (auto *values : {&before_, &after_}) {
-			for (auto &[id, object] : *values) {
-				(void)id;
-				if (object) {
-					rewrite(*object);
-				}
-			}
-		}
-	}
+	void RewriteObjects(const SceneAssetReferences::ObjectRewrite &rewrite);
 
   private:
-	using Values =
-	    std::vector<std::pair<SceneObjectId, std::optional<SceneObject>>>;
+	struct Change {
+		SceneObjectId id;
+		// 空は、その時点では物体が存在しないことを表す。
+		std::optional<SceneObject> before;
+		std::optional<SceneObject> after;
+	};
 	/// <summary>
 	/// 変更対象の想定値を確認し、検証済みの候補だけを確定する
 	/// </summary>
 	/// <param name="scene">編集対象</param>
-	/// <param name="expected">想定する現在値</param>
-	/// <param name="values">変更後の値。nulloptは削除</param>
+	/// <param name="undo">変更後から変更前へ戻すか</param>
 	/// <returns>true:確定成功 false:不一致または検証失敗</returns>
-	bool Apply(Scene &scene, const Values &expected,
-	           const Values &values) const;
-	Values before_, after_;
+	bool Apply(Scene &scene, bool undo) const;
+	std::vector<Change> changes_;
 };
