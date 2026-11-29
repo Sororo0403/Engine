@@ -242,5 +242,4 @@ class EditorPlaySession {
 	};
 	std::optional<StartSnapshot> startSnapshot_;
 	PlaybackClock clock_;
-	bool firstFrame_ = false;
 };

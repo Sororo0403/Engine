@@ -121,15 +121,12 @@ void EditorPlaySession::StartPlaybackClock(bool paused) {
 	if (paused) {
 		simulation_.CancelUIInput();
 	}
-
-	firstFrame_ = true;
 }
 
 void EditorPlaySession::Stop() {
 	simulation_.Stop();
 	startSnapshot_.reset();
 	clock_.Stop();
-	firstFrame_ = false;
 }
 
 void EditorPlaySession::TogglePause() {
@@ -155,22 +152,16 @@ bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
 		return false;
 	}
 
-	if (firstFrame_) {
-		firstFrame_ = false;
-		// 通常再生では初期化にかかった時間を除外する。一時停止中のStepは固定時間で進める。
-		if (!clock_.IsPaused()) {
-			return true;
-		}
-	}
+	const auto frame = clock_.Advance(seconds);
+	if (frame.action == PlaybackClock::FrameAction::SKIP_INITIAL)
+		return true;
 
-	const auto time = clock_.Advance(seconds);
-
-	if (!time) {
+	if (frame.action == PlaybackClock::FrameAction::IDLE) {
 		simulation_.CancelUIInput();
 		return true;
 	}
 
-	return simulation_.Update(*time, input, cameraInput, uiInput, actions,
+	return simulation_.Update(frame.seconds, input, cameraInput, uiInput, actions,
 	                          invalidObject, destinationBindings, frameTimeLimit);
 }
 
