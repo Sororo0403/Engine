@@ -490,12 +490,12 @@ SceneHierarchy::WorldTransforms ValidateSceneHierarchy(const Scene &scene) {
 }
 
 void ValidateWorldCollider(const SceneObject &object, SceneObjectId id,
-                           const SceneHierarchy::WorldTransforms &transforms,
-                           const char *error) {
+                           const SceneHierarchy::WorldTransforms &transforms) {
 	AxisAlignedBox bounds;
 	if (object.collider &&
 	    !ColliderUtils::GetWorldBounds(*object.collider, transforms.at(id).matrix, bounds)) {
-		throw std::runtime_error(error);
+		throw std::runtime_error(std::format(
+		    "親子合成後のコライダー形状が無効です。物体ID: {}", id));
 	}
 }
 
@@ -1266,7 +1266,7 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		ValidateObjectSettings(object);
-		ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
+		ValidateWorldCollider(object, id, transforms);
 
 		if (validated) {
 			const auto *previous = validated->FindObject(id);
@@ -1615,8 +1615,7 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	const auto transforms = ValidateSceneHierarchy(candidate);
 
 	for (const auto &[id, object] : candidate.GetObjects()) {
-		ValidateWorldCollider(object, id, transforms,
-		                      "親子合成後の衝突用ボックスが無効です。");
+		ValidateWorldCollider(object, id, transforms);
 	}
 
 	if (!projectRoot.empty()) {
