@@ -1294,8 +1294,8 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 }
 
 bool SerializeScene(const Scene &scene, const Scene *validated,
-                    auto output, std::string *error = nullptr) {
-	return WithSceneDiagnostics("Serialize", error, [&] {
+                    auto output) {
+	return WithSceneDiagnostics("Serialize", nullptr, [&] {
 		output(BuildSceneDocument(scene, validated));
 	});
 }
@@ -1306,29 +1306,21 @@ std::string FormatSceneDocument(const Json &document) {
 	return text;
 }
 
-bool SerializeSceneText(const Scene &scene, std::string &text,
-                        std::string *error = nullptr) {
-	return SerializeScene(scene, nullptr, [&](const Json &document) {
-		text = FormatSceneDocument(document);
-	}, error);
-}
-
 /// <summary>
 /// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
 /// </summary>
-bool SerializeSceneFile(const Scene &scene, std::string &text,
-                        const std::filesystem::path &file,
-                        const std::filesystem::path &projectRoot,
-                        std::string *error = nullptr) {
+std::string SerializeSceneFile(const Scene &scene,
+                               const std::filesystem::path &file,
+                               const std::filesystem::path &projectRoot) {
 	if (projectRoot.empty()) {
-		return SerializeSceneText(scene, text, error);
+		return FormatSceneDocument(BuildSceneDocument(scene, nullptr));
 	}
 
 	const auto root = std::filesystem::weakly_canonical(projectRoot);
 	const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
 
 	if (RelativeProjectPath(root, sceneDirectory / file.filename()).empty()) {
-		return SerializeSceneText(scene, text, error);
+		return FormatSceneDocument(BuildSceneDocument(scene, nullptr));
 	}
 
 	Scene snapshot;
@@ -1337,11 +1329,10 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 		return EncodeProjectReference(path, root);
 	});
 
-	return SerializeScene(snapshot, nullptr, [&](Json document) {
-		document[kProjectRootField] =
-		    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
-		text = FormatSceneDocument(document);
-	}, error);
+	auto document = BuildSceneDocument(snapshot, nullptr);
+	document[kProjectRootField] =
+	    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
+	return FormatSceneDocument(document);
 }
 
 void ValidateJsonOutput(const Json &document) {
@@ -1353,7 +1344,9 @@ void ValidateJsonOutput(const Json &document) {
 } // namespace
 
 bool SceneSerializer::Serialize(const Scene &scene, std::string &text) {
-	return SerializeSceneText(scene, text);
+	return SerializeScene(scene, nullptr, [&](const Json &document) {
+		text = FormatSceneDocument(document);
+	});
 }
 
 bool EmbeddedSceneDocument::Write(const Scene &scene, nlohmann::json &document) {
@@ -1374,15 +1367,10 @@ bool SceneSerializer::ValidateChanges(const Scene &scene, const Scene &validated
 bool SceneSerializer::SerializeForFile(
     const Scene &scene, std::string &text, const std::filesystem::path &filePath,
     const std::filesystem::path &projectRoot) {
-	try {
-		return SerializeSceneFile(scene, text,
-		                          PathUtils::ResolveFromExecutable(filePath),
+	return WithSceneDiagnostics("SerializeForFile", nullptr, [&] {
+		text = SerializeSceneFile(scene, PathUtils::ResolveFromExecutable(filePath),
 		                          projectRoot);
-	} catch (const std::exception &error) {
-		Logger::Error(std::format("SceneSerializer::SerializeForFile: {}",
-		                          error.what()));
-		return false;
-	}
+	});
 }
 
 bool SceneSerializer::Save(const Scene &scene,
@@ -1390,27 +1378,15 @@ bool SceneSerializer::Save(const Scene &scene,
                            const std::filesystem::path &projectRoot,
                            std::string *savedText, bool overwrite,
                            std::string *error) {
-	if (error) {
-		error->clear();
-	}
-	try {
-		std::string text;
+	return WithSceneDiagnostics("Save", error, [&] {
 		const auto targetPath = PathUtils::ResolveFromExecutable(filePath);
-
-		if (!SerializeSceneFile(scene, text, targetPath, projectRoot, error)) {
-			return false;
-		}
-
+		auto text = SerializeSceneFile(scene, targetPath, projectRoot);
 		std::filesystem::create_directories(targetPath.parent_path());
 
 		std::string writeError;
 
 		if (!FileUtils::WriteTextAtomically(targetPath, text, writeError, overwrite)) {
-			Logger::Error(std::format("SceneSerializer::Save: {}", writeError));
-			if (error) {
-				*error = std::move(writeError);
-			}
-			return false;
+			throw std::runtime_error(writeError);
 		}
 
 		if (savedText) {
@@ -1418,15 +1394,7 @@ bool SceneSerializer::Save(const Scene &scene,
 		}
 
 		Logger::Info("シーンを保存しました。");
-		return true;
-	} catch (const std::exception &exception) {
-		if (error) {
-			*error = exception.what();
-		}
-		Logger::Error(
-		    std::format("SceneSerializer::Save: {}", exception.what()));
-		return false;
-	}
+	});
 }
 
 namespace {
