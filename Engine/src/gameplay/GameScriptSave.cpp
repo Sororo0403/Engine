@@ -10,18 +10,21 @@ void GameScriptSave::Load(const GameConfig &config, GameScriptSaveLocation locat
 	savedData_ = "{}";
 	lastProcessedData_.clear();
 	retryAfter_ = {};
+	path_.clear();
 
+	std::filesystem::path candidatePath;
 	std::string error;
-	if (config.LoadStartupScriptSettings(location, path_, savedData_, error))
+	if (config.LoadStartupScriptSettings(location, candidatePath, savedData_, error)) {
+		path_ = std::move(candidatePath);
 		return;
+	}
 
-	// 診断を出す前に保存を無効化し、読めなかったファイルを保護する。
-	const auto failedPath = std::exchange(path_, {});
-	if (failedPath.empty()) {
+	// 読めなかったファイルには書き込まず、診断にだけ保存先を使う。
+	if (candidatePath.empty()) {
 		Logger::Warning(error);
 	} else {
 		Logger::Warning(error + " Game progress will not be saved during this run.",
-		                failedPath);
+		                candidatePath);
 	}
 }
 
