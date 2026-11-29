@@ -96,6 +96,9 @@ bool RuntimeScene::AdvanceGame(float seconds, bool inputActive,
 	    config_.actions, keys, &mouse, gamepad, inputActive, config_.input);
 
 	if (!inputActive) {
+		// 名前付き入力と同じフレームで、実行中のUI操作も解除する。
+		if (!simulation_.IsQuitRequested())
+			simulation_.CancelUIInput();
 		return true;
 	}
 
@@ -142,8 +145,6 @@ bool RuntimeScene::Update(float seconds) {
 		return true;
 	}
 
-	if (!inputActive)
-		simulation_.CancelUIInput();
 	std::string audioError;
 	const auto audioUpdate = sceneChanged ? ScenePresentation::AudioUpdate::PREPARE_SCENE
 	                                      : ScenePresentation::AudioUpdate::SYNC;
