@@ -6,6 +6,11 @@
 #include <utility>
 
 void GameScriptSave::Load(const GameConfig &config, GameScriptSaveLocation location) {
+	// 読み込む保存先が変わっても、前回のデータや再試行待ちを持ち越さない。
+	savedData_ = "{}";
+	lastProcessedData_.clear();
+	retryAfter_ = {};
+
 	std::string error;
 	if (config.LoadStartupScriptSettings(location, path_, savedData_, error))
 		return;
