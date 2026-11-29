@@ -78,7 +78,7 @@ bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) 
 	return !scene.GetObjects().empty();
 }
 
-bool CenteredBounds(const Scene &scene, ModelManager &models, Corners &bounds,
+bool CenteredBounds(const Scene &scene, ModelManager &models, Corners &relativeCorners,
                     DirectX::XMFLOAT3 &center) {
 	std::array<double, 3> low{std::numeric_limits<double>::infinity(),
 	                          std::numeric_limits<double>::infinity(),
@@ -89,7 +89,7 @@ bool CenteredBounds(const Scene &scene, ModelManager &models, Corners &bounds,
 			    if (!MathUtils::IsFinite(point))
 				    return false;
 			    const std::array<double, 3> value{point.x, point.y, point.z};
-			    for (std::size_t i = 0; i < 3; ++i) {
+			    for (std::size_t i = 0; i < value.size(); ++i) {
 				    low[i] = (std::min)(low[i], value[i]);
 				    high[i] = (std::max)(high[i], value[i]);
 			    }
@@ -101,15 +101,20 @@ bool CenteredBounds(const Scene &scene, ModelManager &models, Corners &bounds,
 	center = {static_cast<float>((low[0] + high[0]) * 0.5),
 	          static_cast<float>((low[1] + high[1]) * 0.5),
 	          static_cast<float>((low[2] + high[2]) * 0.5)};
-	for (std::size_t i = 0; i < bounds.size(); ++i) {
-		bounds[i] = {
+	if (!MathUtils::IsFinite(center))
+		return false;
+
+	// 各軸で最小値か最大値を選び、中心を原点とする8頂点に変換する。
+	for (std::size_t i = 0; i < relativeCorners.size(); ++i) {
+		relativeCorners[i] = {
 		    static_cast<float>(((i & 1) ? high[0] : low[0]) - center.x),
 		    static_cast<float>(((i & 2) ? high[1] : low[1]) - center.y),
 		    static_cast<float>(((i & 4) ? high[2] : low[2]) - center.z)};
 	}
 
-	return MathUtils::IsFinite(center);
+	return true;
 }
+
 // 最終のfloat加算後の形状を調べ、面との距離を許容範囲内に収める。
 bool FitsSurface(const Scene &scene, ModelManager &models,
                  const ModelPlacement::Surface &surface,
