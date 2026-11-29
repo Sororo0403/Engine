@@ -1176,6 +1176,37 @@ SceneSimulation::GetCharacterState() const {
 }
 
 namespace {
+void ApplyAnimationTrackValue(SceneObject &target, AnimationClipTrack::Property property,
+                              const std::array<float, 4> &value) {
+	using Property = AnimationClipTrack::Property;
+	switch (property) {
+	case Property::POSITION:
+		target.rectTransform->position = {value[0], value[1]};
+		break;
+	case Property::SIZE_DELTA:
+		target.rectTransform->sizeDelta = {value[0], value[1]};
+		break;
+	case Property::UI_ROTATION:
+		target.rectTransform->rotationDegrees = value[0];
+		break;
+	case Property::OPACITY:
+		if (target.text)
+			target.text->color[3] = value[0];
+		if (target.image)
+			target.image->color[3] = value[0];
+		break;
+	case Property::TRANSLATION:
+		target.transform.translation = {value[0], value[1], value[2]};
+		break;
+	case Property::ROTATION:
+		target.transform.rotation = {value[0], value[1], value[2], value[3]};
+		break;
+	case Property::SCALE:
+		target.transform.scale = {value[0], value[1], value[2]};
+		break;
+	}
+}
+
 /// <summary>
 /// キーから求めた値を再生シーンのローカル座標・UIへ適用する
 /// </summary>
@@ -1189,33 +1220,7 @@ bool ApplyAnimationClip(Scene &scene, const AnimationClipComponent &clip,
 			return false;
 		}
 
-		const auto value = track.Sample(seconds);
-		switch (track.property) {
-		case AnimationClipTrack::Property::POSITION:
-			target->rectTransform->position = {value[0], value[1]};
-			break;
-		case AnimationClipTrack::Property::SIZE_DELTA:
-			target->rectTransform->sizeDelta = {value[0], value[1]};
-			break;
-		case AnimationClipTrack::Property::UI_ROTATION:
-			target->rectTransform->rotationDegrees = value[0];
-			break;
-		case AnimationClipTrack::Property::OPACITY:
-			if (target->text)
-				target->text->color[3] = value[0];
-			if (target->image)
-				target->image->color[3] = value[0];
-			break;
-		case AnimationClipTrack::Property::TRANSLATION:
-			target->transform.translation = {value[0], value[1], value[2]};
-			break;
-		case AnimationClipTrack::Property::ROTATION:
-			target->transform.rotation = {value[0], value[1], value[2], value[3]};
-			break;
-		case AnimationClipTrack::Property::SCALE:
-			target->transform.scale = {value[0], value[1], value[2]};
-			break;
-		}
+		ApplyAnimationTrackValue(*target, track.property, track.Sample(seconds));
 	}
 
 	return true;
