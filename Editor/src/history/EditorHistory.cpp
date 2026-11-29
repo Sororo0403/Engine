@@ -317,15 +317,17 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 		}
 
 		for (std::size_t i = 0; i < objects.size(); ++i) {
+			const auto id = createdIds[i];
 			auto parent = objects[i].GetParentId();
 			if (const auto found = remap.find(parent); found != remap.end())
 				parent = found->second;
 			if (parent &&
-			    !SceneHierarchy::SetParent(working, createdIds[i], parent, false))
+			    !SceneHierarchy::SetParent(working, id, parent, false))
 				return false;
 
-			// 作業シーンの物体を直接更新し、参照を持つコンポーネントは共通処理に任せる。
-			SceneObjectReferences::Remap(*working.FindObject(createdIds[i]), remap);
+			// 元のIDがある場合は、コンポーネントの参照も新しいIDへ付け替える。
+			if (!remap.empty())
+				SceneObjectReferences::Remap(*working.FindObject(id), remap);
 		}
 
 		SceneHierarchy::WorldTransforms transforms;
