@@ -2,7 +2,6 @@
 #include "gameplay/SceneCameraUtils.h"
 #include "gameplay/SceneScripts.h"
 #include "gameplay/SceneValidation.h"
-#include "scene/SceneActivity.h"
 #include "scene/SceneRenderer.h"
 
 #include <cmath>
@@ -12,11 +11,7 @@
 namespace {
 bool ApplyCameraOverride(Scene &snapshot, SceneObjectId cameraOverride,
                          std::string &error, SceneObjectId *invalidObject) {
-	const auto *selected = snapshot.FindObject(cameraOverride);
-
-	if (!selected ||
-	    !SceneActivity::IsActive(snapshot, cameraOverride) ||
-	    !selected->camera) {
+	if (!SceneCameraUtils::IsActiveCamera(snapshot, cameraOverride)) {
 		error = "Choose an existing active Camera for Play.";
 
 		if (invalidObject) {
@@ -41,8 +36,7 @@ bool ApplyCameraOverride(Scene &snapshot, SceneObjectId cameraOverride,
 		return false;
 	}
 
-	SceneCameraUtils::SetPrimary(snapshot, cameraOverride);
-	return true;
+	return SceneCameraUtils::SetPrimary(snapshot, cameraOverride);
 }
 }
 

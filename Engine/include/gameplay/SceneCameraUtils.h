@@ -72,6 +72,9 @@ bool BlendPose(const CameraPose &from, const CameraPose &to, float fraction,
 /// <returns>描画に使う物体ID。該当なしは0</returns>
 SceneObjectId FindPrimary(const Scene &scene);
 
+/// 指定した物体が、階層内で有効なカメラか確認する。
+bool IsActiveCamera(const Scene &scene, SceneObjectId id);
+
 /// <summary>
 /// 候補シーン内のPrimary指定を一つに更新する。0は固定ビューへの切り替え
 /// </summary>

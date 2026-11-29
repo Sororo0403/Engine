@@ -193,13 +193,14 @@ SceneObjectId SceneCameraUtils::FindPrimary(const Scene &scene) {
 	return 0;
 }
 
-bool SceneCameraUtils::SetPrimary(Scene &scene, SceneObjectId id) {
-	if (id) {
-		const auto *target = scene.FindObject(id);
-		if (!target || !target->camera || !SceneActivity::IsActive(scene, id))
-			return false;
-	}
+bool SceneCameraUtils::IsActiveCamera(const Scene &scene, SceneObjectId id) {
+	const auto *object = scene.FindObject(id);
+	return object && object->camera && SceneActivity::IsActive(scene, id);
+}
 
+bool SceneCameraUtils::SetPrimary(Scene &scene, SceneObjectId id) {
+	if (id && !IsActiveCamera(scene, id))
+		return false;
 	for (const auto &[candidate, object] : scene.GetObjects())
 		if (object.camera)
 			scene.FindObject(candidate)->camera->primary = candidate == id;
