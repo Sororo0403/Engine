@@ -333,6 +333,45 @@ bool SceneRenderer::SynchronizeObjects() {
 		return entry->second;
 	};
 
+	const auto applyMaterials = [&](const MeshRendererComponent &meshRenderer,
+	                                const Object &renderObject) {
+		const auto materialCount = models_.GetMaterialCount(renderObject.model);
+		for (std::size_t slot = 0; slot < materialCount; ++slot) {
+			const auto *overridePath = meshRenderer.textures.FindPath(slot);
+			const auto *materialPath = meshRenderer.materials.FindPath(slot);
+			const auto *shared = materialPath ? loadShared(*materialPath) : nullptr;
+			MaterialHandle material;
+			if (overridePath) {
+				material = loadMaterial(*overridePath);
+			} else if (shared) {
+				const auto texture = shared->GetBaseColorTexturePath(*materialPath).lexically_normal();
+				material = loadMaterial(texture);
+			}
+
+			// 上書きがない場合は、モデルの既定の材質へ戻す。
+			auto *slotData = world_->SetMaterial(renderObject.handle, slot, material);
+			if (!slotData) {
+				return false;
+			}
+
+			auto &data = *slotData;
+			if (shared && material) {
+				data.baseColor = shared->data.baseColor;
+				data.shadingMode = shared->data.shadingMode;
+			} else if (overridePath && material) {
+				data.baseColor = {1, 1, 1, 1};
+				data.shadingMode = MaterialData::ShadingMode::LIT;
+			}
+			const auto scale = shared ? shared->data.uvScale : DirectX::XMFLOAT2{1, 1};
+			const auto offset = shared ? shared->data.uvOffset : DirectX::XMFLOAT2{0, 0};
+			data.uvScale = {meshRenderer.uvScale[0] * scale.x, meshRenderer.uvScale[1] * scale.y};
+			data.uvOffset = {meshRenderer.uvOffset[0] * scale.x + offset.x,
+			                 meshRenderer.uvOffset[1] * scale.y + offset.y};
+			data.receiveFog = meshRenderer.receiveFog ? 1 : 0;
+		}
+		return true;
+	};
+
 	std::string lightError;
 	DirectionalLightsData directionalLights;
 	ShadowSettings shadows;
@@ -460,39 +499,8 @@ bool SceneRenderer::SynchronizeObjects() {
 			};
 		}
 
-		const auto materialCount = models_.GetMaterialCount(renderObject.model);
-		for (std::size_t slot = 0; slot < materialCount; ++slot) {
-			const auto *overridePath = meshRenderer.textures.FindPath(slot);
-			const auto *materialPath = meshRenderer.materials.FindPath(slot);
-			const auto *shared = materialPath ? loadShared(*materialPath) : nullptr;
-			MaterialHandle material;
-			if (overridePath) {
-				material = loadMaterial(*overridePath);
-			} else if (shared) {
-				const auto texture = shared->GetBaseColorTexturePath(*materialPath).lexically_normal();
-				material = loadMaterial(texture);
-			}
-
-			// 上書きがない場合は、モデルの既定の材質へ戻す。
-			auto *slotData = world_->SetMaterial(renderObject.handle, slot, material);
-			if (!slotData) {
-				return false;
-			}
-
-			auto &data = *slotData;
-			if (shared && material) {
-				data.baseColor = shared->data.baseColor;
-				data.shadingMode = shared->data.shadingMode;
-			} else if (overridePath && material) {
-				data.baseColor = {1, 1, 1, 1};
-				data.shadingMode = MaterialData::ShadingMode::LIT;
-			}
-			const auto scale = shared ? shared->data.uvScale : DirectX::XMFLOAT2{1, 1};
-			const auto offset = shared ? shared->data.uvOffset : DirectX::XMFLOAT2{0, 0};
-			data.uvScale = {meshRenderer.uvScale[0] * scale.x, meshRenderer.uvScale[1] * scale.y};
-			data.uvOffset = {meshRenderer.uvOffset[0] * scale.x + offset.x,
-			                 meshRenderer.uvOffset[1] * scale.y + offset.y};
-			data.receiveFog = meshRenderer.receiveFog ? 1 : 0;
+		if (!applyMaterials(meshRenderer, renderObject)) {
+			return false;
 		}
 
 		const auto animator = animatorPoses_.find(id);
