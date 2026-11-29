@@ -64,11 +64,12 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 	}
 
 	if (!enabled) {
-		for (auto &history : history_) {
+		// 操作名を残し、前回の押下履歴と今回の取得結果を同時にクリアする。
+		for (std::size_t index = 0; index < history_.size(); ++index) {
+			auto &history = history_[index];
+			auto &state = states_[index];
 			history.devices = {};
 			history.wasDown = false;
-		}
-		for (auto &state : states_) {
 			state.down = state.pressed = state.released = false;
 			state.value = 0.f;
 		}
