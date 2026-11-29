@@ -429,7 +429,7 @@ class SceneSimulation {
 	void QueueNamedInputSignals(std::span<const std::string_view> pressedActions,
 	                            std::vector<ActionSignal> &signals) const;
 
-	void CollectPendingActionSignals(float seconds, std::vector<ActionSignal> &signals);
+	void CollectQueuedActionSignals(float seconds, std::vector<ActionSignal> &signals);
 
 	struct TriggerFrameInput {
 		float seconds = 0;

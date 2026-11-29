@@ -211,8 +211,8 @@ void SceneSimulation::QueueOccupancySignals(
 	}
 }
 
-void SceneSimulation::CollectPendingActionSignals(float seconds,
-                                                  std::vector<ActionSignal> &signals) {
+void SceneSimulation::CollectQueuedActionSignals(float seconds,
+                                                 std::vector<ActionSignal> &signals) {
 	// 新しく予約する操作には、条件を満たすまでに使った今回の時間を引かない。
 	for (auto &pending : delayedActions_) {
 		pending.remaining -= seconds;
@@ -224,7 +224,6 @@ void SceneSimulation::CollectPendingActionSignals(float seconds,
 	signals.insert(signals.end(), pendingActionSignals_.begin(),
 	               pendingActionSignals_.end());
 	pendingActionSignals_.clear();
-	QueueActionSignals(frameEvents_, signals);
 }
 
 void SceneSimulation::QueueInteractionSignals(std::vector<ActionSignal> &signals) const {
@@ -270,7 +269,9 @@ bool SceneSimulation::ApplyTriggerActions(
 	const bool pausedAtFrameStart = gamePaused_;
 
 	if (!pausedAtFrameStart) {
-		CollectPendingActionSignals(frame.seconds, signals);
+		// 期限を迎えた予約と前フレームからの通知を、今回の接触より先に処理する。
+		CollectQueuedActionSignals(frame.seconds, signals);
+		QueueActionSignals(frameEvents_, signals);
 	}
 
 	std::array<std::string_view, GameActionBinding::kMaximumCount> pressedNames;
