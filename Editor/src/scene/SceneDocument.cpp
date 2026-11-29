@@ -135,8 +135,8 @@ bool SceneDocument::Open(const std::filesystem::path &filePath,
 }
 
 bool SceneDocument::Save() {
-	saveConflict_ = false;
 	if (filePath_.empty()) {
+		saveConflict_ = false;
 		error_ = "Choose a scene destination with Save As first.";
 		Logger::Error("SceneDocument::Save: 保存先が未指定です。");
 		return false;
@@ -146,7 +146,8 @@ bool SceneDocument::Save() {
 }
 
 bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
-                                         bool isCopy) {
+                                         SaveMode mode) {
+	const bool isCopy = mode == SaveMode::COPY;
 	constexpr auto copyConflict =
 	    "Choose a copy destination that does not conflict with the active scene.";
 	if (path.native().find(L'\0') != std::wstring::npos) {
@@ -181,20 +182,23 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 }
 
 bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
-	return SaveTo(filePath, /*overwrite=*/false, /*isCopy=*/true);
+	return SaveTo(filePath, SaveMode::COPY);
 }
 
 bool SceneDocument::SaveAs(const std::filesystem::path &filePath, bool overwrite) {
-	saveConflict_ = false;
-	return SaveTo(filePath, overwrite, /*isCopy=*/false);
+	return SaveTo(filePath, overwrite ? SaveMode::REPLACE : SaveMode::CREATE);
 }
 
 bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
-                           bool overwrite, bool isCopy) {
+                           SaveMode mode) {
+	const bool isCopy = mode == SaveMode::COPY;
+	if (!isCopy)
+		saveConflict_ = false;
+
 	try {
 		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
 
-		if (!CheckSaveDestination(resolvedPath, isCopy)) {
+		if (!CheckSaveDestination(resolvedPath, mode)) {
 			if (isCopy)
 				Logger::Error("SceneDocument::SaveCopy: "
 				              "現在の保存先とは別の有効なパスを指定してください。");
@@ -206,7 +210,8 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 		const auto &root = projectRoot_.empty() ? fileProjectRoot_ : projectRoot_;
 		std::string savedText;
 		if (!SceneSerializer::Save(scene_, resolvedPath, root,
-		                           isCopy ? nullptr : &savedText, overwrite, &error_)) {
+		                           isCopy ? nullptr : &savedText,
+		                           mode == SaveMode::REPLACE, &error_)) {
 			error_ = std::format("Could not save {} to {}.\n{}",
 			                     isCopy ? "a scene copy" : "the scene",
 			                     PathUtils::ToUtf8(resolvedPath), error_);
