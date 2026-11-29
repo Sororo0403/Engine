@@ -785,16 +785,7 @@ bool SceneSimulation::UpdateWithControls(
 		if (quitRequested_)
 			return true;
 		if (seconds == 0) {
-			if (!gamePaused_ && !Advance(seconds, controls)) {
-				if (lastUpdateError_.empty()) {
-					lastUpdateError_ = "The zero-time simulation update failed.";
-				}
-				return false;
-			}
-
-			ui_.Cancel();
-			lastUpdateError_.clear();
-			return true;
+			return RefreshWithoutAdvancingTime(controls);
 		}
 
 		if (pendingScene_) {
@@ -805,6 +796,19 @@ bool SceneSimulation::UpdateWithControls(
 		lastUpdateError_ = exception.what();
 		return false;
 	}
+}
+
+bool SceneSimulation::RefreshWithoutAdvancingTime(const SceneControls &controls) {
+	if (!gamePaused_ && !Advance(0.f, controls)) {
+		if (lastUpdateError_.empty()) {
+			lastUpdateError_ = "The zero-time simulation update failed.";
+		}
+		return false;
+	}
+
+	ui_.Cancel();
+	lastUpdateError_.clear();
+	return true;
 }
 
 bool SceneSimulation::RunFrameTransaction(

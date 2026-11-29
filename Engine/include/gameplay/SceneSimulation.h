@@ -393,6 +393,8 @@ class SceneSimulation {
 	template <class Source>
 	void TransferState(Source &&source);
 
+	bool RefreshWithoutAdvancingTime(const SceneControls &controls);
+
 	bool RunFrameTransaction(float seconds, const SceneControls &controls,
 	                         const UIInput &uiInput, std::span<const GameActionState> actions,
 	                         SceneObjectId *invalidObject);
