@@ -470,7 +470,7 @@ bool EditorScene::Update(float deltaTime) {
 
 	ui_.BeginDisabled(wasBusy);
 
-	auto checkedRequest = sceneCheckPanel_.Draw(
+	const auto checkedRequest = sceneCheckPanel_.Draw(
 	    ui_, scene, cameraController_.GetPose(), exportConfig_.actions,
 	    history.GetCurrentStateId());
 	const bool hasCheckRequest =
@@ -689,21 +689,22 @@ bool EditorScene::Update(float deltaTime) {
 			AppendPrefab(requestedPrefab);
 		}
 
-		const auto &requestedScene = !checkedRequest.scenePath.empty()
+		const bool openSceneFromCheck = !checkedRequest.scenePath.empty();
+		const auto &requestedScene = openSceneFromCheck
 		                                 ? checkedRequest.scenePath
 		                                 : assetsPanel_.GetSceneOpenRequest();
 		if (!requestedScene.empty() && !IsBusy() &&
 		    action == EditorAction::NONE &&
 		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			sceneOpenObject = checkedRequest.scenePath.empty() ? 0 : checkedRequest.destinationObjectId;
+			sceneOpenObject = openSceneFromCheck ? checkedRequest.destinationObjectId : 0;
 			const bool sameScene =
 			    !document_.GetFilePath().empty() &&
 			    PathUtils::IsSameFile(requestedScene, document_.GetFilePath());
 			if (!sameScene) {
 				// 保存確認が終わるまで、表示中の選択が変わっても開く対象を保持する。
 				pendingOpenPath_ = requestedScene;
-				action = checkedRequest.scenePath.empty() ? EditorAction::OPEN_PATH
-				                                          : EditorAction::OPEN_SCENE_CHECK_REFERENCE;
+				action = openSceneFromCheck ? EditorAction::OPEN_SCENE_CHECK_REFERENCE
+				                            : EditorAction::OPEN_PATH;
 			} else if (sceneOpenObject != 0) {
 				FinishEdit();
 				RevealReferenceObject(sceneOpenObject);
@@ -711,7 +712,8 @@ bool EditorScene::Update(float deltaTime) {
 		}
 
 		const auto &inspectorScript = inspectorPanel_.GetScriptEditRequest();
-		const auto &scriptEdit = !checkedRequest.scriptPath.empty() ? checkedRequest.scriptPath
+		const bool editScriptFromCheck = !checkedRequest.scriptPath.empty();
+		const auto &scriptEdit = editScriptFromCheck ? checkedRequest.scriptPath
 		                         : !consoleScript.path.empty() ? consoleScript.path
 		                         : !inspectorScript.empty() ? inspectorScript
 		                                                   : assetsPanel_.GetScriptEditRequest();
@@ -723,17 +725,17 @@ bool EditorScene::Update(float deltaTime) {
 			const bool opened =
 			    !scriptEdit.empty()
 			        ? scriptEditorDialog_.ShowEdit(
-			              scriptEdit, error, checkedRequest.scriptPath.empty()
-			                                     ? consoleScript.diagnostic
-			                                     : checkedRequest.scriptDiagnostic,
-			              checkedRequest.scriptPath.empty() ? consoleScript.diagnosticPath
-			                                                : std::filesystem::path{})
+			              scriptEdit, error, editScriptFromCheck
+			                                     ? checkedRequest.scriptDiagnostic
+			                                     : consoleScript.diagnostic,
+			              editScriptFromCheck ? std::filesystem::path{}
+			                                  : consoleScript.diagnosticPath)
 			        : scriptEditorDialog_.ShowCreate(
 			              assets_.GetRootDirectory(),
 			              assetsPanel_.GetOpenDirectory(), error);
 			if (opened) {
-				stage_ = checkedRequest.scriptPath.empty() ? DialogStage::EDIT_SCRIPT
-				                                          : DialogStage::EDIT_SCENE_CHECK_SCRIPT;
+				stage_ = editScriptFromCheck ? DialogStage::EDIT_SCENE_CHECK_SCRIPT
+				                             : DialogStage::EDIT_SCRIPT;
 			} else {
 				ShowError(error);
 			}
