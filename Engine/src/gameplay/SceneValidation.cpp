@@ -22,6 +22,34 @@
 #include <utility>
 #include <string_view>
 
+namespace {
+void InspectLighting(const Scene &scene, const SceneHierarchy::WorldTransforms &transforms,
+                     const SceneActivity::States &active, const auto &add) {
+	std::vector<PointLightData> lights;
+	std::string lightError;
+	SceneObjectId invalidLight = 0;
+	DirectionalLightsData directionalLights;
+	ShadowSettings shadows;
+	if (!SceneLighting::CollectDirectionalLights(scene, transforms, active,
+	                                             DirectionalLightsData::kDefaultAmbient, directionalLights,
+	                                             shadows, lightError, &invalidLight)) {
+		add(invalidLight, lightError);
+	}
+
+	if (!SceneLighting::CollectPointLights(scene, transforms, active,
+	                                       lights, lightError, &invalidLight)) {
+		add(invalidLight, lightError);
+	}
+
+	std::vector<SpotLightData> spotLights;
+
+	if (!SceneLighting::CollectSpotLights(scene, transforms, active,
+	                                      spotLights, lightError, &invalidLight)) {
+		add(invalidLight, lightError);
+	}
+}
+} // namespace
+
 std::vector<SceneValidationIssue>
 SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
                          bool resolveInitialPose,
@@ -53,28 +81,7 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 		return issues;
 	}
 
-	std::vector<PointLightData> lights;
-	std::string lightError;
-	SceneObjectId invalidLight = 0;
-	DirectionalLightsData directionalLights;
-	ShadowSettings shadows;
-	if (!SceneLighting::CollectDirectionalLights(scene, sourceTransforms, active,
-	                                             DirectionalLightsData::kDefaultAmbient, directionalLights,
-	                                             shadows, lightError, &invalidLight)) {
-		add(invalidLight, lightError);
-	}
-
-	if (!SceneLighting::CollectPointLights(scene, sourceTransforms, active,
-	                                       lights, lightError, &invalidLight)) {
-		add(invalidLight, lightError);
-	}
-
-	std::vector<SpotLightData> spotLights;
-
-	if (!SceneLighting::CollectSpotLights(scene, sourceTransforms, active,
-	                                      spotLights, lightError, &invalidLight)) {
-		add(invalidLight, lightError);
-	}
+	InspectLighting(scene, sourceTransforms, active, add);
 
 	std::string physicsError;
 	SceneObjectId invalidPhysics = 0;
