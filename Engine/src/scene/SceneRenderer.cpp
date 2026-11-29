@@ -185,6 +185,19 @@ void SceneRenderer::ClearPrefabResources() {
 		canvas_->ClearPreparedImages();
 }
 
+bool SceneRenderer::PrepareParticleImages(std::string &error) {
+	std::vector<std::filesystem::path> images;
+	for (const auto &entry : scene_.GetObjects()) {
+		AppendParticleImage(entry.second, images);
+	}
+	for (const auto &batch : particleBatches_) {
+		if (!batch.texture.empty()) {
+			images.push_back(batch.texture);
+		}
+	}
+	return particles_->PrepareImages(images, error);
+}
+
 bool SceneRenderer::Update(int width, int height) {
 	if (!world_ || !particles_) {
 		Logger::Error("SceneRenderer is not initialized.");
@@ -193,21 +206,9 @@ bool SceneRenderer::Update(int width, int height) {
 
 	try {
 		std::string error;
-		if (modelLoadFailure_ != ModelLoadFailure::SKIP) {
-			std::vector<std::filesystem::path> images;
-
-			for (const auto &[id, o] : scene_.GetObjects()) {
-				(void)id;
-				AppendParticleImage(o, images);
-			}
-			for (const auto &batch : particleBatches_) {
-				if (!batch.texture.empty())
-					images.push_back(batch.texture);
-			}
-			if (!particles_->PrepareImages(images, error)) {
-				Logger::Error(error);
-				return false;
-			}
+		if (modelLoadFailure_ != ModelLoadFailure::SKIP && !PrepareParticleImages(error)) {
+			Logger::Error(error);
+			return false;
 		}
 
 		if (!SynchronizeObjects())

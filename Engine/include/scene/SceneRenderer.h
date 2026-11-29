@@ -260,6 +260,7 @@ class SceneRenderer {
 	/// </summary>
 	/// <returns>true:成功 false:モデル読み込み、または物体作成失敗</returns>
 	bool SynchronizeObjects();
+	bool PrepareParticleImages(std::string &error);
 
 	// 参照先はSceneRendererより長く保持する
 	const Scene &scene_;
