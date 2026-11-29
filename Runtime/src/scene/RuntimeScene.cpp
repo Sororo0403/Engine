@@ -1,8 +1,7 @@
 #include "scene/RuntimeScene.h"
 #include "core/EngineContext.h"
 #include "core/Logger.h"
-#include "gameplay/CharacterInputReader.h"
-#include "gameplay/OrbitCameraInputReader.h"
+#include "gameplay/SceneControls.h"
 #include "gameplay/SceneValidation.h"
 #include "graphics/model/ModelManager.h"
 #include "graphics/render/RenderSystem.h"
@@ -143,17 +142,14 @@ bool RuntimeScene::UpdateSimulation(float seconds, bool inputActive,
 		return true;
 	}
 
-	const auto characterInput = CharacterInputReader::Read(
-	    keys, config_.input,
-	    config_.cameraRelativeMovement ? &simulation_.GetCameraPose() : nullptr,
-	    gamepad, simulation_.GetInputCharacterSettings());
-	const auto orbitInput = OrbitCameraInputReader::Read(
-	    &mouse, gamepad, config_.input.camera);
+	const auto controls = SceneControls::Read(
+	    keys, &mouse, gamepad, config_.input, simulation_.GetCameraPose(),
+	    config_.cameraRelativeMovement, simulation_.GetInputCharacterSettings());
 	const auto size = render_.GetWindowSize();
 	const auto uiInput = UIInputReader::Read(
 	    keys, &mouse, gamepad, size[0], size[1], true, true, config_.input.ui);
 	return simulation_.Update(
-	    seconds, characterInput, orbitInput, uiInput, actions, &invalidObject,
+	    seconds, controls.character, controls.orbit, uiInput, actions, &invalidObject,
 	    std::span<const GameActionBinding>{config_.actions}, config_.frameTimeLimit);
 }
 

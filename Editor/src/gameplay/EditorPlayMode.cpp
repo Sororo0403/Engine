@@ -1,7 +1,6 @@
 #include "gameplay/EditorPlayMode.h"
 #include "scene/ScenePresentation.h"
-#include "gameplay/CharacterInputReader.h"
-#include "gameplay/OrbitCameraInputReader.h"
+#include "gameplay/SceneControls.h"
 #include "gameplay/SceneValidation.h"
 #include "graphics/model/ModelManager.h"
 #include "graphics/render/RenderSystem.h"
@@ -429,23 +428,16 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	if (suspended) {
 		session_.CancelUIInput();
 	} else {
-		const auto *movementCamera =
-		    cameraRelativeMovement_ ? &session_.GetCameraPose() : nullptr;
 		const auto controls =
 		    gameViewInputEnabled
-		        ? CharacterInputReader::Read(
-		              input.GetKeyboard(), inputBindings_, movementCamera, gamepad,
-		              session_.GetInputCharacterSettings())
-		        : CharacterInput{};
-		const auto cameraControls =
-		    gameViewInputEnabled
-		        ? OrbitCameraInputReader::Read(
-		              viewport_.imageHovered ? &input.GetMouse() : nullptr,
-		              gamepad, inputBindings_.camera)
-		        : OrbitCameraInput{};
+		        ? SceneControls::Read(input.GetKeyboard(),
+		                              viewport_.imageHovered ? &input.GetMouse() : nullptr,
+		                              gamepad, inputBindings_, session_.GetCameraPose(),
+		                              cameraRelativeMovement_, session_.GetInputCharacterSettings())
+		        : SceneControls{};
 		const auto uiInput = ReadGameViewUIInput(input, gamepad, gameInputAllowed && visible_);
 
-		if (!session_.Update(seconds, controls, cameraControls, uiInput, actions,
+		if (!session_.Update(seconds, controls.character, controls.orbit, uiInput, actions,
 		                            invalidObject, std::span<const GameActionBinding>{actionBindings_}, frameTimeLimit_)) {
 			lastUpdateError_ = session_.GetLastUpdateError();
 			return false;

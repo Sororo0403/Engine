@@ -670,6 +670,9 @@
     <ClInclude Include="include\gameplay\CharacterInputReader.h">
       <Filter>include\gameplay</Filter>
     </ClInclude>
+    <ClInclude Include="include\gameplay\SceneControls.h">
+      <Filter>include\gameplay</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\gameplay\CharacterRuntimeState.h">

@@ -341,6 +341,7 @@ exit /b 0</Command>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\gameplay\CharacterInputReader.h" />
+    <ClInclude Include="include\gameplay\SceneControls.h" />
     <ClInclude Include="include\gameplay\GameInputBindings.h" />
   </ItemGroup>
   <ItemGroup>
