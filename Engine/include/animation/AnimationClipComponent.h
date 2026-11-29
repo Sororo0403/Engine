@@ -48,16 +48,24 @@ struct AnimationClipTrack {
 
 		float amount = static_cast<float>((seconds - previous.seconds) /
 		                                  (next->seconds - previous.seconds));
-		if (interpolation == Interpolation::SMOOTH)
+		switch (interpolation) {
+		case Interpolation::SMOOTH:
 			amount = amount * amount * (3 - 2 * amount);
-		else if (interpolation == Interpolation::EASE_OUT_CUBIC) {
+			break;
+		case Interpolation::EASE_OUT_CUBIC: {
 			const float remaining = 1 - amount;
 			amount = 1 - remaining * remaining * remaining;
-		} else if (interpolation == Interpolation::EASE_OUT_BACK) {
+			break;
+		}
+		case Interpolation::EASE_OUT_BACK: {
 			constexpr float overshoot = 1.70158f;
 			const float remaining = amount - 1;
 			amount = 1 + remaining * remaining *
 			                 ((overshoot + 1) * remaining + overshoot);
+			break;
+		}
+		default:
+			break;
 		}
 		if (property == Property::ROTATION) {
 			using namespace DirectX;
