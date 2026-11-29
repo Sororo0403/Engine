@@ -154,10 +154,12 @@ bool SceneAudioPlayer::PrepareEntries(const SceneAudioFrame &frame, bool restart
 	for (const auto &source : frame.sources) {
 		current = source.id;
 		const auto old = entries_.find(source.id);
-		if (!restart && old != entries_.end() &&
+		// 音量や位置は再生中に更新できるため、引き継ぎの判定には含めない。
+		const bool canReusePlayback = !restart && old != entries_.end() &&
 		    old->second.clipPath == source.clipPath &&
 		    old->second.loop == source.playback.loop &&
-		    old->second.spatial == source.playback.spatial) {
+		    old->second.spatial == source.playback.spatial;
+		if (canReusePlayback) {
 			next.emplace(source.id, old->second);
 			continue;
 		}
