@@ -16,6 +16,7 @@
 #include <utility>
 
 namespace {
+constexpr char kGameConfigFormat[] = "EngineGame";
 constexpr std::array<std::string_view, 3> kStickNames{"None", "Left", "Right"};
 constexpr std::size_t kMaxScriptSettingsBytes = 32768;
 
@@ -330,7 +331,7 @@ bool GameConfigDocument::Write(const GameConfig &config, nlohmann::json &documen
 		const ShadowSettings shadows;
 		const auto &cameraPose = config.fallbackCamera;
 		document = {
-		    {"format", "EngineGame"},
+		    {"format", kGameConfigFormat},
 		    {"version", GameConfig::kCurrentVersion},
 		    {"gamepadEnabled", config.gamepadEnabled},
 		    {"fullscreen", config.fullscreen},
@@ -418,7 +419,7 @@ bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
                               std::string &error) {
 	try {
 		error.clear();
-		if (data.at("format") != "EngineGame" ||
+		if (data.at("format") != kGameConfigFormat ||
 		    !data.at("version").is_number_integer() ||
 		    data.at("version") != GameConfig::kCurrentVersion) {
 			throw std::runtime_error("Unsupported game configuration.");
