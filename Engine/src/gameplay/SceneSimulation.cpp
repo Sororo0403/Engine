@@ -925,24 +925,28 @@ bool SceneSimulation::LoadSceneDestination(
     std::span<const GameActionBinding> destinationBindings) {
 	std::string error;
 	const auto &path = request.path;
-	failedDestination_.emplace(FailedSceneDestination{path});
-	const auto reportDestinationFailure = [this, &error] {
+	const auto reportDestinationFailure = [this, &error, &path](
+	                                          SceneObjectId objectId,
+	                                          std::filesystem::path scriptPath = {}) {
+		failedDestination_.emplace(FailedSceneDestination{
+		    path, objectId, std::move(scriptPath)});
 		error += std::format("\n{}{}", SceneRunDiagnostics::Destination,
-		                     PathUtils::ToUtf8(failedDestination_->path));
+		                     PathUtils::ToUtf8(path));
 		lastUpdateError_ = std::move(error);
 		return false;
 	};
 	Scene destination;
 	if (!SceneSerializer::Load(destination, path, &error)) {
+		failedDestination_.emplace(FailedSceneDestination{path});
 		lastUpdateError_ = SceneRunDiagnostics::DestinationLoad +
 		                   PathUtils::ToUtf8(path) + "\n" + error;
 		return false;
 	}
 
-	if (auto &invalidObject = failedDestination_->objectId;
-	    !SceneValidation::ValidateInputs(destination, destinationBindings, error, &invalidObject) ||
+	SceneObjectId invalidObject = 0;
+	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &invalidObject) ||
 	    !PlaceSceneArrival(destination, request.arrivalTag, error, invalidObject)) {
-		return reportDestinationFailure();
+		return reportDestinationFailure(invalidObject);
 	}
 
 	SceneObjectId destinationObject = 0;
@@ -952,11 +956,11 @@ bool SceneSimulation::LoadSceneDestination(
 	}
 
 	if (destination.Contains(destinationObject)) {
-		failedDestination_->objectId = destinationObject;
-		failedDestination_->scriptPath =
-		    SceneScripts::FindFailedScript(destination, destinationObject, error);
+		return reportDestinationFailure(
+		    destinationObject,
+		    SceneScripts::FindFailedScript(destination, destinationObject, error));
 	}
-	return reportDestinationFailure();
+	return reportDestinationFailure(0);
 }
 
 bool SceneSimulation::AdvanceAndCollectCollisions(
