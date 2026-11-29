@@ -1246,33 +1246,24 @@ FogSettings ReadFog(const Json &value) {
 	return fog;
 }
 
-void ValidateMeshComponents(const SceneObject &object) {
+// 親子合成後の形状とは別に、物体単体の設定を保存・読み込みで共通に検証する。
+void ValidateObjectSettings(const SceneObject &object) {
+	if (!TransformUtils::IsValid(object.transform)) {
+		throw std::runtime_error("Transformが無効です。");
+	}
+	if (!SceneObject::IsValidTag(object.tag)) {
+		throw std::runtime_error("物体のタグが無効です。");
+	}
 	if ((object.mesh && !object.mesh->IsValid()) ||
 	    (object.meshRenderer && !object.meshRenderer->IsValid())) {
 		throw std::runtime_error(
 		    "MeshまたはMesh Rendererの設定が無効です。");
 	}
-}
-
-void ValidateColorTint(const SceneObject &object) {
 	if (object.colorTint && !object.colorTint->IsValid()) {
 		throw std::runtime_error("色の設定が無効です。");
 	}
-}
-
-void ValidateObjectForSave(const SceneObject &object, SceneObjectId id,
-                           const SceneHierarchy::WorldTransforms &transforms) {
-	if (!TransformUtils::IsValid(object.transform)) {
-		throw std::runtime_error("Transformが無効です。");
-	}
-
-	ValidateMeshComponents(object);
-	ValidateColorTint(object);
-
-	ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
-
-	if (!SceneObject::IsValidTag(object.tag)) {
-		throw std::runtime_error("ゲーム用コンポーネントの設定が無効です。");
+	if (object.collider && !ColliderUtils::IsValid(*object.collider)) {
+		throw std::runtime_error("衝突用ボックスが無効です。");
 	}
 	ValidateGameplayComponents(object);
 }
@@ -1284,7 +1275,8 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 	Json objects = Json::array();
 
 	for (const auto &[id, object] : scene.GetObjects()) {
-		ValidateObjectForSave(object, id, transforms);
+		ValidateObjectSettings(object);
+		ValidateWorldCollider(object, id, transforms, "衝突用ボックスが無効です。");
 
 		if (validated) {
 			const auto *previous = validated->FindObject(id);
@@ -1486,8 +1478,6 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 
 	object.name = item.at("name").get<std::string>();
 	object.tag = item.at("tag").get<std::string>();
-	if (!SceneObject::IsValidTag(object.tag))
-		throw std::runtime_error("物体のタグが無効です。");
 
 	if (object.name.empty()) {
 		object.name = "Object";
@@ -1503,8 +1493,6 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	if (item.contains("meshRenderer")) {
 		object.meshRenderer = ReadMeshRenderer(item.at("meshRenderer"));
 	}
-
-	ValidateMeshComponents(object);
 
 	if (item.contains("audioSource")) {
 		object.audioSource = ReadAudioSource(item.at("audioSource"));
@@ -1589,8 +1577,6 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	if (item.contains("colorTint")) {
 		object.colorTint =
 		    ColorTint{ReadFloat3(item.at("colorTint").at("color"))};
-
-		ValidateColorTint(object);
 	}
 
 	if (item.contains("collider")) {
@@ -1621,17 +1607,8 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 		object.respawn = ReadRespawn(item.at("respawn"));
 	}
 
-	ValidateGameplayComponents(object);
-
 	object.transform = ReadTransform(item.at("transform"));
-
-	if (!TransformUtils::IsValid(object.transform)) {
-		throw std::runtime_error("Transformが無効です。");
-	}
-
-	if (object.collider && !ColliderUtils::IsValid(*object.collider)) {
-		throw std::runtime_error("衝突用ボックスが無効です。");
-	}
+	ValidateObjectSettings(object);
 
 	return {id, parentId, std::move(object)};
 }
