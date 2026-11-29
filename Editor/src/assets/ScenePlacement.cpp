@@ -3,8 +3,6 @@
 #include "camera/ObjectFrameBounds.h"
 #include "graphics/model/ModelManager.h"
 #include "math/MathUtils.h"
-#include "math/TransformUtils.h"
-#include "physics/ColliderUtils.h"
 #include "scene/Scene.h"
 #include "scene/SceneHierarchy.h"
 #include "scene/SceneSerializer.h"
@@ -21,24 +19,22 @@ using Corners = std::array<DirectX::XMFLOAT3, 8>;
 /// 配置する形状の範囲を集める。カメラなどの原点は、形状がない組でだけ使用する
 /// </summary>
 bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) {
+	SceneHierarchy::WorldTransforms transforms;
+	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms))
+		return false;
+
 	bool hasBounds = false;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
-		if (!TransformUtils::IsValid(object.transform)) {
-			return false;
-		}
-
 		const bool renderable = object.IsRenderable();
 		if (!object.collider && !renderable)
 			continue;
 
-		SceneWorldTransform world;
-		if (!SceneHierarchy::GetWorldTransform(scene, id, world))
-			return false;
+		const auto &world = transforms.at(id).matrix;
 
 		if (object.collider) {
 			Corners corners;
-			if (!ObjectFrameBounds::Get(object, world.matrix, corners, true) || !include(corners)) {
+			if (!ObjectFrameBounds::Get(object, world, corners, true) || !include(corners)) {
 				return false;
 			}
 			hasBounds = true;
@@ -52,7 +48,7 @@ bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) 
 				return false;
 			}
 
-			const auto matrix = DirectX::XMLoadFloat4x4(&world.matrix);
+			const auto matrix = DirectX::XMLoadFloat4x4(&world);
 
 			for (auto &point : corners) {
 				DirectX::XMStoreFloat3(
@@ -72,7 +68,8 @@ bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) 
 	// 形状が一つもなければ、物体の原点を配置範囲に使う。
 	for (const auto &[id, object] : scene.GetObjects()) {
 		Corners corners;
-		if (!ObjectFrameBounds::Get(scene, id, corners, true) || !include(corners))
+		if (!ObjectFrameBounds::Get(object, transforms.at(id).matrix, corners, true) ||
+		    !include(corners))
 			return false;
 	}
 	return !scene.GetObjects().empty();
