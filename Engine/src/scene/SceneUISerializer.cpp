@@ -1,4 +1,4 @@
-﻿#include "SceneUISerializer.h"
+#include "SceneUISerializer.h"
 #include "animation/AnimationClipAsset.h"
 #include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
@@ -10,10 +10,10 @@
 
 namespace {
 using Json = nlohmann::json;
-const std::array<const char *, 7> kTimelineProperties{
+const std::array<const char *, 7> kClipProperties{
     "position", "opacity", "translation", "rotation", "scale", "sizeDelta",
     "uiRotation"};
-const std::array<const char *, 5> kTimelineInterpolation{
+const std::array<const char *, 5> kClipInterpolation{
     "linear", "smooth", "step", "easeOutCubic", "easeOutBack"};
 
 /// <summary>
@@ -41,17 +41,18 @@ template <std::size_t N> std::array<float, N> ReadArray(const Json &value) {
 /// <summary>
 /// UIの列挙設定を対応する文字列から読み込む
 /// </summary>
+/// <typeparam name="Enum">読み込む列挙型</typeparam>
 /// <typeparam name="N">候補数</typeparam>
 /// <param name="value">文字列のJSON</param>
 /// <param name="names">列挙値の順に並べた候補</param>
-/// <returns>対応する添字。未対応の値は例外</returns>
-template <std::size_t N>
-std::size_t Choice(const Json &value,
-                   const std::array<const char *, N> &names) {
+/// <returns>対応する列挙値。未対応の値は例外</returns>
+template <class Enum, std::size_t N>
+Enum ReadChoice(const Json &value,
+                const std::array<const char *, N> &names) {
 	const auto text = value.get<std::string>();
 	for (std::size_t i = 0; i < names.size(); ++i)
 		if (text == names[i])
-			return i;
+			return static_cast<Enum>(i);
 	throw std::runtime_error("UI choice is invalid.");
 }
 
@@ -69,16 +70,16 @@ void Validate(const SceneObject &object) {
 		throw std::runtime_error("UI component settings are invalid.");
 }
 
-Json WriteClipTracks(const AnimationClipComponent &timeline) {
+Json WriteClipTracks(const AnimationClipComponent &clip) {
 	Json tracks = Json::array();
-	for (const auto &track : timeline.tracks) {
+	for (const auto &track : clip.tracks) {
 		Json keys = Json::array();
 		for (const auto &key : track.keys)
 			keys.push_back({{"time", key.seconds}, {"value", key.value}});
 		tracks.push_back({
 		    {"target", track.target},
-		    {"property", kTimelineProperties[static_cast<std::size_t>(track.property)]},
-		    {"interpolation", kTimelineInterpolation[static_cast<std::size_t>(track.interpolation)]},
+		    {"property", kClipProperties[static_cast<std::size_t>(track.property)]},
+		    {"interpolation", kClipInterpolation[static_cast<std::size_t>(track.interpolation)]},
 		    {"keys", std::move(keys)}});
 	}
 	return tracks;
@@ -90,8 +91,8 @@ AnimationClipComponent ReadClipContent(const Json &value) {
 	    tracks.size() > AnimationClipComponent::kMaximumTracks)
 		throw std::runtime_error("Animation Clip fields are invalid.");
 
-	AnimationClipComponent timeline;
-	timeline.duration = value.at("duration").get<float>();
+	AnimationClipComponent clip;
+	clip.duration = value.at("duration").get<float>();
 	for (const auto &entry : tracks) {
 		const auto &keys = entry.at("keys");
 		if (!entry.at("target").is_number_unsigned() || !keys.is_array() ||
@@ -100,10 +101,9 @@ AnimationClipComponent ReadClipContent(const Json &value) {
 
 		AnimationClipTrack track;
 		track.target = entry.at("target").get<SceneObjectId>();
-		track.property = static_cast<AnimationClipTrack::Property>(
-		    Choice(entry.at("property"), kTimelineProperties));
-		track.interpolation = static_cast<AnimationClipTrack::Interpolation>(
-		    Choice(entry.at("interpolation"), kTimelineInterpolation));
+		track.property = ReadChoice<AnimationClipTrack::Property>(entry.at("property"), kClipProperties);
+		track.interpolation = ReadChoice<AnimationClipTrack::Interpolation>(
+		    entry.at("interpolation"), kClipInterpolation);
 		track.keys.clear();
 		for (const auto &key : keys) {
 			if (!key.at("time").is_number())
@@ -111,9 +111,9 @@ AnimationClipComponent ReadClipContent(const Json &value) {
 			const auto sample = ReadArray<4>(key.at("value"));
 			track.keys.push_back({key.at("time").get<float>(), sample});
 		}
-		timeline.tracks.push_back(std::move(track));
+		clip.tracks.push_back(std::move(track));
 	}
-	return timeline;
+	return clip;
 }
 
 const std::array<const char *, 3> kHorizontal{"left", "center", "right"},
@@ -135,11 +135,11 @@ void SceneUISerializer::Write(nlohmann::json &item, const SceneObject &object) {
 		                           {"loop", player.loop},
 		                           {"bindings", std::move(bindings)}};
 	} else if (object.animationClip) {
-		const auto &timeline = *object.animationClip;
-		item["animationClip"] = {{"duration", timeline.duration},
-		                      {"playOnStart", timeline.playOnStart},
-		                      {"loop", timeline.loop},
-		                      {"tracks", WriteClipTracks(timeline)}};
+		const auto &clip = *object.animationClip;
+		item["animationClip"] = {{"duration", clip.duration},
+		                      {"playOnStart", clip.playOnStart},
+		                      {"loop", clip.loop},
+		                      {"tracks", WriteClipTracks(clip)}};
 	}
 
 	if (object.canvas) {
@@ -229,10 +229,10 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 		object.animationClip = std::move(player);
 	} else if (item.contains("animationClip")) {
 		const auto &value = item.at("animationClip");
-		auto timeline = ReadClipContent(value);
-		timeline.playOnStart = value.at("playOnStart").get<bool>();
-		timeline.loop = value.value("loop", false);
-		object.animationClip = std::move(timeline);
+		auto clip = ReadClipContent(value);
+		clip.playOnStart = value.at("playOnStart").get<bool>();
+		clip.loop = value.value("loop", false);
+		object.animationClip = std::move(clip);
 	}
 
 	if (item.contains("canvas")) {
@@ -279,10 +279,9 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 		t.fontAsset = PathUtils::FromUtf8(v.at("fontAsset").get_ref<const std::string &>());
 		t.fontSize = v.at("fontSize").get<float>();
 		t.bold = v.at("bold").get<bool>();
-		t.alignment = static_cast<TextComponent::Alignment>(
-		    Choice(v.at("alignment"), kHorizontal));
-		t.verticalAlignment = static_cast<TextComponent::VerticalAlignment>(
-		    Choice(v.at("verticalAlignment"), kVertical));
+		t.alignment = ReadChoice<TextComponent::Alignment>(v.at("alignment"), kHorizontal);
+		t.verticalAlignment = ReadChoice<TextComponent::VerticalAlignment>(
+		    v.at("verticalAlignment"), kVertical);
 		t.color = ReadArray<4>(v.at("color"));
 		object.text = std::move(t);
 	}
@@ -296,8 +295,7 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 		i.color = ReadArray<4>(v.at("color"));
 		i.preserveAspect = v.at("preserveAspect").get<bool>();
 
-		i.fillOrigin = static_cast<ImageComponent::FillOrigin>(
-		    Choice(v.at("fillOrigin"), kFillOrigins));
+		i.fillOrigin = ReadChoice<ImageComponent::FillOrigin>(v.at("fillOrigin"), kFillOrigins);
 		if (!v.at("fillAmount").is_number())
 			throw std::runtime_error("UI image fill needs a number.");
 		i.fillAmount = v.at("fillAmount").get<float>();
