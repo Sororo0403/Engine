@@ -198,10 +198,23 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 /// </summary>
 /// <param name="scene">成功時だけ置き換えるシーン</param>
 /// <param name="document">読み込むJSON</param>
-/// <returns>true:成功 false:形式や設定が無効</returns>
-bool ApplySceneDocument(Scene &scene, const Json &document,
-                        const std::filesystem::path &projectRoot = {},
-                        std::string *error = nullptr);
+void ApplySceneDocument(Scene &scene, const Json &document,
+                        const std::filesystem::path &projectRoot = {});
+
+bool ReadSceneWithDiagnostics(std::string_view operation, std::string *error,
+                              auto read) {
+	if (error)
+		error->clear();
+	try {
+		read();
+		return true;
+	} catch (const std::exception &failure) {
+		if (error)
+			*error = failure.what();
+		Logger::Error(std::format("SceneSerializer::{}: {}", operation, failure.what()));
+		return false;
+	}
+}
 
 constexpr std::wstring_view kProjectReference = L"@project";
 constexpr auto kProjectRootField = "projectRoot";
@@ -255,7 +268,9 @@ bool ReadPrefabBaseline(Scene &scene, std::string_view text) {
 			throw std::runtime_error("Prefab baselines cannot contain nested links.");
 		}
 	}
-	return ApplySceneDocument(scene, document);
+	return ReadSceneWithDiagnostics("ReadPrefabBaseline", nullptr, [&] {
+		ApplySceneDocument(scene, document);
+	});
 }
 
 void RewritePrefabLinkReferences(PrefabLinkComponent &link, const auto &rewrite) {
@@ -1697,58 +1712,32 @@ void ReadValidatedScene(Scene &candidate, const Json &document,
 	ValidatePrefabLinks(candidate);
 }
 
-bool ApplySceneDocument(Scene &scene, const Json &document,
-                        const std::filesystem::path &projectRoot, std::string *error) {
-	try {
-		Scene candidate;
-		ReadValidatedScene(candidate, document, projectRoot);
+void ApplySceneDocument(Scene &scene, const Json &document,
+                        const std::filesystem::path &projectRoot) {
+	Scene candidate;
+	ReadValidatedScene(candidate, document, projectRoot);
 
-		// 全データの読み込みに成功してから、現在のシーンへ反映する。
-		scene.AdoptValidated(candidate);
-
-		return true;
-	} catch (const std::exception &exception) {
-		if (error) {
-			*error = exception.what();
-		}
-		Logger::Error(std::format("SceneSerializer: {}", exception.what()));
-		return false;
-	}
+	// 全データの読み込みに成功してから、現在のシーンへ反映する。
+	scene.AdoptValidated(candidate);
 }
 
-bool ReadSceneFileDocument(Scene &scene, const Json &document,
+void ReadSceneFileDocument(Scene &scene, const Json &document,
                            const std::filesystem::path &filePath,
-                           std::filesystem::path *projectRoot,
-                           std::string *error) {
+                           std::filesystem::path *projectRoot) {
 	auto root = ReadProjectRoot(document, filePath);
-	if (!ApplySceneDocument(scene, document, root, error)) {
-		return false;
-	}
+	ApplySceneDocument(scene, document, root);
 
 	if (projectRoot) {
 		projectRoot->swap(root);
-	}
-	return true;
-}
-
-bool ReadSceneWithDiagnostics(std::string_view operation, std::string *error,
-                              auto read) {
-	if (error)
-		error->clear();
-	try {
-		return read();
-	} catch (const std::exception &failure) {
-		if (error)
-			*error = failure.what();
-		Logger::Error(std::format("SceneSerializer::{}: {}", operation, failure.what()));
-		return false;
 	}
 }
 
 } // namespace
 
 bool EmbeddedSceneDocument::Read(Scene &scene, const nlohmann::json &document) {
-	return ApplySceneDocument(scene, document);
+	return ReadSceneWithDiagnostics("ReadEmbedded", nullptr, [&] {
+		ApplySceneDocument(scene, document);
+	});
 }
 
 bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
@@ -1757,7 +1746,7 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
                                   std::string *error) {
 	return ReadSceneWithDiagnostics("Deserialize", error, [&] {
 		const auto document = Json::parse(text);
-		return ReadSceneFileDocument(scene, document, filePath, projectRoot, error);
+		ReadSceneFileDocument(scene, document, filePath, projectRoot);
 	});
 }
 
@@ -1768,6 +1757,6 @@ bool SceneSerializer::Load(Scene &scene,
 		auto input = FileUtils::OpenBinaryInput(PathUtils::ResolveFromExecutable(filePath),
 		                                        "シーンファイルを開けませんでした。");
 		const auto document = Json::parse(input);
-		return ReadSceneFileDocument(scene, document, filePath, nullptr, error);
+		ReadSceneFileDocument(scene, document, filePath, nullptr);
 	});
 }
