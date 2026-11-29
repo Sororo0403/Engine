@@ -38,27 +38,26 @@ bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
 		return false;
 	}
 
-	double distance = (std::min)(kDefaultDistance, ray.maxDistance * 0.5f);
-	bool onSurface = false;
+	std::optional<double> planeDistance;
 
 	if (std::abs(direction.y) > kParallelTolerance) {
-		const double groundDistance =
+		const double intersection =
 		    (double(planeHeight) - ray.origin.y) / direction.y;
 
-		onSurface = groundDistance >= 0.0 && groundDistance <= ray.maxDistance;
-		if (onSurface) {
-			distance = groundDistance;
+		if (intersection >= 0.0 && intersection <= ray.maxDistance) {
+			planeDistance = intersection;
 		}
 	}
 
-	const auto result = PointAlongRay(ray, distance);
+	const double fallbackDistance = (std::min)(kDefaultDistance, ray.maxDistance * 0.5f);
+	const auto result = PointAlongRay(ray, planeDistance.value_or(fallbackDistance));
 
 	if (!MathUtils::IsFinite(result)) {
 		return false;
 	}
 
-	surface = {result, {}, onSurface};
-	if (onSurface) {
+	surface = {result, {}, planeDistance.has_value()};
+	if (planeDistance) {
 		surface.position.y = planeHeight;
 		surface.normal = {0.0f, 1.0f, 0.0f};
 	}
