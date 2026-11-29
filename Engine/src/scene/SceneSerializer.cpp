@@ -194,11 +194,6 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 	return result;
 }
 
-/// <summary>
-/// シーンJSONを検証して読み込む
-/// </summary>
-/// <param name="scene">成功時だけ置き換えるシーン</param>
-/// <param name="document">読み込むJSON</param>
 void ValidateClipAndUI(const SceneObject &object, SceneObjectId id) {
 	if (object.animationClip && !object.animationClip->IsValid())
 		throw std::runtime_error(
@@ -208,6 +203,7 @@ void ValidateClipAndUI(const SceneObject &object, SceneObjectId id) {
 		    std::format("UI component settings are invalid. Object ID: {}.", id));
 }
 
+/// シーンJSONを検証し、成功時だけ現在のシーンを置き換える。
 void ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot = {});
 
@@ -1152,7 +1148,6 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 		                                {"range", light.range}};
 	}
 
-	ValidateClipAndUI(object, id);
 	SceneAnimationClipSerializer::Write(encoded, object);
 	SceneUISerializer::Write(encoded, object);
 	SceneRigidBodySerializer::Write(encoded, object);
@@ -1285,6 +1280,7 @@ Json BuildSceneObjects(const Scene &scene, const Scene *baseline = nullptr) {
 	for (const auto &[id, object] : scene.GetObjects()) {
 		ValidateObjectSettings(object, id);
 		ValidateWorldCollider(object, id, transforms);
+		ValidateClipAndUI(object, id);
 
 		// 差分検証でも全件の設定を検証し、同一の物体はJSONへの変換だけ省く。
 		const auto *previous = baseline ? baseline->FindObject(id) : nullptr;
