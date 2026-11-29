@@ -40,9 +40,6 @@ class Scene {
 	/// 検証済みの物体だけを反映し、シーン固有の設定と発行済みIDを保持する。
 	void AdoptValidatedObjects(Scene &candidate) noexcept;
 
-	/// 別のシーンで発行済みのIDを、新規の物体に再利用しない。
-	void PreserveIssuedIds(const Scene &source) noexcept;
-
 	Scene(const Scene &) = delete;
 	Scene &operator=(const Scene &) = delete;
 
@@ -151,6 +148,9 @@ class Scene {
 	bool SetFog(const FogSettings &fog);
 
   private:
+	/// 別のシーンで発行済みのIDを、新規の物体に再利用しない。
+	void PreserveIssuedIds(const Scene &source) noexcept;
+
 	std::optional<LightingSettings> lighting_;
 	FogSettings fog_;
 	std::map<SceneObjectId, SceneObject> objects_;

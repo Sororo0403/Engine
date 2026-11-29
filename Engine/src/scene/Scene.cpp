@@ -162,7 +162,7 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 	}
 
 	// 全操作が成功してから、保持するデータを置き換える
-	Swap(working);
+	AdoptValidated(working);
 
 	return true;
 }
