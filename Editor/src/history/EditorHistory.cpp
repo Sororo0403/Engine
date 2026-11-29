@@ -923,7 +923,9 @@ bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
 			applied = HistoryDetail::ApplyRangeTransaction(scene_, cursor_, index, commandAt);
 		} else {
 			const auto &entry = *EntryAtState(std::max(cursor_, index));
-			applied = HistoryDetail::ApplyCommand(scene_, entry.command, undo);
+			const auto direction = undo ? HistoryDetail::Direction::UNDO
+			                            : HistoryDetail::Direction::REDO;
+			applied = HistoryDetail::ApplyCommand(scene_, entry.command, direction);
 		}
 		if (!applied) {
 			Invalidate();
@@ -1026,7 +1028,7 @@ void EditorHistory::RecordAppliedEdit(Command command, std::string_view descript
 
 bool EditorHistory::ApplyAndRecord(Command command, std::string_view description) {
 	const auto resultStateId = PrepareAppend();
-	if (!HistoryDetail::ApplyCommand(scene_, command, /*undo=*/false)) {
+	if (!HistoryDetail::ApplyCommand(scene_, command, HistoryDetail::Direction::REDO)) {
 		return false;
 	}
 	AppendPrepared({std::move(command), resultStateId, description});

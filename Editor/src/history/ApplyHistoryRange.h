@@ -5,10 +5,12 @@
 #include <variant>
 
 namespace HistoryDetail {
-bool ApplyCommand(Scene &scene, const auto &entry, bool undo) {
+enum class Direction { UNDO, REDO };
+
+bool ApplyCommand(Scene &scene, const auto &entry, Direction direction) {
 	return std::visit(
-	    [&scene, undo](const auto &command) {
-		    return undo ? command.Undo(scene) : command.Redo(scene);
+	    [&scene, direction](const auto &command) {
+		    return direction == Direction::UNDO ? command.Undo(scene) : command.Redo(scene);
 	    },
 	    entry);
 }
@@ -22,10 +24,11 @@ bool ApplyRangeTransaction(Scene &scene, std::size_t from, std::size_t to,
 	}
 	return scene.ApplyTransaction([&](Scene &working) {
 		const bool undo = to < from;
+		const auto direction = undo ? Direction::UNDO : Direction::REDO;
 		for (auto cursor = from; cursor != to; cursor = undo ? cursor - 1 : cursor + 1) {
 			// Undoは直前に適用した操作、Redoは次の未適用の操作を使う。
 			const auto commandIndex = undo ? cursor - 1 : cursor;
-			if (!ApplyCommand(working, commandAt(commandIndex), undo)) {
+			if (!ApplyCommand(working, commandAt(commandIndex), direction)) {
 				return false;
 			}
 		}
