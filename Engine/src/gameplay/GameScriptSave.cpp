@@ -15,12 +15,13 @@ void GameScriptSave::Load(const GameConfig &config, GameScriptSaveLocation locat
 	if (config.LoadStartupScriptSettings(location, path_, savedData_, error))
 		return;
 
-	if (path_.empty()) {
+	// 診断を出す前に保存を無効化し、読めなかったファイルを保護する。
+	const auto failedPath = std::exchange(path_, {});
+	if (failedPath.empty()) {
 		Logger::Warning(error);
 	} else {
-		// 読めなかったセーブを初期値で上書きしない。
-		Logger::Warning(error + " Game progress will not be saved during this run.", path_);
-		path_.clear();
+		Logger::Warning(error + " Game progress will not be saved during this run.",
+		                failedPath);
 	}
 }
 
@@ -33,9 +34,9 @@ void GameScriptSave::Update(const GameConfig &config, std::string_view current,
 	if (settings != savedData_) {
 		std::string error;
 		if (!GameConfig::SaveScriptSettings(path_, settings, error)) {
+			retryAfter_ = now + std::chrono::seconds(1);
 			Logger::Warning("Could not save game script settings: " +
 			                PathUtils::ToUtf8(path_) + "\n" + error, path_);
-			retryAfter_ = now + std::chrono::seconds(1);
 			return;
 		}
 		savedData_ = std::move(settings);
