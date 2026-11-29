@@ -82,15 +82,6 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		auto &state = states_[index];
 		const auto &binding = history.binding;
 
-		// 押下と解放で閾値を分け、復帰時も解放側の閾値まで戻るのを待つ。
-		float axisStrength = 0.f;
-		bool axisDown = false;
-		if (padConnected && binding.gamepadAxis) {
-			axisStrength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
-			axisDown = (history.devices.axis.held || history.devices.axis.blocked)
-			               ? axisStrength > releaseThreshold
-			               : axisStrength >= pressThreshold;
-		}
 		state.down = false;
 		state.value = 0.f;
 		bool releaseSuppressed = false;
@@ -111,7 +102,17 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		             mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse));
 		sampleButton(history.devices.button, padConnected,
 		             padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad));
-		sample(history.devices.axis, padConnected, axisDown, (std::max)(0.f, axisStrength));
+
+		// 押下中も入力復帰時も、解放閾値まで戻るのを待つ。
+		auto &axis = history.devices.axis;
+		const bool axisAssigned = padConnected && binding.gamepadAxis.has_value();
+		const float axisStrength = axisAssigned
+		                               ? AxisValue(*binding.gamepadAxis, gamepad->GetState())
+		                               : 0.f;
+		const bool waitForRelease = axis.held || axis.blocked;
+		const bool axisDown = axisAssigned && (waitForRelease ? axisStrength > releaseThreshold
+		                                                       : axisStrength >= pressThreshold);
+		sample(axis, padConnected, axisDown, (std::max)(0.f, axisStrength));
 
 		state.pressed = state.down && !history.down;
 		state.released = !state.down && history.down && !releaseSuppressed;
