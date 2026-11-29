@@ -772,14 +772,11 @@ bool SceneSimulation::UpdateWithControls(
 		*invalidObject = 0;
 	}
 
-	const float frameSeconds =
-	    frameTimeLimit > 0.0f ? (std::min)(seconds, frameTimeLimit) : seconds;
-
 	if (!playing_) {
 		lastUpdateError_ = "Start Play before updating the simulation.";
 		return false;
 	}
-	if (!std::isfinite(frameSeconds) || frameSeconds < 0) {
+	if (!std::isfinite(seconds) || seconds < 0) {
 		lastUpdateError_ = "Simulation time must be finite and non-negative.";
 		return false;
 	}
@@ -788,6 +785,8 @@ bool SceneSimulation::UpdateWithControls(
 		lastUpdateError_ = "Camera, UI, or named action input is invalid.";
 		return false;
 	}
+	const float frameSeconds =
+	    frameTimeLimit > 0.0f ? (std::min)(seconds, frameTimeLimit) : seconds;
 	try {
 		if (quitRequested_)
 			return true;
