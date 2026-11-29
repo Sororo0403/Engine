@@ -1256,14 +1256,15 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		}
 
 		std::string configText;
-		std::vector<std::string> sceneTexts;
+		std::vector<std::pair<fs::path, std::string>> sceneFiles;
 		if (writeOutput) {
-			sceneTexts.reserve(graph.size());
+			sceneFiles.reserve(graph.size());
 		}
 		std::uintmax_t sceneTextBytes = 0;
 
 		for (std::size_t i = 0; i < graph.size(); ++i) {
 			const auto &entry = graph[i];
+			const auto &relative = scenePaths[i];
 			Scene snapshot;
 			entry.RestoreScene(snapshot);
 			std::string text;
@@ -1273,7 +1274,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 					return path.is_absolute() ? path : destination / path;
 				});
 				if (!PrefabSerializer::Serialize(
-				        snapshot, std::nullopt, destination / scenePaths[i], text,
+				        snapshot, std::nullopt, destination / relative, text,
 				        problem, entry.nextSourceId))
 					throw std::runtime_error(problem);
 			} else {
@@ -1282,7 +1283,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			}
 			sceneTextBytes += text.size();
 			if (writeOutput) {
-				sceneTexts.push_back(std::move(text));
+				sceneFiles.emplace_back(relative, std::move(text));
 			}
 		}
 
@@ -1370,8 +1371,8 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 
 		ValidateExportedAssets(graph, destination);
 
-		for (std::size_t i = 0; i < scenePaths.size(); ++i)
-			output.Text(scenePaths[i], sceneTexts[i]);
+		for (const auto &[relative, text] : sceneFiles)
+			output.Text(relative, text);
 		output.Text(L"game.json", configText);
 		output.Copy(runtimeExecutable, gameExecutable);
 		std::vector<GameExporter::SceneSource> sources;
