@@ -7,8 +7,8 @@
 namespace HistoryDetail {
 // 読み取り時はコピーを使い、履歴の書き換え時と同じ参照をたどる。
 template <class CommandVariant>
-void VisitStoredObjects(CommandVariant &entry,
-                        const SceneAssetReferences::ObjectRewrite &visit) {
+void VisitCommandObjects(CommandVariant &commandVariant,
+                         const SceneAssetReferences::ObjectRewrite &visit) {
 	std::visit([&](auto &command) {
 		using Command = std::remove_reference_t<decltype(command)>;
 		using MutableCommand = std::remove_const_t<Command>;
@@ -20,6 +20,6 @@ void VisitStoredObjects(CommandVariant &entry,
 				command.RewriteObjects(visit);
 			}
 		}
-	}, entry);
+	}, commandVariant);
 }
 }

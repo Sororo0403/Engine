@@ -11,7 +11,7 @@ CommandGroup::CommandGroup(std::vector<Command> commands) noexcept
 void CommandGroup::RewriteObjects(
     const SceneAssetReferences::ObjectRewrite &rewrite) {
 	for (auto &entry : commands_)
-		HistoryDetail::VisitStoredObjects(entry, rewrite);
+		HistoryDetail::VisitCommandObjects(entry, rewrite);
 }
 
 bool CommandGroup::Undo(Scene &scene) const {

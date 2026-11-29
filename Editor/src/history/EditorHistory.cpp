@@ -991,7 +991,7 @@ EditorHistory::PreparedAssetRewrite EditorHistory::PrepareAssetRewrite(
 	}
 	PreparedAssetRewrite prepared(entries_);
 	for (auto &entry : prepared.entries_) {
-		HistoryDetail::VisitStoredObjects(entry.command, rewrite);
+		HistoryDetail::VisitCommandObjects(entry.command, rewrite);
 	}
 	return prepared;
 }
@@ -1004,7 +1004,7 @@ void EditorHistory::VisitStoredObjects(
     const std::function<void(const SceneObject &)> &visit) const {
 	const SceneAssetReferences::ObjectRewrite inspect = visit;
 	for (const auto &entry : entries_)
-		HistoryDetail::VisitStoredObjects(entry.command, inspect);
+		HistoryDetail::VisitCommandObjects(entry.command, inspect);
 }
 
 std::uint64_t EditorHistory::PrepareAppend() {
