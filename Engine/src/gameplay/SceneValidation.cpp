@@ -512,9 +512,7 @@ bool VisitInputIssues(const std::map<SceneObjectId, SceneObject> &objects,
 				continue;
 			const auto binding =
 			    std::ranges::find(bindings, name, &GameActionBinding::name);
-			if (binding != bindings.end() &&
-			    (binding->keyboard || binding->mouse || binding->gamepad ||
-			     binding->gamepadAxis))
+			if (binding != bindings.end() && binding->HasAssignedInput())
 				continue;
 			const char *problem =
 			    binding == bindings.end()

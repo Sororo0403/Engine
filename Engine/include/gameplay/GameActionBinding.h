@@ -101,6 +101,13 @@ struct GameActionBinding {
 	}
 
 	/// <summary>
+	/// この操作にキー・ボタン・ゲームパッド軸のいずれかが割り当てられているか確認する
+	/// </summary>
+	bool HasAssignedInput() const {
+		return keyboard || mouse || gamepad || gamepadAxis;
+	}
+
+	/// <summary>
 	/// 指定のキーが名前付き操作に割り当て済みか確認する
 	/// </summary>
 	/// <param name="bindings">ゲーム全体の操作一覧</param>
