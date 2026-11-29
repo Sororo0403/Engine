@@ -260,6 +260,12 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 			const auto target = destination / addFile(path);
 			return AssetFolders::MakeReference(options.assetRoot, target);
 		};
+		const auto textureReference = [&](const fs::path &path) {
+			const auto relative = addFile(path);
+			if (uiTextures.insert(relative).second)
+				ValidateTexture(files.at(relative), 4096);
+			return AssetFolders::MakeReference(options.assetRoot, destination / relative);
+		};
 
 		for (auto &entry : graph) {
 			for (auto &[id, object] : entry.objects) {
@@ -268,27 +274,15 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 					    options.assetRoot, destination / PathUtils::RelativeInside(sourceRoot, path));
 				});
 
-				if (object.image && !object.image->texture.empty()) {
-					const auto relative = addFile(object.image->texture);
-					if (uiTextures.insert(relative).second)
-						ValidateTexture(files.at(relative), 4096);
-					object.image->texture = AssetFolders::MakeReference(
-					    options.assetRoot, destination / relative);
-				}
+				if (object.image && !object.image->texture.empty())
+					object.image->texture = textureReference(object.image->texture);
 
 				if (object.text && !object.text->fontAsset.empty())
 					object.text->fontAsset = reference(object.text->fontAsset);
 
-				if (object.particleEmitter &&
-				    !object.particleEmitter->texture.empty()) {
-					const auto relative =
-					    addFile(object.particleEmitter->texture);
-					if (uiTextures.insert(relative).second)
-						ValidateTexture(files.at(relative), 4096);
+				if (object.particleEmitter && !object.particleEmitter->texture.empty())
 					object.particleEmitter->texture =
-					    AssetFolders::MakeReference(options.assetRoot,
-					                                destination / relative);
-				}
+					    textureReference(object.particleEmitter->texture);
 
 				if (object.animationClip && object.animationClip->usesAsset &&
 				    !object.animationClip->asset.empty()) {
