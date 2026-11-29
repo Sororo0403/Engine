@@ -782,11 +782,7 @@ bool SceneSimulation::ApplyTriggerActions(
 		}
 	}
 
-	for (const auto &[id, pauseClip] : clipPaused) {
-		if (const auto playing = animationClips_.find(id);
-		    playing != animationClips_.end())
-			playing->second.paused = pauseClip;
-	}
+	ApplyClipPauses(clipPaused);
 
 	pendingScene_ = std::move(requestedScene);
 	quitRequested_ = quit;

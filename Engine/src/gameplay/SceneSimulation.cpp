@@ -1244,6 +1244,14 @@ void SceneSimulation::QueueClipMarkers(const SceneObject &object, SceneObjectId 
 		signals.push_back({id, TriggerAction::Event::ANIMATION_CLIP_MARKER, 0, index});
 }
 
+void SceneSimulation::ApplyClipPauses(const std::map<SceneObjectId, bool> &pauses) {
+	for (const auto &[id, paused] : pauses) {
+		if (const auto playing = animationClips_.find(id);
+		    playing != animationClips_.end())
+			playing->second.paused = paused;
+	}
+}
+
 bool SceneSimulation::PlayAnimationClip(SceneObjectId id, std::string &error,
                                          bool queueStartMarkers) {
 	const auto *object = scene_.FindObject(id);

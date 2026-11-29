@@ -577,6 +577,7 @@ class SceneSimulation {
 	/// <summary>
 	/// タイムラインを先頭から再生し、最初の値を即座に反映する
 	/// </summary>
+	void ApplyClipPauses(const std::map<SceneObjectId, bool> &pauses);
 	bool PlayAnimationClip(SceneObjectId id, std::string &error,
 	                       bool queueStartMarkers = true);
 

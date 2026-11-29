@@ -89,14 +89,6 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 		error = "Script changes contain invalid scene data.";
 		return false;
 	}
-	const auto applyClipPauses = [&](SceneSimulation &simulation) {
-		for (const auto &[id, paused] : clipPauses) {
-			const auto playing = simulation.animationClips_.find(id);
-			if (playing != simulation.animationClips_.end())
-				playing->second.paused = paused;
-		}
-	};
-
 	const auto applyScriptResults = [&](SceneSimulation &target) {
 		target.scripts_ = std::move(scripts);
 		target.physics_ = std::move(physics);
@@ -115,7 +107,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 			pose_ = *updatedPose;
 		scene_.AdoptValidated(candidate);
 		applyScriptResults(*this);
-		applyClipPauses(*this);
+		ApplyClipPauses(clipPauses);
 		return true;
 	}
 
@@ -138,7 +130,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 		return false;
 	if (!startOnly)
 		next.scripts_.QueueTriggers(generated);
-	applyClipPauses(next);
+	next.ApplyClipPauses(clipPauses);
 	Adopt(next);
 	return true;
 }
