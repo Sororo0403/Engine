@@ -67,7 +67,7 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 		    .fallbackPose = fallbackPose,
 		    .scriptData = std::move(initialScriptData),
 		});
-		StartPlaybackClock(false);
+		clock_.Start(false);
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
@@ -103,16 +103,11 @@ bool EditorPlaySession::Restart(std::string &error,
 		return false;
 	}
 
-	StartPlaybackClock(wasPaused);
-	return true;
-}
-
-void EditorPlaySession::StartPlaybackClock(bool paused) {
-	clock_.Start(paused);
-
-	if (paused) {
+	clock_.Start(wasPaused);
+	if (wasPaused) {
 		simulation_.CancelUIInput();
 	}
+	return true;
 }
 
 void EditorPlaySession::Stop() {

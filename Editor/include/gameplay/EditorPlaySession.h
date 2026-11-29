@@ -234,7 +234,6 @@ class EditorPlaySession {
 	}
 
   private:
-	void StartPlaybackClock(bool paused);
 	SceneSimulation simulation_;
 	struct StartSnapshot {
 		std::shared_ptr<const Scene> scene;
