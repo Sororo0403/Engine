@@ -215,8 +215,7 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		return false;
 	}
 
-	if (!config.input.IsValid() ||
-	    !GameActionBinding::IsValid(config.actions)) {
+	if (!config.HasValidInputSettings()) {
 		error = "Use distinct supported gameplay keys and valid, unique named "
 		        "input actions before Play.";
 		return false;

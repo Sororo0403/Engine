@@ -92,6 +92,9 @@ struct GameConfig {
 	static constexpr int kMinimumWindowDimension = 1;
 	static constexpr int kMaximumWindowDimension = 8192;
 
+	/// 試遊と配布版で使用する操作割り当てを検証する。
+	bool HasValidInputSettings() const;
+
 	/// <summary>
 	/// シーン、カメラ、入力、照明、永続化の起動設定を検証する
 	/// </summary>

@@ -78,6 +78,15 @@ bool IsSettingsName(std::string_view name) {
 	       });
 }
 
+bool IsStartupScenePath(const std::filesystem::path &path) {
+	return !path.empty() && !path.has_root_path() &&
+	       path.native().find(L'\0') == std::wstring::npos &&
+	       PathUtils::HasExtension(path, ".json") &&
+	       std::ranges::none_of(path, [](const auto &part) {
+		       return part == L".." || part.native().find(L':') != std::wstring::npos;
+	       });
+}
+
 /// <summary>
 /// JSONから有限な3成分の数値を読み込む
 /// </summary>
@@ -206,31 +215,22 @@ bool GameConfig::IsValidWindowDimension(int value) {
 	return value >= kMinimumWindowDimension && value <= kMaximumWindowDimension;
 }
 
+bool GameConfig::HasValidInputSettings() const {
+	return input.IsValid() && GameActionBinding::IsValid(actions);
+}
+
 bool GameConfig::HasValidStartupSettings() const {
-	if (!std::ranges::all_of(rigidBodyGravity, [](float value) {
-		    return std::isfinite(value) && std::abs(value) <= 1000.f;
-	    }) || !lighting.IsValid() || !input.IsValid() || !IsValidFrameTimeLimit(frameTimeLimit) ||
-	    !GameActionBinding::IsValid(actions) || scenePath.empty() ||
-	    scenePath.has_root_path() ||
-	    scenePath.native().find(L'\0') != std::wstring::npos ||
-	    !PathUtils::HasExtension(scenePath, ".json")) {
-		return false;
-	}
-
-	if (settingsId.empty() != persistentScriptKeys.empty() ||
-	    (!settingsId.empty() && !IsSettingsName(settingsId)) ||
-	    persistentScriptKeys.size() > 32 ||
-	    !std::ranges::all_of(persistentScriptKeys, IsSettingsName)) {
-		return false;
-	}
-
-	for (const auto &part : scenePath) {
-		if (part == L".." || part.native().find(L':') != std::wstring::npos) {
-			return false;
-		}
-	}
-
-	return Camera::IsValidPose(fallbackCamera);
+	const bool validGravity = std::ranges::all_of(rigidBodyGravity, [](float value) {
+		return std::isfinite(value) && std::abs(value) <= 1000.f;
+	});
+	const bool validSaveSettings =
+	    settingsId.empty() == persistentScriptKeys.empty() &&
+	    (settingsId.empty() || IsSettingsName(settingsId)) &&
+	    persistentScriptKeys.size() <= 32 &&
+	    std::ranges::all_of(persistentScriptKeys, IsSettingsName);
+	return validGravity && lighting.IsValid() && HasValidInputSettings() &&
+	       IsValidFrameTimeLimit(frameTimeLimit) && IsStartupScenePath(scenePath) &&
+	       validSaveSettings && Camera::IsValidPose(fallbackCamera);
 }
 
 bool GameConfig::Serialize(std::string &text, std::string &error) const {
