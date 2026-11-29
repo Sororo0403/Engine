@@ -24,7 +24,7 @@ EditorPlayMode::EditorPlayMode(ModelManager &models, RenderSystem &render,
       previewRenderer_(preview_.GetScene(), models, render,
                        SceneRenderer::ModelLoadFailure::SKIP),
       render_(render), models_(models) {
-	session_.ConfigureResources(renderer_, clips);
+	session_.ConfigureResources(models, renderer_, clips);
 }
 
 EditorPlayMode::~EditorPlayMode() = default;

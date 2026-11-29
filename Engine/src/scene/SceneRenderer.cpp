@@ -160,18 +160,6 @@ bool SceneRenderer::PrepareSceneModels(std::string &error, SceneObjectId *invali
 	return true;
 }
 
-void SceneRenderer::ConfigureSimulationResources(SceneSimulation &simulation,
-                                                 AudioClipManager &clips) {
-	simulation.SetResourceLoaders({
-	    .loadAnimatorModel = [this](const std::filesystem::path &path, std::string &error) {
-		    return models_.LoadAnimationData(path, error);
-	    },
-	    .preparePrefabs = [this, &clips](auto prefabs, std::string &error) {
-		    return PreparePrefabResources(prefabs, clips, error);
-	    },
-	});
-}
-
 bool SceneRenderer::PreparePrefabResources(
     std::span<const std::shared_ptr<const Scene>> prefabs,
     AudioClipManager &clips, std::string &error) {

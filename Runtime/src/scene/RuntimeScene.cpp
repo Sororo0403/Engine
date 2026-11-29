@@ -31,7 +31,8 @@ RuntimeScene::RuntimeScene(const EngineContext &context, GameConfig config,
       renderer_(simulation_.GetScene(), context.models, context.render),
       audioPlayer_(simulation_.GetScene(), context.audioClips, context.audio) {
 	simulation_.SetRigidBodyGravity(config_.rigidBodyGravity);
-	renderer_.ConfigureSimulationResources(simulation_, context.audioClips);
+	ScenePresentation::ConfigureSimulationResources(
+	    simulation_, context.models, renderer_, context.audioClips);
 }
 
 bool RuntimeScene::Initialize() {

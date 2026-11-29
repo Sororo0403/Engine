@@ -2,7 +2,7 @@
 #include "gameplay/SceneCameraUtils.h"
 #include "gameplay/SceneScripts.h"
 #include "gameplay/SceneValidation.h"
-#include "scene/SceneRenderer.h"
+#include "scene/ScenePresentation.h"
 
 #include <cmath>
 #include <exception>
@@ -33,8 +33,9 @@ bool ApplyCameraOverride(Scene &snapshot, SceneObjectId cameraOverride,
 }
 }
 
-void EditorPlaySession::ConfigureResources(SceneRenderer &renderer, AudioClipManager &clips) {
-	renderer.ConfigureSimulationResources(simulation_, clips);
+void EditorPlaySession::ConfigureResources(ModelManager &models, SceneRenderer &renderer,
+                                           AudioClipManager &clips) {
+	ScenePresentation::ConfigureSimulationResources(simulation_, models, renderer, clips);
 }
 
 bool EditorPlaySession::Start(const Scene &scene, std::string &error,

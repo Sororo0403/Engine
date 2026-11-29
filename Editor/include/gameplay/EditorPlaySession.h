@@ -12,6 +12,7 @@
 
 class SceneRenderer;
 class AudioClipManager;
+class ModelManager;
 struct SceneControls;
 
 /// <summary>
@@ -29,7 +30,8 @@ class EditorPlaySession {
 
 
 	/// 試遊の素材準備を描画と音声素材の管理先に接続する。
-	void ConfigureResources(SceneRenderer &renderer, AudioClipManager &clips);
+	void ConfigureResources(ModelManager &models, SceneRenderer &renderer,
+	                        AudioClipManager &clips);
 
 	/// 試遊中のアニメーター姿勢とパーティクルを描画へ反映する。
 	bool UpdateRenderingEffects(SceneRenderer &renderer, std::string &error) const;
