@@ -51,7 +51,7 @@ class RuntimeScene final : public IScene {
 	bool IsCloseApproved() const override;
 
   private:
-	bool UpdateSimulation(float seconds, bool inputActive, SceneObjectId &invalidObject);
+	bool AdvanceGame(float seconds, bool inputActive, SceneObjectId &invalidObject);
 
 	const InputSystem &input_;
 	RenderSystem &render_;
