@@ -26,6 +26,45 @@
 #include <vector>
 
 namespace {
+bool SynchronizeLighting(const Scene &scene, const SceneHierarchy::WorldTransforms &transforms,
+                         const SceneActivity::States &active, float fallbackAmbient,
+                         RenderWorld &world) {
+	std::string lightError;
+	DirectionalLightsData directionalLights;
+	ShadowSettings shadows;
+
+	if (!SceneLighting::CollectDirectionalLights(scene, transforms, active,
+	                                             fallbackAmbient, directionalLights,
+	                                             shadows, lightError) ||
+	    !world.SetShadows(shadows)) {
+		Logger::Error(lightError.empty() ? "Directional Light update failed."
+		                                 : lightError);
+		return false;
+	}
+	world.SetDirectionalLights(directionalLights);
+
+	std::vector<PointLightData> lights;
+
+	if (!SceneLighting::CollectPointLights(scene, transforms, active,
+	                                      lights, lightError) ||
+	    !world.SetPointLights(lights)) {
+		Logger::Error(lightError.empty() ? "Point Light update failed."
+		                                 : lightError);
+		return false;
+	}
+
+	std::vector<SpotLightData> spotLights;
+
+	if (!SceneLighting::CollectSpotLights(scene, transforms, active,
+	                                     spotLights, lightError) ||
+	    !world.SetSpotLights(spotLights)) {
+		Logger::Error(lightError.empty() ? "Spot Light update failed."
+		                                 : lightError);
+		return false;
+	}
+	return true;
+}
+
 void AppendParticleImage(const SceneObject &object,
                          std::vector<std::filesystem::path> &images) {
 	if (object.particleEmitter && !object.particleEmitter->texture.empty()) {
@@ -391,37 +430,7 @@ bool SceneRenderer::SynchronizeObjects() {
 		return true;
 	};
 
-	std::string lightError;
-	DirectionalLightsData directionalLights;
-	ShadowSettings shadows;
-
-	if (!SceneLighting::CollectDirectionalLights(scene_, transforms, active,
-	                                             fallbackAmbient_, directionalLights,
-	                                             shadows, lightError) ||
-	    !world_->SetShadows(shadows)) {
-		Logger::Error(lightError.empty() ? "Directional Light update failed."
-		                                 : lightError);
-		return false;
-	}
-	world_->SetDirectionalLights(directionalLights);
-
-	std::vector<PointLightData> lights;
-
-	if (!SceneLighting::CollectPointLights(scene_, transforms, active,
-	                                      lights, lightError) ||
-	    !world_->SetPointLights(lights)) {
-		Logger::Error(lightError.empty() ? "Point Light update failed."
-		                                 : lightError);
-		return false;
-	}
-
-	std::vector<SpotLightData> spotLights;
-
-	if (!SceneLighting::CollectSpotLights(scene_, transforms, active,
-	                                     spotLights, lightError) ||
-	    !world_->SetSpotLights(spotLights)) {
-		Logger::Error(lightError.empty() ? "Spot Light update failed."
-		                                 : lightError);
+	if (!SynchronizeLighting(scene_, transforms, active, fallbackAmbient_, *world_)) {
 		return false;
 	}
 
