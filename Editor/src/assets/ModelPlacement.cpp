@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
                                         float planeHeight) {
@@ -60,6 +61,16 @@ bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
 }
 
 namespace {
+std::optional<std::size_t> SurfaceNormalAxis(const std::array<float, 3> &normal) {
+	const auto isNonzero = [](float component) { return component != 0.0f; };
+	const auto axis = std::ranges::find_if(normal, isNonzero);
+	if (axis == normal.end() || std::abs(*axis) != 1.0f ||
+	    std::ranges::any_of(axis + 1, normal.end(), isNonzero)) {
+		return std::nullopt;
+	}
+	return static_cast<std::size_t>(axis - normal.begin());
+}
+
 /// <summary>
 /// ボックスとの最初の交点と外向き法線を求める。内部からは出口の面を使用する
 /// </summary>
@@ -209,14 +220,11 @@ bool ModelPlacement::GetSurfaceTranslation(
 	                             surface.normal.z};
 	const std::array<float, 3> p{surface.position.x, surface.position.y,
 	                             surface.position.z};
-	const auto isNonzero = [](float component) { return component != 0.0f; };
-	const auto normalAxis = std::ranges::find_if(n, isNonzero);
-	// 接地面の法線は、いずれか一軸だけが±1であることが前提。
-	if (normalAxis == n.end() || std::abs(*normalAxis) != 1.0f ||
-	    std::ranges::any_of(normalAxis + 1, n.end(), isNonzero)) {
+	const auto normalAxis = SurfaceNormalAxis(n);
+	if (!normalAxis) {
 		return false;
 	}
-	const auto axis = static_cast<std::size_t>(normalAxis - n.begin());
+	const auto axis = *normalAxis;
 
 	double support = std::numeric_limits<double>::infinity();
 	double opposite = -std::numeric_limits<double>::infinity();
@@ -282,13 +290,12 @@ bool ModelPlacement::SnapAlongSurface(const Surface &surface,
 	}
 
 	if (surface.onSurface) {
-		if (surface.normal.x != 0.0f) {
-			snapped.x = position.x;
-		} else if (surface.normal.y != 0.0f) {
-			snapped.y = position.y;
-		} else {
-			snapped.z = position.z;
-		}
+		const auto axis = SurfaceNormalAxis({surface.normal.x, surface.normal.y, surface.normal.z});
+		if (!axis)
+			return false;
+		const std::array components{&DirectX::XMFLOAT3::x, &DirectX::XMFLOAT3::y,
+		                            &DirectX::XMFLOAT3::z};
+		snapped.*components[*axis] = position.*components[*axis];
 	}
 
 	position = snapped;
