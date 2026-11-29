@@ -19,12 +19,12 @@ class PlaybackClock {
 	// 停止・開始は予約済みのコマ送りを取り消す。
 	void Stop() {
 		state_ = State::STOPPED;
-		firstFrame_ = false;
+		awaitingFirstUpdate_ = false;
 	}
 
 	void Start(bool paused = false) {
 		state_ = paused ? State::PAUSED : State::PLAYING;
-		firstFrame_ = true;
+		awaitingFirstUpdate_ = true;
 	}
 
 	void TogglePause() {
@@ -42,18 +42,19 @@ class PlaybackClock {
 		return state_ == State::PAUSED || state_ == State::STEP_REQUESTED;
 	}
 
-	Frame Advance(float seconds) {
-		if (!std::isfinite(seconds) || seconds < 0) {
+	Frame Advance(float elapsedSeconds) {
+		if (!std::isfinite(elapsedSeconds) || elapsedSeconds < 0) {
 			return {FrameAction::IDLE};
 		}
 
-		const bool firstFrame = std::exchange(firstFrame_, false);
+		// 停止中やコマ送りでも、有効な時間を受け取れば初回更新を消化する。
+		const bool firstUpdate = std::exchange(awaitingFirstUpdate_, false);
 		switch (state_) {
 		case State::PLAYING:
 			// 通常再生の初回だけ、起動にかかった時間を除外する。
-			if (firstFrame)
+			if (firstUpdate)
 				return {FrameAction::SKIP_INITIAL};
-			return {FrameAction::ADVANCE, (std::min)(seconds, kMaximumFrameSeconds)};
+			return {FrameAction::ADVANCE, (std::min)(elapsedSeconds, kMaximumFrameSeconds)};
 		case State::STEP_REQUESTED:
 			state_ = State::PAUSED;
 			return {FrameAction::ADVANCE, kStepSeconds};
@@ -70,5 +71,5 @@ class PlaybackClock {
   private:
 	enum class State { STOPPED, PLAYING, PAUSED, STEP_REQUESTED };
 	State state_ = State::STOPPED;
-	bool firstFrame_ = false;
+	bool awaitingFirstUpdate_ = false;
 };
