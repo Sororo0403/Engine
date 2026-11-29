@@ -23,7 +23,11 @@ struct FrameRespawns {
 	std::set<SceneObjectId> characters;
 	std::vector<SceneObjectId> movedSubtrees;
 
-	bool Record(const Scene &scene, SceneObjectId id) {
+	bool Teleport(const Scene &scene, SceneObjectId id, CharacterController &controller,
+	              const DirectX::XMFLOAT3 &spawn, const CollisionWorld &world) {
+		if (!controller.Teleport(spawn, world))
+			return false;
+
 		std::vector<SceneObjectId> subtree;
 		if (!SceneHierarchy::GetSubtree(scene, id, subtree))
 			return false;
@@ -1058,11 +1062,9 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 				    !SynchronizeCharacterCollision(working, id, next, world, physics.GetWorld()) ||
 				    !next.Update(seconds, id == character_ ? controls.character : CharacterInput{}, world))
 					return false;
-				if (object->respawn && object->respawn->HasCrossed(next.GetPosition())) {
-					if (!next.Teleport(spawns_.at(id), world) ||
-					    !respawns.Record(working, id)) {
-						return false;
-					}
+				if (object->respawn && object->respawn->HasCrossed(next.GetPosition()) &&
+				    !respawns.Teleport(working, id, next, spawns_.at(id), world)) {
+					return false;
 				}
 				if (!SceneHierarchy::SetWorldPosition(working, id, next.GetPosition()))
 					return false;
