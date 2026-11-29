@@ -31,6 +31,21 @@ std::set<SceneObjectId> CollectSimulationTransformIds(const Scene &scene) {
 	}
 	return required;
 }
+
+bool IsStandaloneCamera(const Scene &scene, SceneObjectId id,
+                        const SceneObject &camera) {
+	if (!camera.camera || camera.GetParentId() || camera.collider ||
+	    camera.rigidBody || camera.character || camera.followCamera ||
+	    camera.motionPath || camera.transformAnimation) {
+		return false;
+	}
+
+	return std::ranges::none_of(scene.GetObjects(), [id](const auto &entry) {
+		const auto &object = entry.second;
+		return object.GetParentId() == id ||
+		       (object.followCamera && object.followCamera->target == id);
+	});
+}
 } // namespace
 
 bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
@@ -158,14 +173,7 @@ bool SceneSimulation::CanApplyScriptChangesWithoutSync(
 		                                                newObject.transform);
 		    const bool standaloneCamera =
 		        moved && after.first == camera_ && !cameraTransition_ &&
-		        newObject.camera && !newObject.GetParentId() && !newObject.collider &&
-		        !newObject.rigidBody && !newObject.character && !newObject.followCamera &&
-		        !newObject.motionPath && !newObject.transformAnimation &&
-		        std::ranges::none_of(afterObjects, [&](const auto &entry) {
-			    const auto &object = entry.second;
-			    return object.GetParentId() == camera_ ||
-			           (object.followCamera && object.followCamera->target == camera_);
-		        });
+		        IsStandaloneCamera(candidate, camera_, newObject);
 		    if (moved) {
 			    if (!standaloneCamera && needsTransformSync(after.first))
 				    return false;
