@@ -1042,15 +1042,16 @@ bool EditorHistory::ApplyCommandGroup(std::vector<CommandGroup::Command> command
 
 void EditorHistory::AppendPrepared(Entry entry) noexcept {
 	assert(cursor_ < entries_.capacity());
+	assert(cursor_ <= entries_.size());
 
-	// Undo後の新しい編集では、Redo側の履歴を取り除く
+	// 適用済みの操作を残し、カーソル以降の未適用の操作を捨てる。
+	// 履歴項目は代入できないため、末尾から取り除く。
 	while (entries_.size() > cursor_) {
 		entries_.pop_back();
 	}
 
 	entries_.push_back(std::move(entry));
-
-	++cursor_;
+	cursor_ = entries_.size();
 }
 
 std::uint64_t EditorHistory::AllocateState() {
