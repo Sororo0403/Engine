@@ -95,11 +95,13 @@ bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
 			current = node->GetParentId();
 		}
 
-		for (auto it = pending.rbegin(); it != pending.rend(); ++it) {
-			*it->second = Visit::COMPLETE;
-			result.push_back(it->first);
+		// 子から親へたどった経路を、親から子の順に確定する。
+		while (!pending.empty()) {
+			const auto [nodeId, visit] = pending.back();
+			*visit = Visit::COMPLETE;
+			result.push_back(nodeId);
+			pending.pop_back();
 		}
-		pending.clear();
 	}
 
 	order.swap(result);
