@@ -764,11 +764,17 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 	if (frameTimeLimit > 0.0f)
 		seconds = (std::min)(seconds, frameTimeLimit);
 
-	if (!playing_ || !std::isfinite(seconds) || seconds < 0 ||
-	    !cameraInput.IsValid() || !uiInput.IsValid() ||
+	if (!playing_) {
+		lastUpdateError_ = "Start Play before updating the simulation.";
+		return false;
+	}
+	if (!std::isfinite(seconds) || seconds < 0) {
+		lastUpdateError_ = "Simulation time must be finite and non-negative.";
+		return false;
+	}
+	if (!cameraInput.IsValid() || !uiInput.IsValid() ||
 	    !GameActionState::IsValid(actions)) {
-		lastUpdateError_ =
-		    "Start Play and use a finite, non-negative simulation time.";
+		lastUpdateError_ = "Camera, UI, or named action input is invalid.";
 		return false;
 	}
 	try {
