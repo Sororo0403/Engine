@@ -854,11 +854,15 @@ bool EditorHistory::CanRedo() const {
 }
 
 std::string_view EditorHistory::GetUndoDescription() const {
-	return CanUndo() ? EntryAtState(cursor_)->description : std::string_view{};
+	if (!CanUndo())
+		return {};
+	return entries_[HistoryDetail::NextCommandIndex(cursor_, HistoryDetail::Direction::UNDO)].description;
 }
 
 std::string_view EditorHistory::GetRedoDescription() const {
-	return CanRedo() ? EntryAtState(cursor_ + 1)->description : std::string_view{};
+	if (!CanRedo())
+		return {};
+	return entries_[HistoryDetail::NextCommandIndex(cursor_, HistoryDetail::Direction::REDO)].description;
 }
 
 std::size_t EditorHistory::GetStateCount() const {
