@@ -315,6 +315,8 @@ bool SceneSimulation::StartScene(
 		working.audioRevision_ = audioRevision_ + 1;
 		working.sceneRevision_ = sceneRevision_ + 1;
 		Adopt(working);
+		// 開始処理全体が成功してから、候補に蓄えたLuaログを出力する。
+		scripts_.FlushLogs();
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
@@ -842,6 +844,8 @@ bool SceneSimulation::RunFrameTransaction(
 	working.lastUpdateError_.clear();
 	working.audioRevision_ = audioRevision_ + 1;
 	Adopt(working);
+	// フレーム全体が成功してから、候補に蓄えたLuaログを出力する。
+	scripts_.FlushLogs();
 	return true;
 }
 

@@ -103,8 +103,6 @@ void SceneSimulation::Adopt(SceneSimulation &source) {
 	scene_.AdoptValidated(source.scene_);
 	TransferState(std::move(source));
 	failedDestination_.reset();
-	// 採用した状態のLuaログだけを公開する。
-	scripts_.FlushLogs();
 }
 
 template <class Source>
