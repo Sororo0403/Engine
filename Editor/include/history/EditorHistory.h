@@ -102,6 +102,7 @@ class EditorHistory {
 		std::string_view description;
 		bool current = false;
 		bool saved = false;
+		bool afterCurrent = false;
 	};
 
 	/// <summary>

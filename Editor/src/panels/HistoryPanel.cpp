@@ -42,13 +42,13 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 		return std::nullopt;
 	}
 
-	if (history.IsEditing()) {
+	const bool editing = history.IsEditing();
+	if (editing) {
 		ImGui::TextDisabled("Finish the current edit to navigate history.");
 	}
 
 	std::optional<std::size_t> requested;
-	bool afterCurrent = false;
-	ImGui::BeginDisabled(!enabled || history.IsEditing());
+	ImGui::BeginDisabled(!enabled || editing);
 	const bool drawStates = ImGui::BeginChild(
 	    "HistoryStates", {0.0f, 0.0f}, ImGuiChildFlags_Borders);
 
@@ -60,7 +60,7 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 				continue;
 			}
 
-			if (afterCurrent) {
+			if (state->afterCurrent) {
 				ImGui::PushStyleColor(
 				    ImGuiCol_Text,
 				    ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
@@ -91,11 +91,9 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 				}
 			}
 
-			if (afterCurrent) {
+			if (state->afterCurrent) {
 				ImGui::PopStyleColor();
 			}
-
-			afterCurrent |= state->current;
 		}
 	}
 

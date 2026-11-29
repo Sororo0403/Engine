@@ -891,7 +891,7 @@ EditorHistory::GetState(std::size_t index) const {
 	const auto *entry = EntryAtState(index);
 	const auto stateId = entry ? entry->state : initialState_;
 	return State{entry ? entry->description : "History Start",
-	             index == cursor_, stateId == savedState_};
+	             index == cursor_, stateId == savedState_, index > cursor_};
 }
 
 bool EditorHistory::MoveTo(std::size_t index) {
