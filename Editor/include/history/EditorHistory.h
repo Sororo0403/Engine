@@ -694,12 +694,12 @@ class EditorHistory {
 	    TextureSlotsCommand, CommandGroup, ScenePatchCommand, SceneLightingCommand>;
 
 	/// <summary>
-	/// 操作と、その前後の状態を識別する情報
+	/// 操作と、その操作を適用した直後の状態を識別する情報
 	/// </summary>
 	struct Entry {
 		Command command;
 
-		std::uint64_t state = 0;
+		std::uint64_t resultStateId = 0;
 		std::string_view description;
 	};
 

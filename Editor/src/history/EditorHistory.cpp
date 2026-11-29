@@ -300,7 +300,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	std::vector<CommandGroup::Command> commands;
 	commands.reserve(objects.size());
 
-	const std::uint64_t next = PrepareAppend();
+	const auto resultStateId = PrepareAppend();
 
 	const bool created = scene_.ApplyTransaction([&objects, &createdIds,
 	                                              &commands, &remap,
@@ -347,7 +347,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	}
 
 	// 操作後は、確保済みのデータを移動して履歴へ記録する
-	AppendPrepared({CommandGroup{std::move(commands)}, next,
+	AppendPrepared({CommandGroup{std::move(commands)}, resultStateId,
 	                createdIds.size() == 1 ? "Create Object" : "Create Objects"});
 
 	return createdIds;
@@ -726,7 +726,7 @@ SceneObjectId EditorHistory::CreateObjectWithHistory(SceneObject object) {
 	}
 
 	// シーン変更後の履歴記録で、メモリ確保を発生させない
-	const std::uint64_t next = PrepareAppend();
+	const auto resultStateId = PrepareAppend();
 
 	// 履歴用のデータを保持したまま、完成した状態の物体を作成する
 	const SceneObjectId id = scene_.CreateObject(object);
@@ -735,7 +735,7 @@ SceneObjectId EditorHistory::CreateObjectWithHistory(SceneObject object) {
 	                   id,
 	                   std::move(object),
 	                   ObjectCommand::Kind::CREATE,
-	               }, next, "Create Object"});
+	               }, resultStateId, "Create Object"});
 
 	return id;
 }
@@ -877,7 +877,7 @@ std::uint64_t EditorHistory::GetCurrentStateId() const noexcept {
 
 std::uint64_t EditorHistory::GetStateId(std::size_t index) const noexcept {
 	const auto *entry = EntryAtState(index);
-	return entry ? entry->state : initialState_;
+	return entry ? entry->resultStateId : initialState_;
 }
 
 std::optional<EditorHistory::State>
@@ -1017,16 +1017,16 @@ std::uint64_t EditorHistory::PrepareAppend() {
 }
 
 void EditorHistory::RecordAppliedEdit(Command command, std::string_view description) {
-	const auto next = PrepareAppend();
-	AppendPrepared({std::move(command), next, description});
+	const auto resultStateId = PrepareAppend();
+	AppendPrepared({std::move(command), resultStateId, description});
 }
 
 bool EditorHistory::ApplyAndRecord(Command command, std::string_view description) {
-	const auto next = PrepareAppend();
+	const auto resultStateId = PrepareAppend();
 	if (!HistoryDetail::ApplyCommand(scene_, command, /*undo=*/false)) {
 		return false;
 	}
-	AppendPrepared({std::move(command), next, description});
+	AppendPrepared({std::move(command), resultStateId, description});
 	return true;
 }
 
