@@ -272,6 +272,16 @@ bool SceneRenderer::SynchronizeObjects() {
 
 	// 同じ更新内のモデル参照を共有し、ファイルパスの解決を繰り返さない。
 	std::map<std::filesystem::path, ModelHandle> loadedModels;
+	const auto loadModel = [&](const std::filesystem::path &path) {
+		if (const auto found = loadedModels.find(path); found != loadedModels.end()) {
+			return found->second;
+		}
+		auto model = models_.Load(path);
+		if (model) {
+			loadedModels.emplace(path, model);
+		}
+		return model;
+	};
 
 	// ファイルの更新確認は描画更新ごとに同じ画像につき一度だけ行う。
 	std::map<std::filesystem::path, MaterialHandle> materials;
@@ -391,14 +401,7 @@ bool SceneRenderer::SynchronizeObjects() {
 		ModelHandle model;
 
 		if (needsCreate || modelsChanged) {
-			const auto found = loadedModels.find(object.mesh->modelPath);
-			if (found != loadedModels.end()) {
-				model = found->second;
-			} else {
-				model = models_.Load(object.mesh->modelPath);
-				if (model)
-					loadedModels.emplace(object.mesh->modelPath, model);
-			}
+			model = loadModel(object.mesh->modelPath);
 
 			if (!model && !needsCreate) {
 				// 他のモデルの更新時にも、以前の有効な描画を保持する。
