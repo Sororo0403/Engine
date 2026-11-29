@@ -7,14 +7,16 @@
 #include <exception>
 
 bool EditorGamePreview::Prepare(const Scene &source, const CameraPose &fallback) {
+	const auto fail = [this] {
+		Reset();
+		return false;
+	};
 	try {
 		Scene resolved;
 		std::string error;
 
-		if (!SceneCameraUtils::ResolveInitialScene(source, resolved, error)) {
-			Reset();
-			return false;
-		}
+		if (!SceneCameraUtils::ResolveInitialScene(source, resolved, error))
+			return fail();
 
 		const auto &objects = resolved.GetObjects();
 		CameraPose pose = fallback;
@@ -28,32 +30,23 @@ bool EditorGamePreview::Prepare(const Scene &source, const CameraPose &fallback)
 			}
 
 			if (primary || !object.camera->IsValid() ||
-			    !TransformUtils::IsValid(object.transform)) {
-				Reset();
-				return false;
-			}
+			    !TransformUtils::IsValid(object.transform) ||
+			    !SceneCameraUtils::GetWorldPose(resolved, id, pose))
+				return fail();
 
 			primary = true;
-			if (!SceneCameraUtils::GetWorldPose(resolved, id, pose)) {
-				Reset();
-				return false;
-			}
-
 			settings = object.camera->settings;
 		}
 
-		if (!Camera::IsValidPose(pose) || !settings.IsValid()) {
-			Reset();
-			return false;
-		}
+		if (!Camera::IsValidPose(pose) || !settings.IsValid())
+			return fail();
 
 		scene_.AdoptValidated(resolved);
 		pose_ = pose;
 		settings_ = settings;
 		return true;
 	} catch (const std::exception &) {
-		Reset();
-		return false;
+		return fail();
 	}
 }
 
