@@ -38,29 +38,27 @@ bool RuntimeScene::Initialize() {
 	Scene source;
 	std::string error;
 	SceneObjectId invalidObject = 0;
-	const auto failStartupPreparation = [&](std::string_view reason) {
-		auto message = "Could not prepare startup scene: " + PathUtils::ToUtf8(config_.scenePath) +
-		               "\n" + std::string(reason);
-		LogSceneError(std::move(message), config_.scenePath,
-		              source.Contains(invalidObject) ? invalidObject : 0);
+	const auto failStartup = [&](std::string_view operation, std::string_view reason) {
+		const auto &path = config_.scenePath;
+		LogSceneError(std::format("Could not {} startup scene: {}\n{}",
+		                          operation, PathUtils::ToUtf8(path), reason),
+		              path, source.Contains(invalidObject) ? invalidObject : 0);
 		return false;
 	};
 
 	if (!SceneSerializer::Load(source, config_.scenePath, &error)) {
-		Logger::Error("Could not load startup scene: " +
-		              PathUtils::ToUtf8(config_.scenePath) + "\n" + error);
-		return false;
+		return failStartup("load", error);
 	}
 
 	if (!SceneValidation::ValidateInputs(source, config_.actions, error, &invalidObject)) {
-		return failStartupPreparation(error);
+		return failStartup("prepare", error);
 	}
 
 	if (!renderer_.Initialize()) {
-		return failStartupPreparation("Could not initialize the scene renderer.");
+		return failStartup("prepare", "Could not initialize the scene renderer.");
 	}
 	if (!renderer_.SetFallbackAmbient(config_.lighting.ambient)) {
-		return failStartupPreparation("Could not apply the game's ambient lighting.");
+		return failStartup("prepare", "Could not apply the game's ambient lighting.");
 	}
 
 	if (saveMode_ != SaveMode::SESSION_ONLY && config_.HasPersistentScriptSettings()) {
@@ -73,7 +71,7 @@ bool RuntimeScene::Initialize() {
 	                       scriptSave_.GetSavedData()) ||
 	    !UpdateAudio(false, ScenePresentation::AudioUpdate::PREPARE_SCENE,
 	                 error, invalidObject)) {
-		return failStartupPreparation(error);
+		return failStartup("prepare", error);
 	}
 	return true;
 }
