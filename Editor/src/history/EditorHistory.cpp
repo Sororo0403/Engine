@@ -1180,12 +1180,12 @@ template <class T, std::optional<T> SceneObject::*Member>
 bool EditorHistory::ApplyComponentChange(
     SceneObjectId id, const std::optional<T> &before, const std::optional<T> &value,
     std::string_view add, std::string_view edit, std::string_view remove) {
-	const auto description = !value ? remove : (before ? edit : add);
 	ComponentCommand<T, Member> command{id, before, value};
 	if (!command.HasChanges()) {
 		return true;
 	}
 
+	const auto description = !value ? remove : (before ? edit : add);
 	return ApplyAndRecord(std::move(command), description);
 }
 

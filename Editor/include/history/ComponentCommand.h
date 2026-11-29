@@ -4,6 +4,7 @@
 #include "scene/Scene.h"
 #include <optional>
 #include <type_traits>
+#include <utility>
 
 /// <summary>
 /// 独立した任意コンポーネントの追加・変更・削除を記録する
@@ -21,7 +22,7 @@ class ComponentCommand {
 	/// <param name="after">変更後の設定</param>
 	ComponentCommand(SceneObjectId id, std::optional<T> before,
 	                 std::optional<T> after)
-	    : id_(id), before_(before), after_(after) {
+	    : id_(id), before_(std::move(before)), after_(std::move(after)) {
 	}
 
 	/// <summary>
