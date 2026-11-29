@@ -1262,7 +1262,7 @@ void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 	ValidateGameplayComponents(object, id);
 }
 
-Json BuildSceneObjects(const Scene &scene, const Scene *validated = nullptr) {
+Json BuildSceneObjects(const Scene &scene, const Scene *baseline = nullptr) {
 	const auto transforms = ValidateSceneHierarchy(scene);
 
 	ValidatePrefabLinks(scene);
@@ -1272,11 +1272,10 @@ Json BuildSceneObjects(const Scene &scene, const Scene *validated = nullptr) {
 		ValidateObjectSettings(object, id);
 		ValidateWorldCollider(object, id, transforms);
 
-		if (validated) {
-			const auto *previous = validated->FindObject(id);
-			if (previous && *previous == object)
-				continue;
-		}
+		// 差分検証でも全件の設定を検証し、同一の物体はJSONへの変換だけ省く。
+		const auto *previous = baseline ? baseline->FindObject(id) : nullptr;
+		if (previous && *previous == object)
+			continue;
 
 		objects.push_back(WriteSceneObject(id, object));
 	}
