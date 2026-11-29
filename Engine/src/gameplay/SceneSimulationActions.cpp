@@ -23,6 +23,11 @@ bool CanReceiveContactSignal(const Scene &scene, SceneObjectId id) {
 	return FindContactActions(scene, id) && SceneActivity::IsActive(scene, id);
 }
 
+bool MatchesContactCharacter(const TriggerAction &action, SceneObjectId other) {
+	return !action.UsesContact() || !action.TargetsContactCharacter() ||
+	       other == action.target;
+}
+
 std::optional<bool> WorldTransformChanged(const Scene &beforeScene, const Scene &afterScene,
                                           SceneObjectId id) {
 	SceneWorldTransform before, after;
@@ -177,8 +182,7 @@ void SceneSimulation::QueueOccupancySignals(
 			for (std::size_t i = 0; i < actions.size(); ++i) {
 				const auto &action = actions[i];
 				if (!action.UsesOccupancy() ||
-				    (action.TargetsContactCharacter() &&
-				     other != action.target) ||
+				    !MatchesContactCharacter(action, other) ||
 				    !MatchesContact(action, scene_.FindObject(other)))
 					continue;
 				occupied.emplace(id, i);
@@ -375,9 +379,8 @@ bool SceneSimulation::ApplyTriggerActions(
 				return false;
 			}
 
-			if (action.TargetsContactCharacter() &&
-			    (!controllers_.contains(action.target) ||
-			     (action.UsesContact() && signal.other != action.target)))
+			if ((action.TargetsContactCharacter() && !controllers_.contains(action.target)) ||
+			    !MatchesContactCharacter(action, signal.other))
 				continue;
 			// 履歴は操作の適用に成功したフレームだけ確定する。
 			if (action.once) {
