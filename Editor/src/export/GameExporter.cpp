@@ -212,6 +212,8 @@ class ModelDependencyExportError : public std::runtime_error {
 /// <summary>
 /// 取得元ごとに素材と依存ファイルを登録する
 /// </summary>
+constexpr unsigned kImageAndParticleTextureLimit = 4096;
+
 class Assets {
 	using FileMap = std::map<fs::path, fs::path, PathLess>;
 	struct RegisteredFile {
@@ -675,11 +677,11 @@ void ValidateExportedAssets(const std::vector<SceneDependencyGraph::Entry> &grap
 				exportedAssets.AddFont(destination / object.text->fontAsset);
 			if (object.image && !object.image->texture.empty())
 				exportedAssets.AddTexture(
-				    destination / object.image->texture, 4096);
+				    destination / object.image->texture, kImageAndParticleTextureLimit);
 			if (object.particleEmitter &&
 			    !object.particleEmitter->texture.empty())
 				exportedAssets.AddTexture(
-				    destination / object.particleEmitter->texture, 4096);
+				    destination / object.particleEmitter->texture, kImageAndParticleTextureLimit);
 			if (object.animationClip && object.animationClip->usesAsset)
 				exportedAssets.AddAnimationClip(destination / object.animationClip->asset);
 			if (object.script && !object.script->asset.empty())
@@ -1139,7 +1141,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 					}
 				};
 				const auto addUITexture = [&](const fs::path &path) {
-					return assets.AddTexture(path, 4096);
+					return assets.AddTexture(path, kImageAndParticleTextureLimit);
 				};
 
 				if (object.text && !object.text->fontAsset.empty())
