@@ -185,44 +185,35 @@ bool PlaceSceneArrival(Scene &scene, std::string_view tag, std::string &error,
 	invalidObject = 0;
 	if (tag.empty())
 		return true;
+
+	const auto fail = [&](std::string reason, SceneObjectId object = 0) {
+		error = std::move(reason);
+		invalidObject = object;
+		return false;
+	};
 	SceneObjectId arrival = 0;
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if (object.tag != tag || !SceneActivity::IsActive(scene, id))
 			continue;
-		if (arrival) {
-			error = std::format(
-			    "Arrival Tag '{}' matches multiple active objects.", tag);
-			invalidObject = id;
-			return false;
-		}
+		if (arrival)
+			return fail(std::format("Arrival Tag '{}' matches multiple active objects.", tag), id);
 		arrival = id;
 	}
 
-	if (!arrival) {
-		error = std::format(
-		    "Arrival Tag '{}' has no active object in the destination scene.",
-		    tag);
-		return false;
-	}
+	if (!arrival)
+		return fail(std::format(
+		    "Arrival Tag '{}' has no active object in the destination scene.", tag));
 
 	const auto character = SelectInputCharacter(scene);
-	if (!character) {
-		error = "A tagged arrival requires an active Character Controller.";
-		return false;
-	}
+	if (!character)
+		return fail("A tagged arrival requires an active Character Controller.");
 
 	DirectX::XMFLOAT3 position;
-	if (!SceneHierarchy::GetWorldPosition(scene, arrival, position)) {
-		error = "Could not resolve the world position of the Arrival Tag.";
-		invalidObject = arrival;
-		return false;
-	}
-	if (!SceneHierarchy::SetWorldPosition(scene, character, position)) {
-		error = "The destination Character Controller cannot be placed at the "
-		        "Arrival Tag.";
-		invalidObject = character;
-		return false;
-	}
+	if (!SceneHierarchy::GetWorldPosition(scene, arrival, position))
+		return fail("Could not resolve the world position of the Arrival Tag.", arrival);
+	if (!SceneHierarchy::SetWorldPosition(scene, character, position))
+		return fail("The destination Character Controller cannot be placed at the Arrival Tag.",
+		            character);
 
 	return true;
 }
