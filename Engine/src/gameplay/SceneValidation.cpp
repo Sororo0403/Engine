@@ -70,14 +70,9 @@ const AnimationClipComponent *InspectAnimationClip(
 		return clip;
 	}
 
-	for (const auto &track : clip->tracks) {
-		const auto *target = scene.FindObject(track.target);
-		if (!target || !target->CanAnimate(track)) {
-			add(id, "Animation Clip target is missing a required "
-			        "component or has another transform controller.");
-			break;
-		}
-	}
+	if (const auto issue = SceneValidation::InspectAnimationTargets(*clip, scene.GetObjects());
+	    !issue.empty())
+		add(id, issue);
 	return clip;
 }
 
@@ -234,6 +229,18 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 	}
 }
 } // namespace
+
+std::string_view SceneValidation::InspectAnimationTargets(
+    const AnimationClipComponent &clip,
+    const std::map<SceneObjectId, SceneObject> &objects) {
+	for (const auto &track : clip.tracks) {
+		const auto target = objects.find(track.target);
+		if (target == objects.end() || !target->second.CanAnimate(track))
+			return "Animation Clip target is missing a required component "
+			       "or has another transform controller.";
+	}
+	return {};
+}
 
 std::vector<SceneValidationIssue>
 SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,

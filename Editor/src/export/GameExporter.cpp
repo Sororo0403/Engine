@@ -119,13 +119,9 @@ void CheckAnimationBindings(AnimationClipComponent player, const fs::path &path,
 	if (!AnimationClipAsset::Resolve(player, clip, error))
 		throw std::runtime_error(error);
 
-	for (const auto &track : clip.tracks) {
-		const auto target = objects.find(track.target);
-		if (target == objects.end() || !target->second.CanAnimate(track))
-			throw std::runtime_error(
-			    "Animation Clip target is missing a required component "
-			    "or has another transform controller.");
-	}
+	if (const auto issue = SceneValidation::InspectAnimationTargets(clip, objects);
+	    !issue.empty())
+		throw std::runtime_error(std::string(issue));
 }
 
 /// <summary>

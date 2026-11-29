@@ -5,10 +5,12 @@
 #include <map>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class CollisionWorld;
 class Scene;
+struct AnimationClipComponent;
 struct GameActionBinding;
 struct SceneObject;
 
@@ -27,6 +29,11 @@ struct SceneValidationIssue {
 };
 
 namespace SceneValidation {
+/// 解決済みクリップの対象を物体一覧で確認する。問題がなければ空文字列を返す。
+std::string_view InspectAnimationTargets(
+    const AnimationClipComponent &clip,
+    const std::map<SceneObjectId, SceneObject> &objects);
+
 /// <summary>
 /// 再生時と共通の設定・追従姿勢・衝突処理で、編集シーンの問題を列挙する
 /// </summary>
