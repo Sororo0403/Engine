@@ -92,9 +92,12 @@ bool IntersectSurface(const Ray &ray, const AxisAlignedBox &box,
 	                                box.minimum.z};
 	const std::array<double, 3> high{box.maximum.x, box.maximum.y,
 	                                 box.maximum.z};
-	double enter = -std::numeric_limits<double>::infinity();
-	double leave = std::numeric_limits<double>::infinity();
-	std::array<float, 3> enterNormal{}, leaveNormal{};
+	struct Boundary {
+		double distance;
+		std::array<float, 3> normal{};
+	};
+	Boundary entry{-std::numeric_limits<double>::infinity()};
+	Boundary exit{std::numeric_limits<double>::infinity()};
 
 	// 角に同時に当たる場合は床となるY面を優先する。
 	for (const auto axis : {1, 0, 2}) {
@@ -115,31 +118,28 @@ bool IntersectSurface(const Ray &ray, const AxisAlignedBox &box,
 			sign = 1.0f;
 		}
 
-		if (first > enter) {
-			enter = first;
-			enterNormal = {};
-			enterNormal[axis] = sign;
+		if (first > entry.distance) {
+			entry = {first};
+			entry.normal[axis] = sign;
 		}
 
-		if (last < leave) {
-			leave = last;
-			leaveNormal = {};
-			leaveNormal[axis] = -sign;
+		if (last < exit.distance) {
+			exit = {last};
+			exit.normal[axis] = -sign;
 		}
 
-		if (enter > leave) {
+		if (entry.distance > exit.distance) {
 			return false;
 		}
 	}
 
-	distance = enter >= 0.0 ? enter : leave;
-
-	if (distance < 0.0 || distance > ray.maxDistance) {
+	const auto &hit = entry.distance >= 0.0 ? entry : exit;
+	if (hit.distance < 0.0 || hit.distance > ray.maxDistance) {
 		return false;
 	}
 
-	const auto &face = enter >= 0.0 ? enterNormal : leaveNormal;
-	normal = {face[0], face[1], face[2]};
+	distance = hit.distance;
+	normal = {hit.normal[0], hit.normal[1], hit.normal[2]};
 	return true;
 }
 } // namespace
