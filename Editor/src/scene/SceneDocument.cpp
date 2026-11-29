@@ -165,8 +165,10 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 	if (!isCopy)
 		file_.saveConflict = false;
 
+	std::filesystem::path resolvedPath;
+	std::string savedText;
 	try {
-		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
+		resolvedPath = PathUtils::ResolveFromExecutable(filePath);
 
 		if (!CheckSaveDestination(resolvedPath, isCopy)) {
 			if (isCopy)
@@ -178,7 +180,6 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 		// 名前の空欄処理などを、保存するデータへ先に反映する。
 		history_.CommitEdit();
 		const auto &root = projectRoot_.empty() ? file_.loadedProjectRoot : projectRoot_;
-		std::string savedText;
 		if (!SceneSerializer::Save(scene_, resolvedPath, root,
 		                           isCopy ? nullptr : &savedText,
 		                           mode == SaveMode::ALLOW_OVERWRITE, &error_)) {
@@ -187,20 +188,19 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 			                     PathUtils::ToUtf8(resolvedPath), error_);
 			return false;
 		}
-
-		// 保存成功後に、保存先と保存地点を更新する
-		if (!isCopy) {
-			file_.path.swap(resolvedPath);
-			file_.diskSnapshot.swap(savedText);
-			history_.MarkSaved();
-		}
-		error_.clear();
-
-		return true;
 	} catch (const std::exception &error) {
 		error_ = error.what();
 		Logger::Error(std::format("SceneDocument::{}: {}",
 		                          isCopy ? "SaveCopy" : "SaveAs", error_));
 		return false;
 	}
+
+	// ファイルの書き込みが完了してから、編集中のファイルと保存地点を更新する。
+	if (!isCopy) {
+		file_.path.swap(resolvedPath);
+		file_.diskSnapshot.swap(savedText);
+		history_.MarkSaved();
+	}
+	error_.clear();
+	return true;
 }
