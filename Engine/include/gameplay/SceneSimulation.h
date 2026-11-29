@@ -599,6 +599,9 @@ class SceneSimulation {
 	static void QueueClipMarkers(const SceneObject &object, SceneObjectId id,
 	                             double previous, double current,
 	                             std::vector<ActionSignal> &signals);
+	static bool QueueWrappedClipMarkers(const SceneObject &object, SceneObjectId id,
+	                                    double previous, double elapsed, double current,
+	                                    std::vector<ActionSignal> &signals, std::string &error);
 
 	std::map<SceneObjectId, AnimationClipPlayback> animationClips_;
 	std::vector<ActionSignal> pendingActionSignals_;

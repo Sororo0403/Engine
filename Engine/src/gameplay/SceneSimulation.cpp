@@ -1252,6 +1252,31 @@ void SceneSimulation::ApplyClipPauses(const std::map<SceneObjectId, bool> &pause
 	}
 }
 
+bool SceneSimulation::QueueWrappedClipMarkers(
+    const SceneObject &object, SceneObjectId id, double previous,
+    double elapsed, double current, std::vector<ActionSignal> &signals,
+    std::string &error) {
+	if (!object.triggerActions ||
+	    std::ranges::none_of(object.triggerActions->actions, [](const auto &action) {
+		    return action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER;
+	    }))
+		return true;
+
+	const double duration = object.animationClip->duration;
+	// 極端に短いクリップのマーカーで、1更新の処理量が膨らまないようにする。
+	const double completed = std::floor(elapsed / duration);
+	if (completed > kMaximumDelayedTriggerActions) {
+		error = "Too many Animation Clip loops crossed in one update.";
+		return false;
+	}
+
+	QueueClipMarkers(object, id, previous, duration, signals);
+	for (std::size_t loop = 1; loop < static_cast<std::size_t>(completed); ++loop)
+		QueueClipMarkers(object, id, -1, duration, signals);
+	QueueClipMarkers(object, id, -1, current, signals);
+	return true;
+}
+
 bool SceneSimulation::PlayAnimationClip(SceneObjectId id, std::string &error,
                                          bool queueStartMarkers) {
 	const auto *object = scene_.FindObject(id);
@@ -1311,23 +1336,9 @@ bool SceneSimulation::AdvanceAnimationClips(
 			return false;
 
 		if (clip.loop && elapsed >= duration) {
-			QueueClipMarkers(*object, id, playback.seconds, duration, signals);
-			const bool hasMarkers = object->triggerActions &&
-			    std::ranges::any_of(object->triggerActions->actions, [](const auto &action) {
-				    return action.event == TriggerAction::Event::ANIMATION_CLIP_MARKER;
-			    });
-			if (hasMarkers) {
-				// 極端に短いクリップのマーカーで、1更新の処理量が膨らまないようにする。
-				const double completed = std::floor(elapsed / duration);
-				if (completed > kMaximumDelayedTriggerActions) {
-					error = "Too many Animation Clip loops crossed in one update.";
-					return false;
-				}
-
-				for (std::size_t loop = 1; loop < static_cast<std::size_t>(completed); ++loop)
-					QueueClipMarkers(*object, id, -1, duration, signals);
-				QueueClipMarkers(*object, id, -1, time, signals);
-			}
+			if (!QueueWrappedClipMarkers(*object, id, playback.seconds, elapsed,
+			                            time, signals, error))
+				return false;
 		} else {
 			QueueClipMarkers(*object, id, playback.seconds, time, signals);
 		}
