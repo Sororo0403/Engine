@@ -13,13 +13,19 @@
 
 namespace {
 using Json = nlohmann::json;
+constexpr int kPrefabVersion = 2;
+
+struct PrefabHierarchy {
+	SceneObjectId root;
+	SceneObjectId minimumNextSourceId;
+};
 
 /// <summary>
 /// 全物体が1つの階層を構成し、範囲外を参照しないことを確認する
 /// </summary>
 /// <param name="scene">検証するPrefab</param>
-/// <returns>根のID。無効な階層や参照は例外</returns>
-SceneObjectId ValidateHierarchy(const Scene &scene) {
+/// <returns>根のIDと、既存IDと重ならない次のIDの最小値。無効な階層や参照は例外</returns>
+PrefabHierarchy ValidateHierarchy(const Scene &scene) {
 	SceneObjectId root = 0;
 	std::vector<SceneObjectId> ids;
 
@@ -65,7 +71,7 @@ SceneObjectId ValidateHierarchy(const Scene &scene) {
 		    "The Prefab contains invalid object settings.");
 	}
 
-	return root;
+	return {root, ids.back() + 1};
 }
 
 /// <summary>
@@ -96,7 +102,7 @@ bool ReadPrefab(const std::filesystem::path &path, Scene &result,
 		const auto document = readDocument(source);
 		if (document.at("format") != "EnginePrefab" ||
 		    !document.at("version").is_number_integer() ||
-		    document.at("version") != 2 ||
+		    document.at("version") != kPrefabVersion ||
 		    !document.at("root").is_number_unsigned()) {
 			throw std::runtime_error("Unsupported Prefab format.");
 		}
@@ -105,12 +111,12 @@ bool ReadPrefab(const std::filesystem::path &path, Scene &result,
 			throw std::runtime_error("The Prefab object settings are invalid.");
 		}
 		RewriteReferences(candidate, source.parent_path(), false);
-		if (ValidateHierarchy(candidate) != document.at("root").get<SceneObjectId>()) {
+		const auto hierarchy = ValidateHierarchy(candidate);
+		if (hierarchy.root != document.at("root").get<SceneObjectId>()) {
 			throw std::runtime_error("The Prefab root does not match its hierarchy.");
 		}
-		const auto minimum = candidate.GetObjects().rbegin()->first + 1;
 		if (!document.at("nextSourceId").is_number_unsigned() ||
-		    document.at("nextSourceId") < minimum) {
+		    document.at("nextSourceId") < hierarchy.minimumNextSourceId) {
 			throw std::runtime_error("Prefab source ID counter is invalid.");
 		}
 		const auto counter = document.at("nextSourceId").get<SceneObjectId>();
@@ -160,12 +166,10 @@ bool PrefabSerializer::Serialize(const Scene &source,
 		if (!IsPrefabPath(path)) {
 			throw std::runtime_error("Prefab root or destination is invalid.");
 		}
-		const auto root = ValidateHierarchy(source);
+		const auto [root, minimum] = ValidateHierarchy(source);
 		if (expectedRoot && root != *expectedRoot) {
 			throw std::runtime_error("Prefab root or destination is invalid.");
 		}
-
-		const auto minimum = source.GetObjects().rbegin()->first + 1;
 
 		if (!nextSourceId) {
 			nextSourceId = minimum;
@@ -187,7 +191,7 @@ bool PrefabSerializer::Serialize(const Scene &source,
 		}
 
 		const Json document{{"format", "EnginePrefab"},
-		                    {"version", 2},
+		                    {"version", kPrefabVersion},
 		                    {"root", root},
 		                    {"nextSourceId", nextSourceId},
 		                    {"scene", std::move(data)}};
@@ -204,8 +208,7 @@ bool PrefabSerializer::Serialize(const Scene &source,
 bool PrefabSerializer::Validate(const Scene &scene, SceneObjectId &root,
                                 std::string &error) {
 	try {
-		const auto result = ValidateHierarchy(scene);
-		root = result;
+		root = ValidateHierarchy(scene).root;
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
