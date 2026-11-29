@@ -495,8 +495,9 @@ class DiscardedJsonOutput final : public std::streambuf {
 
 void ValidateSceneHierarchy(const Scene &scene) {
 	SceneHierarchy::WorldTransforms transforms;
-	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms)) {
-		throw std::runtime_error("親子関係または合成後の変形が無効です。");
+	std::string error;
+	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms, nullptr, &error)) {
+		throw std::runtime_error(error);
 	}
 
 	for (const auto &[id, object] : scene.GetObjects()) {

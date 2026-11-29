@@ -54,15 +54,19 @@ bool Compose(const Transform &local, const SceneWorldTransform *parent,
 // 評価順は同じ階層から取得した、親が子より先に並ぶ全物体の一覧。
 bool ComposeWorldTransforms(const Scene &scene,
                             std::span<const SceneObjectId> order,
-                            SceneHierarchy::WorldTransforms &transforms) {
+                            SceneHierarchy::WorldTransforms &transforms,
+                            std::string *error) {
 	SceneHierarchy::WorldTransforms result;
 	for (const auto id : order) {
 		const auto &object = *scene.FindObject(id);
 		const auto *parent =
 		    object.GetParentId() == 0 ? nullptr : &result.at(object.GetParentId());
 		SceneWorldTransform world;
-		if (!Compose(object.transform, parent, world))
+		if (!Compose(object.transform, parent, world)) {
+			if (error)
+				*error = std::format("変形をワールド座標に合成できません。物体ID: {}", id);
 			return false;
+		}
 		result.emplace(id, world);
 	}
 	transforms.swap(result);
@@ -239,11 +243,12 @@ bool SceneHierarchy::ExpandSelection(const Scene &scene,
 
 bool SceneHierarchy::BuildWorldTransforms(const Scene &scene,
                                           WorldTransforms &transforms,
-                                          std::vector<SceneObjectId> *evaluationOrder) {
+                                          std::vector<SceneObjectId> *evaluationOrder,
+                                          std::string *error) {
 	std::vector<SceneObjectId> order;
 
-	if (!GetEvaluationOrder(scene, order) ||
-	    !ComposeWorldTransforms(scene, order, transforms)) {
+	if (!GetEvaluationOrder(scene, order, error) ||
+	    !ComposeWorldTransforms(scene, order, transforms, error)) {
 		return false;
 	}
 	if (evaluationOrder)
@@ -494,6 +499,6 @@ bool SceneHierarchy::SetWorldPositions(
 		}
 
 		WorldTransforms transforms;
-		return ComposeWorldTransforms(working, order, transforms);
+		return ComposeWorldTransforms(working, order, transforms, nullptr);
 	});
 }
