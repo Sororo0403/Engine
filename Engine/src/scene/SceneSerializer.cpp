@@ -1316,23 +1316,25 @@ std::string FormatSceneDocument(const Json &document) {
 std::string SerializeSceneFile(const Scene &scene,
                                const std::filesystem::path &file,
                                const std::filesystem::path &projectRoot) {
-	if (!projectRoot.empty()) {
-		const auto root = std::filesystem::weakly_canonical(projectRoot);
-		const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
-		if (!RelativeProjectPath(root, sceneDirectory / file.filename()).empty()) {
-			Scene snapshot;
-			snapshot.CopyFrom(scene);
-			RewriteProjectReferences(snapshot, [&](const auto &path) {
-				return EncodeProjectReference(path, root);
-			});
-
-			auto document = BuildSceneDocument(snapshot);
-			document[kProjectRootField] =
-			    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
-			return FormatSceneDocument(document);
-		}
+	if (projectRoot.empty()) {
+		return FormatSceneDocument(BuildSceneDocument(scene));
 	}
-	return FormatSceneDocument(BuildSceneDocument(scene));
+
+	const auto root = std::filesystem::weakly_canonical(projectRoot);
+	const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
+	if (RelativeProjectPath(root, sceneDirectory / file.filename()).empty()) {
+		return FormatSceneDocument(BuildSceneDocument(scene));
+	}
+
+	Scene snapshot;
+	snapshot.CopyFrom(scene);
+	RewriteProjectReferences(snapshot, [&](const auto &path) {
+		return EncodeProjectReference(path, root);
+	});
+
+	auto document = BuildSceneDocument(snapshot);
+	document[kProjectRootField] = PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
+	return FormatSceneDocument(document);
 }
 
 void ValidateJsonOutput(const Json &document) {
