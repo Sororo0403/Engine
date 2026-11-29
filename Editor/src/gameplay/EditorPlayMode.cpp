@@ -270,17 +270,17 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	fallbackAmbient_ = config.lighting.ambient;
 	inputBindings_ = config.input;
 	actionBindings_ = config.actions;
-	actionReader_.Reset();
 	cameraRelativeMovement_ = config.cameraRelativeMovement;
 	gamepadEnabled_ = config.gamepadEnabled;
 	frameTimeLimit_ = config.frameTimeLimit;
 	gameWidth_ = config.width;
 	gameHeight_ = config.height;
-	ResetGameViewForPlay();
+	ResetPlayFrameState();
 	return true;
 }
 
-void EditorPlayMode::ResetGameViewForPlay() {
+void EditorPlayMode::ResetPlayFrameState() {
+	actionReader_.Reset();
 	lastUpdateError_.clear();
 	preparedFrame_ = PreparedFrame::NONE;
 	visible_ = false;
@@ -306,8 +306,6 @@ bool EditorPlayMode::Restart(std::string &error,
 		return false;
 	}
 
-	actionReader_.Reset();
-
 	if (!PrepareScenePresentation(error, invalidObject)) {
 		if (invalidObject && !session_.HasSourceObject(*invalidObject)) {
 			*invalidObject = 0;
@@ -315,7 +313,7 @@ bool EditorPlayMode::Restart(std::string &error,
 		Stop();
 		return false;
 	}
-	ResetGameViewForPlay();
+	ResetPlayFrameState();
 	return true;
 }
 
