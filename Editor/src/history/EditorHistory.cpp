@@ -1289,12 +1289,16 @@ bool EditorHistory::SetTriggerActions(
 	    "Remove Trigger Actions");
 }
 
+bool EditorHistory::SceneLightingCommand::Settings::ApplyTo(Scene &scene) const {
+	return scene.SetLighting(lighting) && scene.SetFog(fog);
+}
+
 bool EditorHistory::SceneLightingCommand::Undo(Scene &scene) const {
-	return scene.SetLighting(before) && scene.SetFog(fogBefore);
+	return before.ApplyTo(scene);
 }
 
 bool EditorHistory::SceneLightingCommand::Redo(Scene &scene) const {
-	return scene.SetLighting(after) && scene.SetFog(fogAfter);
+	return after.ApplyTo(scene);
 }
 
 bool EditorHistory::SetSceneLighting(std::optional<LightingSettings> lighting,
@@ -1305,11 +1309,14 @@ bool EditorHistory::SetSceneLighting(std::optional<LightingSettings> lighting,
 
 	CommitEdit();
 
-	if (scene_.GetLighting() == lighting && scene_.GetFog() == fog) {
+	SceneLightingCommand command{
+	    .before = {scene_.GetLighting(), scene_.GetFog()},
+	    .after = {lighting, fog},
+	};
+	if (command.before == command.after) {
 		return true;
 	}
 
-	SceneLightingCommand command{scene_.GetLighting(), lighting, scene_.GetFog(), fog};
 	return ApplyAndRecord(std::move(command), "Edit Scene Lighting");
 }
 

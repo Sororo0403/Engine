@@ -672,10 +672,15 @@ class EditorHistory {
 
   private:
 	struct SceneLightingCommand {
-		std::optional<LightingSettings> before;
-		std::optional<LightingSettings> after;
-		FogSettings fogBefore;
-		FogSettings fogAfter;
+		struct Settings {
+			std::optional<LightingSettings> lighting;
+			FogSettings fog;
+
+			bool operator==(const Settings &) const = default;
+			bool ApplyTo(Scene &scene) const;
+		};
+		Settings before;
+		Settings after;
 
 		bool Undo(Scene &scene) const;
 		bool Redo(Scene &scene) const;
