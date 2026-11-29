@@ -146,16 +146,17 @@ bool EditorPlaySession::Update(float seconds, const SceneControls &controls,
 	}
 
 	const auto frame = clock_.Advance(seconds);
-	if (frame.action == PlaybackClock::FrameAction::SKIP_INITIAL)
+	switch (frame.action) {
+	case PlaybackClock::FrameAction::SKIP_INITIAL:
 		return true;
-
-	if (frame.action == PlaybackClock::FrameAction::IDLE) {
+	case PlaybackClock::FrameAction::IDLE:
 		simulation_.CancelUIInput();
 		return true;
+	case PlaybackClock::FrameAction::ADVANCE:
+		return simulation_.UpdateWithControls(frame.seconds, controls, uiInput, actions,
+		                                      invalidObject, destinationBindings, frameTimeLimit);
 	}
-
-	return simulation_.UpdateWithControls(frame.seconds, controls, uiInput, actions,
-	                                      invalidObject, destinationBindings, frameTimeLimit);
+	return false;
 }
 
 bool EditorPlaySession::IsPlaying() const {
