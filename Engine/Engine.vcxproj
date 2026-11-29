@@ -129,6 +129,7 @@
     <ClInclude Include="include\scene\SceneWorldTransform.h" />
     <ClInclude Include="include\scene\Scene.h" />
     <ClInclude Include="include\scene\SceneRenderer.h" />
+    <ClInclude Include="include\scene\ScenePresentation.h" />
     <ClInclude Include="include\graphics\render\RenderTexture.h" />
     <ClInclude Include="include\input\MouseButton.h" />
     <ClInclude Include="include\input\Mouse.h" />

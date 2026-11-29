@@ -8,6 +8,7 @@
 #include "graphics/render/RenderSystem.h"
 #include "input/InputSystem.h"
 #include "platform/windows/PathUtils.h"
+#include "scene/ScenePresentation.h"
 #include "scene/SceneSerializer.h"
 #include "ui/UIInputReader.h"
 #include <format>
@@ -86,9 +87,8 @@ bool RuntimeScene::Initialize() {
 
 bool RuntimeScene::PrepareScenePresentation(bool paused, std::string &error,
                                             SceneObjectId *invalidObject) {
-	return renderer_.PrepareSceneModels(error, invalidObject) &&
-	       audioPlayer_.Start(simulation_.GetCameraPose(), paused, error,
-	                          invalidObject, simulation_.GetAudioActions());
+	return ScenePresentation::Prepare(renderer_, audioPlayer_, simulation_.GetCameraPose(),
+	                                  paused, simulation_.GetAudioActions(), error, invalidObject);
 }
 
 void RuntimeScene::LoadScriptSettings() {

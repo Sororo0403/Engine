@@ -424,6 +424,9 @@
     <ClInclude Include="include\scene\SceneRenderer.h">
       <Filter>include\scene</Filter>
     </ClInclude>
+    <ClInclude Include="include\scene\ScenePresentation.h">
+      <Filter>include\scene</Filter>
+    </ClInclude>
     <ClInclude Include="include\graphics\render\RenderTexture.h">
       <Filter>include\graphics\render</Filter>
     </ClInclude>

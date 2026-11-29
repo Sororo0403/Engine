@@ -1,4 +1,5 @@
 #include "gameplay/EditorPlayMode.h"
+#include "scene/ScenePresentation.h"
 #include "gameplay/CharacterInputReader.h"
 #include "gameplay/OrbitCameraInputReader.h"
 #include "gameplay/SceneValidation.h"
@@ -300,10 +301,9 @@ void EditorPlayMode::ResetGameViewForPlay() {
 
 bool EditorPlayMode::PrepareScenePresentation(std::string &error,
                                               SceneObjectId *invalidObject) {
-	return renderer_.PrepareSceneModels(error, invalidObject) &&
-	       audioPlayer_.Start(session_.GetCameraPose(),
-	                          session_.IsPaused() || session_.IsGamePaused(),
-	                          error, invalidObject, session_.GetAudioActions());
+	return ScenePresentation::Prepare(renderer_, audioPlayer_, session_.GetCameraPose(),
+	                                  session_.IsPaused() || session_.IsGamePaused(),
+	                                  session_.GetAudioActions(), error, invalidObject);
 }
 
 bool EditorPlayMode::Restart(std::string &error,
