@@ -125,6 +125,16 @@ AnimationClipComponent ReadClipContent(const Json &value) {
 	return clip;
 }
 
+Json WriteClipPlayer(const AnimationClipComponent &player) {
+	Json bindings = Json::array();
+	for (const auto &[slot, target] : player.bindings)
+		bindings.push_back({{"slot", slot}, {"target", target}});
+	return {{"asset", PathUtils::ToUtf8(player.asset)},
+	        {"playOnStart", player.playOnStart},
+	        {"loop", player.loop},
+	        {"bindings", std::move(bindings)}};
+}
+
 AnimationClipComponent ReadClipPlayer(const Json &item) {
 	const auto &value = item.at("animationPlayer");
 	const auto &bindings = value.at("bindings");
@@ -158,14 +168,7 @@ void SceneUISerializer::Write(nlohmann::json &item, const SceneObject &object) {
 	Validate(object);
 
 	if (object.animationClip && object.animationClip->usesAsset) {
-		const auto &player = *object.animationClip;
-		Json bindings = Json::array();
-		for (const auto &[slot, target] : player.bindings)
-			bindings.push_back({{"slot", slot}, {"target", target}});
-		item["animationPlayer"] = {{"asset", PathUtils::ToUtf8(player.asset)},
-		                           {"playOnStart", player.playOnStart},
-		                           {"loop", player.loop},
-		                           {"bindings", std::move(bindings)}};
+		item["animationPlayer"] = WriteClipPlayer(*object.animationClip);
 	} else if (object.animationClip) {
 		const auto &clip = *object.animationClip;
 		auto content = WriteClipContent(clip);
