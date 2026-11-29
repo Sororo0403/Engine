@@ -88,19 +88,19 @@ void SceneDocument::SetUntitled() {
 
 bool SceneDocument::Open(const std::filesystem::path &filePath) {
 	try {
-		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
+		FileAssociation openedFile;
+		openedFile.path = PathUtils::ResolveFromExecutable(filePath);
 
-		if (resolvedPath.native().find(L'\0') != std::wstring::npos) {
+		if (openedFile.path.native().find(L'\0') != std::wstring::npos) {
 			error_ = "Choose a valid scene path.";
 			return false;
 		}
 
-		auto sourceText = ReadSceneText(resolvedPath);
-		std::filesystem::path projectRoot;
+		openedFile.savedText = ReadSceneText(openedFile.path);
 
 		Scene candidate;
-		if (!SceneSerializer::Deserialize(candidate, sourceText, resolvedPath,
-		                                  &projectRoot, &error_)) {
+		if (!SceneSerializer::Deserialize(candidate, openedFile.savedText, openedFile.path,
+		                                  &openedFile.loadedProjectRoot, &error_)) {
 			if (error_.empty())
 				error_ = "The scene hierarchy did not pass validation.";
 			return false;
@@ -110,7 +110,7 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 		scene_.AdoptValidated(candidate);
 
 		// 読み込み成功後に、保存先と変更状態を更新する
-		file_ = {std::move(resolvedPath), std::move(projectRoot), std::move(sourceText)};
+		file_ = std::move(openedFile);
 		history_.Reset();
 		error_.clear();
 		return true;
