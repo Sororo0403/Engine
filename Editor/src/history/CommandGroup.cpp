@@ -1,5 +1,6 @@
 #include "history/CommandGroup.h"
 #include "ApplyHistoryRange.h"
+#include "VisitHistoryObjects.h"
 
 #include "scene/Scene.h"
 
@@ -11,13 +12,8 @@ CommandGroup::CommandGroup(std::vector<Command> commands) noexcept
 
 void CommandGroup::RewriteObjects(
     const SceneAssetReferences::ObjectRewrite &rewrite) {
-	for (auto &entry : commands_) {
-		std::visit([&](auto &command) {
-			if constexpr (requires { command.RewriteObjects(rewrite); }) {
-				command.RewriteObjects(rewrite);
-			}
-		}, entry);
-	}
+	for (auto &entry : commands_)
+		HistoryDetail::VisitStoredObjects(entry, rewrite);
 }
 
 bool CommandGroup::Undo(Scene &scene) const {

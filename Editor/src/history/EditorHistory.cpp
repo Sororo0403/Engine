@@ -1,5 +1,6 @@
 #include "history/EditorHistory.h"
 #include "ApplyHistoryRange.h"
+#include "VisitHistoryObjects.h"
 #include "scripting/LuaScript.h"
 
 #include "core/Logger.h"
@@ -990,11 +991,7 @@ std::unique_ptr<EditorHistory> EditorHistory::PrepareAssetRewrite(
 	prepared->entries_.reserve(entries_.size());
 	for (const auto &original : entries_) {
 		auto &entry = prepared->entries_.emplace_back(original);
-		std::visit([&](auto &command) {
-			if constexpr (requires { command.RewriteObjects(rewrite); }) {
-				command.RewriteObjects(rewrite);
-			}
-		}, entry.command);
+		HistoryDetail::VisitStoredObjects(entry.command, rewrite);
 	}
 	return prepared;
 }
@@ -1006,15 +1003,8 @@ void EditorHistory::ApplyAssetRewrite(EditorHistory &prepared) noexcept {
 void EditorHistory::VisitStoredObjects(
     const std::function<void(const SceneObject &)> &visit) const {
 	const SceneAssetReferences::ObjectRewrite inspect = visit;
-	for (const auto &entry : entries_) {
-		std::visit([&](const auto &command) {
-			using CommandType = std::decay_t<decltype(command)>;
-			if constexpr (requires(CommandType &copy) { copy.RewriteObjects(inspect); }) {
-				auto copy = command;
-				copy.RewriteObjects(inspect);
-			}
-		}, entry.command);
-	}
+	for (const auto &entry : entries_)
+		HistoryDetail::VisitStoredObjects(entry.command, inspect);
 }
 
 void EditorHistory::Reset(bool modified) {
