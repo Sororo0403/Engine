@@ -7,14 +7,14 @@
 
 void GameScriptSave::Load(const GameConfig &config, GameScriptSaveLocation location) {
 	// 読み込む保存先が変わっても、前回のデータや再試行待ちを持ち越さない。
-	savedData_ = "{}";
-	lastProcessedData_.clear();
+	savedSettings_ = "{}";
+	lastProcessedSharedData_.clear();
 	retryAfter_ = {};
 	path_.clear();
 
 	std::filesystem::path candidatePath;
 	std::string error;
-	if (config.LoadStartupScriptSettings(location, candidatePath, savedData_, error)) {
+	if (config.LoadStartupScriptSettings(location, candidatePath, savedSettings_, error)) {
 		path_ = std::move(candidatePath);
 		return;
 	}
@@ -28,19 +28,19 @@ void GameScriptSave::Load(const GameConfig &config, GameScriptSaveLocation locat
 	}
 }
 
-void GameScriptSave::Update(const GameConfig &config, std::string_view current,
+void GameScriptSave::Update(const GameConfig &config, std::string_view sharedData,
                             Clock::time_point now) {
-	if (path_.empty() || current == lastProcessedData_ || now < retryAfter_)
+	if (path_.empty() || sharedData == lastProcessedSharedData_ || now < retryAfter_)
 		return;
 
-	auto settings = config.SelectScriptSettings(current);
+	auto settings = config.SelectScriptSettings(sharedData);
 	if (!settings) {
-		lastProcessedData_ = current;
+		lastProcessedSharedData_ = sharedData;
 		Logger::Warning("Could not save game script settings: shared data must be a JSON object.",
 		                path_);
 		return;
 	}
-	if (*settings != savedData_) {
+	if (*settings != savedSettings_) {
 		std::string error;
 		if (!GameConfig::SaveScriptSettings(path_, *settings, error)) {
 			retryAfter_ = now + std::chrono::seconds(1);
@@ -48,9 +48,9 @@ void GameScriptSave::Update(const GameConfig &config, std::string_view current,
 			                PathUtils::ToUtf8(path_) + "\n" + error, path_);
 			return;
 		}
-		savedData_ = std::move(*settings);
+		savedSettings_ = std::move(*settings);
 	}
 	// 書き込みが不要な場合も確認済みとし、次のフレームでの再比較を省く。
-	lastProcessedData_ = current;
+	lastProcessedSharedData_ = sharedData;
 	retryAfter_ = {};
 }

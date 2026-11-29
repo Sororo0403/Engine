@@ -14,13 +14,14 @@ class GameScriptSave {
 	using Clock = std::chrono::steady_clock;
 
 	void Load(const GameConfig &config, GameScriptSaveLocation location);
-	std::string_view GetSavedData() const { return savedData_; }
-	void Update(const GameConfig &config, std::string_view current,
+	std::string_view GetSavedData() const { return savedSettings_; }
+	void Update(const GameConfig &config, std::string_view sharedData,
 	            Clock::time_point now = Clock::now());
 
   private:
 	std::filesystem::path path_;
-	std::string lastProcessedData_;
-	std::string savedData_ = "{}";
+	// 共有データ全体から、保存対象の値だけを抽出する。
+	std::string lastProcessedSharedData_;
+	std::string savedSettings_ = "{}";
 	Clock::time_point retryAfter_{};
 };
