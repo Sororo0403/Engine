@@ -115,18 +115,21 @@ bool RuntimeScene::Update(float seconds) {
 	const bool inputActive = input_.IsActive();
 	const auto revision = simulation_.GetSceneRevision();
 	SceneObjectId invalidObject = 0;
+
+	const bool advanced = AdvanceGame(seconds, inputActive, invalidObject);
+	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
 	const auto reportSceneError = [&](std::string_view reason) {
 		const auto *loaded = simulation_.GetLoadedScenePath();
 		const auto &path = loaded ? *loaded : config_.scenePath;
-		const bool changed = simulation_.GetSceneRevision() != revision && loaded;
+		const bool hasDestination = sceneChanged && loaded;
 		auto message = std::string(reason) +
-		               (changed ? "\nDestination scene: " : "\nRunning scene: ") +
+		               (hasDestination ? "\nDestination scene: " : "\nRunning scene: ") +
 		               PathUtils::ToUtf8(path);
 		LogSceneError(std::move(message), path,
 		              simulation_.HasSourceObject(invalidObject) ? invalidObject : 0);
 	};
 
-	if (!AdvanceGame(seconds, inputActive, invalidObject)) {
+	if (!advanced) {
 		if (const auto failed = simulation_.GetFailedSceneDestination()) {
 			LogSceneError(simulation_.GetLastUpdateError(), failed->path, failed->objectId);
 		} else {
@@ -141,7 +144,6 @@ bool RuntimeScene::Update(float seconds) {
 	if (!inputActive)
 		simulation_.CancelUIInput();
 	std::string audioError;
-	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
 	const bool audioPaused = !inputActive || simulation_.IsGamePaused();
 	if (!ScenePresentation::UpdateAudio(
 	        renderer_, audioPlayer_, simulation_.GetCameraPose(), sceneChanged, audioPaused,
