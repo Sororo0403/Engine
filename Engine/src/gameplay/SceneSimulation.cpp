@@ -947,11 +947,6 @@ bool SceneSimulation::LoadSceneDestination(
 		return true;
 	}
 
-	// 開始後のログ出力で例外が起きた場合は、既に遷移が確定している。
-	if (!failedDestination_) {
-		lastUpdateError_ = std::move(error);
-		return false;
-	}
 	if (destination.Contains(destinationObject)) {
 		failedDestination_->objectId = destinationObject;
 		failedDestination_->scriptPath =

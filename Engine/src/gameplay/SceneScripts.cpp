@@ -305,8 +305,13 @@ std::optional<std::string_view> SceneScripts::GetState(SceneObjectId id) const {
 	           : std::optional<std::string_view>{found->second.state};
 }
 
-void SceneScripts::FlushLogs() {
-	for (const auto &[id, sourcePath, message] : logs_)
-		Logger::Info(std::format("Script (ID {}): {}", id, message), sourcePath);
+void SceneScripts::FlushLogs() noexcept {
+	for (const auto &[id, sourcePath, message] : logs_) {
+		try {
+			Logger::Info(std::format("Script (ID {}): {}", id, message), sourcePath);
+		} catch (...) {
+			// 確定済みのシーンに対するログ出力を失敗扱いにしない。
+		}
+	}
 	logs_.clear();
 }

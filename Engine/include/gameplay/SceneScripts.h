@@ -128,9 +128,9 @@ class SceneScripts {
 	std::optional<std::string_view> GetState(SceneObjectId id) const;
 
 	/// <summary>
-	/// 全処理の成功後に、予約したConsoleメッセージを一度だけ出力する
+	/// 確定後のConsole出力を試みる。出力エラーは実行結果に影響させない。
 	/// </summary>
-	void FlushLogs();
+	void FlushLogs() noexcept;
 
 	/// <summary>
 	/// 処理対象のインスタンスまたは通知を保持するか確認する
