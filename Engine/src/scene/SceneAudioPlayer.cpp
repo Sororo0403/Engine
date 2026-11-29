@@ -181,6 +181,17 @@ void SceneAudioPlayer::ReplaceEntries(std::map<SceneObjectId, Entry> &next) {
 	entries_.swap(next);
 }
 
+void SceneAudioPlayer::ApplyCommands(const SceneAudioActions &actions,
+                                     std::map<SceneObjectId, Entry> &entries) {
+	// 再生開始前に要求を順に反映し、各音源には最後の要求を残す。
+	for (const auto &action : actions.commands) {
+		if (const auto found = entries.find(action.target); found != entries.end()) {
+			found->second.handle = {};
+			found->second.pending = action.operation == SceneAudioAction::Operation::PLAY;
+		}
+	}
+}
+
 bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
                                    SynchronizeMode mode, std::string &error,
                                    SceneObjectId *invalidObject,
@@ -215,15 +226,8 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		if (!PrepareEntries(frame, restart, next, current, error))
 			return failAtCurrentSource();
 
-		// 再生開始前に要求を順に反映し、各音源には最後の要求を残す。
 		if (applyRequests) {
-			for (const auto &action : actions.commands) {
-				if (const auto found = next.find(action.target); found != next.end()) {
-					found->second.handle = {};
-					found->second.pending =
-					    action.operation == SceneAudioAction::Operation::PLAY;
-				}
-			}
+			ApplyCommands(actions, next);
 		}
 
 		ReplaceEntries(next);
