@@ -38,11 +38,11 @@ RuntimeScene::RuntimeScene(const EngineContext &context, GameConfig config,
 bool RuntimeScene::Initialize() {
 	Scene source;
 	std::string error;
-	SceneObjectId invalidObject = 0;
-	const auto failStartup = [&](std::string_view heading, std::string_view reason) {
+	const auto failStartup = [&](std::string_view heading, std::string_view reason,
+	                             SceneObjectId object = 0) {
 		const auto &path = config_.scenePath;
 		LogSceneError(std::format("{}{}\n{}", heading, PathUtils::ToUtf8(path), reason),
-		              path, source.Contains(invalidObject) ? invalidObject : 0);
+		              path, source.Contains(object) ? object : 0);
 		return false;
 	};
 
@@ -50,8 +50,9 @@ bool RuntimeScene::Initialize() {
 		return failStartup(SceneRunDiagnostics::StartupLoad, error);
 	}
 
-	if (!SceneValidation::ValidateInputs(source, config_.actions, error, &invalidObject)) {
-		return failStartup(SceneRunDiagnostics::StartupPrepare, error);
+	SceneObjectId inputObject = 0;
+	if (!SceneValidation::ValidateInputs(source, config_.actions, error, &inputObject)) {
+		return failStartup(SceneRunDiagnostics::StartupPrepare, error, inputObject);
 	}
 
 	if (!renderer_.Initialize()) {
@@ -65,11 +66,16 @@ bool RuntimeScene::Initialize() {
 		scriptSave_.Load(config_, *saveLocation_);
 	}
 
-	if (!simulation_.Start(source, error, config_.fallbackCamera, &invalidObject,
-	                       scriptSave_.GetSavedData()) ||
-	    !UpdateAudio(false, ScenePresentation::AudioUpdate::PREPARE_SCENE,
-	                 error, invalidObject)) {
-		return failStartup(SceneRunDiagnostics::StartupPrepare, error);
+	SceneObjectId sceneObject = 0;
+	if (!simulation_.Start(source, error, config_.fallbackCamera, &sceneObject,
+	                       scriptSave_.GetSavedData())) {
+		return failStartup(SceneRunDiagnostics::StartupPrepare, error, sceneObject);
+	}
+
+	SceneObjectId audioObject = 0;
+	if (!UpdateAudio(false, ScenePresentation::AudioUpdate::PREPARE_SCENE,
+	                 error, audioObject)) {
+		return failStartup(SceneRunDiagnostics::StartupPrepare, error, audioObject);
 	}
 	return true;
 }
