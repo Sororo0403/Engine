@@ -221,8 +221,11 @@ bool SceneRenderer::Update(int width, int height) {
 			return false;
 		DirectX::XMFLOAT4X4 view, projection;
 
-		if (!world_->GetCameraMatrices(view, projection) ||
-		    !particles_->Update(particleBatches_, view, projection, error)) {
+		if (!world_->GetCameraMatrices(view, projection)) {
+			Logger::Error("Could not get camera matrices for scene particles.");
+			return false;
+		}
+		if (!particles_->Update(particleBatches_, view, projection, error)) {
 			Logger::Error(error);
 			return false;
 		}
