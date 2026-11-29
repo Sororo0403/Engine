@@ -21,6 +21,11 @@ namespace {
 std::string ScriptErrorPrefix(SceneObjectId id) {
 	return std::format("Script object ID {}: ", id);
 }
+
+bool CanRunScript(const Scene &scene, SceneObjectId id, const SceneObject &object) {
+	return object.script && object.script->enabled && !object.script->asset.empty() &&
+	       SceneActivity::IsActive(scene, id);
+}
 } // namespace
 
 std::filesystem::path SceneScripts::FindFailedScript(const Scene &scene,
@@ -69,6 +74,7 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 					prepareProgram(o.script->asset);
 			}
 		for (auto i = instances.begin(); i != instances.end();) {
+			// 無効化だけではインスタンスを保持し、再有効化時に状態を引き継ぐ。
 			const auto *object = scene.FindObject(i->first);
 			if (!object || !object->script || object->script->asset.empty() ||
 			    object->script->asset != i->second.asset ||
@@ -80,9 +86,7 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 
 		for (const auto &[id, object] : scene.GetObjects()) {
 			current = id;
-			if (!object.script || !object.script->enabled ||
-			    object.script->asset.empty() ||
-			    !SceneActivity::IsActive(scene, id) || instances.contains(id))
+			if (!CanRunScript(scene, id, object) || instances.contains(id))
 				continue;
 			if (!object.script->IsValid())
 				throw std::runtime_error("Lua Script settings are invalid.");
@@ -156,9 +160,7 @@ bool SceneScripts::Run(
 		std::size_t objectBudget = kFrameSpawnedObjects;
 		const auto active = [&](SceneObjectId id) {
 			const auto *o = scene.FindObject(id);
-			return o && o->script && o->script->enabled &&
-			       !o->script->asset.empty() &&
-			       SceneActivity::IsActive(scene, id);
+			return o && CanRunScript(scene, id, *o);
 		};
 		const auto invoke = [&](SceneObjectId id, const char *callback,
 		                        SceneObjectId other,
