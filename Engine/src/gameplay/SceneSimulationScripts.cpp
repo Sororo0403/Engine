@@ -9,12 +9,13 @@
 #include <utility>
 
 bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
-                                   bool startOnly, std::string &error,
+                                   ScriptPhase phase, std::string &error,
                                    SceneObjectId *invalidObject,
                                    std::span<const GameActionState> actions,
                                    const UIInput *viewport) {
 	if (!scripts_.HasInstances())
 		return true;
+	const bool startOnly = phase == ScriptPhase::START;
 	Scene candidate;
 	candidate.CopyFrom(scene_);
 	auto scripts = scripts_;
@@ -56,10 +57,6 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 		}
 	};
 
-	std::optional<CameraPose> updatedPose;
-	const bool presentationOnly =
-	    CanApplyScriptChangesWithoutSync(candidate, startOnly, updatedPose);
-
 	const auto applyScriptResults = [&](SceneSimulation &target) {
 		target.scripts_ = std::move(scripts);
 		target.physics_ = std::move(physics);
@@ -72,7 +69,8 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 		target.sharedScriptData_ = std::move(game);
 	};
 
-	if (presentationOnly) {
+	std::optional<CameraPose> updatedPose;
+	if (CanApplyScriptChangesWithoutSync(candidate, startOnly, updatedPose)) {
 		if (updatedPose)
 			pose_ = *updatedPose;
 		scene_.AdoptValidated(candidate);

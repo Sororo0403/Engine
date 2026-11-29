@@ -487,8 +487,10 @@ class SceneSimulation {
 	/// <param name="actions">今回の名前付き入力。更新時だけLuaのinput.actionsへ渡す</param>
 	/// <param name="viewport">ゲーム内UIの消費を反映した描画寸法とポインター状態</param>
 	/// <returns>true:成功 false:スクリプトまたは変更後の配置が無効</returns>
+	enum class ScriptPhase { START, FRAME };
+
 	bool ApplyScripts(float seconds, const CharacterInput &input,
-	                  bool startOnly, std::string &error,
+	                  ScriptPhase phase, std::string &error,
 	                  SceneObjectId *invalidObject,
 	                  std::span<const GameActionState> actions = {},
 	                  const UIInput *viewport = nullptr);

@@ -341,7 +341,7 @@ bool SceneSimulation::RunStartup(std::string &error, SceneObjectId *invalidObjec
 		}
 	}
 
-	if (!ApplyScripts(0, {}, true, error, invalidObject))
+	if (!ApplyScripts(0, {}, ScriptPhase::START, error, invalidObject))
 		return false;
 
 	if (!triggers_.Reset(scene_)) {
@@ -870,7 +870,7 @@ bool SceneSimulation::RunFrame(
 	// UIがポインターを使用した更新では、同じクリックを3D操作へ渡さない。
 	scriptViewport.pointerValid &= !pointerCaptured;
 	SceneObjectId scriptObject = 0;
-	if (!ApplyScripts(pausedAtFrameStart ? 0.f : seconds, controls, false,
+	if (!ApplyScripts(pausedAtFrameStart ? 0.f : seconds, controls, ScriptPhase::FRAME,
 	                          error, &scriptObject, scriptActions,
 	                          &scriptViewport))
 		return fail(scriptObject);
