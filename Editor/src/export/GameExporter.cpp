@@ -978,6 +978,19 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			SceneObjectId invalidObject = 0;
 		};
 		std::map<std::pair<std::size_t, std::string>, ArrivalCheck> checkedArrivals;
+		const auto checkArrival = [&](std::size_t index, const std::string &tag)
+		    -> const ArrivalCheck & {
+			auto [check, inserted] = checkedArrivals.try_emplace({index, tag});
+			auto &arrival = check->second;
+			if (inserted) {
+				Scene candidate;
+				candidate.ReplaceObjects(graph[index].objects);
+				SceneSimulation::ValidateArrival(
+				    std::move(candidate), tag, arrival.error,
+				    options.config.fallbackCamera, arrival.invalidObject);
+			}
+			return arrival;
+		};
 
 		for (const auto &entry : graph) {
 			for (const auto &[id, object] : entry.objects) {
@@ -1001,16 +1014,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 					}
 					const auto index =
 					    static_cast<std::size_t>(found - graph.begin());
-					auto [check, inserted] = checkedArrivals.try_emplace(
-					    std::pair{index, action.arrivalTag});
-					auto &arrival = check->second;
-					if (inserted) {
-						Scene candidate;
-						candidate.ReplaceObjects(found->objects);
-						SceneSimulation::ValidateArrival(
-						    std::move(candidate), action.arrivalTag, arrival.error,
-							    options.config.fallbackCamera, arrival.invalidObject);
-					}
+					const auto &arrival = checkArrival(index, action.arrivalTag);
 					if (!arrival.error.empty())
 						appendIssue(
 						    std::format("{} / {} (ID {}), Trigger Actions > Action {}: "
