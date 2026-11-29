@@ -992,10 +992,9 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 			return false;
 
 		auto motion = motion_;
-		std::optional<TriggerWorld> triggers;
+		// 時間を進める更新だけが Trigger の接触履歴とイベントを作り直す。
+		auto triggers = seconds > 0 ? std::optional{triggers_} : std::nullopt;
 		std::vector<TriggerEvent> motionEvents;
-		if (seconds > 0)
-			triggers = triggers_;
 		if (!motion.Advance(working, seconds, controllers, triggers ? &*triggers : nullptr,
 		                    triggers ? &motionEvents : nullptr))
 			return false;
@@ -1097,7 +1096,7 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 		}
 
 		// 落下復帰の瞬間移動経路は検知せず、終点の接触だけ処理する。
-		if (seconds > 0 && !triggers->Update(working, respawns.movedSubtrees))
+		if (triggers && !triggers->Update(working, respawns.movedSubtrees))
 			return false;
 
 		auto particles = particles_;
