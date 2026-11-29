@@ -827,12 +827,15 @@ bool SceneSimulation::RunFrame(
     float seconds, const CharacterInput &input, const OrbitCameraInput &cameraInput,
     const UIInput &uiInput, std::span<const GameActionState> actions,
     SceneObjectId *invalidObject) {
-	std::string uiError;
-
-	if (!ui_.Update(scene_, uiInput, uiError)) {
-		lastUpdateError_ = std::move(uiError);
+	std::string error;
+	const auto fail = [&](SceneObjectId object = 0) {
+		if (invalidObject)
+			*invalidObject = object;
+		lastUpdateError_ = std::move(error);
 		return false;
-	}
+	};
+	if (!ui_.Update(scene_, uiInput, error))
+		return fail();
 
 	const bool paused = gamePaused_;
 	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
@@ -849,13 +852,11 @@ bool SceneSimulation::RunFrame(
 		return false;
 	}
 
-	std::string error;
 	// グローバルな INPUT_PRESSED には元の入力を渡し、名前付き INTERACT だけを抑止する。
-	if (!ApplyTriggerActions(error, nullptr, controls.interactPressed, actions,
-	                         seconds, gameplayInputCaptured)) {
-		lastUpdateError_ = std::move(error);
-		return false;
-	}
+	SceneObjectId triggerObject = 0;
+	if (!ApplyTriggerActions(error, &triggerObject, controls.interactPressed, actions,
+	                         seconds, gameplayInputCaptured))
+		return fail(triggerObject);
 
 	auto scriptActions = actions;
 	std::vector<GameActionState> capturedActions;
@@ -875,17 +876,10 @@ bool SceneSimulation::RunFrame(
 	SceneObjectId scriptObject = 0;
 	if (!ApplyScripts(paused ? 0.f : seconds, controls, false,
 	                          error, &scriptObject, scriptActions,
-	                          &scriptViewport)) {
-		if (invalidObject) {
-			*invalidObject = scriptObject;
-		}
-		lastUpdateError_ = std::move(error);
-		return false;
-	}
-	if (!ui_.Refresh(scene_, error)) {
-		lastUpdateError_ = std::move(error);
-		return false;
-	}
+	                          &scriptViewport))
+		return fail(scriptObject);
+	if (!ui_.Refresh(scene_, error))
+		return fail();
 	return true;
 }
 

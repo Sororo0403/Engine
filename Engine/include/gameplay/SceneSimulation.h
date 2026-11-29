@@ -173,7 +173,7 @@ class SceneSimulation {
 	/// <param name="cameraInput">現在のPrimary Follow Cameraの旋回入力。0秒では反映しない</param>
 	/// <param name="uiInput">ゲーム内UIの操作。0秒では押下を解除し、クリックしない</param>
 	/// <param name="actions">今回の名前付き入力。更新時だけLuaのinput.actionsへ渡す</param>
-	/// <param name="invalidObject">指定時は更新に失敗したスクリプトの物体ID。特定できなければ0</param>
+	/// <param name="invalidObject">指定時は更新に失敗した物体のID。特定できなければ0</param>
 	/// <param name="destinationBindings">遷移先の名前付き入力と照合する設定。空の一覧も検査対象</param>
 	/// <param name="frameTimeLimit">1フレームで進める時間の上限（秒）。0なら無制限</param>
 	/// <returns>true:更新成功 false:未再生または更新失敗</returns>
