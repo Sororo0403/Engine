@@ -6,6 +6,7 @@
 #include "graphics/camera/CameraPose.h"
 #include <array>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -73,7 +74,8 @@ struct GameConfig {
 	/// <summary>
 	/// スクリプトの共有データから保存対象の値だけをJSONに変換する
 	/// </summary>
-	std::string SelectScriptSettings(std::string_view data) const;
+	/// <returns>共有データがJSONオブジェクトでなければ空のoptional</returns>
+	std::optional<std::string> SelectScriptSettings(std::string_view data) const;
 
 	/// <summary>
 	/// 起動値と、パッケージ内を指す相対シーンパスを確認する

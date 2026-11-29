@@ -198,8 +198,11 @@ bool GameConfig::SaveScriptSettings(const std::filesystem::path &path,
 	return FileUtils::WriteTextAtomically(path, settings, error);
 }
 
-std::string GameConfig::SelectScriptSettings(std::string_view data) const {
-	return SelectPersistentValues(nlohmann::json::parse(data, nullptr, false), persistentScriptKeys);
+std::optional<std::string> GameConfig::SelectScriptSettings(std::string_view data) const {
+	const auto parsed = nlohmann::json::parse(data, nullptr, false);
+	if (!parsed.is_object())
+		return std::nullopt;
+	return SelectPersistentValues(parsed, persistentScriptKeys);
 }
 
 bool GameConfig::IsValid() const {

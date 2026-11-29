@@ -31,15 +31,21 @@ void GameScriptSave::Update(const GameConfig &config, std::string_view current,
 		return;
 
 	auto settings = config.SelectScriptSettings(current);
-	if (settings != savedData_) {
+	if (!settings) {
+		lastProcessedData_ = current;
+		Logger::Warning("Could not save game script settings: shared data must be a JSON object.",
+		                path_);
+		return;
+	}
+	if (*settings != savedData_) {
 		std::string error;
-		if (!GameConfig::SaveScriptSettings(path_, settings, error)) {
+		if (!GameConfig::SaveScriptSettings(path_, *settings, error)) {
 			retryAfter_ = now + std::chrono::seconds(1);
 			Logger::Warning("Could not save game script settings: " +
 			                PathUtils::ToUtf8(path_) + "\n" + error, path_);
 			return;
 		}
-		savedData_ = std::move(settings);
+		savedData_ = std::move(*settings);
 	}
 	// 書き込みが不要な場合も確認済みとし、次のフレームでの再比較を省く。
 	lastProcessedData_ = current;
