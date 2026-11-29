@@ -1237,8 +1237,9 @@ void SceneSimulation::QueueClipMarkers(const SceneObject &object, SceneObjectId 
 			markers.push_back(i);
 	}
 
-	std::stable_sort(markers.begin(), markers.end(), [&](auto a, auto b) {
-		return actions[a].clipTime < actions[b].clipTime;
+	// 同じ時刻のマーカーは Trigger Actions に並んでいる順に通知する。
+	std::ranges::stable_sort(markers, {}, [&](std::size_t index) {
+		return actions[index].clipTime;
 	});
 	for (const auto index : markers)
 		signals.push_back({id, TriggerAction::Event::ANIMATION_CLIP_MARKER, 0, index});
