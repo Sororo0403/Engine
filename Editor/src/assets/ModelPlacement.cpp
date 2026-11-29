@@ -79,11 +79,15 @@ namespace {
 constexpr std::array kComponents{
     &DirectX::XMFLOAT3::x, &DirectX::XMFLOAT3::y, &DirectX::XMFLOAT3::z};
 
+struct SurfaceIntersection {
+	double distance;
+	DirectX::XMFLOAT3 normal;
+};
+
 /// <summary>
 /// ボックスとの最初の交点と外向き法線を求める。内部からは出口の面を使用する
 /// </summary>
-bool IntersectSurface(const Ray &ray, const AxisAlignedBox &box,
-                      double &distance, DirectX::XMFLOAT3 &normal) {
+std::optional<SurfaceIntersection> IntersectSurface(const Ray &ray, const AxisAlignedBox &box) {
 	const std::array<double, 3> origin{ray.origin.x, ray.origin.y,
 	                                   ray.origin.z};
 	const std::array<double, 3> direction{ray.direction.x, ray.direction.y,
@@ -103,7 +107,7 @@ bool IntersectSurface(const Ray &ray, const AxisAlignedBox &box,
 	for (const auto axis : {1, 0, 2}) {
 		if (direction[axis] == 0.0) {
 			if (origin[axis] < low[axis] || origin[axis] > high[axis]) {
-				return false;
+				return std::nullopt;
 			}
 
 			continue;
@@ -129,18 +133,16 @@ bool IntersectSurface(const Ray &ray, const AxisAlignedBox &box,
 		}
 
 		if (entry.distance > exit.distance) {
-			return false;
+			return std::nullopt;
 		}
 	}
 
 	const auto &hit = entry.distance >= 0.0 ? entry : exit;
 	if (hit.distance < 0.0 || hit.distance > ray.maxDistance) {
-		return false;
+		return std::nullopt;
 	}
 
-	distance = hit.distance;
-	normal = {hit.normal[0], hit.normal[1], hit.normal[2]};
-	return true;
+	return SurfaceIntersection{hit.distance, {hit.normal[0], hit.normal[1], hit.normal[2]}};
 }
 } // namespace
 
@@ -167,15 +169,12 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 			continue;
 		}
 
-		double distance;
-		DirectX::XMFLOAT3 normal;
-
-		if (!IntersectSurface(ray, box, distance, normal) ||
-		    distance >= closest.distance) {
+		const auto hit = IntersectSurface(ray, box);
+		if (!hit || hit->distance >= closest.distance) {
 			continue;
 		}
 
-		closest = {distance, box, normal};
+		closest = {hit->distance, box, hit->normal};
 	}
 
 	if (std::isfinite(closest.distance)) {
