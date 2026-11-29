@@ -30,6 +30,7 @@ class ModelManager;
 class RenderSystem;
 class RenderWorld;
 class Scene;
+struct SceneObject;
 class SceneSimulation;
 class RenderTexture;
 class CanvasRenderer;
@@ -260,6 +261,8 @@ class SceneRenderer {
 	/// </summary>
 	/// <returns>true:成功 false:モデル読み込み、または物体作成失敗</returns>
 	bool SynchronizeObjects();
+	bool ApplyAnimationPose(SceneObjectId id, const SceneObject &object,
+	                        const Object &renderObject);
 	const MaterialAsset *LoadSharedMaterialFile(const std::filesystem::path &file);
 	bool PrepareParticleImages(std::string &error);
 

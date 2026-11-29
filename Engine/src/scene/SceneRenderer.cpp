@@ -291,6 +291,25 @@ const MaterialAsset *SceneRenderer::LoadSharedMaterialFile(const std::filesystem
 	return record.asset ? &*record.asset : nullptr;
 }
 
+bool SceneRenderer::ApplyAnimationPose(SceneObjectId id, const SceneObject &object,
+                                       const Object &renderObject) {
+	const auto animator = animatorPoses_.find(id);
+	const ModelAnimationPose *skin = nullptr;
+
+	if (object.animator && animator != animatorPoses_.end()) {
+		if (animator->second.model !=
+		    models_.GetAnimationData(renderObject.model)) {
+			Logger::Error("Animator model changed while playing. Restart "
+			              "Play to reload its clips.");
+			return false;
+		}
+
+		skin = animator->second.pose.get();
+	}
+
+	return world_->SetAnimationPose(renderObject.handle, skin);
+}
+
 bool SceneRenderer::SynchronizeObjects() {
 	SceneHierarchy::WorldTransforms transforms;
 	SceneActivity::States active;
@@ -503,21 +522,7 @@ bool SceneRenderer::SynchronizeObjects() {
 			return false;
 		}
 
-		const auto animator = animatorPoses_.find(id);
-		const ModelAnimationPose *skin = nullptr;
-
-		if (object.animator && animator != animatorPoses_.end()) {
-			if (animator->second.model !=
-			    models_.GetAnimationData(renderObject.model)) {
-				Logger::Error("Animator model changed while playing. Restart "
-				              "Play to reload its clips.");
-				return false;
-			}
-
-			skin = animator->second.pose.get();
-		}
-
-		if (!world_->SetAnimationPose(renderObject.handle, skin))
+		if (!ApplyAnimationPose(id, object, renderObject))
 			return false;
 		// 親子の合成結果を、描画・選択・外接ボックスで共通に使用する。
 		if (!world_->SetWorldMatrix(renderObject.handle, transforms.at(id).matrix)) {
