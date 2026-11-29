@@ -831,8 +831,8 @@ class EditorScene final : public IScene {
 	std::filesystem::path assetMoveFailurePath_;
 	bool assetMoveNameConflict_ = false;
 	bool failedAssetMoveWasCutPaste_ = false;
-	bool sceneSaveFailed_ = false;
-	bool sceneSaveConflict_ = false;
+	enum class SceneSaveFailure { NONE, OTHER, CONFLICT };
+	SceneSaveFailure sceneSaveFailure_ = SceneSaveFailure::NONE;
 	SceneObjectId errorObjectId_ = 0;
 	bool errorOpenRequested_ = false;
 

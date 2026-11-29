@@ -4193,7 +4193,7 @@ void EditorScene::UpdateDialogs() {
 
 		if (ui_.BeginPopupModal(kTitle)) {
 			ui_.Text(errorMessage_);
-			if (sceneSaveFailed_ && !document_.GetFilePath().empty()) {
+			if (sceneSaveFailure_ != SceneSaveFailure::NONE && !document_.GetFilePath().empty()) {
 				ImGui::TextWrapped("Save path: %s",
 				                   PathUtils::ToUtf8(document_.GetFilePath()).c_str());
 			}
@@ -4336,7 +4336,7 @@ void EditorScene::UpdateDialogs() {
 				}
 			}
 
-			if (sceneSaveFailed_) {
+			if (sceneSaveFailure_ != SceneSaveFailure::NONE) {
 				if (pendingAction_ != EditorAction::NONE) {
 					if (ui_.Button("Retry Save and Continue")) {
 						ui_.CloseCurrentPopup();
@@ -4345,7 +4345,7 @@ void EditorScene::UpdateDialogs() {
 						StartSave(false);
 						return;
 					}
-					if (sceneSaveConflict_) {
+					if (sceneSaveFailure_ == SceneSaveFailure::CONFLICT) {
 						ImGui::SetItemTooltip(
 						    "Retry after restoring the file to the version opened in the editor.");
 					}
@@ -4367,7 +4367,8 @@ void EditorScene::UpdateDialogs() {
 				ui_.SameLine();
 			}
 
-			if (sceneSaveConflict_ && pendingAction_ != EditorAction::NONE) {
+			if (sceneSaveFailure_ == SceneSaveFailure::CONFLICT &&
+			    pendingAction_ != EditorAction::NONE) {
 				if (ui_.Button("Reload Scene and Continue...")) {
 					sceneReloadDialog_.Show(
 					    PathUtils::ToUtf8(document_.GetFilePath()), document_.IsModified(),
@@ -5037,8 +5038,7 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	assetMoveFailurePath_.clear();
 	assetMoveNameConflict_ = false;
 	failedAssetMoveWasCutPaste_ = false;
-	sceneSaveFailed_ = false;
-	sceneSaveConflict_ = false;
+	sceneSaveFailure_ = SceneSaveFailure::NONE;
 	errorObjectId_ = document_.GetScene().Contains(objectId) ? objectId : 0;
 	errorOpenRequested_ = true;
 
@@ -5052,8 +5052,8 @@ void EditorScene::ShowSceneSaveError() {
 		exportDialog_.PreserveDraft();
 	}
 	ShowError(document_.GetError());
-	sceneSaveFailed_ = true;
-	sceneSaveConflict_ = document_.HasSaveConflict();
+	sceneSaveFailure_ = document_.HasSaveConflict() ? SceneSaveFailure::CONFLICT
+	                                               : SceneSaveFailure::OTHER;
 	pendingAction_ = action;
 }
 
