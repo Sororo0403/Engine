@@ -128,7 +128,7 @@ bool SceneDocument::Save() {
 		return false;
 	}
 
-	return SaveAs(file_.path);
+	return SaveTo(file_.path, SaveMode::REPLACE);
 }
 
 bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
@@ -155,15 +155,15 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 		return false;
 	}
 
-	// 元ファイルを読めなかった場合も、外部変更として扱う。
+	// 元ファイルの読み込みや比較で例外が起きた場合も競合として扱う。
 	file_.saveConflict = true;
-	if (!MatchesSavedText(ReadSceneText(path))) {
-		error_ = "The scene changed outside the editor. Save a copy of "
-		         "your edits or reload the scene from disk.";
-		return false;
+	if (MatchesSavedText(ReadSceneText(path))) {
+		file_.saveConflict = false;
+		return true;
 	}
-	file_.saveConflict = false;
-	return true;
+	error_ = "The scene changed outside the editor. Save a copy of "
+	         "your edits or reload the scene from disk.";
+	return false;
 }
 
 bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
