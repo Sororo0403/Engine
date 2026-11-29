@@ -462,7 +462,8 @@ class SceneSimulation {
 	                         SceneObjectId *invalidObject,
 	                         const TriggerFrameInput &frame);
 
-	enum class ConfigureMode { START, KEEP_STATE, KEEP_STATE_DEFER_TRIGGERS };
+	// 検証と実行開始は新規状態を構築し、実行中の編集では既存状態を引き継ぐ。
+	enum class ConfigureMode { FRESH_STATE, KEEP_STATE, KEEP_STATE_DEFER_TRIGGERS };
 
 	/// <summary>
 	/// 開始または有効設定の変更を、作業シーンで検証してから確定する
