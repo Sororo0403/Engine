@@ -123,21 +123,7 @@ std::vector<SceneObjectId> SceneHierarchy::GetChildren(const Scene &scene,
 
 bool SceneHierarchy::GetSubtree(const Scene &scene, SceneObjectId id,
                                 std::vector<SceneObjectId> &objects) {
-	std::vector<SceneObjectId> order, result;
-	if (!scene.Contains(id) || !GetEvaluationOrder(scene, order))
-		return false;
-	std::set<SceneObjectId> included;
-
-	for (const auto current : order) {
-		if (current == id ||
-		    included.contains(scene.FindObject(current)->GetParentId())) {
-			result.push_back(current);
-			included.insert(current);
-		}
-	}
-
-	objects.swap(result);
-	return true;
+	return ExpandSelection(scene, std::span{&id, 1}, objects);
 }
 
 bool SceneHierarchy::GetSelectionRoots(const Scene &scene,
@@ -168,12 +154,16 @@ bool SceneHierarchy::GetSelectionRoots(const Scene &scene,
 bool SceneHierarchy::ExpandSelection(const Scene &scene,
                                      std::span<const SceneObjectId> ids,
                                      std::vector<SceneObjectId> &objects) {
-	std::vector<SceneObjectId> roots, order, result;
-	if (!GetSelectionRoots(scene, ids, roots) ||
-	    !GetEvaluationOrder(scene, order))
+	std::vector<SceneObjectId> order, result;
+	if (ids.empty() || !GetEvaluationOrder(scene, order))
 		return false;
-	std::set<SceneObjectId> included(roots.begin(), roots.end());
+	std::set<SceneObjectId> included;
+	for (const auto id : ids) {
+		if (!scene.Contains(id) || !included.insert(id).second)
+			return false;
+	}
 
+	// 親が先に評価されるので、選択された祖先からすべての子へ展開できる。
 	for (const auto id : order) {
 		if (included.contains(id) ||
 		    included.contains(scene.FindObject(id)->GetParentId())) {
