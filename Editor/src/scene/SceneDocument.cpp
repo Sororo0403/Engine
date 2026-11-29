@@ -150,20 +150,18 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 		return rejectDestination("Choose another destination. This name conflicts with the active scene.");
 	if (!PathUtils::IsSameFile(path, file_.path))
 		return true;
-	if (isCopy) {
-		error_ = copyConflict;
-		return false;
-	}
+	if (isCopy)
+		return rejectDestination(copyConflict);
 
 	// 元ファイルの読み込みや比較で例外が起きた場合も競合として扱う。
 	file_.saveConflict = true;
-	if (MatchesSavedText(ReadSceneText(path))) {
-		file_.saveConflict = false;
-		return true;
+	if (!MatchesSavedText(ReadSceneText(path))) {
+		return rejectDestination(
+		    "The scene changed outside the editor. Save a copy of "
+		    "your edits or reload the scene from disk.");
 	}
-	error_ = "The scene changed outside the editor. Save a copy of "
-	         "your edits or reload the scene from disk.";
-	return false;
+	file_.saveConflict = false;
+	return true;
 }
 
 bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
