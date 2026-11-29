@@ -919,7 +919,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				reportObjectIssue("Could not use scene dependency: " + PathUtils::ToUtf8(entry.source) +
 				                      "\n" + issue.what(), entry, 0);
 			}
-			if (graph[i].prefab)
+			if (entry.prefab)
 				scenePaths.push_back(fs::path(L"resources/prefabs") /
 				                     std::format("Prefab{}.prefab.json", i));
 			else
@@ -962,6 +962,14 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				});
 			}
 			return cached->second;
+		};
+		const auto destinationReference = [&](const fs::path &path,
+		                                      std::optional<bool> prefab,
+		                                      const char *missing) -> const fs::path & {
+			const auto found = findDestination(path, prefab);
+			if (found == graph.end())
+				throw std::runtime_error(missing);
+			return scenePaths[static_cast<std::size_t>(found - graph.begin())];
 		};
 
 		// アセット参照を出力先へ書き換える前に、遷移先の到着地点を検証する。
@@ -1093,12 +1101,9 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 						        TriggerAction::Operation::LOAD_SCENE ||
 						    action.scenePath.empty())
 							continue;
-						const auto found = findDestination(action.scenePath, std::nullopt);
-						if (found == graph.end())
-							throw std::runtime_error("Destination scene is not "
-							                         "in the export graph.");
-						action.scenePath = scenePaths[static_cast<std::size_t>(
-						    found - graph.begin())];
+						action.scenePath = destinationReference(
+						    action.scenePath, std::nullopt,
+						    "Destination scene is not in the export graph.");
 					}
 				if (!incompleteGraph && object.script)
 					for (auto *bindings :
@@ -1108,13 +1113,9 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 
 							if (path.empty())
 								continue;
-							const auto found = findDestination(path, PrefabSerializer::IsPrefabPath(path));
-							if (found == graph.end())
-								throw std::runtime_error(
-								    "Script Scene or Prefab is not in the "
-								    "export graph.");
-							path = scenePaths[static_cast<std::size_t>(
-							    found - graph.begin())];
+							path = destinationReference(
+							    path, PrefabSerializer::IsPrefabPath(path),
+							    "Script Scene or Prefab is not in the export graph.");
 						}
 				const auto includeAsset = [&](fs::path &path, const char *kind,
 				                              const auto &add,
