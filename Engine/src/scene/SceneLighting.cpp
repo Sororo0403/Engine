@@ -5,6 +5,18 @@
 #include "scene/SceneHierarchy.h"
 #include <cmath>
 #include <format>
+#include <utility>
+
+namespace {
+bool ReportLightError(std::string &error, std::string message, SceneObjectId id,
+                      SceneObjectId *invalidObject) {
+	error = std::move(message);
+	if (invalidObject) {
+		*invalidObject = id;
+	}
+	return false;
+}
+} // namespace
 
 bool SceneLighting::CollectDirectionalLights(
     const Scene &scene, const SceneHierarchy::WorldTransforms &transforms,
@@ -30,13 +42,11 @@ bool SceneLighting::CollectDirectionalLights(
 
 		const bool valid = light.IsValid();
 		if (!valid || result.count == result.lights.size()) {
-			error = !valid
+			auto message = !valid
 			            ? "Directional Light settings are invalid."
 			            : std::format("At most {} Directional Lights can be active at once.",
 			                          result.lights.size());
-			if (invalidObject)
-				*invalidObject = id;
-			return false;
+			return ReportLightError(error, std::move(message), id, invalidObject);
 		}
 
 		DirectX::XMFLOAT3 direction;
@@ -81,16 +91,12 @@ bool SceneLighting::CollectPointLights(const Scene &scene,
 		const auto &value = *object.pointLight;
 		const bool valid = value.IsValid();
 		if (!valid || result.size() >= PointLightData::kMaximumLights) {
-			error = !valid
+			auto message = !valid
 			            ? "Point Light settings are invalid."
 			            : std::format(
 			                  "At most {} Point Lights can be active at once.",
 			                  PointLightData::kMaximumLights);
-			if (invalidObject) {
-				*invalidObject = id;
-			}
-
-			return false;
+			return ReportLightError(error, std::move(message), id, invalidObject);
 		}
 
 		PointLightData light{transforms.at(id).GetPosition(),
@@ -98,13 +104,7 @@ bool SceneLighting::CollectPointLights(const Scene &scene,
 		                     {value.color[0], value.color[1], value.color[2]},
 		                     value.intensity};
 		if (!light.IsValid()) {
-			error = "Point Light world position is invalid.";
-
-			if (invalidObject) {
-				*invalidObject = id;
-			}
-
-			return false;
+			return ReportLightError(error, "Point Light world position is invalid.", id, invalidObject);
 		}
 
 		result.push_back(light);
@@ -136,16 +136,12 @@ bool SceneLighting::CollectSpotLights(const Scene &scene,
 		const auto &value = *object.spotLight;
 		const bool valid = value.IsValid();
 		if (!valid || result.size() >= SpotLightData::kMaximumLights) {
-			error = !valid
+			auto message = !valid
 			            ? "Spot Light settings are invalid."
 			            : std::format(
 			                  "At most {} Spot Lights can be active at once.",
 			                  SpotLightData::kMaximumLights);
-			if (invalidObject) {
-				*invalidObject = id;
-			}
-
-			return false;
+			return ReportLightError(error, std::move(message), id, invalidObject);
 		}
 
 		const auto &world = transforms.at(id);
@@ -163,13 +159,7 @@ bool SceneLighting::CollectSpotLights(const Scene &scene,
 		    value.intensity,
 		    std::cos(DirectX::XMConvertToRadians(value.outerAngle * .5f))};
 		if (!light.IsValid()) {
-			error = "Spot Light world position or direction is invalid.";
-
-			if (invalidObject) {
-				*invalidObject = id;
-			}
-
-			return false;
+			return ReportLightError(error, "Spot Light world position or direction is invalid.", id, invalidObject);
 		}
 
 		result.push_back(light);
