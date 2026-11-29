@@ -840,6 +840,7 @@ bool SceneSimulation::RunFrame(
 		return fail();
 
 	const bool pausedAtFrameStart = gamePaused_;
+	const float scriptSeconds = pausedAtFrameStart ? 0.f : seconds;
 	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
 	const bool pointerCaptured = uiInput.capturesGameplay && ui_.ConsumesPointer();
 	const bool gameplayInputCaptured = navigationCaptured || pointerCaptured;
@@ -854,7 +855,7 @@ bool SceneSimulation::RunFrame(
 		return false;
 	}
 
-	// グローバルな INPUT_PRESSED には元の入力を渡し、名前付き INTERACT だけを抑止する。
+	// 一時停止中も再開操作を処理する。UIが入力を使用してもグローバルな INPUT_PRESSED には元の入力を渡す。
 	SceneObjectId triggerObject = 0;
 	if (!ApplyTriggerActions(error, &triggerObject, controls.interactPressed, actions,
 	                         seconds, gameplayInputCaptured))
@@ -864,11 +865,9 @@ bool SceneSimulation::RunFrame(
 	std::vector<GameActionState> capturedActions;
 	if (gameplayInputCaptured) {
 		// Lua には操作名を残し、押下・解放・入力値だけを無効にする。
-		capturedActions.assign(actions.begin(), actions.end());
-		for (auto &action : capturedActions) {
-			action.down = action.pressed = action.released = false;
-			action.value = 0;
-		}
+		capturedActions.reserve(actions.size());
+		for (const auto &action : actions)
+			capturedActions.push_back(GameActionState{.name = action.name});
 		scriptActions = capturedActions;
 	}
 
@@ -876,7 +875,7 @@ bool SceneSimulation::RunFrame(
 	// UIがポインターを使用した更新では、同じクリックを3D操作へ渡さない。
 	scriptViewport.pointerValid &= !pointerCaptured;
 	SceneObjectId scriptObject = 0;
-	if (!ApplyScripts(pausedAtFrameStart ? 0.f : seconds, controls, ScriptPhase::FRAME,
+	if (!ApplyScripts(scriptSeconds, controls, ScriptPhase::FRAME,
 	                          error, &scriptObject, scriptActions,
 	                          &scriptViewport))
 		return fail(scriptObject);
