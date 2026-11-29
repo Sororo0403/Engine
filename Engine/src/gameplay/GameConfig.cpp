@@ -58,16 +58,14 @@ Choice ReadIndexedChoice(const nlohmann::json &value, const auto &names,
 std::string SelectPersistentValues(const nlohmann::json &data,
                                  const std::vector<std::string> &keys) {
 	auto settings = nlohmann::json::object();
-	if (data.is_object()) {
-		for (const auto &key : keys) {
-			const auto value = data.find(key);
-			if (value == data.end())
-				continue;
-			if (value->is_boolean() || value->is_number() ||
-			    (value->is_string() &&
-			     value->get_ref<const std::string &>().size() <= 256)) {
-				settings[key] = *value;
-			}
+	for (const auto &key : keys) {
+		const auto value = data.find(key);
+		if (value == data.end())
+			continue;
+		if (value->is_boolean() || value->is_number() ||
+		    (value->is_string() &&
+		     value->get_ref<const std::string &>().size() <= 256)) {
+			settings[key] = *value;
 		}
 	}
 	return settings.dump();
@@ -174,12 +172,12 @@ bool GameConfig::LoadScriptSettings(const std::filesystem::path &path, std::stri
 		return fail("The file exceeds the size limit.");
 	}
 	bytes.resize(static_cast<std::size_t>(file.gcount()));
-	const auto data = nlohmann::json::parse(bytes, nullptr, false);
-	if (!data.is_object()) {
+	auto selected = SelectScriptSettings(bytes);
+	if (!selected) {
 		return fail("The file must contain a valid JSON object.");
 	}
 
-	settings = SelectPersistentValues(data, persistentScriptKeys);
+	settings = std::move(*selected);
 	return true;
 }
 
