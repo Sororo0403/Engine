@@ -54,11 +54,21 @@ SceneObjectId Scene::CreateObject(SceneObject object) {
 }
 
 bool Scene::DestroyObject(SceneObjectId id) {
-	if (id == 0 || !SceneHierarchy::GetChildren(*this, id).empty()) {
+	const auto object = objects_.find(id);
+	if (object == objects_.end() || id == 0) {
 		return false;
 	}
 
-	return objects_.erase(id) != 0;
+	// 子が一つでも残っていれば削除できない。
+	const auto hasChild = std::ranges::any_of(objects_, [id](const auto &entry) {
+		return entry.second.GetParentId() == id;
+	});
+	if (hasChild) {
+		return false;
+	}
+
+	objects_.erase(object);
+	return true;
 }
 
 bool Scene::Contains(SceneObjectId id) const {
