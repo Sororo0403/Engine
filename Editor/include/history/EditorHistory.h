@@ -761,7 +761,6 @@ class EditorHistory {
 
 	std::uint64_t StateAt(std::size_t index) const noexcept;
 
-	bool ApplyCommandsTo(Scene &scene, std::size_t index) const;
 
 	// index は検証済み。atomicRange が false の場合は前後1件に限る。
 	bool ApplyHistoryMove(std::size_t index, bool atomicRange);

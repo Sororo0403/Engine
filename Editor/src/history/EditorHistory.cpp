@@ -911,21 +911,17 @@ bool EditorHistory::Redo() {
 	return CanRedo() && ApplyHistoryMove(cursor_ + 1, /*atomicRange=*/false);
 }
 
-bool EditorHistory::ApplyCommandsTo(Scene &scene, std::size_t index) const {
-	return HistoryDetail::ApplyRange(
-	    scene, cursor_, index,
-	    [this](std::size_t commandIndex) -> const Command & {
-		    return entries_[commandIndex].command;
-	    });
-}
-
 bool EditorHistory::ApplyHistoryMove(std::size_t index, bool atomicRange) {
 	const auto operation = atomicRange ? "MoveTo" : index < cursor_ ? "Undo" : "Redo";
 	try {
-		const auto apply = [this, index](Scene &working) {
-			return ApplyCommandsTo(working, index);
+		const auto commandAt = [this](std::size_t i) -> const Command & {
+			return entries_[i].command;
 		};
-		if (!(atomicRange ? scene_.ApplyTransaction(apply) : apply(scene_))) {
+		const auto apply = [&](Scene &working) {
+			return HistoryDetail::ApplyRange(working, cursor_, index, commandAt);
+		};
+		const bool applied = atomicRange ? scene_.ApplyTransaction(apply) : apply(scene_);
+		if (!applied) {
 			Invalidate();
 			return false;
 		}
