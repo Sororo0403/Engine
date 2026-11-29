@@ -240,7 +240,8 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
                              std::span<const SceneObjectId> sourceIds) {
 	CommitEdit();
 
-	if (!sourceIds.empty() && sourceIds.size() != objects.size()) {
+	const bool hasSourceIds = !sourceIds.empty();
+	if (hasSourceIds && sourceIds.size() != objects.size()) {
 		return {};
 	}
 
@@ -257,10 +258,10 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	}
 
 	std::vector<SceneObjectId> allowedReferences;
-	if (!sourceIds.empty()) {
+	if (hasSourceIds) {
 		allowedReferences.reserve(sourceIds.size() + scene_.GetObjects().size());
 		allowedReferences.assign(sourceIds.begin(), sourceIds.end());
-		for (const auto &[id, existing] : scene_.GetObjects())
+		for (const auto id : scene_.GetObjects() | std::views::keys)
 			allowedReferences.push_back(id);
 	}
 
@@ -280,7 +281,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 			return {};
 		}
 
-		if (!sourceIds.empty()) {
+		if (hasSourceIds) {
 			// コピー範囲外の対象が削除されていた場合は、全種類の参照を同じ規則で解除する。
 			SceneObjectReferences::ClearExternal(object, allowedReferences);
 		}
@@ -305,13 +306,13 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 
 	const bool created = scene_.ApplyTransaction([&objects, &createdIds,
 	                                              &commands, &remap,
-	                                              sourceIds](Scene &working) {
+	                                              sourceIds, hasSourceIds](Scene &working) {
 		// 全IDが決まってから参照を解決し、入力順に依存しないようにする。
 		for (std::size_t i = 0; i < objects.size(); ++i) {
 			const auto id = working.CreateObject(SceneObject{objects[i], 0});
 			createdIds.push_back(id);
 
-			if (!sourceIds.empty()) {
+			if (hasSourceIds) {
 				remap.at(sourceIds[i]) = id;
 			}
 		}
@@ -326,7 +327,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 				return false;
 
 			// 元のIDがある場合は、コンポーネントの参照も新しいIDへ付け替える。
-			if (!remap.empty())
+			if (hasSourceIds)
 				SceneObjectReferences::Remap(*working.FindObject(id), remap);
 		}
 
