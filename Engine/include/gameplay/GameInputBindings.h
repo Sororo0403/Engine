@@ -29,6 +29,8 @@ struct GameInputBindings {
 	std::optional<GamepadButton> gamepadJump = GamepadButton::SOUTH;
 	std::optional<GamepadButton> gamepadInteract = GamepadButton::WEST;
 
+	/// 入力を許可した接続済みのパッドを、ゲーム設定のデッドゾーンで調整する。
+	/// 許可条件は試遊・配布版それぞれの呼び出し元で決める。
 	std::optional<Gamepad> ReadGamepad(const Gamepad &raw, bool enabled) const {
 		if (!enabled || !raw.IsConnected()) {
 			return std::nullopt;

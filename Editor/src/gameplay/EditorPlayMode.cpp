@@ -399,8 +399,8 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	    gameViewInputEnabled && visible_ && input.IsActive() && !io.AppFocusLost;
 	const auto &keyboard = input.GetKeyboard();
 	const auto *gameViewMouse = viewport_.imageHovered ? &input.GetMouse() : nullptr;
-	const auto tunedGamepad = inputBindings_.ReadGamepad(
-	    input.GetGamepad(), !inputSuppressed && gamepadEnabled_);
+	const bool gamepadAllowed = !inputSuppressed && gamepadEnabled_;
+	const auto tunedGamepad = inputBindings_.ReadGamepad(input.GetGamepad(), gamepadAllowed);
 	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
 	    actionBindings_, keyboard, gameViewMouse, gamepad, actionsEnabled, inputBindings_);
