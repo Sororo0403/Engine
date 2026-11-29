@@ -999,8 +999,9 @@ std::uint64_t EditorHistory::PrepareAppend() {
 	// シーン変更後の記録では、メモリ確保を発生させない
 	static_assert(std::is_nothrow_move_constructible_v<Entry>);
 
-	if (cursor_ == entries_.capacity()) {
-		const std::size_t capacity = entries_.capacity();
+	const std::size_t capacity = entries_.capacity();
+	// Redo側の履歴は追加時に取り除くため、適用済みの操作数で空きを判定する。
+	if (cursor_ == capacity) {
 		const std::size_t maximum = entries_.max_size();
 
 		if (capacity == maximum) {
