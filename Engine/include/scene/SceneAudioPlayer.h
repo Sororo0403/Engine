@@ -77,6 +77,7 @@ class SceneAudioPlayer {
 	bool UpdatePlayback(AudioPlaybackHandle handle, float volume, bool paused,
 	                    std::string &error);
 	bool UpdateSpatialState(const SceneAudioFrame &frame, std::string &error);
+	void ReleasePlayback(Entry &entry);
 	bool UpdateSources(const SceneAudioFrame &frame, bool paused, std::string &error,
 	                   SceneObjectId &current);
 	enum class SynchronizeMode { START, UPDATE };

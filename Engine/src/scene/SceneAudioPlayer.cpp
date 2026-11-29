@@ -88,6 +88,11 @@ bool SceneAudioPlayer::UpdatePlayback(AudioPlaybackHandle handle, float volume,
 	return true;
 }
 
+void SceneAudioPlayer::ReleasePlayback(Entry &entry) {
+	audio_.Stop(entry.handle);
+	entry.handle = {};
+}
+
 bool SceneAudioPlayer::UpdateSpatialState(const SceneAudioFrame &frame,
                                           std::string &error) {
 	std::vector<AudioEmitterChange> changes;
@@ -97,8 +102,8 @@ bool SceneAudioPlayer::UpdateSpatialState(const SceneAudioFrame &frame,
 
 		if (!audio_.IsAvailable()) {
 			if (entry.handle) {
-				audio_.Stop(entry.handle);
-				entry.handle = {};
+				ReleasePlayback(entry);
+				// デバイスが復帰したら、この音源を再生し直す。
 				entry.pending = true;
 			}
 
@@ -106,8 +111,7 @@ bool SceneAudioPlayer::UpdateSpatialState(const SceneAudioFrame &frame,
 		}
 
 		if (entry.handle && audio_.GetState(entry.handle) == AudioPlaybackState::STOPPED) {
-			audio_.Stop(entry.handle);
-			entry.handle = {};
+			ReleasePlayback(entry);
 		}
 
 		if (entry.handle && source.playback.spatial)
