@@ -493,7 +493,7 @@ class DiscardedJsonOutput final : public std::streambuf {
 	}
 };
 
-void ValidateSceneHierarchy(const Scene &scene) {
+void ValidateWorldTransformsAndColliders(const Scene &scene) {
 	SceneHierarchy::WorldTransforms transforms;
 	SceneHierarchy::EvaluationError error;
 	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms, nullptr, &error)) {
@@ -501,9 +501,11 @@ void ValidateSceneHierarchy(const Scene &scene) {
 	}
 
 	for (const auto &[id, object] : scene.GetObjects()) {
+		if (!object.collider)
+			continue;
+
 		AxisAlignedBox bounds;
-		if (object.collider &&
-		    !ColliderUtils::GetWorldBounds(*object.collider, transforms.at(id).matrix, bounds)) {
+		if (!ColliderUtils::GetWorldBounds(*object.collider, transforms.at(id).matrix, bounds)) {
 			throw std::runtime_error(std::format(
 			    "親子合成後のコライダー形状が無効です。物体ID: {}", id));
 		}
@@ -1292,7 +1294,7 @@ void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 }
 
 Json BuildSceneObjects(const Scene &scene, const Scene *baseline = nullptr) {
-	ValidateSceneHierarchy(scene);
+	ValidateWorldTransformsAndColliders(scene);
 
 	ValidatePrefabLinks(scene);
 	Json objects = Json::array();
@@ -1620,7 +1622,7 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 	candidate.ReplaceObjects(ReadSceneObjects(RequireSceneObjects(document)));
 	ApplySceneEnvironment(document, candidate);
-	ValidateSceneHierarchy(candidate);
+	ValidateWorldTransformsAndColliders(candidate);
 
 	if (!projectRoot.empty()) {
 		RewriteProjectReferences(candidate, [&](const auto &path) {
