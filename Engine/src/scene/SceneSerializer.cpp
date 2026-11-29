@@ -222,8 +222,9 @@ constexpr auto kProjectRootField = "projectRoot";
 /// <summary>
 /// プロジェクト内のパスを取得する。プロジェクト外のパスには空を返す
 /// </summary>
-std::filesystem::path RelativeProjectPath(const std::filesystem::path &root,
-                                          const std::filesystem::path &path) {
+// プロジェクト配下のパスだけを相対化する。空の結果は変換できないことを表す。
+std::filesystem::path TryProjectRelativePath(const std::filesystem::path &root,
+                                             const std::filesystem::path &path) {
 	try {
 		return PathUtils::RelativeInside(root, path);
 	} catch (const std::runtime_error &) {
@@ -236,12 +237,12 @@ std::filesystem::path RelativeProjectPath(const std::filesystem::path &root,
 /// </summary>
 std::filesystem::path ReadProjectRoot(const Json &document,
                                       const std::filesystem::path &filePath) {
-	if (!document.contains(kProjectRootField)) {
+	const auto rootField = document.find(kProjectRootField);
+	if (rootField == document.end()) {
 		return {};
 	}
 
-	const auto relative =
-	    PathUtils::FromUtf8(document.at(kProjectRootField).get<std::string>());
+	const auto relative = PathUtils::FromUtf8(rootField->get<std::string>());
 
 	if (filePath.empty() || relative.empty() ||
 	    !std::ranges::all_of(relative, [](const auto &part) {
@@ -286,7 +287,7 @@ std::filesystem::path EncodeProjectReference(const std::filesystem::path &path,
                                              const std::filesystem::path &root) {
 	const auto absolute = PathUtils::ResolveFromExecutable(path);
 	const auto relative =
-	    RelativeProjectPath(root, std::filesystem::weakly_canonical(absolute));
+	    TryProjectRelativePath(root, std::filesystem::weakly_canonical(absolute));
 	if (!relative.empty()) {
 		return std::filesystem::path(kProjectReference) / relative;
 	}
@@ -315,7 +316,7 @@ std::filesystem::path DecodeProjectReference(const std::filesystem::path &path,
 
 	const auto resolved =
 	    std::filesystem::weakly_canonical(projectRoot / relative);
-	if (RelativeProjectPath(projectRoot, resolved).empty()) {
+	if (TryProjectRelativePath(projectRoot, resolved).empty()) {
 		throw std::runtime_error("A project asset is outside the project.");
 	}
 
@@ -1322,7 +1323,7 @@ std::string SerializeSceneFile(const Scene &scene,
 
 	const auto root = std::filesystem::weakly_canonical(projectRoot);
 	const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
-	if (RelativeProjectPath(root, sceneDirectory / file.filename()).empty()) {
+	if (TryProjectRelativePath(root, sceneDirectory / file.filename()).empty()) {
 		return FormatSceneDocument(BuildSceneDocument(scene));
 	}
 
