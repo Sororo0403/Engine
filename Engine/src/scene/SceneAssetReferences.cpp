@@ -67,6 +67,8 @@ void ForEach(Object &object, const Apply &apply) {
 }
 
 auto RewriteAssignedPaths(const auto &rewrite) {
+	if (!rewrite)
+		throw std::invalid_argument("An asset reference resolver is required.");
 	return SkipUnassignedPaths([&rewrite](auto &path, Kind) {
 		path = rewrite(path);
 	});
@@ -89,8 +91,6 @@ void SceneAssetReferences::Rewrite(
     SceneObject &object,
     const std::function<std::filesystem::path(const std::filesystem::path &)>
         &rewrite) {
-	if (!rewrite)
-		throw std::invalid_argument("An asset reference resolver is required.");
 	ForEach(object, RewriteAssignedPaths(rewrite));
 }
 
@@ -98,8 +98,6 @@ void SceneAssetReferences::RewriteSceneDependencies(
     SceneObject &object,
     const std::function<std::filesystem::path(const std::filesystem::path &)>
         &rewrite) {
-	if (!rewrite)
-		throw std::invalid_argument("An asset reference resolver is required.");
 	const auto apply = RewriteAssignedPaths(rewrite);
 	if (object.script)
 		ForEachScriptDependency(*object.script, apply);
@@ -110,8 +108,6 @@ void SceneAssetReferences::Rewrite(
     Scene &scene,
     const std::function<std::filesystem::path(const std::filesystem::path &)>
         &rewrite) {
-	if (!rewrite)
-		throw std::invalid_argument("An asset reference resolver is required.");
 	const auto apply = RewriteAssignedPaths(rewrite);
 	for (const auto &[id, value] : scene.GetObjects()) {
 		(void)value;
