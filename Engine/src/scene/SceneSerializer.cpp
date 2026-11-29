@@ -239,6 +239,9 @@ std::filesystem::path ReadProjectRoot(const Json &document,
 	if (rootField == document.end()) {
 		return {};
 	}
+	if (!rootField->is_string()) {
+		throw std::runtime_error("The scene project root must be a string.");
+	}
 
 	const auto relative = PathUtils::FromUtf8(rootField->get<std::string>());
 
@@ -1631,7 +1634,7 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	scene.AdoptValidated(candidate);
 }
 
-void ReadSceneFileDocument(Scene &scene, auto &input,
+void ParseAndApplySceneFile(Scene &scene, auto &input,
                            const std::filesystem::path &filePath,
                            std::filesystem::path *projectRoot) {
 	const auto document = Json::parse(input);
@@ -1656,7 +1659,7 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
                                   std::filesystem::path *projectRoot,
                                   std::string *error) {
 	return WithSceneDiagnostics("Deserialize", error, [&] {
-		ReadSceneFileDocument(scene, text, filePath, projectRoot);
+		ParseAndApplySceneFile(scene, text, filePath, projectRoot);
 	});
 }
 
@@ -1667,6 +1670,6 @@ bool SceneSerializer::Load(Scene &scene,
 		const auto source = PathUtils::ResolveFromExecutable(filePath);
 		auto input = FileUtils::OpenBinaryInput(source,
 		                                        "シーンファイルを開けませんでした。");
-		ReadSceneFileDocument(scene, input, source, nullptr);
+		ParseAndApplySceneFile(scene, input, source, nullptr);
 	});
 }
