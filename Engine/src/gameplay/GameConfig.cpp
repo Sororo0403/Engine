@@ -392,23 +392,26 @@ bool GameConfig::Save(const std::filesystem::path &path,
 	}
 }
 
-bool GameConfig::Load(const std::filesystem::path &path, std::string &error) {
+namespace {
+bool ReadGameConfig(GameConfig &config, std::string &error, const auto &parse) {
 	try {
-		auto file = FileUtils::OpenBinaryInput(path, "Could not open game.json.");
-		return GameConfigDocument::Read(*this, nlohmann::json::parse(file), error);
+		return GameConfigDocument::Read(config, parse(), error);
 	} catch (const std::exception &e) {
 		error = e.what();
 		return false;
 	}
 }
+} // namespace
+
+bool GameConfig::Load(const std::filesystem::path &path, std::string &error) {
+	return ReadGameConfig(*this, error, [&] {
+		auto file = FileUtils::OpenBinaryInput(path, "Could not open game.json.");
+		return nlohmann::json::parse(file);
+	});
+}
 
 bool GameConfig::Deserialize(std::string_view text, std::string &error) {
-	try {
-		return GameConfigDocument::Read(*this, nlohmann::json::parse(text), error);
-	} catch (const std::exception &e) {
-		error = e.what();
-		return false;
-	}
+	return ReadGameConfig(*this, error, [&] { return nlohmann::json::parse(text); });
 }
 
 bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
