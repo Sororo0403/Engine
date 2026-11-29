@@ -2,8 +2,6 @@
 #include "ApplyHistoryRange.h"
 #include "VisitHistoryObjects.h"
 
-#include "scene/Scene.h"
-
 #include <utility>
 
 CommandGroup::CommandGroup(std::vector<Command> commands) noexcept
@@ -25,13 +23,7 @@ bool CommandGroup::Redo(Scene &scene) const {
 }
 
 bool CommandGroup::Apply(Scene &scene, std::size_t from, std::size_t to) const {
-	if (from == to) {
-		return true;
-	}
-
-	return scene.ApplyTransaction([this, from, to](Scene &working) {
-		return HistoryDetail::ApplyRange(
-		    working, from, to,
-		    [this](std::size_t index) -> const Command & { return commands_[index]; });
-	});
+	return HistoryDetail::ApplyRangeTransaction(
+	    scene, from, to,
+	    [this](std::size_t index) -> const Command & { return commands_[index]; });
 }

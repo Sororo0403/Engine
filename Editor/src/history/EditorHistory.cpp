@@ -923,9 +923,7 @@ bool EditorHistory::ApplyHistoryMove(std::size_t index, bool atomicRange) {
 			const auto commandAt = [this](std::size_t i) -> const Command & {
 				return entries_[i].command;
 			};
-			applied = scene_.ApplyTransaction([&](Scene &working) {
-				return HistoryDetail::ApplyRange(working, cursor_, index, commandAt);
-			});
+			applied = HistoryDetail::ApplyRangeTransaction(scene_, cursor_, index, commandAt);
 		} else {
 			const auto commandIndex = undo ? index : cursor_;
 			applied = HistoryDetail::ApplyCommand(scene_, entries_[commandIndex].command, undo);
