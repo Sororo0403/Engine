@@ -133,9 +133,12 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 		return false;
 	}
 
-	double closest = std::numeric_limits<double>::infinity();
-	AxisAlignedBox closestBox;
-	DirectX::XMFLOAT3 closestNormal{};
+	struct SurfaceHit {
+		double distance = std::numeric_limits<double>::infinity();
+		AxisAlignedBox box;
+		DirectX::XMFLOAT3 normal{};
+	};
+	SurfaceHit closest;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		AxisAlignedBox box;
@@ -149,30 +152,29 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 		DirectX::XMFLOAT3 normal;
 
 		if (!IntersectSurface(ray, box, distance, normal) ||
-		    distance >= closest) {
+		    distance >= closest.distance) {
 			continue;
 		}
 
-		closest = distance;
-		closestBox = box;
-		closestNormal = normal;
+		closest = {distance, box, normal};
 	}
 
-	if (std::isfinite(closest)) {
+	if (std::isfinite(closest.distance)) {
+		const auto &[distance, box, normal] = closest;
 		result.position = {
-		    static_cast<float>(ray.origin.x + ray.direction.x * closest),
-		    static_cast<float>(ray.origin.y + ray.direction.y * closest),
-		    static_cast<float>(ray.origin.z + ray.direction.z * closest)};
+		    static_cast<float>(ray.origin.x + ray.direction.x * distance),
+		    static_cast<float>(ray.origin.y + ray.direction.y * distance),
+		    static_cast<float>(ray.origin.z + ray.direction.z * distance)};
 		// 面に垂直な成分はレイの丸め誤差を含めず、ボックスの面と一致させる。
-		if (closestNormal.x != 0.0f) {
-			result.position.x = closestNormal.x > 0.0f ? closestBox.maximum.x : closestBox.minimum.x;
-		} else if (closestNormal.y != 0.0f) {
-			result.position.y = closestNormal.y > 0.0f ? closestBox.maximum.y : closestBox.minimum.y;
+		if (normal.x != 0.0f) {
+			result.position.x = normal.x > 0.0f ? box.maximum.x : box.minimum.x;
+		} else if (normal.y != 0.0f) {
+			result.position.y = normal.y > 0.0f ? box.maximum.y : box.minimum.y;
 		} else {
-			result.position.z = closestNormal.z > 0.0f ? closestBox.maximum.z : closestBox.minimum.z;
+			result.position.z = normal.z > 0.0f ? box.maximum.z : box.minimum.z;
 		}
 
-		result.normal = closestNormal;
+		result.normal = normal;
 		result.onSurface = true;
 	}
 
