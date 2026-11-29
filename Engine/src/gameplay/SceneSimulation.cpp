@@ -888,8 +888,8 @@ bool SceneSimulation::RunFrame(
 bool SceneSimulation::ApplyPendingScene(
     std::span<const GameActionBinding> destinationBindings) {
 	std::string error;
-	const auto &request = *pendingScene_;
-	if (request.restart) {
+	const auto *request = std::get_if<SceneLoadRequest>(&*pendingScene_);
+	if (!request) {
 		if (StartScene(*restartSource_, error, fallbackPose_, nullptr,
 		               sharedScriptData_, loadedScenePath_))
 			return true;
@@ -897,7 +897,7 @@ bool SceneSimulation::ApplyPendingScene(
 		return false;
 	}
 
-	const auto &path = request.path;
+	const auto &path = request->path;
 	failedDestination_ = FailedSceneDestination{path, 0, {}};
 	Scene destination;
 	if (!SceneSerializer::Load(destination, path, &error)) {
@@ -908,7 +908,7 @@ bool SceneSimulation::ApplyPendingScene(
 
 	auto &failure = *failedDestination_;
 	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &failure.objectId) ||
-	    !PlaceSceneArrival(destination, request.arrivalTag, error, failure.objectId)) {
+	    !PlaceSceneArrival(destination, request->arrivalTag, error, failure.objectId)) {
 		lastUpdateError_ = AddDestinationContext(std::move(error), path);
 		return false;
 	}

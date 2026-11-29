@@ -454,10 +454,12 @@ bool SceneSimulation::ApplyTriggerActions(
 				}
 
 				// 同じ更新に複数の要求があれば、既存の操作順で最後の要求を使用する。
-				requestedScene = restart
-				    ? SceneLoadRequest{{}, {}, true}
-				    : SceneLoadRequest{PathUtils::ResolveFromExecutable(action.scenePath),
-				                       action.arrivalTag};
+				if (restart) {
+					requestedScene = SceneRestartRequest{};
+				} else {
+					requestedScene = SceneLoadRequest{
+					    PathUtils::ResolveFromExecutable(action.scenePath), action.arrivalTag};
+				}
 				continue;
 			}
 

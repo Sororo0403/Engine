@@ -29,6 +29,7 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 /// <summary>
@@ -590,16 +591,15 @@ class SceneSimulation {
 	    occupiedActions_;
 	std::string lastUpdateError_;
 
-	/// <summary>
-	/// 次回更新で読み込むシーンと任意の到着地点、または現在のシーンのやり直し
-	/// </summary>
+	struct SceneRestartRequest {};
+
 	struct SceneLoadRequest {
 		std::filesystem::path path;
 		std::string arrivalTag;
-		bool restart = false;
 	};
 
-	std::optional<SceneLoadRequest> pendingScene_;
+	// 次回更新で、現在のシーンをやり直すか、指定したシーンへ移動する。
+	std::optional<std::variant<SceneRestartRequest, SceneLoadRequest>> pendingScene_;
 	// 遷移先の読み込みから開始までの間に失敗したときに値を持つ。
 	std::optional<FailedSceneDestination> failedDestination_;
 	// 到着位置を反映済みで、Lua開始処理とシミュレーションを実行する前の状態。
