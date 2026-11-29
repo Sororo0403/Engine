@@ -54,7 +54,7 @@ void SceneDocument::SetProjectRoot(std::filesystem::path root) {
 }
 
 bool SceneDocument::MatchesSavedText(std::string_view text) const {
-	return file_.savedText == text;
+	return file_.diskSnapshot == text;
 }
 
 void SceneDocument::ApplyAssetRename(Scene &scene, std::filesystem::path path,
@@ -64,7 +64,7 @@ void SceneDocument::ApplyAssetRename(Scene &scene, std::filesystem::path path,
 	file_.path.swap(path);
 
 	if (savedText) {
-		file_.savedText.swap(*savedText);
+		file_.diskSnapshot.swap(*savedText);
 	}
 
 	history_.ApplyAssetRewrite(std::move(preparedHistory));
@@ -96,10 +96,10 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 			return false;
 		}
 
-		openedFile.savedText = ReadSceneText(openedFile.path);
+		openedFile.diskSnapshot = ReadSceneText(openedFile.path);
 
 		Scene candidate;
-		if (!SceneSerializer::Deserialize(candidate, openedFile.savedText, openedFile.path,
+		if (!SceneSerializer::Deserialize(candidate, openedFile.diskSnapshot, openedFile.path,
 		                                  &openedFile.loadedProjectRoot, &error_)) {
 			if (error_.empty())
 				error_ = "The scene hierarchy did not pass validation.";
@@ -203,7 +203,7 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 		// 保存成功後に、保存先と保存地点を更新する
 		if (!isCopy) {
 			file_.path.swap(resolvedPath);
-			file_.savedText.swap(savedText);
+			file_.diskSnapshot.swap(savedText);
 			history_.MarkSaved();
 		}
 		error_.clear();

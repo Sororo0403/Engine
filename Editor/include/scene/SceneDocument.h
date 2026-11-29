@@ -133,7 +133,8 @@ class SceneDocument {
 	struct FileAssociation {
 		std::filesystem::path path;
 		std::filesystem::path loadedProjectRoot;
-		std::string savedText;
+		// 外部変更を検出するため、最後に読み込んだか書き込んだファイルの内容を保持する。
+		std::string diskSnapshot;
 		bool saveConflict = false;
 	};
 	FileAssociation file_;
