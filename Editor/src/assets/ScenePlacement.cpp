@@ -66,17 +66,16 @@ bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) 
 		}
 	}
 
-	if (!hasBounds) {
-		for (const auto &[id, object] : scene.GetObjects()) {
-			Corners corners;
+	if (hasBounds)
+		return true;
 
-			if (!ObjectFrameBounds::Get(scene, id, corners, true) || !include(corners)) {
-				return false;
-			}
-			hasBounds = true;
-		}
+	// 形状が一つもなければ、物体の原点を配置範囲に使う。
+	for (const auto &[id, object] : scene.GetObjects()) {
+		Corners corners;
+		if (!ObjectFrameBounds::Get(scene, id, corners, true) || !include(corners))
+			return false;
 	}
-	return hasBounds;
+	return !scene.GetObjects().empty();
 }
 
 bool CenteredBounds(const Scene &scene, ModelManager &models, Corners &bounds,
