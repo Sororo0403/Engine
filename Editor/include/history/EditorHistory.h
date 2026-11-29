@@ -149,9 +149,10 @@ class EditorHistory {
 	bool IsModified() const;
 
 	/// <summary>
-	/// 編集を確定し、現在の状態を保存地点として記録する
+	/// 確定済みの現在の状態を保存地点として記録する
 	/// </summary>
-	void MarkSaved();
+	/// <remarks>書き出す前にCommitEditを呼び、保存が成功してから記録する</remarks>
+	void MarkSaved() noexcept;
 
 	/// <summary>
 	/// 履歴対象外の変更を記録し、それ以前の履歴を無効にする

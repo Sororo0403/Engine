@@ -941,8 +941,8 @@ bool EditorHistory::IsModified() const {
 	return GetCurrentStateId() != savedState_ || HasPendingChanges();
 }
 
-void EditorHistory::MarkSaved() {
-	CommitEdit();
+void EditorHistory::MarkSaved() noexcept {
+	assert(!IsEditing());
 	savedState_ = GetCurrentStateId();
 }
 
