@@ -5,6 +5,7 @@
 #include "scene/SceneAssetReferences.h"
 #include <algorithm>
 #include <format>
+#include <functional>
 #include <new>
 #include <set>
 #include <stdexcept>
@@ -53,7 +54,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 	std::set<std::filesystem::path> loadedTargets;
 	std::map<std::filesystem::path, std::filesystem::path> resolvedPaths;
 	struct Dependency {
-		const std::filesystem::path *resolvedPath;
+		std::reference_wrapper<const std::filesystem::path> resolvedPath;
 		SceneObjectId referringObject;
 	};
 
@@ -77,7 +78,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 					if (cached == resolvedPaths.end()) {
 						cached = resolvedPaths.emplace(path, resolve(path)).first;
 					}
-					dependencies.push_back({&cached->second, id});
+					dependencies.push_back({std::cref(cached->second), id});
 					return cached->second;
 				} catch (const std::bad_alloc &) {
 					throw;
@@ -89,7 +90,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 		}
 
 		for (const auto &dependency : dependencies) {
-			const auto &path = *dependency.resolvedPath;
+			const auto &path = dependency.resolvedPath.get();
 			if (loadedTargets.contains(path))
 				continue;
 
