@@ -1,14 +1,13 @@
 #pragma once
 #include "scene/SceneAssetReferences.h"
 
-#include "history/ActiveCommand.h"
 #include "history/ComponentCommand.h"
 #include "history/ObjectCommand.h"
+#include "history/ObjectFlagCommand.h"
 #include "history/ParentCommand.h"
 #include "history/RenameCommand.h"
 #include "history/TextureSlotsCommand.h"
 #include "history/TransformCommand.h"
-#include "history/VisibilityCommand.h"
 
 #include <variant>
 #include <vector>
@@ -22,8 +21,8 @@ class CommandGroup {
   public:
 	using Command =
 	    std::variant<TransformCommand, ObjectCommand, ParentCommand,
-	                 RenameCommand, MeshCommand, VisibilityCommand,
-	                 ActiveCommand, ColliderCommand, CharacterCommand,
+	                 RenameCommand, MeshCommand, ObjectFlagCommand,
+	                 ColliderCommand, CharacterCommand,
 	                 FollowCameraCommand, TriggerActionsCommand, AnimationClipCommand, ScriptCommand,
 	                 PointLightCommand, SpotLightCommand, AudioSourceCommand,
 	                 AudioListenerCommand, RespawnCommand, CameraCommand,

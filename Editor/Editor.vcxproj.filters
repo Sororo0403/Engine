@@ -173,15 +173,12 @@
     <ClCompile Include="src\scene\SceneGrid.cpp">
       <Filter>src\scene</Filter>
     </ClCompile>
-    <ClCompile Include="src\history\ActiveCommand.cpp">
+    <ClCompile Include="src\history\ObjectFlagCommand.cpp">
       <Filter>src\history</Filter>
     </ClCompile>
-    <ClInclude Include="include\history\ActiveCommand.h">
+    <ClInclude Include="include\history\ObjectFlagCommand.h">
       <Filter>include\history</Filter>
     </ClInclude>
-    <ClCompile Include="src\history\VisibilityCommand.cpp">
-      <Filter>src\history</Filter>
-    </ClCompile>
     <ClCompile Include="src\history\RenameCommand.cpp">
       <Filter>src\history</Filter>
     </ClCompile>
@@ -294,9 +291,6 @@
     </ClInclude>
     <ClInclude Include="include\scene\SceneGrid.h">
       <Filter>include\scene</Filter>
-    </ClInclude>
-    <ClInclude Include="include\history\VisibilityCommand.h">
-      <Filter>include\history</Filter>
     </ClInclude>
     <ClInclude Include="include\history\RenameCommand.h">
       <Filter>include\history</Filter>

@@ -575,7 +575,8 @@ bool EditorHistory::SetVisibility(std::span<const SceneObjectId> objectIds,
 	const auto append = [&](SceneObjectId id, const SceneObject &object) {
 		if (object.meshRenderer && object.meshRenderer->visible != visible) {
 			commands.emplace_back(
-			    VisibilityCommand{id, object.meshRenderer->visible, visible});
+			    ObjectFlagCommand{id, ObjectFlagCommand::Flag::MODEL_VISIBLE,
+			                      object.meshRenderer->visible, visible});
 		}
 	};
 	if (!CollectSelectionCommands(scene_, objectIds, commands, append))
@@ -591,7 +592,8 @@ bool EditorHistory::SetActive(std::span<const SceneObjectId> objectIds,
 	std::vector<CommandGroup::Command> commands;
 	const auto append = [&](SceneObjectId id, const SceneObject &object) {
 		if (object.active != active) {
-			commands.emplace_back(ActiveCommand{id, object.active, active});
+			commands.emplace_back(ObjectFlagCommand{
+			    id, ObjectFlagCommand::Flag::ACTIVE, object.active, active});
 		}
 	};
 	if (!CollectSelectionCommands(scene_, objectIds, commands, append))

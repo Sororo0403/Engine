@@ -2,7 +2,6 @@
 
 #include "graphics/camera/CameraPose.h"
 #include "graphics/lighting/LightingSettings.h"
-#include "history/ActiveCommand.h"
 #include "history/CommandGroup.h"
 #include "history/ComponentCommand.h"
 #include "history/ObjectCommand.h"
@@ -11,7 +10,6 @@
 #include "history/ScenePatchCommand.h"
 #include "history/TextureSlotsCommand.h"
 #include "history/TransformCommand.h"
-#include "history/VisibilityCommand.h"
 #include "scene/SceneObject.h"
 #include "scene/SceneWorldTransform.h"
 
@@ -684,7 +682,7 @@ class EditorHistory {
 	// 単独の編集操作、または複数の編集操作を保持する
 	using Command = std::variant<
 	    TransformCommand, ObjectCommand, ParentCommand, RenameCommand,
-	    MeshCommand, VisibilityCommand, ActiveCommand, ColliderCommand,
+	    MeshCommand, ObjectFlagCommand, ColliderCommand,
 	    CharacterCommand, FollowCameraCommand, TriggerActionsCommand,
 	    ScriptCommand, PointLightCommand, SpotLightCommand, MotionPathCommand,
 	    TransformAnimationCommand, ParticleEmitterCommand, AnimatorCommand,
