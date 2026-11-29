@@ -334,10 +334,9 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 		std::vector<SceneObjectId> order;
 		if (!SceneHierarchy::BuildWorldTransforms(working, transforms, &order))
 			return false;
-		const std::set<SceneObjectId> created(createdIds.begin(),
-		                                      createdIds.end());
+		// 新しいIDは昇順で発行される。履歴には作成した物体だけを親から子の順で記録する。
 		for (const auto id : order) {
-			if (created.contains(id))
+			if (std::ranges::binary_search(createdIds, id))
 				commands.emplace_back(ObjectCommand{
 				    id, *working.FindObject(id), ObjectCommand::Kind::CREATE});
 		}
