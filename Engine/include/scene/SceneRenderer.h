@@ -248,9 +248,10 @@ class SceneRenderer {
 	bool UpdateSimulationEffects(const SceneSimulation &simulation,
 	                             std::string &error);
 
-	/// ゲーム画面にシミュレーションの描画状態を反映する。
-	bool SynchronizeGameView(const SceneSimulation &simulation, std::string &error,
-	                         std::optional<float> fallbackAmbient = std::nullopt);
+	/// シミュレーションの描画状態を反映し、ゲーム画面の次のフレームを準備する。
+	bool UpdateGameView(const SceneSimulation &simulation, std::string &error,
+	                    int width = 0, int height = 0,
+	                    std::optional<float> fallbackAmbient = std::nullopt);
 
   private:
 	/// <summary>

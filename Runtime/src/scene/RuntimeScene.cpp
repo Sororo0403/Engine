@@ -154,22 +154,11 @@ bool RuntimeScene::Update(float seconds) {
 	}
 
 	std::string renderError;
-	if (!UpdateRendering(renderError)) {
+	if (!renderer_.UpdateGameView(simulation_, renderError)) {
 		reportSceneError(renderError);
 		return false;
 	}
 	return true;
-}
-
-bool RuntimeScene::UpdateRendering(std::string &error) {
-	if (!renderer_.SynchronizeGameView(simulation_, error))
-		return false;
-
-	const bool renderReady = renderer_.Update();
-	if (!renderReady) {
-		error = "Could not prepare the scene for rendering.";
-	}
-	return renderReady;
 }
 
 void RuntimeScene::Draw() const {

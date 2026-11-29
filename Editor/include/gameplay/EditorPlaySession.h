@@ -33,9 +33,9 @@ class EditorPlaySession {
 	/// 試遊中のアニメーター姿勢とパーティクルを描画へ反映する。
 	bool UpdateRenderingEffects(SceneRenderer &renderer, std::string &error) const;
 
-	/// 試遊の Game ビューへ、エフェクト・UI・カメラを反映する。
-	bool SynchronizeGameView(SceneRenderer &renderer, float fallbackAmbient,
-	                         std::string &error) const;
+	/// 試遊の Game ビューの次のフレームを準備する。
+	bool UpdateGameView(SceneRenderer &renderer, int width, int height,
+	                    float fallbackAmbient, std::string &error) const;
 
 	/// <summary>
 	/// シーン間で共有するLuaのgameを、変更しないJSONとして取得する

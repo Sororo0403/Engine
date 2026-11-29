@@ -454,8 +454,8 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return true;
 	}
 
-	if (!session_.SynchronizeGameView(renderer_, fallbackAmbient_, lastUpdateError_) ||
-	    !renderer_.Update(texture_->GetWidth(), texture_->GetHeight())) {
+	if (!session_.UpdateGameView(renderer_, texture_->GetWidth(), texture_->GetHeight(),
+	                             fallbackAmbient_, lastUpdateError_)) {
 		return false;
 	}
 

@@ -183,9 +183,9 @@ bool EditorPlaySession::UpdateRenderingEffects(SceneRenderer &renderer,
 	return renderer.UpdateSimulationEffects(simulation_, error);
 }
 
-bool EditorPlaySession::SynchronizeGameView(SceneRenderer &renderer, float fallbackAmbient,
-                                            std::string &error) const {
-	return renderer.SynchronizeGameView(simulation_, error, fallbackAmbient);
+bool EditorPlaySession::UpdateGameView(SceneRenderer &renderer, int width, int height,
+                                      float fallbackAmbient, std::string &error) const {
+	return renderer.UpdateGameView(simulation_, error, width, height, fallbackAmbient);
 }
 
 bool EditorPlaySession::IsPaused() const {

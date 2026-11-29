@@ -691,14 +691,15 @@ bool SceneRenderer::UpdateSimulationEffects(const SceneSimulation &simulation,
 	return true;
 }
 
-bool SceneRenderer::SynchronizeGameView(const SceneSimulation &simulation,
-                                        std::string &error,
-                                        std::optional<float> fallbackAmbient) {
+bool SceneRenderer::UpdateGameView(const SceneSimulation &simulation,
+                                  std::string &error, int width, int height,
+                                  std::optional<float> fallbackAmbient) {
 	if (!UpdateSimulationEffects(simulation, error))
 		return false;
 	if (SetUIButtonVisuals(simulation.GetUI().GetVisuals()) &&
 	    (!fallbackAmbient || SetFallbackAmbient(*fallbackAmbient)) &&
-	    SetCamera(simulation.GetCameraPose(), simulation.GetCameraSettings()))
+	    SetCamera(simulation.GetCameraPose(), simulation.GetCameraSettings()) &&
+	    Update(width, height))
 		return true;
 	error = "Could not prepare the scene for rendering.";
 	return false;
