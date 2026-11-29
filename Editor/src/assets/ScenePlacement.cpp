@@ -214,7 +214,6 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 			return false;
 		}
 
-		std::string text;
-		return SceneSerializer::Serialize(working, text);
+		return SceneSerializer::Validate(working);
 	});
 }
