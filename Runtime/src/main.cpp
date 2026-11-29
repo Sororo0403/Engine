@@ -9,6 +9,7 @@
 #include <exception>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -55,13 +56,13 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
 	if (arguments == "--write-build-info") {
 		return WriteBuildInfo();
 	}
-	auto saveMode = RuntimeScene::SaveMode::NORMAL;
+	std::optional<GameScriptSaveLocation> saveLocation = GameScriptSaveLocation::GAME;
 	if (arguments == "--editor-launch-fresh") {
-		saveMode = RuntimeScene::SaveMode::SESSION_ONLY;
+		saveLocation.reset();
 	} else if (arguments == "--editor-launch") {
-		saveMode = RuntimeScene::SaveMode::EDITOR_TEST;
+		saveLocation = GameScriptSaveLocation::EDITOR_TEST;
 	}
-	const bool launchedFromEditor = saveMode != RuntimeScene::SaveMode::NORMAL;
+	const bool launchedFromEditor = saveLocation != GameScriptSaveLocation::GAME;
 
 	GameConfig game;
 	std::string error;
@@ -92,8 +93,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
 	config.enableUI = false;
 	config.enableDebugLines = kEnableDebugLines;
 	config.enableGamepad = game.gamepadEnabled;
-	const auto result = Engine::Run(config, [&game, saveMode](const EngineContext &context) {
-		return std::make_unique<RuntimeScene>(context, std::move(game), saveMode);
+	const auto result = Engine::Run(config, [&game, saveLocation](const EngineContext &context) {
+		return std::make_unique<RuntimeScene>(context, std::move(game), saveLocation);
 	});
 
 	if (result != 0 && !launchedFromEditor) {

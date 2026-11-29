@@ -23,10 +23,10 @@ void LogSceneError(std::string message, const std::filesystem::path &path,
 }
 
 RuntimeScene::RuntimeScene(const EngineContext &context, GameConfig config,
-                           SaveMode saveMode)
+                           std::optional<GameScriptSaveLocation> saveLocation)
     : input_(context.input), render_(context.render),
       config_(std::move(config)),
-      saveMode_(saveMode),
+      saveLocation_(saveLocation),
       renderer_(simulation_.GetScene(), context.models, context.render),
       audioPlayer_(simulation_.GetScene(), context.audioClips, context.audio) {
 	simulation_.SetRigidBodyGravity(config_.rigidBodyGravity);
@@ -61,10 +61,8 @@ bool RuntimeScene::Initialize() {
 		return failStartup("prepare", "Could not apply the game's ambient lighting.");
 	}
 
-	if (saveMode_ != SaveMode::SESSION_ONLY && config_.HasPersistentScriptSettings()) {
-		const auto location = saveMode_ == SaveMode::EDITOR_TEST
-		                          ? GameScriptSaveLocation::EDITOR_TEST : GameScriptSaveLocation::GAME;
-		scriptSave_.Load(config_, location);
+	if (saveLocation_ && config_.HasPersistentScriptSettings()) {
+		scriptSave_.Load(config_, *saveLocation_);
 	}
 
 	if (!simulation_.Start(source, error, config_.fallbackCamera, &invalidObject,
