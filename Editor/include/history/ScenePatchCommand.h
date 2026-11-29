@@ -50,12 +50,15 @@ class ScenePatchCommand {
 		std::optional<SceneObject> before;
 		std::optional<SceneObject> after;
 	};
+	using ObjectState = std::optional<SceneObject> Change::*;
+
 	/// <summary>
 	/// 変更対象の想定値を確認し、検証済みの候補だけを確定する
 	/// </summary>
 	/// <param name="scene">編集対象</param>
-	/// <param name="undo">変更後から変更前へ戻すか</param>
+	/// <param name="expectedState">現在の物体と照合する状態</param>
+	/// <param name="nextState">照合に成功した後で適用する状態</param>
 	/// <returns>true:確定成功 false:不一致または検証失敗</returns>
-	bool Apply(Scene &scene, bool undo) const;
+	bool Apply(Scene &scene, ObjectState expectedState, ObjectState nextState) const;
 	std::vector<Change> changes_;
 };

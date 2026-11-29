@@ -33,11 +33,11 @@ bool ScenePatchCommand::HasChanges() const {
 }
 
 bool ScenePatchCommand::Undo(Scene &scene) const {
-	return Apply(scene, true);
+	return Apply(scene, &Change::after, &Change::before);
 }
 
 bool ScenePatchCommand::Redo(Scene &scene) const {
-	return Apply(scene, false);
+	return Apply(scene, &Change::before, &Change::after);
 }
 
 void ScenePatchCommand::RewriteObjects(
@@ -50,10 +50,11 @@ void ScenePatchCommand::RewriteObjects(
 	}
 }
 
-bool ScenePatchCommand::Apply(Scene &scene, bool undo) const {
-	for (const auto &[id, before, after] : changes_) {
-		const auto &expected = undo ? after : before;
-		const auto *current = scene.FindObject(id);
+bool ScenePatchCommand::Apply(Scene &scene, ObjectState expectedState,
+                              ObjectState nextState) const {
+	for (const auto &change : changes_) {
+		const auto &expected = change.*expectedState;
+		const auto *current = scene.FindObject(change.id);
 
 		if ((bool(current) != bool(expected)) ||
 		    (current && !(*current == *expected))) {
@@ -62,11 +63,11 @@ bool ScenePatchCommand::Apply(Scene &scene, bool undo) const {
 	}
 
 	auto objects = scene.GetObjects();
-	for (const auto &[id, before, after] : changes_) {
-		const auto &value = undo ? before : after;
-		objects.erase(id);
+	for (const auto &change : changes_) {
+		const auto &value = change.*nextState;
+		objects.erase(change.id);
 		if (value)
-			objects.try_emplace(id, *value);
+			objects.try_emplace(change.id, *value);
 	}
 
 	Scene candidate;
