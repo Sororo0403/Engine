@@ -707,6 +707,17 @@ void ValidateExportedAssets(const std::vector<SceneDependencyGraph::Entry> &grap
 		}
 }
 
+fs::path FindScriptDiagnosticAsset(const Scene &scene, SceneObjectId id,
+                                    std::string_view message) {
+	const auto script = SceneScripts::FindFailedScript(scene, id, message);
+	if (script.empty())
+		return {};
+
+	const auto path = PathUtils::ResolveFromExecutable(script);
+	std::error_code status;
+	return fs::is_regular_file(path, status) ? path : fs::path{};
+}
+
 fs::path FindClipDiagnosticAsset(const Scene &scene, const CameraPose &fallback,
                                  SceneObjectId id, std::string_view message) {
 	const auto *object = scene.FindObject(id);
@@ -1085,14 +1096,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 				                   &invalidObject);
 			};
 			if (canCheckSimulation && !validateSimulation()) {
-				auto scriptPath = SceneScripts::FindFailedScript(candidate, invalidObject, issue);
-				std::error_code status;
-				if (!scriptPath.empty()) {
-					scriptPath = PathUtils::ResolveFromExecutable(scriptPath);
-					if (!fs::is_regular_file(scriptPath, status)) {
-						scriptPath.clear();
-					}
-				}
+				const auto scriptPath = FindScriptDiagnosticAsset(candidate, invalidObject, issue);
 				const auto assetPath = scriptPath.empty()
 				    ? FindClipDiagnosticAsset(candidate, options.config.fallbackCamera,
 				                              invalidObject, issue)
