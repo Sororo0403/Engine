@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+enum class GameScriptSaveLocation { GAME, EDITOR_TEST };
+
 /// <summary>
 /// 出力したゲームの起動シーン・ウィンドウ・カメラ・操作キー・ゲームパッド・照明の初期設定
 /// </summary>
@@ -50,11 +52,10 @@ struct GameConfig {
 	/// <summary>
 	/// ゲームのセーブ先を取得する。保存が未設定、または保存先が取得できないときは空
 	/// </summary>
-	/// <param name="editorTest">Editorから試遊する場合はtrue</param>
-	std::filesystem::path GetScriptSettingsPath(bool editorTest) const;
+	std::filesystem::path GetScriptSettingsPath(GameScriptSaveLocation location) const;
 
 	/// 起動モードに応じたセーブ先を調べ、共有データを読む。読み込み失敗時も判明したパスを返す。
-	bool LoadStartupScriptSettings(bool editorTest, std::filesystem::path &path,
+	bool LoadStartupScriptSettings(GameScriptSaveLocation location, std::filesystem::path &path,
 	                               std::string &settings, std::string &error) const;
 
 	/// <summary>

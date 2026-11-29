@@ -65,8 +65,11 @@ bool RuntimeScene::Initialize() {
 		return false;
 	}
 
-	if (saveMode_ != SaveMode::SESSION_ONLY && config_.HasPersistentScriptSettings())
-		scriptSave_.Load(config_, saveMode_ == SaveMode::EDITOR_TEST);
+	if (saveMode_ != SaveMode::SESSION_ONLY && config_.HasPersistentScriptSettings()) {
+		const auto location = saveMode_ == SaveMode::EDITOR_TEST
+		                          ? GameScriptSaveLocation::EDITOR_TEST : GameScriptSaveLocation::GAME;
+		scriptSave_.Load(config_, location);
+	}
 
 	if (!simulation_.Start(source, error, config_.fallbackCamera, &invalidObject,
 	                       scriptSave_.GetSavedData()) ||

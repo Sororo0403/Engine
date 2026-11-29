@@ -371,7 +371,8 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 		return false;
 	}
 	auto testSavePath = !freshStart && supportsFreshStart_
-	                        ? config.GetScriptSettingsPath(true) : std::filesystem::path{};
+	                        ? config.GetScriptSettingsPath(GameScriptSaveLocation::EDITOR_TEST)
+	                        : std::filesystem::path{};
 	if (!testSavePath.empty()) {
 		testSavePath.make_preferred();
 		for (const auto &[directory, other] : runs_) {

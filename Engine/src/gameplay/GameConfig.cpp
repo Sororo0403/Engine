@@ -109,7 +109,7 @@ DirectX::XMFLOAT3 ReadVector(const nlohmann::json &value) {
 }
 } // namespace
 
-std::filesystem::path GameConfig::GetScriptSettingsPath(bool editorTest) const {
+std::filesystem::path GameConfig::GetScriptSettingsPath(GameScriptSaveLocation location) const {
 	if (!IsSettingsName(settingsId)) {
 		return {};
 	}
@@ -125,16 +125,19 @@ std::filesystem::path GameConfig::GetScriptSettingsPath(bool editorTest) const {
 	if (!root.is_absolute()) {
 		return {};
 	}
-	return root / L"Engine" / (editorTest ? L"EditorTestGameSettings" : L"GameSettings") /
+	const auto folder = location == GameScriptSaveLocation::EDITOR_TEST
+	                        ? L"EditorTestGameSettings" : L"GameSettings";
+	return root / L"Engine" / folder /
 	       ("game-" + settingsId + ".json");
 }
 
-bool GameConfig::LoadStartupScriptSettings(bool editorTest, std::filesystem::path &path,
+bool GameConfig::LoadStartupScriptSettings(GameScriptSaveLocation location, std::filesystem::path &path,
                                            std::string &settings, std::string &error) const {
-	path = GetScriptSettingsPath(editorTest);
+	path = GetScriptSettingsPath(location);
 	if (path.empty()) {
-		error = editorTest ? "The Editor test save location is unavailable."
-		                   : "Game script settings directory is unavailable.";
+		error = location == GameScriptSaveLocation::EDITOR_TEST
+		            ? "The Editor test save location is unavailable."
+		            : "Game script settings directory is unavailable.";
 		return false;
 	}
 	return LoadScriptSettings(path, settings, error);

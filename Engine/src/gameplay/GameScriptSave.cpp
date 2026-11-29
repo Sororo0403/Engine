@@ -5,9 +5,9 @@
 #include "platform/windows/PathUtils.h"
 #include <utility>
 
-void GameScriptSave::Load(const GameConfig &config, bool editorTest) {
+void GameScriptSave::Load(const GameConfig &config, GameScriptSaveLocation location) {
 	std::string error;
-	if (config.LoadStartupScriptSettings(editorTest, path_, savedData_, error))
+	if (config.LoadStartupScriptSettings(location, path_, savedData_, error))
 		return;
 
 	if (path_.empty()) {

@@ -247,7 +247,8 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	std::string initialScriptData = "{}";
 	if (!skipTestSave && loadTestSave_ && config.HasPersistentScriptSettings()) {
 		std::filesystem::path path;
-		if (!config.LoadStartupScriptSettings(true, path, initialScriptData, error)) {
+		if (!config.LoadStartupScriptSettings(GameScriptSaveLocation::EDITOR_TEST,
+		                                      path, initialScriptData, error)) {
 			if (failedTestSave) {
 				*failedTestSave = path;
 			}
