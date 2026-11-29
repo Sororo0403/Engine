@@ -883,24 +883,19 @@ bool EditorScene::Update(float deltaTime) {
 		}
 
 		if (!IsBusy()) {
-			if (historyRequest && action == EditorAction::NONE &&
-			    colliderFitRequest == 0 && requestedModelPath.empty() &&
-			    !hasAssetDrop &&
-			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
-			    !hasObjectRequest &&
-			    !hasCheckRequest &&
-			    requestedPrefab.empty() &&
+			const bool canReadHistoryOrShortcut =
+			    action == EditorAction::NONE && colliderFitRequest == 0 &&
+			    !hasAssetDrop && modelRequest.objectId == 0 &&
+			    visibilityRequest.objectId == 0 && !hasObjectRequest &&
+			    !hasCheckRequest && requestedPrefab.empty();
+
+			if (canReadHistoryOrShortcut && historyRequest &&
+			    requestedModelPath.empty() &&
 			    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
 				RestoreHistory(*historyRequest);
 			}
 
-			if (action == EditorAction::NONE && colliderFitRequest == 0 &&
-			    !hasAssetDrop &&
-			    modelRequest.objectId == 0 && visibilityRequest.objectId == 0 &&
-			    !hasObjectRequest &&
-			    !hasCheckRequest &&
-			    requestedPrefab.empty() &&
-			    !historyRequest) {
+			if (canReadHistoryOrShortcut && !historyRequest) {
 				const bool objectPanelFocused =
 				    hierarchyRequest.windowFocused ||
 				    sceneViewPanel_.GetInput().windowFocused;
