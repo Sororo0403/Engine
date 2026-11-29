@@ -1338,13 +1338,6 @@ bool SerializeSceneText(const Scene &scene, std::string &text,
 	}, error);
 }
 
-bool SerializeSceneJson(const Scene &scene, Json &document,
-                        std::string *error = nullptr) {
-	return SerializeScene(scene, nullptr, [&](Json value) {
-		document = std::move(value);
-	}, error);
-}
-
 /// <summary>
 /// プロジェクト内の保存では、プロジェクト内の素材だけを相対パスに変換する
 /// </summary>
@@ -1370,14 +1363,10 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 		return EncodeProjectReference(path, root);
 	});
 
-	Json document;
-	if (!SerializeSceneJson(snapshot, document, error)) {
-		return false;
-	}
-
-	WriteProjectRoot(document, root, parent);
-	text = FormatSceneDocument(document);
-	return true;
+	return SerializeScene(snapshot, nullptr, [&](Json document) {
+		WriteProjectRoot(document, root, parent);
+		text = FormatSceneDocument(document);
+	}, error);
 }
 
 void ValidateJsonOutput(const Json &document) {
