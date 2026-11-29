@@ -4,6 +4,7 @@
 #include "SceneScriptSerializer.h"
 #include "SceneTriggerActionsSerializer.h"
 #include "SceneUISerializer.h"
+#include "SceneAnimationClipSerializer.h"
 
 #include "core/Logger.h"
 #include "math/MathUtils.h"
@@ -198,6 +199,12 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 /// </summary>
 /// <param name="scene">成功時だけ置き換えるシーン</param>
 /// <param name="document">読み込むJSON</param>
+void ValidateClipAndUI(const SceneObject &object) {
+	if ((object.animationClip && !object.animationClip->IsValid()) ||
+	    !SceneUISerializer::IsValid(object))
+		throw std::runtime_error("UI component settings are invalid.");
+}
+
 void ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot = {});
 
@@ -1142,6 +1149,8 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 		                                {"range", light.range}};
 	}
 
+	ValidateClipAndUI(object);
+	SceneAnimationClipSerializer::Write(encoded, object);
 	SceneUISerializer::Write(encoded, object);
 	SceneRigidBodySerializer::Write(encoded, object);
 
@@ -1470,7 +1479,9 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 		                        light.at("range").get<float>()};
 	}
 
+	SceneAnimationClipSerializer::Read(item, object);
 	SceneUISerializer::Read(item, object);
+	ValidateClipAndUI(object);
 	SceneRigidBodySerializer::Read(item, object);
 
 	if (item.contains("script")) {

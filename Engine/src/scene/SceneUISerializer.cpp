@@ -1,5 +1,4 @@
 #include "SceneUISerializer.h"
-#include "SceneAnimationClipSerializer.h"
 #include "SceneJsonReaders.h"
 #include "platform/windows/PathUtils.h"
 #include "scene/SceneObject.h"
@@ -11,31 +10,21 @@ namespace {
 using SceneJsonReaders::ReadArray;
 using SceneJsonReaders::ReadChoice;
 
-/// <summary>
-/// 任意UIコンポーネントの値だけを確認する
-/// </summary>
-/// <param name="object">確認する物体</param>
-void Validate(const SceneObject &object) {
-	if ((object.animationClip && !object.animationClip->IsValid()) ||
-	    (object.canvas && !object.canvas->IsValid()) ||
-	    (object.rectTransform && !object.rectTransform->IsValid()) ||
-	    (object.text && !object.text->IsValid()) ||
-	    (object.image && !object.image->IsValid()) ||
-	    (object.button && !object.button->IsValid()))
-		throw std::runtime_error("UI component settings are invalid.");
-}
-
 const std::array<const char *, 3> kHorizontal{"left", "center", "right"},
     kVertical{"top", "middle", "bottom"};
 const std::array<const char *, 4> kFillOrigins{"left", "right", "top",
                                                "bottom"};
 } // namespace
 
+bool SceneUISerializer::IsValid(const SceneObject &object) {
+	return (!object.canvas || object.canvas->IsValid()) &&
+	       (!object.rectTransform || object.rectTransform->IsValid()) &&
+	       (!object.text || object.text->IsValid()) &&
+	       (!object.image || object.image->IsValid()) &&
+	       (!object.button || object.button->IsValid());
+}
+
 void SceneUISerializer::Write(nlohmann::json &item, const SceneObject &object) {
-	Validate(object);
-
-	SceneAnimationClipSerializer::Write(item, object);
-
 	if (object.canvas) {
 		const auto &c = *object.canvas;
 		item["canvas"] = {{"enabled", c.enabled},
@@ -101,8 +90,6 @@ void SceneUISerializer::Write(nlohmann::json &item, const SceneObject &object) {
 }
 
 void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
-	SceneAnimationClipSerializer::Read(item, object);
-
 	if (item.contains("canvas")) {
 		const auto &v = item.at("canvas");
 		CanvasComponent c;
@@ -185,6 +172,4 @@ void SceneUISerializer::Read(const nlohmann::json &item, SceneObject &object) {
 		b.disabledColor = ReadArray<4>(v.at("disabledColor"));
 		object.button = b;
 	}
-
-	Validate(object);
 }
