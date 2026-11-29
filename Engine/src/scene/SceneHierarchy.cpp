@@ -78,6 +78,17 @@ bool TryLocalTransform(const DirectX::XMFLOAT4X4 &world,
 	return TransformUtils::TryFromWorldMatrix(relative, local);
 }
 
+bool TryLocalPosition(const DirectX::XMFLOAT3 &world,
+                      const SceneWorldTransform &parent, DirectX::XMFLOAT3 &local) {
+	using namespace DirectX;
+	XMFLOAT4X4 inverse;
+	if (!TransformUtils::TryInverseWorldMatrix(parent.matrix, inverse))
+		return false;
+	XMStoreFloat3(&local, XMVector3TransformCoord(XMLoadFloat3(&world),
+	                                             XMLoadFloat4x4(&inverse)));
+	return true;
+}
+
 bool ApplyLocalTransform(SceneObject &object, const Transform &local,
                          const SceneWorldTransform &parent) {
 	SceneWorldTransform world;
@@ -338,20 +349,15 @@ bool SceneHierarchy::SetWorldPosition(Scene &scene, SceneObjectId id,
                                       const DirectX::XMFLOAT3 &position) {
 	auto *object = scene.FindObject(id);
 	SceneWorldTransform parent;
-	DirectX::XMFLOAT4X4 inverse;
 
 	if (!object || !MathUtils::IsFinite(position) ||
-	    !GetParentTransform(scene, object->GetParentId(), parent) ||
-	    !TransformUtils::TryInverseWorldMatrix(parent.matrix, inverse)) {
+	    !GetParentTransform(scene, object->GetParentId(), parent)) {
 		return false;
 	}
 
 	auto local = object->transform;
-	DirectX::XMStoreFloat3(
-	    &local.translation,
-	    DirectX::XMVector3TransformCoord(DirectX::XMLoadFloat3(&position),
-	                                     DirectX::XMLoadFloat4x4(&inverse)));
-	return ApplyLocalTransform(*object, local, parent);
+	return TryLocalPosition(position, parent, local.translation) &&
+	       ApplyLocalTransform(*object, local, parent);
 }
 
 bool SceneHierarchy::LookAt(Scene &scene, SceneObjectId id,
@@ -412,18 +418,15 @@ bool SceneHierarchy::SetWorldPose(Scene &scene, SceneObjectId id,
 	using namespace DirectX;
 	auto *object = scene.FindObject(id);
 	SceneWorldTransform parent;
-	XMFLOAT4X4 inverse;
 	XMFLOAT4 normalized;
 	if (!object || !MathUtils::IsFinite(position) ||
 	    !TransformUtils::TryNormalizeRotation(rotation, normalized) ||
-	    !GetParentTransform(scene, object->GetParentId(), parent) ||
-	    !TransformUtils::TryInverseWorldMatrix(parent.matrix, inverse)) {
+	    !GetParentTransform(scene, object->GetParentId(), parent)) {
 		return false;
 	}
 	auto local = object->transform;
-	XMStoreFloat3(&local.translation,
-	              XMVector3TransformCoord(XMLoadFloat3(&position),
-	                                      XMLoadFloat4x4(&inverse)));
+	if (!TryLocalPosition(position, parent, local.translation))
+		return false;
 	const auto relative =
 	    XMMatrixRotationQuaternion(XMLoadFloat4(&normalized)) *
 	    XMMatrixTranspose(
