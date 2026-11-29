@@ -187,9 +187,9 @@ class EditorPlayMode {
 	void ClearPreparedGameView();
 	bool DrawGameViewImage(const ImGuiSystem &ui);
 	bool IsPlaybackAudioPaused() const;
-	bool PrepareScenePresentation(std::string &error, SceneObjectId *invalidObject);
+	enum class AudioUpdate { SYNC, PREPARE_SCENE };
 	bool UpdateAudio(bool suspended, std::string &error, SceneObjectId *invalidObject,
-	                 bool sceneChanged = false);
+	                 AudioUpdate update = AudioUpdate::SYNC);
 	UIInput ReadGameViewUIInput(const InputSystem &input, const Gamepad *gamepad,
 	                            bool enabled) const;
 

@@ -262,7 +262,7 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		return false;
 	}
 
-	if (!PrepareScenePresentation(error, invalidObject)) {
+	if (!UpdateAudio(false, error, invalidObject, AudioUpdate::PREPARE_SCENE)) {
 		Stop();
 		return false;
 	}
@@ -292,14 +292,6 @@ void EditorPlayMode::ClearPreparedGameView() {
 	viewport_ = {};
 }
 
-bool EditorPlayMode::PrepareScenePresentation(std::string &error,
-                                              SceneObjectId *invalidObject) {
-	return ScenePresentation::PrepareScene(
-	    renderer_, audioPlayer_, session_.GetCameraPose(),
-	    IsPlaybackAudioPaused(), session_.GetAudioActions(),
-	    error, invalidObject);
-}
-
 bool EditorPlayMode::Restart(std::string &error,
                              std::filesystem::path *failedScript,
                              SceneObjectId *invalidObject) {
@@ -310,7 +302,7 @@ bool EditorPlayMode::Restart(std::string &error,
 		return false;
 	}
 
-	if (!PrepareScenePresentation(error, invalidObject)) {
+	if (!UpdateAudio(false, error, invalidObject, AudioUpdate::PREPARE_SCENE)) {
 		if (invalidObject && !session_.HasSourceObject(*invalidObject)) {
 			*invalidObject = 0;
 		}
@@ -333,10 +325,11 @@ bool EditorPlayMode::IsPlaybackAudioPaused() const {
 }
 
 bool EditorPlayMode::UpdateAudio(bool suspended, std::string &error,
-                                 SceneObjectId *invalidObject, bool sceneChanged) {
+                                 SceneObjectId *invalidObject, AudioUpdate update) {
 	const bool paused = suspended || IsPlaybackAudioPaused();
 	return ScenePresentation::UpdateAudio(
-	    renderer_, audioPlayer_, session_.GetCameraPose(), sceneChanged, paused,
+	    renderer_, audioPlayer_, session_.GetCameraPose(),
+	    update == AudioUpdate::PREPARE_SCENE, paused,
 	    session_.GetAudioActions(), error, invalidObject);
 }
 
@@ -456,8 +449,9 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return true;
 	}
 
-	if (!UpdateAudio(suspended, lastUpdateError_, invalidObject,
-	                 session_.GetSceneRevision() != revision)) {
+	const auto audioUpdate = session_.GetSceneRevision() != revision
+	                             ? AudioUpdate::PREPARE_SCENE : AudioUpdate::SYNC;
+	if (!UpdateAudio(suspended, lastUpdateError_, invalidObject, audioUpdate)) {
 		return false;
 	}
 
