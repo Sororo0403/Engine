@@ -53,6 +53,10 @@ struct GameConfig {
 	/// <param name="editorTest">Editorから試遊する場合はtrue</param>
 	std::filesystem::path GetScriptSettingsPath(bool editorTest) const;
 
+	/// 起動モードに応じたセーブ先を調べ、共有データを読む。読み込み失敗時も判明したパスを返す。
+	bool LoadStartupScriptSettings(bool editorTest, std::filesystem::path &path,
+	                               std::string &settings, std::string &error) const;
+
 	/// <summary>
 	/// セーブを読み、設定されたキーの値だけを取り出す。ファイルが未作成なら空のJSONを返す
 	/// </summary>

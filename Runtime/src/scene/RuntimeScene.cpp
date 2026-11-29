@@ -86,14 +86,14 @@ void RuntimeScene::LoadScriptSettings() {
 	if (saveMode_ == SaveMode::SESSION_ONLY || !config_.HasPersistentScriptSettings())
 		return;
 
-	scriptSettingsPath_ = config_.GetScriptSettingsPath(saveMode_ == SaveMode::EDITOR_TEST);
+	std::string error;
+	if (config_.LoadStartupScriptSettings(saveMode_ == SaveMode::EDITOR_TEST,
+	                                     scriptSettingsPath_, savedScriptSettings_, error))
+		return;
+
 	if (scriptSettingsPath_.empty()) {
 		Logger::Warning("Game script settings directory is unavailable.");
-		return;
-	}
-
-	std::string error;
-	if (!config_.LoadScriptSettings(scriptSettingsPath_, savedScriptSettings_, error)) {
+	} else {
 		// 読めなかったデータを初期値で上書きしない。
 		Logger::Warning(error + " Game progress will not be saved during this run.", scriptSettingsPath_);
 		scriptSettingsPath_.clear();

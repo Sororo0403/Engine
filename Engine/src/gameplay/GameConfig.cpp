@@ -119,6 +119,17 @@ std::filesystem::path GameConfig::GetScriptSettingsPath(bool editorTest) const {
 	       ("game-" + settingsId + ".json");
 }
 
+bool GameConfig::LoadStartupScriptSettings(bool editorTest, std::filesystem::path &path,
+                                           std::string &settings, std::string &error) const {
+	path = GetScriptSettingsPath(editorTest);
+	if (path.empty()) {
+		error = editorTest ? "The Editor test save location is unavailable."
+		                   : "Game script settings directory is unavailable.";
+		return false;
+	}
+	return LoadScriptSettings(path, settings, error);
+}
+
 bool GameConfig::LoadScriptSettings(const std::filesystem::path &path, std::string &settings,
                                     std::string &error) const {
 	error.clear();

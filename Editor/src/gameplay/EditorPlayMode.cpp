@@ -247,11 +247,8 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 
 	std::string initialScriptData = "{}";
 	if (!skipTestSave && loadTestSave_ && config.HasPersistentScriptSettings()) {
-		const auto path = config.GetScriptSettingsPath(true);
-		if (path.empty()) {
-			error = "The Editor test save location is unavailable.";
-		}
-		if (path.empty() || !config.LoadScriptSettings(path, initialScriptData, error)) {
+		std::filesystem::path path;
+		if (!config.LoadStartupScriptSettings(true, path, initialScriptData, error)) {
 			if (failedTestSave) {
 				*failedTestSave = path;
 			}
