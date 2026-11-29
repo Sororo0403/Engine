@@ -30,7 +30,7 @@ const Scene &SceneDocument::GetScene() const {
 }
 
 const std::filesystem::path &SceneDocument::GetFilePath() const {
-	return filePath_;
+	return file_.path;
 }
 
 const std::string &SceneDocument::GetError() const {
@@ -54,26 +54,24 @@ void SceneDocument::SetProjectRoot(std::filesystem::path root) {
 }
 
 bool SceneDocument::MatchesSavedText(std::string_view text) const {
-	return savedText_ == text;
+	return file_.savedText == text;
 }
 
 void SceneDocument::ApplyAssetRename(Scene &scene, std::filesystem::path path,
                                     std::string *savedText,
                                     EditorHistory::PreparedAssetRewrite preparedHistory) {
 	scene_.Swap(scene);
-	filePath_.swap(path);
+	file_.path.swap(path);
 
 	if (savedText) {
-		savedText_.swap(*savedText);
+		file_.savedText.swap(*savedText);
 	}
 
 	history_.ApplyAssetRewrite(std::move(preparedHistory));
 }
 
 void SceneDocument::ClearFileAssociation() {
-	filePath_.clear();
-	fileProjectRoot_.clear();
-	savedText_.clear();
+	file_ = {};
 	error_.clear();
 }
 
@@ -112,9 +110,7 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 		scene_.AdoptValidated(candidate);
 
 		// 読み込み成功後に、保存先と変更状態を更新する
-		filePath_.swap(resolvedPath);
-		fileProjectRoot_.swap(projectRoot);
-		savedText_.swap(sourceText);
+		file_ = {std::move(resolvedPath), std::move(projectRoot), std::move(sourceText)};
 		history_.Reset();
 		error_.clear();
 		return true;
@@ -126,14 +122,14 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 }
 
 bool SceneDocument::Save() {
-	if (filePath_.empty()) {
+	if (file_.path.empty()) {
 		saveConflict_ = false;
 		error_ = "Choose a scene destination with Save As first.";
 		Logger::Error("SceneDocument::Save: 保存先が未指定です。");
 		return false;
 	}
 
-	return SaveAs(filePath_);
+	return SaveAs(file_.path);
 }
 
 bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
@@ -147,13 +143,13 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 	};
 	if (path.native().find(L'\0') != std::wstring::npos)
 		return rejectDestination("Choose a valid scene path.");
-	if (filePath_.empty())
+	if (file_.path.empty())
 		return true;
 
 	// 一時ファイルも編集中のファイルと同じ実体を指してはいけない。
-	if (PathUtils::IsSameFile(FileUtils::AtomicWriteTemporaryPath(path), filePath_))
+	if (PathUtils::IsSameFile(FileUtils::AtomicWriteTemporaryPath(path), file_.path))
 		return rejectDestination("Choose another destination. This name conflicts with the active scene.");
-	if (!PathUtils::IsSameFile(path, filePath_))
+	if (!PathUtils::IsSameFile(path, file_.path))
 		return true;
 	if (isCopy) {
 		error_ = copyConflict;
@@ -197,7 +193,7 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 
 		// 名前の空欄処理などを、保存するデータへ先に反映する。
 		history_.CommitEdit();
-		const auto &root = projectRoot_.empty() ? fileProjectRoot_ : projectRoot_;
+		const auto &root = projectRoot_.empty() ? file_.loadedProjectRoot : projectRoot_;
 		std::string savedText;
 		if (!SceneSerializer::Save(scene_, resolvedPath, root,
 		                           isCopy ? nullptr : &savedText,
@@ -210,8 +206,8 @@ bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
 
 		// 保存成功後に、保存先と保存地点を更新する
 		if (!isCopy) {
-			filePath_.swap(resolvedPath);
-			savedText_.swap(savedText);
+			file_.path.swap(resolvedPath);
+			file_.savedText.swap(savedText);
 			history_.MarkSaved();
 		}
 		error_.clear();

@@ -129,10 +129,13 @@ class SceneDocument {
 	Scene scene_;
 	EditorHistory history_{scene_};
 
-	std::filesystem::path filePath_;
+	struct FileAssociation {
+		std::filesystem::path path;
+		std::filesystem::path loadedProjectRoot;
+		std::string savedText;
+	};
+	FileAssociation file_;
 	std::filesystem::path projectRoot_;
-	std::filesystem::path fileProjectRoot_;
-	std::string savedText_;
 	std::string error_;
 	bool saveConflict_ = false;
 };
