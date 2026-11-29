@@ -860,7 +860,6 @@ bool SceneSimulation::RunFrameInPlace(
 		return fail();
 
 	const bool pausedAtFrameStart = gamePaused_;
-	const float scriptSeconds = pausedAtFrameStart ? 0.f : seconds;
 	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
 	const bool pointerCaptured = uiInput.capturesGameplay && ui_.ConsumesPointer();
 	const bool uiCapturedGameplay = navigationCaptured || pointerCaptured;
@@ -895,13 +894,14 @@ bool SceneSimulation::RunFrameInPlace(
 		scriptActions = maskedActions;
 	}
 
-	auto scriptViewport = uiInput;
+	auto scriptUIInput = uiInput;
 	// UIがポインターを使用した更新では、同じクリックを3D操作へ渡さない。
-	scriptViewport.pointerValid &= !pointerCaptured;
+	scriptUIInput.pointerValid &= !pointerCaptured;
+	const float scriptSeconds = pausedAtFrameStart ? 0.f : seconds;
 	SceneObjectId scriptObject = 0;
 	if (!ApplyScripts(scriptSeconds, gameplayControls.character, ScriptPhase::FRAME,
 	                          error, &scriptObject, scriptActions,
-	                          &scriptViewport))
+	                          &scriptUIInput))
 		return fail(scriptObject);
 	if (!ui_.Refresh(scene_, error))
 		return fail();
