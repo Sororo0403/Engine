@@ -384,11 +384,11 @@ class SceneSimulation {
 	template <class Source>
 	void TransferState(Source &&source);
 
-	bool UpdateFrame(float seconds, const CharacterInput &input,
+	bool RunFrameTransaction(float seconds, const CharacterInput &input,
 	                 const OrbitCameraInput &cameraInput, const UIInput &uiInput,
 	                 std::span<const GameActionState> actions, SceneObjectId *invalidObject);
 
-	bool RunFrame(float seconds, const CharacterInput &input,
+	bool RunFrameInPlace(float seconds, const CharacterInput &input,
 	              const OrbitCameraInput &cameraInput, const UIInput &uiInput,
 	              std::span<const GameActionState> actions, SceneObjectId *invalidObject);
 

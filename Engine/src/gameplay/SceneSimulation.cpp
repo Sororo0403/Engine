@@ -782,14 +782,14 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		if (pendingScene_) {
 			return ApplyPendingScene(destinationBindings);
 		}
-		return UpdateFrame(seconds, input, cameraInput, uiInput, actions, invalidObject);
+		return RunFrameTransaction(seconds, input, cameraInput, uiInput, actions, invalidObject);
 	} catch (const std::exception &exception) {
 		lastUpdateError_ = exception.what();
 		return false;
 	}
 }
 
-bool SceneSimulation::UpdateFrame(
+bool SceneSimulation::RunFrameTransaction(
     float seconds, const CharacterInput &input, const OrbitCameraInput &cameraInput,
     const UIInput &uiInput, std::span<const GameActionState> actions,
     SceneObjectId *invalidObject) {
@@ -801,7 +801,7 @@ bool SceneSimulation::UpdateFrame(
 	SceneSimulation working;
 	working.CopyFrom(*this);
 	working.audioActions_.clear();
-	if (!working.RunFrame(seconds, input, cameraInput, uiInput, actions, invalidObject)) {
+	if (!working.RunFrameInPlace(seconds, input, cameraInput, uiInput, actions, invalidObject)) {
 		lastUpdateError_ = std::move(working.lastUpdateError_);
 		return false;
 	}
@@ -813,7 +813,7 @@ bool SceneSimulation::UpdateFrame(
 	return true;
 }
 
-bool SceneSimulation::RunFrame(
+bool SceneSimulation::RunFrameInPlace(
     float seconds, const CharacterInput &input, const OrbitCameraInput &cameraInput,
     const UIInput &uiInput, std::span<const GameActionState> actions,
     SceneObjectId *invalidObject) {
