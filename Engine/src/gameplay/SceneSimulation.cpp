@@ -320,7 +320,7 @@ bool SceneSimulation::StartScene(
 	}
 }
 
-bool SceneSimulation::RunStartup(std::string &error, SceneObjectId *invalidObject) {
+bool SceneSimulation::PlayStartupClips(std::string &error, SceneObjectId *invalidObject) {
 	// クリップ開始時にシーンを置き換える場合があるため、先に対象IDを集める。
 	std::vector<SceneObjectId> autoplay;
 	for (const auto &[id, object] : scene_.GetObjects()) {
@@ -336,6 +336,13 @@ bool SceneSimulation::RunStartup(std::string &error, SceneObjectId *invalidObjec
 			return false;
 		}
 	}
+
+	return true;
+}
+
+bool SceneSimulation::RunStartup(std::string &error, SceneObjectId *invalidObject) {
+	if (!PlayStartupClips(error, invalidObject))
+		return false;
 
 	if (!ApplyScripts(0, {}, ScriptPhase::START, error, invalidObject))
 		return false;
