@@ -414,12 +414,11 @@ bool SceneRenderer::SynchronizeObjects() {
 					// 参照とシーンの値は保持し、古い形状を描き続けない。
 					auto path = modelPath;
 					world_->DestroyObject(renderObject.handle);
-					renderObject.modelPath = std::move(path);
-					renderObject.handle = {};
-					renderObject.model = {};
-					renderObject.unavailable = true;
-					renderObject.failedCacheRevision =
-					    models_.GetCacheRevision();
+					renderObject = Object{
+					    .modelPath = std::move(path),
+					    .unavailable = true,
+					    .failedCacheRevision = models_.GetCacheRevision(),
+					};
 					continue;
 				}
 
@@ -446,10 +445,11 @@ bool SceneRenderer::SynchronizeObjects() {
 			// 新しい描画物体の作成に成功してから、以前の物体を削除する
 			world_->DestroyObject(renderObject.handle);
 
-			renderObject.modelPath = std::move(newModelPath);
-			renderObject.handle = handle;
-			renderObject.model = model;
-			renderObject.unavailable = false;
+			renderObject = Object{
+			    .modelPath = std::move(newModelPath),
+			    .handle = handle,
+			    .model = model,
+			};
 		}
 
 		const auto materialCount = models_.GetMaterialCount(renderObject.model);
