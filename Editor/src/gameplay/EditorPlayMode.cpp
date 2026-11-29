@@ -296,7 +296,7 @@ bool EditorPlayMode::PrepareScenePresentation(std::string &error,
                                               SceneObjectId *invalidObject) {
 	return ScenePresentation::PrepareScene(
 	    renderer_, audioPlayer_, session_.GetCameraPose(),
-	    session_.IsPaused() || session_.IsGamePaused(), session_.GetAudioActions(),
+	    IsPlaybackAudioPaused(), session_.GetAudioActions(),
 	    error, invalidObject);
 }
 
@@ -328,9 +328,13 @@ void EditorPlayMode::TogglePause() {
 		lastUpdateError_ = std::move(error);
 }
 
+bool EditorPlayMode::IsPlaybackAudioPaused() const {
+	return session_.IsPaused() || session_.IsGamePaused();
+}
+
 bool EditorPlayMode::UpdateAudio(bool suspended, std::string &error,
                                  SceneObjectId *invalidObject, bool sceneChanged) {
-	const bool paused = suspended || session_.IsPaused() || session_.IsGamePaused();
+	const bool paused = suspended || IsPlaybackAudioPaused();
 	return ScenePresentation::UpdateAudio(
 	    renderer_, audioPlayer_, session_.GetCameraPose(), sceneChanged, paused,
 	    session_.GetAudioActions(), error, invalidObject);
