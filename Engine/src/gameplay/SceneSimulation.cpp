@@ -285,22 +285,22 @@ bool SceneSimulation::StartScene(
 			return false;
 		}
 
-		auto initialScene = origin_.snapshot;
-
-		if (&source != initialScene.get()) {
+		SceneSimulation working;
+		working.origin_.path = std::move(loadedScenePath);
+		if (&source == origin_.snapshot.get()) {
+			working.origin_.snapshot = origin_.snapshot;
+		} else {
 			auto snapshot = std::make_shared<Scene>();
 			snapshot->CopyFrom(source);
 			ClearPrefabLinks(*snapshot);
-			initialScene = std::move(snapshot);
+			working.origin_.snapshot = std::move(snapshot);
 		}
 
-		SceneSimulation working;
-		working.origin_ = {initialScene, std::move(loadedScenePath)};
 		working.resourceLoaders_ = resourceLoaders_;
 		working.rigidBodyGravity_ = rigidBodyGravity_;
 		working.sharedScriptData_ = initialScriptData;
 		Scene candidate;
-		candidate.CopyFrom(*initialScene);
+		candidate.CopyFrom(*working.origin_.snapshot);
 		if (!working.Configure(candidate, error, fallbackPose,
 		                       invalidObject, ConfigureMode::START)) {
 			return false;
