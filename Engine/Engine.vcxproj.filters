@@ -662,6 +662,12 @@
     <ClCompile Include="src\gameplay\GameConfig.cpp">
       <Filter>src\gameplay</Filter>
     </ClCompile>
+    <ClInclude Include="include\gameplay\GameScriptSave.h">
+      <Filter>include\gameplay</Filter>
+    </ClInclude>
+    <ClCompile Include="src\gameplay\GameScriptSave.cpp">
+      <Filter>src\gameplay</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\gameplay\GameInputBindings.h">

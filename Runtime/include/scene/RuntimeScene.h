@@ -2,11 +2,11 @@
 
 #include "gameplay/GameActionReader.h"
 #include "gameplay/GameConfig.h"
+#include "gameplay/GameScriptSave.h"
 #include "gameplay/SceneSimulation.h"
 #include "scene/IScene.h"
 #include "scene/SceneAudioPlayer.h"
 #include "scene/SceneRenderer.h"
-#include <chrono>
 
 struct EngineContext;
 class InputSystem;
@@ -56,12 +56,6 @@ class RuntimeScene final : public IScene {
 	bool PrepareScenePresentation(bool paused, std::string &error,
 	                              SceneObjectId *invalidObject);
 
-	/// <summary>
-	/// 保存対象の共有データに変更があればユーザー設定を保存する
-	/// </summary>
-	void LoadScriptSettings();
-	void SaveScriptSettings();
-
 	const InputSystem &input_;
 	RenderSystem &render_;
 	GameConfig config_;
@@ -70,8 +64,5 @@ class RuntimeScene final : public IScene {
 	SceneSimulation simulation_;
 	SceneRenderer renderer_;
 	SceneAudioPlayer audioPlayer_;
-	std::filesystem::path scriptSettingsPath_;
-	std::string observedScriptData_;
-	std::string savedScriptSettings_ = "{}";
-	std::chrono::steady_clock::time_point nextScriptSettingsWrite_{};
+	GameScriptSave scriptSave_;
 };

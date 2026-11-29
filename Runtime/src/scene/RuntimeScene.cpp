@@ -65,10 +65,11 @@ bool RuntimeScene::Initialize() {
 		return false;
 	}
 
-	LoadScriptSettings();
+	if (saveMode_ != SaveMode::SESSION_ONLY && config_.HasPersistentScriptSettings())
+		scriptSave_.Load(config_, saveMode_ == SaveMode::EDITOR_TEST);
 
 	if (!simulation_.Start(source, error, config_.fallbackCamera, &invalidObject,
-	                       savedScriptSettings_) ||
+	                       scriptSave_.GetSavedData()) ||
 	    !PrepareScenePresentation(simulation_.IsGamePaused(), error, &invalidObject)) {
 		reportStartupError(error);
 		return false;
@@ -80,50 +81,6 @@ bool RuntimeScene::PrepareScenePresentation(bool paused, std::string &error,
                                             SceneObjectId *invalidObject) {
 	return ScenePresentation::Prepare(renderer_, audioPlayer_, simulation_.GetCameraPose(),
 	                                  paused, simulation_.GetAudioActions(), error, invalidObject);
-}
-
-void RuntimeScene::LoadScriptSettings() {
-	if (saveMode_ == SaveMode::SESSION_ONLY || !config_.HasPersistentScriptSettings())
-		return;
-
-	std::string error;
-	if (config_.LoadStartupScriptSettings(saveMode_ == SaveMode::EDITOR_TEST,
-	                                     scriptSettingsPath_, savedScriptSettings_, error))
-		return;
-
-	if (scriptSettingsPath_.empty()) {
-		Logger::Warning("Game script settings directory is unavailable.");
-	} else {
-		// 読めなかったデータを初期値で上書きしない。
-		Logger::Warning(error + " Game progress will not be saved during this run.", scriptSettingsPath_);
-		scriptSettingsPath_.clear();
-	}
-}
-
-void RuntimeScene::SaveScriptSettings() {
-	if (scriptSettingsPath_.empty())
-		return;
-	const auto current = simulation_.GetSharedScriptData();
-	if (current == observedScriptData_)
-		return;
-	const auto now = std::chrono::steady_clock::now();
-	if (now < nextScriptSettingsWrite_)
-		return;
-	auto settings = config_.SelectScriptSettings(current);
-	if (settings != savedScriptSettings_) {
-		std::string writeError;
-		if (!GameConfig::SaveScriptSettings(scriptSettingsPath_, settings, writeError)) {
-			Logger::Warning("Could not save game script settings: " +
-			                PathUtils::ToUtf8(scriptSettingsPath_) + "\n" +
-			                writeError, scriptSettingsPath_);
-			nextScriptSettingsWrite_ = now + std::chrono::seconds(1);
-			return;
-		}
-		savedScriptSettings_ = std::move(settings);
-	}
-	// 保存成功時と保存済みの値に戻った場合に、保留中の再試行を取り消す。
-	observedScriptData_ = current;
-	nextScriptSettingsWrite_ = {};
 }
 
 bool RuntimeScene::UpdateSimulation(float seconds, bool inputActive,
@@ -177,7 +134,7 @@ bool RuntimeScene::Update(float seconds) {
 		return false;
 	}
 	if (inputActive) {
-		SaveScriptSettings();
+		scriptSave_.Update(config_, simulation_.GetSharedScriptData());
 	}
 
 	if (simulation_.IsQuitRequested()) {
