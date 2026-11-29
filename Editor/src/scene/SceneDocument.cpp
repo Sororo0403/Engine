@@ -88,8 +88,7 @@ void SceneDocument::SetUntitled() {
 	history_.Reset(/*modified=*/true);
 }
 
-bool SceneDocument::Open(const std::filesystem::path &filePath,
-                         const std::function<bool(const Scene &)> &validate) {
+bool SceneDocument::Open(const std::filesystem::path &filePath) {
 	try {
 		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
 
@@ -100,24 +99,16 @@ bool SceneDocument::Open(const std::filesystem::path &filePath,
 
 		auto sourceText = ReadSceneText(resolvedPath);
 		std::filesystem::path projectRoot;
-		std::string loadError;
 
-		// 発行済みIDは引き継ぎ、読み込みと事前確認に成功してから置き換える。
 		Scene candidate;
-		candidate.PreserveIssuedIds(scene_);
 		if (!SceneSerializer::Deserialize(candidate, sourceText, resolvedPath,
-		                                  &projectRoot, &loadError)) {
-			error_ = loadError.empty() ? "The scene hierarchy did not pass validation."
-			                          : std::move(loadError);
+		                                  &projectRoot, &error_)) {
+			if (error_.empty())
+				error_ = "The scene hierarchy did not pass validation.";
 			return false;
 		}
 
-		if (validate && !validate(candidate)) {
-			error_ = "The scene did not pass validation.";
-			Logger::Error("SceneDocument::Open: シーンの事前確認に失敗しました。");
-			return false;
-		}
-
+		// 発行済みIDを引き継ぎ、検証済みのシーンを反映する。
 		scene_.AdoptValidated(candidate);
 
 		// 読み込み成功後に、保存先と変更状態を更新する

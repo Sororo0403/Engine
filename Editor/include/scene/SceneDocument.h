@@ -4,7 +4,6 @@
 #include "scene/Scene.h"
 
 #include <filesystem>
-#include <functional>
 #include <string>
 #include <string_view>
 
@@ -81,13 +80,11 @@ class SceneDocument {
 	void SetUntitled();
 
 	/// <summary>
-	/// 候補シーンを読み込み、事前確認の成功後に反映する。失敗時は現在の状態を保持する
+	/// ファイルを読み込み、形式とシーンの検証に成功した場合だけ反映する
 	/// </summary>
 	/// <param name="filePath">読み込むファイルのパス</param>
-	/// <param name="validate">候補の事前確認（省略可）。現在のドキュメントは変更しない</param>
-	/// <returns>true:成功 false:読み込み・事前確認の失敗。編集履歴と保存状態は保持する</returns>
-	bool Open(const std::filesystem::path &filePath,
-	          const std::function<bool(const Scene &)> &validate = {});
+	/// <returns>true:成功 false:読み込み・検証の失敗。シーンと編集履歴と保存状態は保持する</returns>
+	bool Open(const std::filesystem::path &filePath);
 
 	/// <summary>
 	/// 現在の保存先が前回の読み込み・保存時と同じ内容の場合だけ保存する
