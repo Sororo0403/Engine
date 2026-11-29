@@ -380,7 +380,8 @@ bool SceneRenderer::SynchronizeObjects() {
 			continue;
 		}
 
-		if (!object.meshRenderer->IsValid()) {
+		const auto &meshRenderer = *object.meshRenderer;
+		if (!meshRenderer.IsValid()) {
 			Logger::Error(
 			    "SceneRenderer: Mesh Rendererの画像またはUV設定が無効です。");
 			return false;
@@ -454,8 +455,8 @@ bool SceneRenderer::SynchronizeObjects() {
 
 		const auto materialCount = models_.GetMaterialCount(renderObject.model);
 		for (std::size_t slot = 0; slot < materialCount; ++slot) {
-			const auto *overridePath = object.meshRenderer->textures.FindPath(slot);
-			const auto *materialPath = object.meshRenderer->materials.FindPath(slot);
+			const auto *overridePath = meshRenderer.textures.FindPath(slot);
+			const auto *materialPath = meshRenderer.materials.FindPath(slot);
 			const auto *shared = materialPath ? loadShared(*materialPath) : nullptr;
 			MaterialHandle material;
 			if (overridePath) {
@@ -483,11 +484,10 @@ bool SceneRenderer::SynchronizeObjects() {
 			}
 			const auto scale = shared ? shared->data.uvScale : DirectX::XMFLOAT2{1, 1};
 			const auto offset = shared ? shared->data.uvOffset : DirectX::XMFLOAT2{0, 0};
-			data.uvScale = {object.meshRenderer->uvScale[0] * scale.x,
-			                object.meshRenderer->uvScale[1] * scale.y};
-			data.uvOffset = {object.meshRenderer->uvOffset[0] * scale.x + offset.x,
-			                 object.meshRenderer->uvOffset[1] * scale.y + offset.y};
-			data.receiveFog = object.meshRenderer->receiveFog ? 1 : 0;
+			data.uvScale = {meshRenderer.uvScale[0] * scale.x, meshRenderer.uvScale[1] * scale.y};
+			data.uvOffset = {meshRenderer.uvOffset[0] * scale.x + offset.x,
+			                 meshRenderer.uvOffset[1] * scale.y + offset.y};
+			data.receiveFog = meshRenderer.receiveFog ? 1 : 0;
 		}
 
 		const auto animator = animatorPoses_.find(id);
