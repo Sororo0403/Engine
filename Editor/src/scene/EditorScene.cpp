@@ -3244,9 +3244,7 @@ void EditorScene::RestoreRecovery() {
 		SaveEditorSession();
 		document_.GetScene().AdoptValidated(snapshot.scene);
 		document_.SetUntitled();
-		if (playFailureReplay_ && playFailureReplay_->path.empty()) {
-			playFailureReplay_.reset();
-		}
+		ForgetUntitledPlayFailureReplay();
 		exportDialog_.ForgetUntitledDraft();
 		ClearRecovery(pendingRecoveryPath_);
 		recoverySourceFile_ = std::move(snapshot.sourceFile);
@@ -4933,10 +4931,14 @@ void EditorScene::SaveEditorSession(bool force,
 	}
 }
 
-void EditorScene::OnUntitledSceneCreated() {
+void EditorScene::ForgetUntitledPlayFailureReplay() {
 	if (playFailureReplay_ && playFailureReplay_->path.empty()) {
 		playFailureReplay_.reset();
 	}
+}
+
+void EditorScene::OnUntitledSceneCreated() {
+	ForgetUntitledPlayFailureReplay();
 	exportDialog_.ForgetUntitledDraft();
 	ClearRecovery();
 	sceneCheckPanel_.Reset();
@@ -4972,9 +4974,7 @@ bool EditorScene::OpenScene(const std::filesystem::path &path, bool reportError,
 	    project_.CanUseAsStartupScene(document_.GetFilePath())) {
 		failedRestoredScene_.clear();
 	}
-	if (playFailureReplay_ && playFailureReplay_->path.empty()) {
-		playFailureReplay_.reset();
-	}
+	ForgetUntitledPlayFailureReplay();
 	ClearRecovery();
 	sceneCheckPanel_.OnSceneOpened(previousPath, document_.GetFilePath());
 	clipboard_.DetachExternalReferences();

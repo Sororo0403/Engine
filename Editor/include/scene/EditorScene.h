@@ -307,6 +307,7 @@ class EditorScene final : public IScene {
 
 	// 新規作成・取り込みで無題のシーンへ切り替えた直後に呼ぶ。
 	void OnUntitledSceneCreated();
+	void ForgetUntitledPlayFailureReplay();
 
 	/// <summary>
 	/// シーンを読み込み、成功した場合に選択・カメラ・最近の一覧を更新する
