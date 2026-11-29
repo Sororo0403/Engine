@@ -314,22 +314,15 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 		}
 
 		for (std::size_t i = 0; i < objects.size(); ++i) {
-			auto &object = objects[i];
-
-			auto parent = object.GetParentId();
+			auto parent = objects[i].GetParentId();
 			if (const auto found = remap.find(parent); found != remap.end())
 				parent = found->second;
 			if (parent &&
 			    !SceneHierarchy::SetParent(working, createdIds[i], parent, false))
 				return false;
 
-			SceneObjectReferences::Remap(object, remap);
-			working.FindObject(createdIds[i])->script = object.script;
-			working.FindObject(createdIds[i])->prefabLink = object.prefabLink;
-			working.FindObject(createdIds[i])->followCamera =
-			    object.followCamera;
-			working.FindObject(createdIds[i])->triggerActions =
-			    object.triggerActions;
+			// 作業シーンの物体を直接更新し、参照を持つコンポーネントは共通処理に任せる。
+			SceneObjectReferences::Remap(*working.FindObject(createdIds[i]), remap);
 		}
 
 		SceneHierarchy::WorldTransforms transforms;
