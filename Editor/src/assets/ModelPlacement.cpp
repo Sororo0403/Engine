@@ -22,21 +22,7 @@ DirectX::XMFLOAT3 PointAlongRay(const Ray &ray, double distance) {
 
 bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
                                         float planeHeight) {
-	if (!std::isfinite(planeHeight) || !MathUtils::IsFinite(ray.origin) ||
-	    !MathUtils::IsFinite(ray.direction) ||
-	    !std::isfinite(ray.maxDistance) || ray.maxDistance <= 0.0f) {
-		return false;
-	}
-
 	const auto &direction = ray.direction;
-	const float lengthSquared = direction.x * direction.x +
-	                            direction.y * direction.y +
-	                            direction.z * direction.z;
-
-	if (!std::isfinite(lengthSquared) ||
-	    std::abs(lengthSquared - 1.0f) > kDirectionTolerance) {
-		return false;
-	}
 
 	std::optional<double> planeDistance;
 
@@ -148,6 +134,22 @@ std::optional<SurfaceIntersection> IntersectSurface(const Ray &ray, const AxisAl
 
 bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
                                 Surface &surface, float planeHeight) {
+	if (!std::isfinite(planeHeight) || !MathUtils::IsFinite(ray.origin) ||
+	    !MathUtils::IsFinite(ray.direction) ||
+	    !std::isfinite(ray.maxDistance) || ray.maxDistance <= 0.0f) {
+		return false;
+	}
+
+	const auto &direction = ray.direction;
+	const float lengthSquared = direction.x * direction.x +
+	                            direction.y * direction.y +
+	                            direction.z * direction.z;
+
+	if (!std::isfinite(lengthSquared) ||
+	    std::abs(lengthSquared - 1.0f) > kDirectionTolerance) {
+		return false;
+	}
+
 	Surface result;
 
 	if (!GetFallbackSurface(ray, result, planeHeight)) {
