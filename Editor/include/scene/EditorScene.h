@@ -822,11 +822,14 @@ class EditorScene final : public IScene {
 	std::filesystem::path errorScriptPath_;
 	bool errorLoadingPlayScene_ = false;
 	std::filesystem::path errorScenePath_;
-	std::filesystem::path failedOpenScenePath_;
+	struct FailedSceneOpen {
+		std::filesystem::path path;
+		SceneObjectId objectId = 0;
+		bool fromSceneCheck = false;
+	};
+	FailedSceneOpen failedSceneOpen_;
 	std::filesystem::path reloadBackupPath_;
 	bool sceneReloadFailed_ = false;
-	SceneObjectId failedOpenSceneObject_ = 0;
-	bool failedSceneCheckReference_ = false;
 	std::optional<std::filesystem::path> errorTestSave_;
 	std::filesystem::path errorPlayModelFile_;
 	std::uint64_t errorPlayLogId_ = 0;

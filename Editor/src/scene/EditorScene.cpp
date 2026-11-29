@@ -2592,9 +2592,8 @@ void EditorScene::ExecutePendingAction() {
 			ShowError(std::format("Could not open {}. The current scene was kept.\n{}",
 			                      PathUtils::ToUtf8(path),
 			                      document_.GetError()));
-			failedOpenScenePath_ = std::move(path);
-			failedOpenSceneObject_ = object;
-			failedSceneCheckReference_ = action == EditorAction::OPEN_SCENE_CHECK_REFERENCE;
+			failedSceneOpen_ = {std::move(path), object,
+			                    action == EditorAction::OPEN_SCENE_CHECK_REFERENCE};
 		}
 		return;
 	}
@@ -2994,7 +2993,7 @@ void EditorScene::ReloadScene(const std::filesystem::path &copy) {
 		message += std::format("Could not reload {}. The editing scene was kept.\n{}",
 		                       PathUtils::ToUtf8(original), document_.GetError());
 		ShowError(std::move(message));
-		failedOpenScenePath_ = original;
+		failedSceneOpen_.path = original;
 		reloadBackupPath_ = copy;
 		sceneReloadFailed_ = true;
 		pendingAction_ = action;
@@ -4210,7 +4209,7 @@ void EditorScene::UpdateDialogs() {
 
 			const auto startup = project_.GetStartupScene();
 			const auto &failedStartupCandidate =
-			    errorLoadingPlayScene_ ? errorScenePath_ : failedOpenScenePath_;
+			    errorLoadingPlayScene_ ? errorScenePath_ : failedSceneOpen_.path;
 			if (!startup.empty() && !failedStartupCandidate.empty() &&
 			    PathUtils::IsSameFile(startup, failedStartupCandidate) &&
 			    !playMode_.IsPlaying()) {
@@ -4224,8 +4223,8 @@ void EditorScene::UpdateDialogs() {
 				}
 			}
 
-			if (!failedOpenScenePath_.empty()) {
-				ImGui::TextWrapped("Scene: %s", PathUtils::ToUtf8(failedOpenScenePath_).c_str());
+			if (!failedSceneOpen_.path.empty()) {
+				ImGui::TextWrapped("Scene: %s", PathUtils::ToUtf8(failedSceneOpen_.path).c_str());
 				if (!reloadBackupPath_.empty()) {
 					if (ui_.Button("Open Saved Copy")) {
 						pendingOpenPath_ = reloadBackupPath_;
@@ -4238,7 +4237,7 @@ void EditorScene::UpdateDialogs() {
 					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(reloadBackupPath_).c_str());
 					ui_.SameLine();
 				}
-				if (!failedRestoredScene_.empty() && failedOpenScenePath_ == failedRestoredScene_) {
+				if (!failedRestoredScene_.empty() && failedSceneOpen_.path == failedRestoredScene_) {
 					if (ui_.Button("Locate Last Edited Scene...")) {
 						ui_.CloseCurrentPopup();
 						ui_.EndPopup();
@@ -4250,20 +4249,18 @@ void EditorScene::UpdateDialogs() {
 				}
 				if (ui_.Button(sceneReloadFailed_ ? "Retry Reload" : "Retry Open Scene")) {
 					auto backup = std::exchange(reloadBackupPath_, {});
-					auto path = std::exchange(failedOpenScenePath_, {});
-					const auto object =
-					    std::exchange(failedOpenSceneObject_, SceneObjectId{0});
+					auto failed = std::exchange(failedSceneOpen_, {});
 					ui_.CloseCurrentPopup();
 					ui_.EndPopup();
 					stage_ = DialogStage::IDLE;
 					if (sceneReloadFailed_) {
 						ReloadScene(backup);
 					} else {
-						pendingOpenPath_ = std::move(path);
-						const auto retry = std::exchange(failedSceneCheckReference_, false)
+						pendingOpenPath_ = std::move(failed.path);
+						const auto retry = failed.fromSceneCheck
 						                       ? EditorAction::OPEN_SCENE_CHECK_REFERENCE
 						                       : EditorAction::OPEN_PATH;
-						StartAction(retry, object);
+						StartAction(retry, failed.objectId);
 					}
 					return;
 				}
@@ -4444,7 +4441,7 @@ void EditorScene::UpdateDialogs() {
 			if (canShowPlayLog) {
 				ui_.SameLine();
 			}
-			if (ui_.Button(failedSceneCheckReference_ ? "Back to Scene Check" : "OK") ||
+			if (ui_.Button(failedSceneOpen_.fromSceneCheck ? "Back to Scene Check" : "OK") ||
 			    showPlayError) {
 				if (showPlayError) {
 					consolePanel_.ShowPlayError(errorPlayLogId_);
@@ -4453,7 +4450,7 @@ void EditorScene::UpdateDialogs() {
 				errorObjectId_ = 0;
 				failedAssetMoves_.clear();
 				CancelPendingAction();
-				if (std::exchange(failedSceneCheckReference_, false)) {
+				if (std::exchange(failedSceneOpen_.fromSceneCheck, false)) {
 					sceneCheckPanel_.Show();
 				}
 			}
@@ -4880,7 +4877,7 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 		if (!create && needsScene && stage_ == DialogStage::IDLE) {
 			if (!startupError.empty()) {
 				ShowError(std::move(startupError));
-				failedOpenScenePath_ = startup;
+				failedSceneOpen_.path = startup;
 			} else if (!assets_.GetSceneTargets().empty()) {
 				StartAction(EditorAction::OPEN);
 			}
@@ -5032,11 +5029,9 @@ void EditorScene::ShowError(std::string message, SceneObjectId objectId,
 	errorScriptPath_ = std::move(scriptPath);
 	errorLoadingPlayScene_ = false;
 	errorScenePath_.clear();
-	failedOpenScenePath_.clear();
+	failedSceneOpen_ = {};
 	reloadBackupPath_.clear();
 	sceneReloadFailed_ = false;
-	failedOpenSceneObject_ = 0;
-	failedSceneCheckReference_ = false;
 	errorTestSave_.reset();
 	errorPlayModelFile_.clear();
 	errorPlayLogId_ = 0;
