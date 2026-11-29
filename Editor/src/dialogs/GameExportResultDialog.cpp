@@ -333,12 +333,13 @@ bool GameExportResultDialog::OpenLogAtCrashCause() {
 			input.clear();
 			input.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
 		}
-		const auto level = LogLevelPrefix(prefix.data());
-		if (level.starts_with(" [ERROR] ")) {
+		auto heading = LogLevelPrefix(prefix.data());
+		if (heading.starts_with(kErrorLogPrefix)) {
+			heading.remove_prefix(kErrorLogPrefix.size());
 			const auto position = static_cast<std::uintmax_t>(offset - start);
 			// 異常終了時の自動表示では、原因がある場合に終了・初期化の通知を優先しない。
-			if (level.starts_with(" [ERROR] Engineを異常終了しました。") ||
-			    level.starts_with(" [ERROR] シーンの初期化に失敗しました。")) {
+			if (heading.starts_with("Engineを異常終了しました。") ||
+			    heading.starts_with("シーンの初期化に失敗しました。")) {
 				summary = position;
 			} else {
 				match = position;
