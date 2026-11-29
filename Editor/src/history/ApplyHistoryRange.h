@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scene/Scene.h"
+#include <algorithm>
 #include <cstddef>
 #include <variant>
 
@@ -22,12 +23,13 @@ bool ApplyRangeTransaction(Scene &scene, std::size_t from, std::size_t to,
 	}
 	return scene.ApplyTransaction([&](Scene &working) {
 		const bool undo = to < from;
-		while (from != to) {
-			const auto index = undo ? from - 1 : from;
+		for (auto cursor = from; cursor != to;) {
+			const auto next = undo ? cursor - 1 : cursor + 1;
+			const auto index = (std::min)(cursor, next);
 			if (!ApplyCommand(working, commandAt(index), undo)) {
 				return false;
 			}
-			from = undo ? index : index + 1;
+			cursor = next;
 		}
 		return true;
 	});
