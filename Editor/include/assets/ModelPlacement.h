@@ -52,6 +52,10 @@ class ModelPlacement {
 	static bool SnapAlongSurface(const Surface &surface, const DirectX::XMFLOAT3 &step,
 	                             DirectX::XMFLOAT3 &position);
 
+	/// 食い込みを拒否し、座標の大きさに応じた丸め誤差の範囲で浮きを許容する。
+	static bool IsWithinContactTolerance(double distance, double coordinateScale,
+	                                     float roundoffFactor);
+
   private:
 	/// <summary>
 	/// レイと地面の交点を求める。交差しない場合はレイ上の手前に配置する

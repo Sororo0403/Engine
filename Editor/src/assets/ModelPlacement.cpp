@@ -267,18 +267,22 @@ bool ModelPlacement::GetSurfaceTranslation(
 		gap = (std::min)(gap, (static_cast<double>(world) - p[axis]) * n[axis]);
 	}
 
-	const double tolerance =
-	    kSurfaceClearance +
-	    kRoundoffFactor * std::numeric_limits<float>::epsilon() *
-	        (std::max)({1.0, std::abs(static_cast<double>(p[axis])),
-	                    opposite - support});
-
-	if (gap < 0.0 || gap > tolerance) {
+	const double coordinateScale =
+	    (std::max)(std::abs(static_cast<double>(p[axis])), opposite - support);
+	if (!IsWithinContactTolerance(gap, coordinateScale, kRoundoffFactor)) {
 		return false;
 	}
 
 	translation = position;
 	return true;
+}
+
+bool ModelPlacement::IsWithinContactTolerance(double distance, double coordinateScale,
+                                              float roundoffFactor) {
+	const double tolerance = kSurfaceClearance +
+	    roundoffFactor * std::numeric_limits<float>::epsilon() *
+	        (std::max)(1.0, coordinateScale);
+	return !(distance < 0.0 || distance > tolerance);
 }
 
 bool ModelPlacement::SnapAlongSurface(const Surface &surface,

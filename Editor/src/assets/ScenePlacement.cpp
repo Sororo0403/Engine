@@ -116,7 +116,6 @@ bool CenteredBounds(const Scene &scene, ModelManager &models, Corners &relativeC
 bool FitsSurface(const Scene &scene, ModelManager &models,
                  const ModelPlacement::Surface &surface,
                  const DirectX::XMFLOAT3 &center, const DirectX::XMFLOAT3 &delta) {
-	constexpr float kSurfaceClearance = 0.0001f;
 	constexpr float kRoundoffFactor = 8.0f;
 	const std::array<float, 3> normal{
 	    surface.normal.x, surface.normal.y, surface.normal.z};
@@ -151,13 +150,12 @@ bool FitsSurface(const Scene &scene, ModelManager &models,
 	const std::array<float, 3> originalCenter{center.x, center.y,
 	                                          center.z};
 	const std::array<float, 3> movement{delta.x, delta.y, delta.z};
-	const double tolerance =
-	    kSurfaceClearance +
-	    kRoundoffFactor * std::numeric_limits<float>::epsilon() *
-	        (std::max)({1.0, std::abs(double(at[axis])), largestDistance,
-	                    std::abs(double(originalCenter[axis])),
-	                    std::abs(double(movement[axis]))});
-	return !(closestDistance < 0 || closestDistance > tolerance);
+	const double coordinateScale =
+	    (std::max)({std::abs(double(at[axis])), largestDistance,
+	                std::abs(double(originalCenter[axis])),
+	                std::abs(double(movement[axis]))});
+	return ModelPlacement::IsWithinContactTolerance(
+	    closestDistance, coordinateScale, kRoundoffFactor);
 }
 } // namespace
 
