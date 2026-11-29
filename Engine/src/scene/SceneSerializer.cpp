@@ -217,9 +217,6 @@ constexpr std::wstring_view kProjectReference = L"@project";
 constexpr auto kSceneFormat = "EngineScene";
 constexpr auto kProjectRootField = "projectRoot";
 
-/// <summary>
-/// プロジェクト内のパスを取得する。プロジェクト外のパスには空を返す
-/// </summary>
 // プロジェクト配下のパスだけを相対化する。空の結果は変換できないことを表す。
 std::filesystem::path TryProjectRelativePath(const std::filesystem::path &root,
                                              const std::filesystem::path &path) {
@@ -230,9 +227,6 @@ std::filesystem::path TryProjectRelativePath(const std::filesystem::path &root,
 	}
 }
 
-/// <summary>
-/// シーンの格納場所から、保存データに記録されたプロジェクトのルートを解決する
-/// </summary>
 // シーンファイルを基準に、素材参照の復元に使うプロジェクトルートを解決する。
 std::filesystem::path ResolveSceneProjectRoot(
     const Json &document, const std::filesystem::path &filePath) {
@@ -295,11 +289,12 @@ bool IsProjectReference(const std::filesystem::path &path) {
 std::filesystem::path EncodeProjectReference(const std::filesystem::path &path,
                                              const std::filesystem::path &root) {
 	const auto absolute = PathUtils::ResolveFromExecutable(path);
-	const auto relative =
-	    TryProjectRelativePath(root, std::filesystem::weakly_canonical(absolute));
+	const auto canonical = std::filesystem::weakly_canonical(absolute);
+	const auto relative = TryProjectRelativePath(root, canonical);
 	if (!relative.empty()) {
 		return std::filesystem::path(kProjectReference) / relative;
 	}
+	// プロジェクト外の実パスが @project で始まる場合は、絶対パスで記録して区別する。
 	return IsProjectReference(path) ? absolute : path;
 }
 
