@@ -102,17 +102,18 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 	try {
 		SceneAudioFrame next;
 		SceneObjectId listenerObject = 0;
-		bool preferredListener = false;
+		bool hasPreferredListener = false;
 
 		for (const auto &[id, object] : scene.GetObjects()) {
 			if ((!object.audioListener && !object.audioSource) || !active.at(id))
 				continue;
 			current = id;
 
-			if (object.audioListener &&
-			    (!listenerObject || (object.audioListener->preferred && !preferredListener))) {
+			// 最初の有効なリスナーを候補にし、最初の優先リスナーで確定する。
+			if (object.audioListener && !hasPreferredListener &&
+			    (listenerObject == 0 || object.audioListener->preferred)) {
 				listenerObject = id;
-				preferredListener = object.audioListener->preferred;
+				hasPreferredListener = object.audioListener->preferred;
 			}
 
 			if (!object.audioSource)
