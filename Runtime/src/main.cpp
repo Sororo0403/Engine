@@ -55,11 +55,13 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR commandLine, int) {
 	if (arguments == "--write-build-info") {
 		return WriteBuildInfo();
 	}
-	const bool freshStart = arguments == "--editor-launch-fresh";
-	const bool launchedFromEditor = freshStart || arguments == "--editor-launch";
-	const auto saveMode = freshStart ? RuntimeScene::SaveMode::SESSION_ONLY
-	                                 : launchedFromEditor ? RuntimeScene::SaveMode::EDITOR_TEST
-	                                                      : RuntimeScene::SaveMode::NORMAL;
+	auto saveMode = RuntimeScene::SaveMode::NORMAL;
+	if (arguments == "--editor-launch-fresh") {
+		saveMode = RuntimeScene::SaveMode::SESSION_ONLY;
+	} else if (arguments == "--editor-launch") {
+		saveMode = RuntimeScene::SaveMode::EDITOR_TEST;
+	}
+	const bool launchedFromEditor = saveMode != RuntimeScene::SaveMode::NORMAL;
 
 	GameConfig game;
 	std::string error;
