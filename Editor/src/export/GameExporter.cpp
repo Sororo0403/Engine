@@ -665,6 +665,46 @@ fs::path ResolveDestination(const fs::path &path, fs::path &existingParent) {
 	throw std::runtime_error("The output folder has no accessible parent folder.");
 }
 
+void ValidateExportedAssets(const std::vector<SceneDependencyGraph::Entry> &graph,
+                            const fs::path &destination) {
+	Assets exportedAssets(fs::canonical(destination / L"resources"));
+
+	for (const auto &entry : graph)
+		for (const auto &[id, object] : entry.objects) {
+			if (object.text && !object.text->fontAsset.empty())
+				exportedAssets.AddFont(destination / object.text->fontAsset);
+			if (object.image && !object.image->texture.empty())
+				exportedAssets.AddTexture(
+				    destination / object.image->texture, 4096);
+			if (object.particleEmitter &&
+			    !object.particleEmitter->texture.empty())
+				exportedAssets.AddTexture(
+				    destination / object.particleEmitter->texture, 4096);
+			if (object.animationClip && object.animationClip->usesAsset)
+				exportedAssets.AddAnimationClip(destination / object.animationClip->asset);
+			if (object.script && !object.script->asset.empty())
+				exportedAssets.AddScript(destination /
+				                         object.script->asset);
+			if (object.audioSource && !object.audioSource->clipPath.empty())
+				exportedAssets.AddAudio(destination /
+				                            object.audioSource->clipPath,
+				                        object.audioSource->spatial);
+			if (object.meshRenderer) {
+				for (const auto &[slot, path] : object.meshRenderer->materials.slots)
+					exportedAssets.AddMaterial(destination / path);
+				for (const auto &[slot, path] :
+				     object.meshRenderer->textures.slots) {
+					exportedAssets.AddTexture(destination / path);
+				}
+			}
+
+			if (object.HasMesh()) {
+				exportedAssets.AddModel(destination /
+				                        object.mesh->modelPath);
+			}
+		}
+}
+
 bool ProcessExport(const Scene &scene, const GameExportOptions &options,
                    std::string &error, bool writeOutput,
                    std::vector<GameExportIssue> *issues,
@@ -1326,42 +1366,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		for (const auto &[relative, text] : assets.MaterialTexts())
 			output.Text(relative, text);
 
-		Assets exportedAssets(fs::canonical(destination / L"resources"));
-
-		for (const auto &entry : graph)
-			for (const auto &[id, object] : entry.objects) {
-				if (object.text && !object.text->fontAsset.empty())
-					exportedAssets.AddFont(destination / object.text->fontAsset);
-				if (object.image && !object.image->texture.empty())
-					exportedAssets.AddTexture(
-					    destination / object.image->texture, 4096);
-				if (object.particleEmitter &&
-				    !object.particleEmitter->texture.empty())
-					exportedAssets.AddTexture(
-					    destination / object.particleEmitter->texture, 4096);
-				if (object.animationClip && object.animationClip->usesAsset)
-					exportedAssets.AddAnimationClip(destination / object.animationClip->asset);
-				if (object.script && !object.script->asset.empty())
-					exportedAssets.AddScript(destination /
-					                         object.script->asset);
-				if (object.audioSource && !object.audioSource->clipPath.empty())
-					exportedAssets.AddAudio(destination /
-					                            object.audioSource->clipPath,
-					                        object.audioSource->spatial);
-				if (object.meshRenderer) {
-					for (const auto &[slot, path] : object.meshRenderer->materials.slots)
-						exportedAssets.AddMaterial(destination / path);
-					for (const auto &[slot, path] :
-					     object.meshRenderer->textures.slots) {
-						exportedAssets.AddTexture(destination / path);
-					}
-				}
-
-				if (object.HasMesh()) {
-					exportedAssets.AddModel(destination /
-					                        object.mesh->modelPath);
-				}
-			}
+		ValidateExportedAssets(graph, destination);
 
 		for (std::size_t i = 0; i < scenePaths.size(); ++i)
 			output.Text(scenePaths[i], sceneTexts[i]);
