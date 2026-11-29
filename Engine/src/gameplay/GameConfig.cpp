@@ -255,67 +255,70 @@ bool GameConfig::Serialize(std::string &text, std::string &error) const {
 }
 
 namespace {
-void WriteInputSettings(const GameInputBindings &input,
-                        const std::vector<GameActionBinding> &actions,
-                        nlohmann::json &inputJson, nlohmann::json &actionsJson) {
-	inputJson = {{"arrowMovement", input.arrowMovement}};
+nlohmann::json WriteOptionalButton(const auto &button, const auto &options) {
+	if (!button)
+		return nullptr;
+	return options[static_cast<std::size_t>(*button)].name;
+}
+auto WriteGamepadButton(const auto &button) {
+	return WriteOptionalButton(button, GameActionBinding::kGamepadOptions);
+}
+auto WriteMouseButton(const auto &button) {
+	return WriteOptionalButton(button, GameActionBinding::kMouseOptions);
+}
+nlohmann::json WriteOptionalKey(std::optional<Key> key) {
+	return key ? nlohmann::json(GameActionBinding::GetKeyName(*key)) : nlohmann::json(nullptr);
+}
+
+nlohmann::json WriteInputBindings(const GameInputBindings &input) {
+	nlohmann::json inputJson{{"arrowMovement", input.arrowMovement}};
 
 	for (const auto &action : GameInputBindings::kActions) {
 		inputJson[action.name] =
 		    GameInputBindings::GetName(input.*action.member);
 	}
 
-	const auto optionalButton = [](const auto &button, const auto &options) -> nlohmann::json {
-		if (!button)
-			return nullptr;
-		return options[static_cast<std::size_t>(*button)].name;
-	};
-	const auto gamepadButton = [&](const auto &button) {
-		return optionalButton(button, GameActionBinding::kGamepadOptions);
-	};
 	inputJson["moveStick"] = kStickNames[static_cast<std::size_t>(input.moveStick)];
 	inputJson["dpadMovement"] = input.dpadMovement;
 	inputJson["leftStickDeadZone"] = input.leftStickDeadZone;
 	inputJson["rightStickDeadZone"] = input.rightStickDeadZone;
 	inputJson["axisPressThreshold"] = input.axisPressThreshold;
 	inputJson["axisReleaseThreshold"] = input.axisReleaseThreshold;
-	inputJson["gamepadJump"] = gamepadButton(input.gamepadJump);
-	inputJson["gamepadInteract"] = gamepadButton(input.gamepadInteract);
+	inputJson["gamepadJump"] = WriteGamepadButton(input.gamepadJump);
+	inputJson["gamepadInteract"] = WriteGamepadButton(input.gamepadInteract);
 
-	const auto mouseButton = [&](const auto &button) {
-		return optionalButton(button, GameActionBinding::kMouseOptions);
-	};
-	const auto optionalKey = [](const auto &key) -> nlohmann::json {
-		return key ? nlohmann::json(GameActionBinding::GetKeyName(*key)) : nlohmann::json(nullptr);
-	};
 	const auto &camera = input.camera;
 	inputJson["camera"] = {
 	    {"stick", kStickNames[static_cast<std::size_t>(camera.stick)]},
-	    {"rotate", mouseButton(camera.rotate)}, {"mouseReset", mouseButton(camera.mouseReset)},
-	    {"padReset", gamepadButton(camera.padReset)}, {"wheelZoom", camera.wheelZoom}};
+	    {"rotate", WriteMouseButton(camera.rotate)}, {"mouseReset", WriteMouseButton(camera.mouseReset)},
+	    {"padReset", WriteGamepadButton(camera.padReset)}, {"wheelZoom", camera.wheelZoom}};
 	auto uiKeys = nlohmann::json::array();
 	auto uiButtons = nlohmann::json::array();
 	for (std::size_t i = 0; i < GameInputBindings::UI::COUNT; ++i) {
-		uiKeys.push_back(optionalKey(input.ui.keys[i]));
-		uiButtons.push_back(gamepadButton(input.ui.buttons[i]));
+		uiKeys.push_back(WriteOptionalKey(input.ui.keys[i]));
+		uiButtons.push_back(WriteGamepadButton(input.ui.buttons[i]));
 	}
 	inputJson["ui"] = {
 	    {"keys", std::move(uiKeys)}, {"buttons", std::move(uiButtons)},
-	    {"next", optionalKey(input.ui.next)}, {"alternateSubmit", optionalKey(input.ui.alternateSubmit)},
-	    {"pointer", mouseButton(input.ui.pointer)}, {"capturesGameplay", input.ui.capturesGameplay},
+	    {"next", WriteOptionalKey(input.ui.next)}, {"alternateSubmit", WriteOptionalKey(input.ui.alternateSubmit)},
+	    {"pointer", WriteMouseButton(input.ui.pointer)}, {"capturesGameplay", input.ui.capturesGameplay},
 	    {"reverseModifier", GameInputBindings::UI::kReverseNames[static_cast<std::size_t>(input.ui.reverseModifier)]}};
+	return inputJson;
+}
 
-	actionsJson = nlohmann::json::array();
+nlohmann::json WriteNamedActions(const std::vector<GameActionBinding> &actions) {
+	auto actionsJson = nlohmann::json::array();
 
 	for (const auto &action : actions) {
 		nlohmann::json entry{{"name", action.name},
-		                     {"keyboard", optionalKey(action.keyboard)},
-		                     {"mouse", mouseButton(action.mouse)},
-		                     {"gamepad", gamepadButton(action.gamepad)},
-		                     {"gamepadAxis", optionalButton(action.gamepadAxis,
+		                     {"keyboard", WriteOptionalKey(action.keyboard)},
+		                     {"mouse", WriteMouseButton(action.mouse)},
+		                     {"gamepad", WriteGamepadButton(action.gamepad)},
+		                     {"gamepadAxis", WriteOptionalButton(action.gamepadAxis,
 		                                                    GameActionBinding::kGamepadAxisOptions)}};
 		actionsJson.push_back(std::move(entry));
 	}
+	return actionsJson;
 }
 } // namespace
 
@@ -331,8 +334,6 @@ bool GameConfigDocument::Write(const GameConfig &config, nlohmann::json &documen
 		auto vector = [](const auto &v) {
 			return nlohmann::json::array({v.x, v.y, v.z});
 		};
-		nlohmann::json inputJson, actionsJson;
-		WriteInputSettings(config.input, config.actions, inputJson, actionsJson);
 
 		// Keep the required lighting keys for existing version 19 readers.
 		const ShadowSettings shadows;
@@ -346,8 +347,8 @@ bool GameConfigDocument::Write(const GameConfig &config, nlohmann::json &documen
 		    {"frameTimeLimit", config.frameTimeLimit},
 		    {"rigidBodyGravity", config.rigidBodyGravity},
 		    {"cameraRelativeMovement", config.cameraRelativeMovement},
-		    {"input", std::move(inputJson)},
-		    {"actions", std::move(actionsJson)},
+		    {"input", WriteInputBindings(config.input)},
+		    {"actions", WriteNamedActions(config.actions)},
 		    {"settingsId", config.settingsId},
 		    {"persistentScriptKeys", config.persistentScriptKeys},
 		    {"lighting",
