@@ -205,46 +205,31 @@ bool SceneScripts::Run(
 		}
 
 		if (!startOnly && seconds > 0) {
+			const auto dispatchContact = [&](const auto &event, const char *enter,
+			                                 const char *stay, const char *exit) {
+				using Type = decltype(event.type);
+				const auto [first, second] = event.contact;
+				if (event.type != Type::EXIT &&
+				    (!scene.Contains(first) || !scene.Contains(second)))
+					return;
+
+				const char *callback = event.type == Type::ENTER ? enter
+				                       : event.type == Type::EXIT ? exit
+				                                                   : stay;
+				for (const auto id : std::array{first, second}) {
+					if (instances_.contains(id) && active(id))
+						invoke(id, callback, id == first ? second : first);
+				}
+			};
+
 			auto queued = std::move(pending_);
 			pending_.clear();
 			queued.insert(queued.end(), events.begin(), events.end());
 
-			for (const auto &event : queued) {
-				if (event.type != TriggerEvent::Type::EXIT &&
-				    (!scene.Contains(event.contact.first) ||
-				     !scene.Contains(event.contact.second)))
-					continue;
-				const char *callback =
-				    event.type == TriggerEvent::Type::ENTER  ? "trigger_enter"
-				    : event.type == TriggerEvent::Type::EXIT ? "trigger_exit"
-				                                             : "trigger_stay";
-				for (const auto id :
-				     std::array{event.contact.first, event.contact.second}) {
-					if (instances_.contains(id) && active(id))
-						invoke(id, callback, event.contact.Other(id));
-				}
-			}
-		}
-
-		if (!startOnly && seconds > 0) {
-			for (const auto &event : collisions) {
-				if (event.type != CollisionEvent::Type::EXIT &&
-				    (!scene.Contains(event.contact.first) ||
-				     !scene.Contains(event.contact.second)))
-					continue;
-				const char *callback =
-				    event.type == CollisionEvent::Type::ENTER
-				        ? "collision_enter"
-				    : event.type == CollisionEvent::Type::EXIT
-				        ? "collision_exit"
-				        : "collision_stay";
-				for (auto id :
-				     std::array{event.contact.first, event.contact.second})
-					if (instances_.contains(id) && active(id))
-						invoke(id, callback,
-						       id == event.contact.first ? event.contact.second
-						                                 : event.contact.first);
-			}
+			for (const auto &event : queued)
+				dispatchContact(event, "trigger_enter", "trigger_stay", "trigger_exit");
+			for (const auto &event : collisions)
+				dispatchContact(event, "collision_enter", "collision_stay", "collision_exit");
 		}
 
 		if (!startOnly) {
