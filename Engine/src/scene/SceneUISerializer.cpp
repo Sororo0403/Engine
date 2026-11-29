@@ -372,8 +372,6 @@ bool AnimationClipAsset::Load(const std::filesystem::path &path,
 		    document.at("version") != kClipAssetVersion)
 			throw std::runtime_error("Unsupported Animation Clip asset format.");
 		auto loaded = ReadClipContent(document.at("clip"));
-		loaded.playOnStart = false;
-		loaded.loop = false;
 		if (!ValidClipAsset(loaded))
 			throw std::runtime_error("Animation Clip has invalid keys or slots.");
 		clip = std::move(loaded);
@@ -446,6 +444,7 @@ bool AnimationClipAsset::Resolve(const AnimationClipComponent &player,
 		return false;
 	}
 
+	// 再生方法はアセットの内容ではなく、シーン内のプレイヤーから引き継ぐ。
 	loaded.playOnStart = player.playOnStart;
 	loaded.loop = player.loop;
 	clip = std::move(loaded);
