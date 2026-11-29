@@ -33,6 +33,14 @@ void AppendParticleImage(const SceneObject &object,
 	}
 }
 
+std::filesystem::path MaterialTexturePath(const std::filesystem::path &materialPath,
+                                           const MaterialAsset &material) {
+	if (material.baseColorTexture.empty()) {
+		return {};
+	}
+	return materialPath.parent_path() / material.baseColorTexture;
+}
+
 void PreparePrefabMaterials(const MeshRendererComponent &renderer,
                             RenderSystem &render, std::string &error) {
 	for (const auto &slot : renderer.materials.slots) {
@@ -40,8 +48,8 @@ void PreparePrefabMaterials(const MeshRendererComponent &renderer,
 		MaterialAsset asset;
 		if (!MaterialSerializer::Load(path, asset, error))
 			throw std::runtime_error(error);
-		if (!asset.baseColorTexture.empty() &&
-		    !render.GetMaterials().LoadTexture(path.parent_path() / asset.baseColorTexture))
+		const auto texture = MaterialTexturePath(path, asset);
+		if (!texture.empty() && !render.GetMaterials().LoadTexture(texture))
 			throw std::runtime_error("Could not prepare Prefab material texture.");
 	}
 	for (const auto &slot : renderer.textures.slots) {
@@ -462,9 +470,7 @@ bool SceneRenderer::SynchronizeObjects() {
 			if (overridePath) {
 				material = loadMaterial(*overridePath);
 			} else if (shared) {
-				const auto texture = shared->baseColorTexture.empty()
-				    ? std::filesystem::path{}
-				    : (materialPath->parent_path() / shared->baseColorTexture).lexically_normal();
+				const auto texture = MaterialTexturePath(*materialPath, *shared).lexically_normal();
 				material = loadMaterial(texture);
 			}
 
