@@ -1223,8 +1223,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		for (std::size_t i = 0; i < graph.size(); ++i) {
 			const auto &entry = graph[i];
 			Scene snapshot;
-			snapshot.ReplaceObjects(entry.objects);
-			entry.ApplyEnvironment(snapshot);
+			entry.RestoreScene(snapshot);
 			std::string text;
 
 			if (entry.prefab) {

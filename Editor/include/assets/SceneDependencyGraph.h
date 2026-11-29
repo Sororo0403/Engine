@@ -24,7 +24,11 @@ class SceneDependencyGraph {
 		std::optional<LightingSettings> lighting;
 		FogSettings fog;
 
-		/// 依存先と一緒に取得した照明と霧を、書き出し用のシーンへ反映する。
+		/// 書き出し用シーンへ物体、照明、霧を反映する。右辺値では物体を移す。
+		void RestoreScene(Scene &scene) const &;
+		void RestoreScene(Scene &scene) &&;
+
+	  private:
 		void ApplyEnvironment(Scene &scene) const;
 	};
 

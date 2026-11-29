@@ -367,8 +367,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 				throw std::runtime_error(
 				    "An imported scene path conflicts with an asset.");
 			Scene loaded;
-			loaded.ReplaceObjects(std::move(entry.objects));
-			entry.ApplyEnvironment(loaded);
+			std::move(entry).RestoreScene(loaded);
 			std::string text;
 
 			if (entry.prefab) {

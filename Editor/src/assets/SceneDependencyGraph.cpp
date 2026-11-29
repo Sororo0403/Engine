@@ -26,6 +26,16 @@ std::string DescribeDependencyError(const std::filesystem::path &source,
 }
 } // namespace
 
+void SceneDependencyGraph::Entry::RestoreScene(Scene &scene) const & {
+	scene.ReplaceObjects(objects);
+	ApplyEnvironment(scene);
+}
+
+void SceneDependencyGraph::Entry::RestoreScene(Scene &scene) && {
+	scene.ReplaceObjects(std::move(objects));
+	ApplyEnvironment(scene);
+}
+
 void SceneDependencyGraph::Entry::ApplyEnvironment(Scene &scene) const {
 	scene.SetLighting(lighting);
 	scene.SetFog(fog);
