@@ -270,6 +270,27 @@ nlohmann::json WriteOptionalKey(std::optional<Key> key) {
 	return key ? nlohmann::json(GameActionBinding::GetKeyName(*key)) : nlohmann::json(nullptr);
 }
 
+nlohmann::json WriteCameraBindings(const GameInputBindings::Camera &camera) {
+	return {
+	    {"stick", kStickNames[static_cast<std::size_t>(camera.stick)]},
+	    {"rotate", WriteMouseButton(camera.rotate)}, {"mouseReset", WriteMouseButton(camera.mouseReset)},
+	    {"padReset", WriteGamepadButton(camera.padReset)}, {"wheelZoom", camera.wheelZoom}};
+}
+
+nlohmann::json WriteUIBindings(const GameInputBindings::UI &ui) {
+	auto uiKeys = nlohmann::json::array();
+	auto uiButtons = nlohmann::json::array();
+	for (std::size_t i = 0; i < GameInputBindings::UI::COUNT; ++i) {
+		uiKeys.push_back(WriteOptionalKey(ui.keys[i]));
+		uiButtons.push_back(WriteGamepadButton(ui.buttons[i]));
+	}
+	return {
+	    {"keys", std::move(uiKeys)}, {"buttons", std::move(uiButtons)},
+	    {"next", WriteOptionalKey(ui.next)}, {"alternateSubmit", WriteOptionalKey(ui.alternateSubmit)},
+	    {"pointer", WriteMouseButton(ui.pointer)}, {"capturesGameplay", ui.capturesGameplay},
+	    {"reverseModifier", GameInputBindings::UI::kReverseNames[static_cast<std::size_t>(ui.reverseModifier)]}};
+}
+
 nlohmann::json WriteInputBindings(const GameInputBindings &input) {
 	nlohmann::json inputJson{{"arrowMovement", input.arrowMovement}};
 
@@ -287,22 +308,8 @@ nlohmann::json WriteInputBindings(const GameInputBindings &input) {
 	inputJson["gamepadJump"] = WriteGamepadButton(input.gamepadJump);
 	inputJson["gamepadInteract"] = WriteGamepadButton(input.gamepadInteract);
 
-	const auto &camera = input.camera;
-	inputJson["camera"] = {
-	    {"stick", kStickNames[static_cast<std::size_t>(camera.stick)]},
-	    {"rotate", WriteMouseButton(camera.rotate)}, {"mouseReset", WriteMouseButton(camera.mouseReset)},
-	    {"padReset", WriteGamepadButton(camera.padReset)}, {"wheelZoom", camera.wheelZoom}};
-	auto uiKeys = nlohmann::json::array();
-	auto uiButtons = nlohmann::json::array();
-	for (std::size_t i = 0; i < GameInputBindings::UI::COUNT; ++i) {
-		uiKeys.push_back(WriteOptionalKey(input.ui.keys[i]));
-		uiButtons.push_back(WriteGamepadButton(input.ui.buttons[i]));
-	}
-	inputJson["ui"] = {
-	    {"keys", std::move(uiKeys)}, {"buttons", std::move(uiButtons)},
-	    {"next", WriteOptionalKey(input.ui.next)}, {"alternateSubmit", WriteOptionalKey(input.ui.alternateSubmit)},
-	    {"pointer", WriteMouseButton(input.ui.pointer)}, {"capturesGameplay", input.ui.capturesGameplay},
-	    {"reverseModifier", GameInputBindings::UI::kReverseNames[static_cast<std::size_t>(input.ui.reverseModifier)]}};
+	inputJson["camera"] = WriteCameraBindings(input.camera);
+	inputJson["ui"] = WriteUIBindings(input.ui);
 	return inputJson;
 }
 
