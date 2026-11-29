@@ -251,19 +251,13 @@ void SceneSimulation::QueueOccupancySignals(
 void SceneSimulation::CollectPendingActionSignals(float seconds,
                                                   std::vector<ActionSignal> &signals) {
 	// 新しく予約する操作には、条件を満たすまでに使った今回の時間を引かない。
-	auto keep = delayedActions_.begin();
-	for (auto pending = delayedActions_.begin(); pending != delayedActions_.end();
-	     ++pending) {
-		pending->remaining -= seconds;
-		if (pending->remaining <= 0) {
-			signals.push_back(pending->signal);
-			continue;
-		}
-		if (keep != pending)
-			*keep = std::move(*pending);
-		++keep;
+	for (auto &pending : delayedActions_) {
+		pending.remaining -= seconds;
+		if (pending.remaining <= 0)
+			signals.push_back(pending.signal);
 	}
-	delayedActions_.erase(keep, delayedActions_.end());
+	std::erase_if(delayedActions_, [](const auto &pending) { return pending.remaining <= 0; });
+
 	signals.insert(signals.end(), pendingActionSignals_.begin(),
 	               pendingActionSignals_.end());
 	pendingActionSignals_.clear();
