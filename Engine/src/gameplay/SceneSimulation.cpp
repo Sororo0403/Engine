@@ -844,7 +844,7 @@ bool SceneSimulation::RunFrameTransaction(
 
 bool SceneSimulation::RunFrameInPlace(
     float seconds, const SceneControls &frameControls,
-    const UIInput &uiInput, std::span<const GameActionState> actions,
+    const UIInput &uiInput, std::span<const GameActionState> rawActions,
     SceneObjectId *invalidObject) {
 	std::string error;
 	const auto fail = [&](SceneObjectId object = 0) {
@@ -860,11 +860,11 @@ bool SceneSimulation::RunFrameInPlace(
 	const float scriptSeconds = pausedAtFrameStart ? 0.f : seconds;
 	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
 	const bool pointerCaptured = uiInput.capturesGameplay && ui_.ConsumesPointer();
-	const bool gameplayInputCaptured = navigationCaptured || pointerCaptured;
+	const bool uiCapturedGameplay = navigationCaptured || pointerCaptured;
 	const SceneControls gameplayControls{
 	    .character = pausedAtFrameStart || navigationCaptured
 	                     ? CharacterInput{} : frameControls.character,
-	    .orbit = gameplayInputCaptured ? OrbitCameraInput{} : frameControls.orbit,
+	    .orbit = uiCapturedGameplay ? OrbitCameraInput{} : frameControls.orbit,
 	};
 	if (pausedAtFrameStart) {
 		frameEvents_.clear();
@@ -878,18 +878,18 @@ bool SceneSimulation::RunFrameInPlace(
 	if (!ApplyTriggerActions(error, &triggerObject,
 	                         {.seconds = seconds,
 	                          .interactPressed = gameplayControls.character.interactPressed,
-	                          .namedActions = actions,
-	                          .blockNamedInteraction = gameplayInputCaptured}))
+	                          .namedActions = rawActions,
+	                          .blockNamedInteraction = uiCapturedGameplay}))
 		return fail(triggerObject);
 
-	auto scriptActions = actions;
-	std::vector<GameActionState> capturedActions;
-	if (gameplayInputCaptured) {
+	auto scriptActions = rawActions;
+	std::vector<GameActionState> maskedActions;
+	if (uiCapturedGameplay) {
 		// Lua には操作名を残し、押下・解放・入力値だけを無効にする。
-		capturedActions.reserve(actions.size());
-		for (const auto &action : actions)
-			capturedActions.push_back(GameActionState{.name = action.name});
-		scriptActions = capturedActions;
+		maskedActions.reserve(rawActions.size());
+		for (const auto &action : rawActions)
+			maskedActions.push_back(GameActionState{.name = action.name});
+		scriptActions = maskedActions;
 	}
 
 	auto scriptViewport = uiInput;
