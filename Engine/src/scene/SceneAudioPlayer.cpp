@@ -35,7 +35,7 @@ SceneAudioPlayer::~SceneAudioPlayer() {
 bool SceneAudioPlayer::Start(const CameraPose &camera, bool paused,
                              std::string &error, SceneObjectId *invalidObject,
                              const SceneAudioActions &actions) {
-	return Synchronize(camera, paused, true, error, invalidObject, actions);
+	return Synchronize(camera, paused, SynchronizeMode::START, error, invalidObject, actions);
 }
 
 bool SceneAudioPlayer::Update(const CameraPose &camera, bool paused,
@@ -48,7 +48,7 @@ bool SceneAudioPlayer::Update(const CameraPose &camera, bool paused,
 		return false;
 	}
 
-	return Synchronize(camera, paused, false, error, invalidObject, actions);
+	return Synchronize(camera, paused, SynchronizeMode::UPDATE, error, invalidObject, actions);
 }
 
 bool SceneAudioPlayer::LoadEntry(const SceneAudioSource &source, Entry &entry,
@@ -182,9 +182,10 @@ void SceneAudioPlayer::ReplaceEntries(std::map<SceneObjectId, Entry> &next) {
 }
 
 bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
-                                   bool restart, std::string &error,
+                                   SynchronizeMode mode, std::string &error,
                                    SceneObjectId *invalidObject,
                                    const SceneAudioActions &actions) {
+	const bool restart = mode == SynchronizeMode::START;
 	SceneAudioFrame frame;
 	if (!SceneAudio::Collect(scene_, camera, frame, error, invalidObject))
 		return false;

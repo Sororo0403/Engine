@@ -79,18 +79,19 @@ class SceneAudioPlayer {
 	bool UpdateSpatialState(const SceneAudioFrame &frame, std::string &error);
 	bool UpdateSources(const SceneAudioFrame &frame, bool paused, std::string &error,
 	                   SceneObjectId &current);
+	enum class SynchronizeMode { START, UPDATE };
 
 	/// <summary>
 	/// 音源一覧を検証・読み込みし、必要な差分を所有再生へ反映する
 	/// </summary>
 	/// <param name="camera">リスナーがない場合に使う描画カメラの姿勢</param>
 	/// <param name="paused">一時停止状態</param>
-	/// <param name="restart">以前の再生を引き継がず最初から始めるか</param>
+	/// <param name="mode">以前の再生を引き継ぐか、新しく始めるか</param>
 	/// <param name="error">失敗理由</param>
 	/// <param name="invalidObject">問題のIDの出力先</param>
 	/// <param name="actions">再生前に反映する、確定済みの要求</param>
 	/// <returns>true:成功 false:音声の読み込み・同期失敗</returns>
-	bool Synchronize(const CameraPose &camera, bool paused, bool restart,
+	bool Synchronize(const CameraPose &camera, bool paused, SynchronizeMode mode,
 	                 std::string &error, SceneObjectId *invalidObject,
 	                 const SceneAudioActions &actions);
 
