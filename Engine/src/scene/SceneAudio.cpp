@@ -103,16 +103,18 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 				    "Audio Source settings or WAV reference are invalid.");
 			if (source.clipPath.empty())
 				continue;
-			SceneAudioSource item;
-			item.id = id;
-			item.clipPath = source.clipPath;
-			item.playOnStart = source.playOnStart;
-			item.playback.volume = source.volume;
-			item.playback.loop = source.loop;
-			item.playback.spatial = source.spatial;
+			SceneAudioSource item{
+			    .id = id,
+			    .clipPath = source.clipPath,
+			    .playback = {.volume = source.volume, .loop = source.loop, .spatial = source.spatial},
+			    .playOnStart = source.playOnStart,
+			};
 			if (source.spatial) {
-				item.playback.emitter = {transforms.at(id).GetPosition(),
-				                         source.minDistance, source.maxDistance};
+				item.playback.emitter = {
+				    .position = transforms.at(id).GetPosition(),
+				    .minDistance = source.minDistance,
+				    .maxDistance = source.maxDistance,
+				};
 			}
 			next.sources.push_back(std::move(item));
 		}
