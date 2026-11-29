@@ -473,10 +473,9 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 	run.status = std::format("Game exited with code 0x{:08X}.", *exitCode);
 	run.showLog = true;
 	if (run.logStart && OpenLogAtCrashCause()) {
-		const auto crashError = LeadingLogError(log_);
+		auto diagnostic = LeadingLogError(log_);
 		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
-		const auto lineEnd = crashError.find_first_of("\r\n");
-		const auto heading = crashError.substr(0, lineEnd);
+		const auto heading = diagnostic.substr(0, diagnostic.find_first_of("\r\n"));
 		const auto startupPrefix = heading.starts_with(kStartupPrepareError)
 		                               ? kStartupPrepareError : kStartupLoadError;
 		if (!run.startupScenePath.empty() && heading.starts_with(startupPrefix)) {
@@ -485,26 +484,24 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 				run.launchFailurePath = ResolveLogScene(directory_, startup);
 			}
 		}
-		auto diagnostic = std::string_view(crashError);
-		auto detail = TakeLastDiagnosticDetail(diagnostic);
-		const auto objectDetail = detail;
-		if (detail.starts_with(kSourceObjectPrefix)) {
-			detail = TakeLastDiagnosticDetail(diagnostic);
-		}
+		// 診断の末尾にはシーンのパスと、その後に物体IDが付くことがある。
+		const auto lastDetail = TakeLastDiagnosticDetail(diagnostic);
+		const auto pathDetail = lastDetail.starts_with(kSourceObjectPrefix)
+		                            ? TakeLastDiagnosticDetail(diagnostic) : lastDetail;
 
 		constexpr std::string_view destinationPrefix = SceneRunDiagnostics::Destination;
 		constexpr std::string_view runningPrefix = SceneRunDiagnostics::Running;
 		if (heading.starts_with(kDestinationLoadError)) {
 			run.destinationFailurePath =
 			    ResolveLogScene(directory_, heading.substr(kDestinationLoadError.size()));
-		} else if (detail.starts_with(destinationPrefix)) {
+		} else if (pathDetail.starts_with(destinationPrefix)) {
 			run.destinationFailurePath =
-			    ResolveLogScene(directory_, detail.substr(destinationPrefix.size()));
+			    ResolveLogScene(directory_, pathDetail.substr(destinationPrefix.size()));
 		}
 		if (run.launchFailurePath.empty() && run.destinationFailurePath.empty() &&
-		    detail.starts_with(runningPrefix)) {
+		    pathDetail.starts_with(runningPrefix)) {
 			run.runningSceneFailurePath =
-			    ResolveLogScene(directory_, detail.substr(runningPrefix.size()));
+			    ResolveLogScene(directory_, pathDetail.substr(runningPrefix.size()));
 		}
 
 		const bool hasObjectDetails =
@@ -512,7 +509,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 		        ? heading.starts_with(kStartupPrepareError)
 		        : !heading.starts_with(kDestinationLoadError);
 		if (hasObjectDetails) {
-			run.failedSourceObject = ReadSourceObjectId(objectDetail);
+			run.failedSourceObject = ReadSourceObjectId(lastDetail);
 		}
 		jumpToBeginning = true;
 		return true;
