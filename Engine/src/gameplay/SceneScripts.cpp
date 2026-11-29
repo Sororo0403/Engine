@@ -141,6 +141,7 @@ bool SceneScripts::Run(
 	try {
 		if (!std::isfinite(seconds) || seconds < 0)
 			throw std::runtime_error("Script time is invalid.");
+		const bool advanceGameplay = !startOnly && seconds > 0;
 		logs_.clear();
 		auto incoming = mailbox_.BeginStep(!startOnly);
 		std::string game = sharedState ? *sharedState : std::string("{}");
@@ -200,11 +201,11 @@ bool SceneScripts::Run(
 				instance.started = true;
 			}
 
-			if (!startOnly && seconds > 0 && active(id))
+			if (advanceGameplay && active(id))
 				invoke(id, "update", 0);
 		}
 
-		if (!startOnly && seconds > 0) {
+		if (advanceGameplay) {
 			const auto dispatchContact = [&](const auto &event, const char *enter,
 			                                 const char *stay, const char *exit) {
 				using Type = decltype(event.type);
