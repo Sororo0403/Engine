@@ -8,19 +8,6 @@
 #include <exception>
 #include <format>
 
-namespace {
-/// <summary>
-/// 保存時の外部変更確認と、読み込みに使用するファイル内容を取得する
-/// </summary>
-/// <param name="path">読み込む絶対パス</param>
-/// <returns>ファイルの内容。開けない場合や読み取り失敗は例外</returns>
-std::string ReadSceneText(const std::filesystem::path &path) {
-	return FileUtils::ReadText(
-	    path, "Could not read the scene file. It may be missing or locked. "
-	          "Use Save As or Save Copy to a different file.");
-}
-} // namespace
-
 Scene &SceneDocument::GetScene() {
 	return scene_;
 }
@@ -96,7 +83,8 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 			return false;
 		}
 
-		openedFile.diskSnapshot = ReadSceneText(openedFile.path);
+		openedFile.diskSnapshot = FileUtils::ReadText(
+		    openedFile.path, "Could not open the scene file. It may be missing or locked.");
 
 		Scene candidate;
 		if (!SceneSerializer::Deserialize(candidate, openedFile.diskSnapshot, openedFile.path,
@@ -154,7 +142,9 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 
 	// 元ファイルの読み込みや比較で例外が起きた場合も競合として扱う。
 	file_.saveConflict = true;
-	file_.saveConflict = !MatchesSavedText(ReadSceneText(path));
+	file_.saveConflict = !MatchesSavedText(FileUtils::ReadText(
+	    path, "Could not read the scene file. It may be missing or locked. "
+	          "Use Save As or Save Copy to a different file."));
 	if (file_.saveConflict) {
 		return rejectDestination(
 		    "The scene changed outside the editor. Save a copy of "
