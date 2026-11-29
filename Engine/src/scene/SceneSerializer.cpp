@@ -1588,7 +1588,9 @@ std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
 	for (const auto &item : items) {
 		const auto id = ReadObjectId(item, "id", "物体ID");
 		const auto parentId = ReadObjectId(item, "parent", "親ID");
-		const bool inserted = objects.try_emplace(id, ReadSceneObject(item, id), parentId).second;
+		auto object = ReadSceneObject(item, id);
+		const bool inserted =
+		    objects.try_emplace(id, std::move(object), parentId).second;
 
 		if (!inserted) {
 			throw std::runtime_error(std::format("物体IDが重複しています: {}", id));
