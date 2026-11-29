@@ -1,12 +1,11 @@
 #include "files/SceneRecovery.h"
 #include "platform/windows/FileUtils.h"
 #include "platform/windows/PathUtils.h"
-#include "scene/SceneSerializer.h"
+#include "scene/EmbeddedSceneDocument.h"
 #include <Windows.h>
 #include <algorithm>
 #include <cctype>
 #include <format>
-#include <fstream>
 #include <json.hpp>
 #include <objbase.h>
 #include <stdexcept>
@@ -88,13 +87,7 @@ Json ReadDocument(const std::filesystem::path &path) {
 		    "The recovery file is missing or linked to another location.");
 	}
 
-	std::ifstream file(path, std::ios::binary);
-
-	if (!file) {
-		throw std::runtime_error("Could not open the recovery file.");
-	}
-
-	file.exceptions(std::ios::badbit);
+	auto file = FileUtils::OpenBinaryInput(path, "Could not open the recovery file.");
 	auto data = Json::parse(file);
 	if (data.at("format") != "EditorRecovery" ||
 	    !data.at("version").is_number_integer() || data.at("version") != 1 ||
@@ -236,9 +229,10 @@ bool SceneRecovery::Record(const Scene &scene,
 			    "The recovery file was replaced outside the editor.");
 		}
 
-		std::string sceneText, gameText;
+		Json sceneDocument;
+		std::string gameText;
 
-		if (!SceneSerializer::Serialize(scene, sceneText) ||
+		if (!EmbeddedSceneDocument::Write(scene, sceneDocument) ||
 		    !game.Serialize(gameText, error)) {
 			throw std::runtime_error(
 			    "The editing scene or game settings could not be recorded.");
@@ -255,7 +249,7 @@ bool SceneRecovery::Record(const Scene &scene,
 		          {"session", impl_->session},
 		          {"sourceFile", PathUtils::ToUtf8(sourceFile)},
 		          {"capturedUtc", Timestamp()},
-		          {"scene", Json::parse(sceneText)},
+		          {"scene", std::move(sceneDocument)},
 		          {"game", Json::parse(gameText)},
 		          {"assetDirectory", PathUtils::ToUtf8(assets.GetDirectory())},
 		          {"assetDirectories", std::move(directories)}};
@@ -358,8 +352,7 @@ bool SceneRecovery::Read(const std::filesystem::path &path, Snapshot &snapshot,
 		auto data = ReadDocument(candidatePath);
 		Snapshot candidate;
 		candidate.sourceFile = SourceFile(data);
-		if (!SceneSerializer::Deserialize(candidate.scene,
-		                                  data.at("scene").dump()) ||
+		if (!EmbeddedSceneDocument::Read(candidate.scene, data.at("scene")) ||
 		    !candidate.game.Deserialize(data.at("game").dump(), error)) {
 			throw std::runtime_error(
 			    "The recovery scene or game settings are invalid.");
