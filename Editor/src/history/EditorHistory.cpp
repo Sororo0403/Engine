@@ -760,8 +760,8 @@ bool EditorHistory::BeginTransform(SceneObjectId objectId,
 	return true;
 }
 
-void EditorHistory::CommitTransformGroup() {
-	const auto &snapshots = *pendingTransforms_;
+void EditorHistory::CommitTransformGroup(
+    std::span<const TransformSnapshot> snapshots) {
 	std::vector<CommandGroup::Command> commands;
 	commands.reserve(snapshots.size());
 
@@ -784,12 +784,12 @@ void EditorHistory::CommitTransformGroup() {
 		                             ? "Transform Object" : "Transform Objects";
 		RecordAppliedEdit(CommandGroup{std::move(commands)}, description);
 	}
-	pendingTransforms_.reset();
 }
 
 void EditorHistory::CommitEdit() {
 	if (pendingTransforms_) {
-		CommitTransformGroup();
+		CommitTransformGroup(*pendingTransforms_);
+		pendingTransforms_.reset();
 		return;
 	}
 

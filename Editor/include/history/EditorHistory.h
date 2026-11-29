@@ -768,7 +768,7 @@ class EditorHistory {
 	// index は検証済み。STEP の移動先は現在位置の前後1件に限る。
 	enum class HistoryMove { SINGLE_STEP, TRANSACTIONAL_JUMP };
 	bool ApplyHistoryMove(std::size_t index, HistoryMove move);
-	void CommitTransformGroup();
+	void CommitTransformGroup(std::span<const TransformSnapshot> snapshots);
 
 	template <auto Member>
 	bool BeginComponentEdit(SceneObjectId id, std::string_view description);
