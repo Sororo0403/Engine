@@ -13,7 +13,6 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include <string>
 
 namespace {
 using Corners = std::array<DirectX::XMFLOAT3, 8>;
@@ -143,22 +142,23 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 		return false;
 	}
 
+	const auto translate = [&delta](DirectX::XMFLOAT3 &position) {
+		position = {position.x + delta.x, position.y + delta.y,
+		            position.z + delta.z};
+	};
+
 	return objects.ApplyTransaction([&](Scene &working) {
 		for (const auto &[id, data] : working.GetObjects()) {
 			auto *object = working.FindObject(id);
 
 			if (object->GetParentId() == 0) {
-				auto &position = object->transform.translation;
-				position = {position.x + delta.x, position.y + delta.y,
-				            position.z + delta.z};
+				translate(object->transform.translation);
 			}
 
 			if (object->respawn) {
 				auto &respawn = *object->respawn;
 				respawn.threshold += respawn.Coordinate(delta);
-				respawn.position = {respawn.position.x + delta.x,
-				                    respawn.position.y + delta.y,
-				                    respawn.position.z + delta.z};
+				translate(respawn.position);
 			}
 		}
 
