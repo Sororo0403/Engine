@@ -31,7 +31,8 @@ SceneObjectId Scene::CreateObject(SceneObject object) {
 		    "Scene::CreateObject: 変形情報が無効です。");
 	}
 
-	if (object.GetParentId() != 0 && !Contains(object.GetParentId())) {
+	if (const auto parentId = object.GetParentId();
+	    parentId != 0 && !Contains(parentId)) {
 		throw std::invalid_argument(
 		    "Scene::CreateObject: 親の物体が存在しません。");
 	}
@@ -43,9 +44,7 @@ SceneObjectId Scene::CreateObject(SceneObject object) {
 	const SceneObjectId id = nextObjectId_;
 
 	// 全データの格納に成功してから次の番号へ進める
-	const bool inserted = objects_.emplace(id, std::move(object)).second;
-
-	if (!inserted) {
+	if (!objects_.try_emplace(id, std::move(object)).second) {
 		throw std::logic_error(
 		    "Scene::CreateObject: 物体のIDが重複しています。");
 	}
