@@ -850,7 +850,8 @@ class EditorHistory::PreparedAssetRewrite {
 
   private:
 	friend class EditorHistory;
-	PreparedAssetRewrite() = default;
+	explicit PreparedAssetRewrite(const std::vector<Entry> &entries)
+	    : entries_(entries) {}
 
 	std::vector<Entry> entries_;
 };

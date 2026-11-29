@@ -989,10 +989,8 @@ EditorHistory::PreparedAssetRewrite EditorHistory::PrepareAssetRewrite(
 	if (IsEditing()) {
 		throw std::runtime_error("Finish the current edit before moving assets.");
 	}
-	PreparedAssetRewrite prepared;
-	prepared.entries_.reserve(entries_.size());
-	for (const auto &original : entries_) {
-		auto &entry = prepared.entries_.emplace_back(original);
+	PreparedAssetRewrite prepared(entries_);
+	for (auto &entry : prepared.entries_) {
 		HistoryDetail::VisitStoredObjects(entry.command, rewrite);
 	}
 	return prepared;
