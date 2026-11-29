@@ -21,6 +21,7 @@ namespace {
 constexpr auto kGameLogPath = L"logs/Engine.log";
 constexpr auto kLogRefreshInterval = std::chrono::milliseconds{500};
 constexpr std::streamoff kLogReadLimit = 64 * 1024;
+constexpr std::string_view kErrorLogPrefix = " [ERROR] ";
 constexpr std::string_view kStartupLoadError = SceneRunDiagnostics::StartupLoad;
 constexpr std::string_view kStartupPrepareError = SceneRunDiagnostics::StartupPrepare;
 constexpr std::string_view kDestinationLoadError = SceneRunDiagnostics::DestinationLoad;
@@ -104,7 +105,7 @@ std::optional<LogLevel> ParseLogLevel(std::string_view line) {
 	if (prefix.starts_with(" [WARNING] ")) {
 		return LogLevel::LOG_WARNING;
 	}
-	if (prefix.starts_with(" [ERROR] ")) {
+	if (prefix.starts_with(kErrorLogPrefix)) {
 		return LogLevel::LOG_ERROR;
 	}
 	return std::nullopt;
@@ -143,12 +144,11 @@ std::string FilterLogLevel(std::string_view log, LogLevel minimumLevel) {
 }
 
 /// <summary>
-/// エラーから始まるページで、時刻を除いた診断を次のログ見出しまで返す
+/// エラーから始まるページで、時刻と重要度を除いた診断を次のログ見出しまで返す
 /// </summary>
 std::string_view LeadingLogError(std::string_view log) {
 	const auto heading = LogLevelPrefix(log.substr(0, log.find('\n')));
-	constexpr std::string_view errorPrefix = " [ERROR] ";
-	if (!heading.starts_with(errorPrefix)) {
+	if (!heading.starts_with(kErrorLogPrefix)) {
 		return {};
 	}
 
@@ -161,7 +161,8 @@ std::string_view LeadingLogError(std::string_view log) {
 		}
 		return true;
 	});
-	return log.substr(errorPrefix.size(), end - errorPrefix.size());
+	const auto entry = log.substr(0, end);
+	return entry.substr(kErrorLogPrefix.size());
 }
 }
 
