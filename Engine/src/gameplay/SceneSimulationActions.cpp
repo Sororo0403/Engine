@@ -19,6 +19,10 @@ const TriggerActionsComponent *FindContactActions(const Scene &scene, SceneObjec
 	return &*object->triggerActions;
 }
 
+bool CanReceiveContactSignal(const Scene &scene, SceneObjectId id) {
+	return FindContactActions(scene, id) && SceneActivity::IsActive(scene, id);
+}
+
 std::optional<bool> WorldTransformChanged(const Scene &beforeScene, const Scene &afterScene,
                                           SceneObjectId id) {
 	SceneWorldTransform before, after;
@@ -149,15 +153,12 @@ void SceneSimulation::QueueActionSignals(
 			continue;
 		}
 
-		for (const auto id :
-		     std::array{event.contact.first, event.contact.second}) {
-			if (FindContactActions(scene_, id) && SceneActivity::IsActive(scene_, id)) {
-				signals.push_back({id,
-				                   event.type == TriggerEvent::Type::ENTER
-				                       ? TriggerAction::Event::ENTER
-				                       : TriggerAction::Event::EXIT,
-				                   event.contact.Other(id)});
-			}
+		const auto actionEvent = event.type == TriggerEvent::Type::ENTER
+		                             ? TriggerAction::Event::ENTER
+		                             : TriggerAction::Event::EXIT;
+		for (const auto id : std::array{event.contact.first, event.contact.second}) {
+			if (CanReceiveContactSignal(scene_, id))
+				signals.push_back({id, actionEvent, event.contact.Other(id)});
 		}
 	}
 }
@@ -237,7 +238,7 @@ void SceneSimulation::QueueInteractionSignals(std::vector<ActionSignal> &signals
 	// 通過経路ではなく現在の接触を使い、床や他の物体の重なりからは操作しない。
 	for (const auto &contact : triggers_.GetContacts()) {
 		const auto receiver = contact.Other(character_);
-		if (FindContactActions(scene_, receiver) && SceneActivity::IsActive(scene_, receiver)) {
+		if (CanReceiveContactSignal(scene_, receiver)) {
 			signals.push_back(
 			    {receiver, TriggerAction::Event::INTERACT, character_});
 		}
