@@ -152,7 +152,7 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 	candidate.fog_ = fog_;
 
 	// 削除済み物体のIDも復元できるよう、発行済み番号を引き継ぐ
-	candidate.nextObjectId_ = nextObjectId_;
+	candidate.IncludeIssuedIdsFrom(*this);
 
 	std::vector<SceneObjectId> order;
 	if (!operation(candidate) || !SceneHierarchy::GetEvaluationOrder(candidate, order)) {
@@ -170,7 +170,7 @@ void Scene::CopyFrom(const Scene &source) {
 	candidate.ReplaceObjects(source.objects_);
 	candidate.lighting_ = source.lighting_;
 	candidate.fog_ = source.fog_;
-	candidate.PreserveIssuedIds(source);
+	candidate.IncludeIssuedIdsFrom(source);
 	AdoptValidated(candidate);
 }
 
@@ -201,14 +201,14 @@ void Scene::Swap(Scene &other) noexcept {
 
 void Scene::AdoptValidated(Scene &candidate) noexcept {
 	Swap(candidate);
-	PreserveIssuedIds(candidate);
+	IncludeIssuedIdsFrom(candidate);
 }
 
 void Scene::AdoptValidatedObjects(Scene &candidate) noexcept {
 	objects_.swap(candidate.objects_);
-	PreserveIssuedIds(candidate);
+	IncludeIssuedIdsFrom(candidate);
 }
 
-void Scene::PreserveIssuedIds(const Scene &source) noexcept {
+void Scene::IncludeIssuedIdsFrom(const Scene &source) noexcept {
 	nextObjectId_ = (std::max)(nextObjectId_, source.nextObjectId_);
 }

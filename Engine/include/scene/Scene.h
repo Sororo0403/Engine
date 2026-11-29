@@ -148,8 +148,8 @@ class Scene {
 	bool SetFog(const FogSettings &fog);
 
   private:
-	/// 別のシーンで発行済みのIDを、新規の物体に再利用しない。
-	void PreserveIssuedIds(const Scene &source) noexcept;
+	/// 両方のシーンの発行済みIDを再利用しないよう、次の発行番号を更新する。
+	void IncludeIssuedIdsFrom(const Scene &source) noexcept;
 
 	std::optional<LightingSettings> lighting_;
 	FogSettings fog_;
