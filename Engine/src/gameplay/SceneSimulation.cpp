@@ -645,11 +645,13 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 			return fail(camera, "Camera pose or projection is invalid.");
 		}
 
-		TriggerWorld triggers;
+		std::optional<TriggerWorld> triggers;
 		if (!deferTriggerUpdate) {
 			if (preserve)
-				triggers = triggers_;
-			if (preserve ? !triggers.Update(working) : !triggers.Reset(working))
+				triggers.emplace(triggers_);
+			else
+				triggers.emplace();
+			if (preserve ? !triggers->Update(working) : !triggers->Reset(working))
 				return fail(0, "Trigger world shapes or hierarchy are invalid.");
 		}
 
@@ -675,8 +677,8 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 		// 全候補が有効な場合だけ確定し、失敗時は再生シーンと実行状態をすべて保持する。
 		scene_.AdoptValidated(working);
 		world_ = std::move(world);
-		if (!deferTriggerUpdate)
-			triggers_ = std::move(triggers);
+		if (triggers)
+			triggers_ = std::move(*triggers);
 		controllers_.swap(controllers);
 		motion_ = std::move(motion);
 		animations_ = std::move(animations);
