@@ -231,12 +231,6 @@ std::filesystem::path RelativeProjectPath(const std::filesystem::path &root,
 	}
 }
 
-void WriteProjectRoot(Json &document, const std::filesystem::path &root,
-                      const std::filesystem::path &sceneDirectory) {
-	document[kProjectRootField] =
-	    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
-}
-
 /// <summary>
 /// シーンの格納場所から、保存データに記録されたプロジェクトのルートを解決する
 /// </summary>
@@ -1343,10 +1337,9 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 	}
 
 	const auto root = std::filesystem::weakly_canonical(projectRoot);
-	const auto parent = std::filesystem::weakly_canonical(file.parent_path());
-	const auto target = parent / file.filename();
+	const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
 
-	if (RelativeProjectPath(root, target).empty()) {
+	if (RelativeProjectPath(root, sceneDirectory / file.filename()).empty()) {
 		return SerializeSceneText(scene, text, error);
 	}
 
@@ -1357,7 +1350,8 @@ bool SerializeSceneFile(const Scene &scene, std::string &text,
 	});
 
 	return SerializeScene(snapshot, nullptr, [&](Json document) {
-		WriteProjectRoot(document, root, parent);
+		document[kProjectRootField] =
+		    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
 		text = FormatSceneDocument(document);
 	}, error);
 }
