@@ -11,7 +11,7 @@ void GameScriptSave::Load(const GameConfig &config, GameScriptSaveLocation locat
 		return;
 
 	if (path_.empty()) {
-		Logger::Warning("Game script settings directory is unavailable.");
+		Logger::Warning(error);
 	} else {
 		// 読めなかったセーブを初期値で上書きしない。
 		Logger::Warning(error + " Game progress will not be saved during this run.", path_);
