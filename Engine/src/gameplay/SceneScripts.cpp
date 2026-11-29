@@ -221,9 +221,7 @@ bool SceneScripts::Run(
 				for (const auto id :
 				     std::array{event.contact.first, event.contact.second}) {
 					if (instances_.contains(id) && active(id))
-						invoke(id, callback,
-						       id == event.contact.first ? event.contact.second
-						                                 : event.contact.first);
+						invoke(id, callback, event.contact.Other(id));
 				}
 			}
 		}

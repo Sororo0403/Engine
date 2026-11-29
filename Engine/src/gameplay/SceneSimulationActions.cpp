@@ -11,6 +11,14 @@
 #include <utility>
 
 namespace {
+const TriggerActionsComponent *FindContactActions(const Scene &scene, SceneObjectId id) {
+	const auto *object = scene.FindObject(id);
+	if (!object || !object->collider || !object->collider->isTrigger ||
+	    !object->triggerActions || object->triggerActions->actions.empty())
+		return nullptr;
+	return &*object->triggerActions;
+}
+
 std::optional<bool> WorldTransformChanged(const Scene &beforeScene, const Scene &afterScene,
                                           SceneObjectId id) {
 	SceneWorldTransform before, after;
@@ -180,18 +188,12 @@ void SceneSimulation::QueueActionSignals(
 
 		for (const auto id :
 		     std::array{event.contact.first, event.contact.second}) {
-			const auto *object = scene_.FindObject(id);
-			if (object && SceneActivity::IsActive(scene_, id) &&
-			    object->collider && object->collider->isTrigger &&
-			    object->triggerActions &&
-			    !object->triggerActions->actions.empty()) {
+			if (FindContactActions(scene_, id) && SceneActivity::IsActive(scene_, id)) {
 				signals.push_back({id,
 				                   event.type == TriggerEvent::Type::ENTER
 				                       ? TriggerAction::Event::ENTER
 				                       : TriggerAction::Event::EXIT,
-				                   id == event.contact.first
-				                       ? event.contact.second
-				                       : event.contact.first});
+				                   event.contact.Other(id)});
 			}
 		}
 	}
@@ -202,13 +204,11 @@ void SceneSimulation::QueueOccupancySignals(
     std::set<std::pair<SceneObjectId, std::size_t>> &occupied) const {
 	for (const auto &contact : triggers_.GetContacts()) {
 		for (const auto id : std::array{contact.first, contact.second}) {
-			const auto *object = scene_.FindObject(id);
-			if (!object || !object->collider || !object->collider->isTrigger ||
-			    !object->triggerActions)
+			const auto *trigger = FindContactActions(scene_, id);
+			if (!trigger)
 				continue;
-			const auto other =
-			    id == contact.first ? contact.second : contact.first;
-			const auto &actions = object->triggerActions->actions;
+			const auto other = contact.Other(id);
+			const auto &actions = trigger->actions;
 
 			for (std::size_t i = 0; i < actions.size(); ++i) {
 				const auto &action = actions[i];
@@ -271,14 +271,8 @@ void SceneSimulation::QueueInteractionSignals(std::vector<ActionSignal> &signals
 
 	// 通過経路ではなく現在の接触を使い、床や他の物体の重なりからは操作しない。
 	for (const auto &contact : triggers_.GetContacts()) {
-		const auto receiver = contact.first == character_ ? contact.second
-		                      : contact.second == character_ ? contact.first
-		                                                     : 0;
-		const auto *object = scene_.FindObject(receiver);
-		if (object && SceneActivity::IsActive(scene_, receiver) &&
-		    object->collider && object->collider->isTrigger &&
-		    object->triggerActions &&
-		    !object->triggerActions->actions.empty()) {
+		const auto receiver = contact.Other(character_);
+		if (FindContactActions(scene_, receiver) && SceneActivity::IsActive(scene_, receiver)) {
 			signals.push_back(
 			    {receiver, TriggerAction::Event::INTERACT, character_});
 		}
