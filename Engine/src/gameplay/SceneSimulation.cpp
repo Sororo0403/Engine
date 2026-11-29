@@ -112,18 +112,6 @@ std::string AddDestinationContext(std::string error,
 	return error;
 }
 
-std::string DescribeSceneStartFailure(
-    const Scene &destination, SceneObjectId objectId, std::string error,
-    std::optional<SceneSimulation::FailedSceneDestination> &failure) {
-	if (!failure)
-		return error;
-	if (destination.Contains(objectId)) {
-		failure->objectId = objectId;
-		failure->scriptPath = SceneScripts::FindFailedScript(destination, objectId, error);
-	}
-	return AddDestinationContext(std::move(error), failure->path);
-}
-
 void AppendFinalContactEvents(std::vector<TriggerEvent> &motionEvents,
                               const TriggerWorld &triggers) {
 	for (const auto &event : triggers.GetEvents()) {
@@ -889,56 +877,51 @@ bool SceneSimulation::UpdateFrame(
 	return true;
 }
 
-bool SceneSimulation::PrepareSceneDestination(
-    Scene &destination, const std::filesystem::path &path, std::string_view arrivalTag,
+bool SceneSimulation::ApplyPendingScene(
     std::span<const GameActionBinding> destinationBindings) {
 	std::string error;
+	const auto &request = *pendingScene_;
+	if (request.restart) {
+		if (StartScene(*restartSource_, error, fallbackPose_, nullptr,
+		               sharedScriptData_, loadedScenePath_))
+			return true;
+		lastUpdateError_ = std::move(error);
+		return false;
+	}
+
+	const auto &path = request.path;
 	failedDestination_ = FailedSceneDestination{path, 0, {}};
+	Scene destination;
 	if (!SceneSerializer::Load(destination, path, &error)) {
 		lastUpdateError_ = "Could not load destination scene: " +
 		                   PathUtils::ToUtf8(path) + "\n" + error;
 		return false;
 	}
 
-	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error,
-	                                    &failedDestination_->objectId)) {
+	auto &failure = *failedDestination_;
+	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &failure.objectId) ||
+	    !PlaceSceneArrival(destination, request.arrivalTag, error, failure.objectId)) {
 		lastUpdateError_ = AddDestinationContext(std::move(error), path);
 		return false;
 	}
-
-	if (!PlaceSceneArrival(destination, arrivalTag,
-	                       error, failedDestination_->objectId)) {
-		lastUpdateError_ = AddDestinationContext(std::move(error), path);
-		return false;
-	}
-	return true;
-}
-
-bool SceneSimulation::ApplyPendingScene(
-    std::span<const GameActionBinding> destinationBindings) {
-	const auto &request = *pendingScene_;
-	Scene destination;
-	std::string error;
-
-	if (!request.restart &&
-	    !PrepareSceneDestination(destination, request.path, request.arrivalTag,
-	                             destinationBindings)) {
-		return false;
-	}
-
-	const auto &source = request.restart ? *restartSource_ : destination;
-	auto path = request.restart ? loadedScenePath_
-	                            : std::make_shared<const std::filesystem::path>(request.path);
 
 	SceneObjectId destinationObject = 0;
-	if (!StartScene(source, error, fallbackPose_, &destinationObject,
-	                sharedScriptData_, std::move(path))) {
-		lastUpdateError_ = DescribeSceneStartFailure(
-		    destination, destinationObject, std::move(error), failedDestination_);
-		return false;
+	if (StartScene(destination, error, fallbackPose_, &destinationObject,
+	               sharedScriptData_, std::make_shared<const std::filesystem::path>(path))) {
+		return true;
 	}
 
-	return true;
+	// 開始後のログ出力で例外が起きた場合は、既に遷移が確定している。
+	if (failedDestination_) {
+		if (destination.Contains(destinationObject)) {
+			failedDestination_->objectId = destinationObject;
+			failedDestination_->scriptPath =
+			    SceneScripts::FindFailedScript(destination, destinationObject, error);
+		}
+		error = AddDestinationContext(std::move(error), failedDestination_->path);
+	}
+	lastUpdateError_ = std::move(error);
+	return false;
 }
 
 bool SceneSimulation::AdvanceAndCollectCollisions(

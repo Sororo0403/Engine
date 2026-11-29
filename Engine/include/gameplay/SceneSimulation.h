@@ -391,10 +391,6 @@ class SceneSimulation {
 	                 const OrbitCameraInput &cameraInput, const UIInput &uiInput,
 	                 std::span<const GameActionState> actions, SceneObjectId *invalidObject);
 
-	bool PrepareSceneDestination(Scene &destination, const std::filesystem::path &path,
-	                             std::string_view arrivalTag,
-	                             std::span<const GameActionBinding> destinationBindings);
-
 	bool ApplyPendingScene(std::span<const GameActionBinding> destinationBindings);
 
 	bool AdvanceAndCollectCollisions(float seconds, const CharacterInput &input,
