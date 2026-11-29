@@ -822,63 +822,43 @@ void EditorHistory::CommitEdit() {
 		return;
 	}
 
+	const auto id = pending_->objectId;
 	const bool valid = std::visit(
-	    [this, object](const auto &edit) {
+	    [this, id, object](auto &edit) {
 		    using Edit = std::decay_t<decltype(edit)>;
 		    if constexpr (std::is_same_v<Edit, Transform>) {
-			    return TransformUtils::IsValid(object->transform);
-		    } else if constexpr (std::is_same_v<Edit, ComponentEdit<&SceneObject::collider>>) {
-			    return IsValidColliderEdit(scene_, pending_->objectId, object->collider);
-		    } else if constexpr (requires { Edit::member; }) {
-			    const auto &value = object->*Edit::member;
-			    return !value || value->IsValid();
+			    const auto &after = object->transform;
+			    if (!TransformUtils::IsValid(after))
+				    return false;
+			    TransformCommand command{id, edit, after};
+			    if (command.HasChanges())
+				    RecordAppliedEdit(std::move(command), "Transform Object");
+		    } else if constexpr (std::is_same_v<Edit, std::string>) {
+			    // 空の名前で確定した場合は、編集開始時点の名前へ戻す
+			    if (object->name.empty())
+				    object->name.swap(edit);
+			    else if (edit != object->name)
+				    RecordAppliedEdit(RenameCommand{id, edit, object->name},
+				                      "Rename Object");
 		    } else {
-			    return true;
+			    const auto &after = object->*Edit::member;
+			    if constexpr (std::is_same_v<Edit, ComponentEdit<&SceneObject::collider>>) {
+				    if (!IsValidColliderEdit(scene_, id, after))
+					    return false;
+			    } else if (after && !after->IsValid()) {
+				    return false;
+			    }
+			    if (edit.before != after)
+				    RecordAppliedEdit(typename Edit::EditCommand{id, edit.before, after},
+				                      edit.description);
 		    }
+		    return true;
 	    },
 	    pending_->before);
 	if (!valid) {
 		Invalidate();
 		return;
 	}
-
-	// 空の名前で確定した場合は、編集開始時点の名前へ戻す
-	if (std::holds_alternative<std::string>(pending_->before) &&
-	    object->name.empty()) {
-		auto &before = std::get<std::string>(pending_->before);
-
-		object->name.swap(before);
-		pending_.reset();
-		return;
-	}
-
-	if (!HasPendingChanges()) {
-		pending_.reset();
-		return;
-	}
-
-	const SceneObjectId objectId = pending_->objectId;
-
-	// 記録内容の作成に成功してから、履歴へ追加する
-	using DescribedCommand = std::pair<Command, std::string_view>;
-	auto [command, description] = std::visit(
-	    [objectId, object](const auto &edit) -> DescribedCommand {
-		    using Edit = std::decay_t<decltype(edit)>;
-		    if constexpr (std::is_same_v<Edit, Transform>) {
-			    return {TransformCommand{objectId, edit, object->transform},
-			            "Transform Object"};
-		    } else if constexpr (std::is_same_v<Edit, std::string>) {
-			    return {RenameCommand{objectId, edit, object->name},
-			            "Rename Object"};
-		    } else {
-			    return {typename Edit::EditCommand{
-			                objectId, edit.before, object->*Edit::member},
-			            edit.description};
-		    }
-	    },
-	    pending_->before);
-
-	RecordAppliedEdit(std::move(command), description);
 	pending_.reset();
 }
 
