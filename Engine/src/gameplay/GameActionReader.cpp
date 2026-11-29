@@ -116,24 +116,26 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 }
 
 bool GameActionReader::SyncBindings(std::span<const GameActionBinding> bindings) {
-	if (!std::ranges::equal(history_, bindings, {}, &History::binding)) {
-		if (!GameActionBinding::IsValid(bindings)) {
-			Reset();
-			return false;
-		}
-
-		std::vector<History> next;
-		std::vector<GameActionState> nextStates;
-		next.reserve(bindings.size());
-		nextStates.reserve(bindings.size());
-		for (const auto &binding : bindings) {
-			const auto previous = std::ranges::find(history_, binding, &History::binding);
-			next.push_back(previous == history_.end() ? History{binding} : *previous);
-			nextStates.push_back({binding.name});
-		}
-		history_.swap(next);
-		states_.swap(nextStates);
+	if (std::ranges::equal(history_, bindings, {}, &History::binding)) {
+		return true;
 	}
+	if (!GameActionBinding::IsValid(bindings)) {
+		Reset();
+		return false;
+	}
+
+	std::vector<History> nextHistory;
+	std::vector<GameActionState> nextStates;
+	nextHistory.reserve(bindings.size());
+	nextStates.reserve(bindings.size());
+	for (const auto &binding : bindings) {
+		// 順番だけ変わった操作も、割り当てが同じなら押下履歴を引き継ぐ。
+		const auto previous = std::ranges::find(history_, binding, &History::binding);
+		nextHistory.push_back(previous == history_.end() ? History{binding} : *previous);
+		nextStates.push_back({binding.name});
+	}
+	history_.swap(nextHistory);
+	states_.swap(nextStates);
 	return true;
 }
 
