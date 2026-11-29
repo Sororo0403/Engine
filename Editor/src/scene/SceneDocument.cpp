@@ -141,19 +141,18 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 	const bool isCopy = mode == SaveMode::COPY;
 	constexpr auto copyConflict =
 	    "Choose a copy destination that does not conflict with the active scene.";
-	if (path.native().find(L'\0') != std::wstring::npos) {
-		error_ = isCopy ? copyConflict : "Choose a valid scene path.";
+	const auto rejectDestination = [&](const char *message) {
+		error_ = isCopy ? copyConflict : message;
 		return false;
-	}
+	};
+	if (path.native().find(L'\0') != std::wstring::npos)
+		return rejectDestination("Choose a valid scene path.");
 	if (filePath_.empty())
 		return true;
 
 	// 一時ファイルも編集中のファイルと同じ実体を指してはいけない。
-	if (PathUtils::IsSameFile(FileUtils::AtomicWriteTemporaryPath(path), filePath_)) {
-		error_ = isCopy ? copyConflict
-		                : "Choose another destination. This name conflicts with the active scene.";
-		return false;
-	}
+	if (PathUtils::IsSameFile(FileUtils::AtomicWriteTemporaryPath(path), filePath_))
+		return rejectDestination("Choose another destination. This name conflicts with the active scene.");
 	if (!PathUtils::IsSameFile(path, filePath_))
 		return true;
 	if (isCopy) {
@@ -163,7 +162,7 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 
 	// 元ファイルを読めなかった場合も、外部変更として扱う。
 	saveConflict_ = true;
-	if (ReadSceneText(path) != savedText_) {
+	if (!MatchesSavedText(ReadSceneText(path))) {
 		error_ = "The scene changed outside the editor. Save a copy of "
 		         "your edits or reload the scene from disk.";
 		return false;
