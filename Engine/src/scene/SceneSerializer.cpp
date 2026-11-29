@@ -1282,7 +1282,8 @@ void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 	}
 }
 
-Json BuildSceneObjects(const Scene &scene, const Scene *baseline = nullptr) {
+// 比較元はJSON変換の省略にだけ使い、シーン構造と物体設定は毎回検証する。
+Json BuildSceneObjects(const Scene &scene, const Scene *encodingBaseline) {
 	ValidateWorldTransformsAndColliders(scene);
 
 	ValidatePrefabLinks(scene);
@@ -1291,8 +1292,8 @@ Json BuildSceneObjects(const Scene &scene, const Scene *baseline = nullptr) {
 	for (const auto &[id, object] : scene.GetObjects()) {
 		ValidateObjectSettings(object, id);
 
-		// 差分検証でも全件の設定を検証し、同一の物体はJSONへの変換だけ省く。
-		const auto *previous = baseline ? baseline->FindObject(id) : nullptr;
+		const auto *previous =
+		    encodingBaseline ? encodingBaseline->FindObject(id) : nullptr;
 		if (previous && *previous == object)
 			continue;
 
@@ -1305,7 +1306,7 @@ Json BuildSceneDocument(const Scene &scene) {
 	Json document{
 	    {"format", kSceneFormat},
 	    {"version", SceneSerializer::kCurrentVersion},
-	    {"objects", BuildSceneObjects(scene)},
+	    {"objects", BuildSceneObjects(scene, nullptr)},
 	};
 
 	if (const auto &lighting = scene.GetLighting()) {
