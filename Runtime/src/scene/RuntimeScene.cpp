@@ -100,12 +100,8 @@ bool RuntimeScene::AdvanceGame(float seconds, bool inputActive,
 	const auto size = render_.GetWindowSize();
 	const auto uiInput = UIInputReader::Read(
 	    keys, &mouse, gamepad, size[0], size[1], true, true, config_.input.ui);
-	if (!simulation_.Update(seconds, controls.character, controls.orbit, uiInput, actions,
-	                        &invalidObject, config_.actions, config_.frameTimeLimit))
-		return false;
-
-	scriptSave_.Update(config_, simulation_.GetSharedScriptData());
-	return true;
+	return simulation_.Update(seconds, controls.character, controls.orbit, uiInput, actions,
+	                          &invalidObject, config_.actions, config_.frameTimeLimit);
 }
 
 bool RuntimeScene::Update(float seconds) {
@@ -133,6 +129,9 @@ bool RuntimeScene::Update(float seconds) {
 			reportSceneError(simulation_.GetLastUpdateError());
 		}
 		return false;
+	}
+	if (inputActive) {
+		scriptSave_.Update(config_, simulation_.GetSharedScriptData());
 	}
 	if (simulation_.IsQuitRequested()) {
 		return true;
