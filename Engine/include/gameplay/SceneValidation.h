@@ -62,6 +62,7 @@ std::vector<SceneValidationIssue>
 InspectInputs(const Scene &scene, std::span<const GameActionBinding> bindings);
 
 /// 起動や遷移の入力設定を確認する。失敗時は最初の問題の理由と物体IDを返す。
+/// 成功時はエラーを空にし、指定された物体IDを0に戻す。
 bool ValidateInputs(const Scene &scene, std::span<const GameActionBinding> bindings,
                     std::string &error, SceneObjectId *invalidObject);
 

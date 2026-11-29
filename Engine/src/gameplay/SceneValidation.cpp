@@ -562,6 +562,10 @@ SceneValidation::InspectInputs(const std::map<SceneObjectId, SceneObject> &objec
 bool SceneValidation::ValidateInputs(
     const Scene &scene, std::span<const GameActionBinding> bindings,
     std::string &error, SceneObjectId *invalidObject) {
+	error.clear();
+	if (invalidObject)
+		*invalidObject = 0;
+
 	return VisitInputIssues(scene.GetObjects(), bindings, [&](SceneValidationIssue issue) {
 		error = std::move(issue.message);
 		if (invalidObject)
