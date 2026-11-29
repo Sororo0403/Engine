@@ -922,9 +922,9 @@ bool SceneSimulation::LoadSceneDestination(
     std::span<const GameActionBinding> destinationBindings) {
 	std::string error;
 	const auto &path = request.path;
-	auto &failure = failedDestination_.emplace(FailedSceneDestination{path});
-	const auto reportDestinationFailure = [this, &error, &failure] {
-		error += "\nDestination scene: " + PathUtils::ToUtf8(failure.path);
+	failedDestination_.emplace(FailedSceneDestination{path});
+	const auto reportDestinationFailure = [this, &error] {
+		error += "\nDestination scene: " + PathUtils::ToUtf8(failedDestination_->path);
 		lastUpdateError_ = std::move(error);
 		return false;
 	};
@@ -935,8 +935,9 @@ bool SceneSimulation::LoadSceneDestination(
 		return false;
 	}
 
-	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &failure.objectId) ||
-	    !PlaceSceneArrival(destination, request.arrivalTag, error, failure.objectId)) {
+	if (auto &invalidObject = failedDestination_->objectId;
+	    !SceneValidation::ValidateInputs(destination, destinationBindings, error, &invalidObject) ||
+	    !PlaceSceneArrival(destination, request.arrivalTag, error, invalidObject)) {
 		return reportDestinationFailure();
 	}
 
@@ -952,8 +953,8 @@ bool SceneSimulation::LoadSceneDestination(
 		return false;
 	}
 	if (destination.Contains(destinationObject)) {
-		failure.objectId = destinationObject;
-		failure.scriptPath =
+		failedDestination_->objectId = destinationObject;
+		failedDestination_->scriptPath =
 		    SceneScripts::FindFailedScript(destination, destinationObject, error);
 	}
 	return reportDestinationFailure();
