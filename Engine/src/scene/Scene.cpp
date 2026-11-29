@@ -145,27 +145,22 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 		return false;
 	}
 
-	Scene working;
-
-	working.objects_ = objects_;
-	working.lighting_ = lighting_;
-	working.fog_ = fog_;
+	// 現在の状態を複製し、検証は操作が終わった候補に対して行う。
+	Scene candidate;
+	candidate.objects_ = objects_;
+	candidate.lighting_ = lighting_;
+	candidate.fog_ = fog_;
 
 	// 削除済み物体のIDも復元できるよう、発行済み番号を引き継ぐ
-	working.nextObjectId_ = nextObjectId_;
-
-	if (!operation(working)) {
-		return false;
-	}
+	candidate.nextObjectId_ = nextObjectId_;
 
 	std::vector<SceneObjectId> order;
-
-	if (!SceneHierarchy::GetEvaluationOrder(working, order)) {
+	if (!operation(candidate) || !SceneHierarchy::GetEvaluationOrder(candidate, order)) {
 		return false;
 	}
 
 	// 全操作が成功してから、保持するデータを置き換える
-	AdoptValidated(working);
+	AdoptValidated(candidate);
 
 	return true;
 }
