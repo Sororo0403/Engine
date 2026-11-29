@@ -29,16 +29,23 @@ std::array<float, Count> ReadMaterialValues(const nlohmann::json &document, cons
 	}
 	return result;
 }
+const char *MaterialValidationError(const MaterialAsset &asset) {
+	if (!asset.data.IsValid()) {
+		return "Invalid material parameters.";
+	}
+
+	const auto &path = asset.baseColorTexture;
+	const auto &text = path.native();
+	if (path.has_root_path() || text.find(L'\0') != std::wstring::npos ||
+	    text.find(L':') != std::wstring::npos) {
+		return "Material baseColorTexture must be a valid relative path or empty.";
+	}
+	return nullptr;
+}
 } // namespace
 
 bool MaterialAsset::IsValid() const {
-	if (!data.IsValid() || baseColorTexture.has_root_path()) {
-		return false;
-	}
-
-	const auto &text = baseColorTexture.native();
-	return text.find(L'\0') == std::wstring::npos &&
-	       text.find(L':') == std::wstring::npos;
+	return MaterialValidationError(*this) == nullptr;
 }
 
 bool MaterialSerializer::IsPath(const std::filesystem::path &path) {
@@ -49,9 +56,8 @@ bool MaterialSerializer::IsPath(const std::filesystem::path &path) {
 bool MaterialSerializer::Serialize(const MaterialAsset &asset,
                                    std::string &text, std::string &error) {
 	try {
-		if (!asset.IsValid()) {
-			throw std::runtime_error(
-			    "Invalid material parameters or texture path.");
+		if (const auto *problem = MaterialValidationError(asset)) {
+			throw std::runtime_error(problem);
 		}
 
 		const auto &v = asset.data;
@@ -109,9 +115,8 @@ bool MaterialSerializer::Load(const std::filesystem::path &path,
 		loaded.baseColorTexture =
 		    PathUtils::FromUtf8(json.at("baseColorTexture").get<std::string>());
 
-		if (!loaded.IsValid()) {
-			throw std::runtime_error(
-			    "Invalid material parameters or texture path.");
+		if (const auto *problem = MaterialValidationError(loaded)) {
+			throw std::runtime_error(problem);
 		}
 
 		asset = std::move(loaded);
