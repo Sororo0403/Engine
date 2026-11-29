@@ -563,6 +563,8 @@ class SceneSimulation {
 
 	CameraPose pose_{};
 	std::optional<CameraTransition> cameraTransition_;
+	bool AdvanceCameraTransition(float seconds, std::optional<CameraTransition> &transition,
+	                             CameraPose &pose) const;
 	CameraPose fallbackPose_{};
 	CameraSettings cameraSettings_{};
 	bool playing_ = false;

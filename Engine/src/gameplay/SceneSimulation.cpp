@@ -968,6 +968,26 @@ bool SceneSimulation::AdvanceAndCollectCollisions(
 	return true;
 }
 
+bool SceneSimulation::AdvanceCameraTransition(
+    float seconds, std::optional<CameraTransition> &transition, CameraPose &pose) const {
+	if (!transition) {
+		return true;
+	}
+	if (seconds == 0) {
+		pose = pose_;
+		return true;
+	}
+
+	transition->elapsed += seconds;
+	if (transition->elapsed >= transition->duration) {
+		transition.reset();
+		return true;
+	}
+	const auto t = static_cast<float>(transition->elapsed / transition->duration);
+	const auto blend = t * t * (3.f - 2.f * t);
+	return SceneCameraUtils::BlendPose(transition->from, pose, blend, pose);
+}
+
 bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 	if (!playing_ || !std::isfinite(seconds) || seconds < 0)
 		return false;
@@ -1065,22 +1085,8 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 		}
 
 		auto transition = cameraTransition_;
-
-		if (transition && seconds == 0) {
-			pose = pose_;
-		} else if (transition) {
-			transition->elapsed += seconds;
-
-			if (transition->elapsed >= transition->duration) {
-				transition.reset();
-			} else {
-				const auto t = static_cast<float>(transition->elapsed /
-				                                  transition->duration);
-				const auto blend = t * t * (3.f - 2.f * t);
-				if (!SceneCameraUtils::BlendPose(transition->from, pose, blend,
-				                                 pose))
-					return false;
-			}
+		if (!AdvanceCameraTransition(seconds, transition, pose)) {
+			return false;
 		}
 
 		// 落下復帰の位置を剛体にも反映し、次のフレームで復帰距離を速度に変換しない。
