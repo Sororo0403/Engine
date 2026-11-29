@@ -1004,10 +1004,7 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 		working.CopyFrom(scene_);
 		auto controllers = controllers_;
 		auto animations = animations_;
-		std::string animationError;
-
-		if (!animations.Advance(working, seconds, animationError)) {
-			lastUpdateError_ = std::move(animationError);
+		if (!animations.Advance(working, seconds, lastUpdateError_)) {
 			return false;
 		}
 
@@ -1025,10 +1022,7 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 		                    triggers ? &triggerEvents : nullptr))
 			return false;
 		auto physics = physics_;
-		std::string physicsError;
-
-		if (!physics.Advance(working, seconds, physicsError)) {
-			lastUpdateError_ = std::move(physicsError);
+		if (!physics.Advance(working, seconds, lastUpdateError_)) {
 			return false;
 		}
 
