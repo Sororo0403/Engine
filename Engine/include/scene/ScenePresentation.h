@@ -30,12 +30,14 @@ inline bool PrepareScene(SceneRenderer &renderer, SceneAudioPlayer &audio,
 	       audio.Start(camera, paused, error, invalidObject, actions);
 }
 
-/// 通常は再生状態を同期し、シーンが変わったフレームは素材準備からやり直す。
+enum class AudioUpdate { SYNC, PREPARE_SCENE };
+
+/// 素材準備が必要な場合は音声を開始し、通常のフレームでは再生状態を同期する。
 inline bool UpdateAudio(SceneRenderer &renderer, SceneAudioPlayer &audio,
-                        const CameraPose &camera, bool sceneChanged, bool paused,
+                        const CameraPose &camera, AudioUpdate update, bool paused,
                         const SceneAudioActions &actions, std::string &error,
                         SceneObjectId *invalidObject) {
-	if (sceneChanged)
+	if (update == AudioUpdate::PREPARE_SCENE)
 		return PrepareScene(renderer, audio, camera, paused, actions, error, invalidObject);
 	return audio.Update(camera, paused, error, invalidObject, actions);
 }

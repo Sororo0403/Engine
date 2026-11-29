@@ -142,8 +142,10 @@ bool RuntimeScene::Update(float seconds) {
 		simulation_.CancelUIInput();
 	std::string audioError;
 	const bool audioPaused = !inputActive || simulation_.IsGamePaused();
+	const auto audioUpdate = sceneChanged ? ScenePresentation::AudioUpdate::PREPARE_SCENE
+	                                      : ScenePresentation::AudioUpdate::SYNC;
 	if (!ScenePresentation::UpdateAudio(
-	        renderer_, audioPlayer_, simulation_.GetCameraPose(), sceneChanged, audioPaused,
+	        renderer_, audioPlayer_, simulation_.GetCameraPose(), audioUpdate, audioPaused,
 	        simulation_.GetAudioActions(), audioError, &invalidObject)) {
 		reportSceneError(audioError);
 		return false;

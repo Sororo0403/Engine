@@ -7,8 +7,7 @@
 #include "gameplay/GameActionReader.h"
 #include "gameplay/GameConfig.h"
 #include "graphics/ui/ViewportInput.h"
-#include "scene/SceneAudioPlayer.h"
-#include "scene/SceneRenderer.h"
+#include "scene/ScenePresentation.h"
 #include <memory>
 #include <optional>
 
@@ -187,9 +186,8 @@ class EditorPlayMode {
 	void ClearPreparedGameView();
 	bool DrawGameViewImage(const ImGuiSystem &ui);
 	bool IsPlaybackAudioPaused() const;
-	enum class AudioUpdate { SYNC, PREPARE_SCENE };
 	bool UpdateAudio(bool suspended, std::string &error, SceneObjectId *invalidObject,
-	                 AudioUpdate update = AudioUpdate::SYNC);
+	                 ScenePresentation::AudioUpdate update = ScenePresentation::AudioUpdate::SYNC);
 	UIInput ReadGameViewUIInput(const InputSystem &input, const Gamepad *gamepad,
 	                            bool enabled) const;
 

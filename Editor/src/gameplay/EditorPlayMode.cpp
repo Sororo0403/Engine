@@ -1,5 +1,4 @@
 #include "gameplay/EditorPlayMode.h"
-#include "scene/ScenePresentation.h"
 #include "gameplay/SceneControls.h"
 #include "gameplay/SceneValidation.h"
 #include "graphics/model/ModelManager.h"
@@ -16,6 +15,8 @@
 #include <imgui.h>
 #include <initializer_list>
 #include <set>
+
+using ScenePresentation::AudioUpdate;
 
 EditorPlayMode::EditorPlayMode(ModelManager &models, RenderSystem &render,
                                AudioClipManager &clips, AudioSystem &audio)
@@ -329,7 +330,7 @@ bool EditorPlayMode::UpdateAudio(bool suspended, std::string &error,
 	const bool paused = suspended || IsPlaybackAudioPaused();
 	return ScenePresentation::UpdateAudio(
 	    renderer_, audioPlayer_, session_.GetCameraPose(),
-	    update == AudioUpdate::PREPARE_SCENE, paused,
+	    update, paused,
 	    session_.GetAudioActions(), error, invalidObject);
 }
 
