@@ -52,12 +52,14 @@ void ScenePatchCommand::RewriteObjects(
 
 bool ScenePatchCommand::Apply(Scene &scene, ObjectState expectedState,
                               ObjectState nextState) const {
+	// 変更対象が記録時の状態と一致することを、差分の適用前に確認する。
 	for (const auto &change : changes_) {
 		const auto &expected = change.*expectedState;
 		const auto *current = scene.FindObject(change.id);
 
-		if ((bool(current) != bool(expected)) ||
-		    (current && !(*current == *expected))) {
+		const bool matches = expected ? current && *current == *expected
+		                              : current == nullptr;
+		if (!matches) {
 			return false;
 		}
 	}
