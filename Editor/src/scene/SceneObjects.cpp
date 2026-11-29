@@ -10,23 +10,23 @@
 
 std::vector<SceneObjectId> SceneObjects::Append(const Scene &source,
                                                 EditorHistory &history) {
-	std::vector<SceneObjectId> ids;
-	ids.reserve(source.GetObjects().size());
+	std::vector<SceneObjectId> originalOrder;
+	originalOrder.reserve(source.GetObjects().size());
 	for (const auto &[id, object] : source.GetObjects()) {
-		ids.push_back(id);
+		originalOrder.push_back(id);
 	}
 
 	EditorClipboard copied;
-	if (!copied.Copy(source, ids)) {
+	if (!copied.Copy(source, originalOrder)) {
 		return {};
 	}
 	copied.DetachExternalReferences();
 
 	std::map<SceneObjectId, SceneObject> byId;
-	const auto values = copied.GetObjects();
-	const auto sourceIds = copied.GetSourceIds();
-	for (std::size_t i = 0; i < sourceIds.size(); ++i) {
-		byId.emplace(sourceIds[i], values[i]);
+	const auto copiedObjects = copied.GetObjects();
+	const auto copiedIds = copied.GetSourceIds();
+	for (std::size_t i = 0; i < copiedIds.size(); ++i) {
+		byId.emplace(copiedIds[i], copiedObjects[i]);
 	}
 
 	Scene candidate;
@@ -36,10 +36,11 @@ std::vector<SceneObjectId> SceneObjects::Append(const Scene &source,
 	}
 
 	std::vector<SceneObject> objects;
-	objects.reserve(ids.size());
-	for (const auto id : ids) {
+	// コピー時の階層順から、呼び出し元に返す元のID順へ戻す。
+	objects.reserve(originalOrder.size());
+	for (const auto id : originalOrder) {
 		objects.push_back(std::move(*candidate.FindObject(id)));
 	}
 
-	return history.CreateObjects(std::move(objects), ids);
+	return history.CreateObjects(std::move(objects), originalOrder);
 }
