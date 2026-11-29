@@ -1623,9 +1623,10 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	scene.AdoptValidated(candidate);
 }
 
-void ReadSceneFileDocument(Scene &scene, const Json &document,
+void ReadSceneFileDocument(Scene &scene, auto &input,
                            const std::filesystem::path &filePath,
                            std::filesystem::path *projectRoot) {
+	const auto document = Json::parse(input);
 	auto root = ReadProjectRoot(document, filePath);
 	ApplySceneDocument(scene, document, root);
 
@@ -1647,8 +1648,7 @@ bool SceneSerializer::Deserialize(Scene &scene, std::string_view text,
                                   std::filesystem::path *projectRoot,
                                   std::string *error) {
 	return WithSceneDiagnostics("Deserialize", error, [&] {
-		const auto document = Json::parse(text);
-		ReadSceneFileDocument(scene, document, filePath, projectRoot);
+		ReadSceneFileDocument(scene, text, filePath, projectRoot);
 	});
 }
 
@@ -1659,7 +1659,6 @@ bool SceneSerializer::Load(Scene &scene,
 		const auto source = PathUtils::ResolveFromExecutable(filePath);
 		auto input = FileUtils::OpenBinaryInput(source,
 		                                        "シーンファイルを開けませんでした。");
-		const auto document = Json::parse(input);
-		ReadSceneFileDocument(scene, document, source, nullptr);
+		ReadSceneFileDocument(scene, input, source, nullptr);
 	});
 }
