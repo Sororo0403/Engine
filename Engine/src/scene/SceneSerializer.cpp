@@ -257,9 +257,17 @@ std::filesystem::path ReadProjectRoot(const Json &document,
 	return std::filesystem::canonical(parent / relative);
 }
 
+const Json &RequireSceneObjects(const Json &document) {
+	const auto objects = document.find("objects");
+	if (objects == document.end() || !objects->is_array()) {
+		throw std::runtime_error("objectsには配列が必要です。");
+	}
+	return *objects;
+}
+
 void ReadPrefabBaseline(Scene &scene, std::string_view text) {
 	const auto document = Json::parse(text);
-	for (const auto &value : document.at("objects")) {
+	for (const auto &value : RequireSceneObjects(document)) {
 		if (value.contains("prefabLink")) {
 			throw std::runtime_error("Prefab baselines cannot contain nested links.");
 		}
@@ -1569,10 +1577,6 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 
 // 物体をIDで索引化し、重複を検出する。親子関係は全件取得後に検証する。
 std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
-	if (!items.is_array()) {
-		throw std::runtime_error("objectsには配列が必要です。");
-	}
-
 	std::map<SceneObjectId, SceneObject> objects;
 
 	for (const auto &item : items) {
@@ -1620,7 +1624,7 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 	ValidateSceneDocumentHeader(document, projectRoot);
 	Scene candidate;
 	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
-	candidate.ReplaceObjects(ReadSceneObjects(document.at("objects")));
+	candidate.ReplaceObjects(ReadSceneObjects(RequireSceneObjects(document)));
 	ReadSceneEnvironment(document, candidate);
 	ValidateSceneHierarchy(candidate);
 
