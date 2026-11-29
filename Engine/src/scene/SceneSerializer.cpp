@@ -255,24 +255,20 @@ std::filesystem::path ReadProjectRoot(const Json &document,
 	return std::filesystem::canonical(parent / relative);
 }
 
-bool ReadPrefabBaseline(Scene &scene, std::string_view text) {
+void ReadPrefabBaseline(Scene &scene, std::string_view text) {
 	const auto document = Json::parse(text);
 	for (const auto &value : document.at("objects")) {
 		if (value.contains("prefabLink")) {
 			throw std::runtime_error("Prefab baselines cannot contain nested links.");
 		}
 	}
-	return ReadSceneWithDiagnostics("ReadPrefabBaseline", nullptr, [&] {
-		ApplySceneDocument(scene, document);
-	});
+	ApplySceneDocument(scene, document);
 }
 
 void RewritePrefabLinkReferences(PrefabLinkComponent &link, const auto &rewrite) {
 	link.asset = rewrite(link.asset);
 	Scene baseline;
-	if (!ReadPrefabBaseline(baseline, link.baseline)) {
-		throw std::runtime_error("Could not read the Prefab baseline.");
-	}
+	ReadPrefabBaseline(baseline, link.baseline);
 
 	SceneAssetReferences::Rewrite(baseline, rewrite);
 	if (!SceneSerializer::Serialize(baseline, link.baseline)) {
@@ -399,15 +395,15 @@ PrefabLinkComponent ReadPrefabLink(const Json &value) {
 /// <summary>
 /// Prefabの根・元ID・保存済み対応表と、再帰を含まない基準シーンを検証する
 /// </summary>
-/// <param name="scene">保存または読み込むシーン</param>
+/// <param name="link">保存または読み込むプレハブ参照</param>
 void ValidatePrefabRoot(const PrefabLinkComponent &link) {
 	if (!PathUtils::HasTypedJsonExtension(link.asset, ".prefab") ||
 	    (link.asset.has_root_path() && !link.asset.is_absolute())) {
 		throw std::runtime_error("Prefab asset path is invalid.");
 	}
 	Scene original;
-	if (!ReadPrefabBaseline(original, link.baseline) ||
-	    !original.Contains(link.source) ||
+	ReadPrefabBaseline(original, link.baseline);
+	if (!original.Contains(link.source) ||
 	    original.FindObject(link.source)->GetParentId() != 0 ||
 	    original.GetObjects().size() != link.objects.size()) {
 		throw std::runtime_error(
