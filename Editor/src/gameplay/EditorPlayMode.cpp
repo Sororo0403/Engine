@@ -346,15 +346,21 @@ UIInput EditorPlayMode::ReadGameViewUIInput(const InputSystem &input,
 	    texture_ ? texture_->GetHeight() : gameHeight_,
 	    enabled,
 	    viewport_.windowFocused, inputBindings_.ui);
-	if (uiInput.enabled) {
-		uiInput.pointerValid = viewport_.imagePositionValid;
-		uiInput.pointerX = viewport_.imageX;
-		uiInput.pointerY = viewport_.imageY;
-		if (const auto button = inputBindings_.ui.pointer) {
-			uiInput.pointerPressed = *button == MouseButton::LEFT ? viewport_.leftPressed
-			    : viewport_.imageHovered && input.GetMouse().IsPressed(*button);
-			uiInput.pointerDown = *button == MouseButton::LEFT ? viewport_.leftDown
-			    : input.GetMouse().IsDown(*button);
+	if (!uiInput.enabled) {
+		return uiInput;
+	}
+
+	uiInput.pointerValid = viewport_.imagePositionValid;
+	uiInput.pointerX = viewport_.imageX;
+	uiInput.pointerY = viewport_.imageY;
+	if (const auto button = inputBindings_.ui.pointer) {
+		if (*button == MouseButton::LEFT) {
+			uiInput.pointerPressed = viewport_.leftPressed;
+			uiInput.pointerDown = viewport_.leftDown;
+		} else {
+			const auto &mouse = input.GetMouse();
+			uiInput.pointerPressed = viewport_.imageHovered && mouse.IsPressed(*button);
+			uiInput.pointerDown = mouse.IsDown(*button);
 		}
 	}
 	return uiInput;
