@@ -138,7 +138,8 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 
 		if (!action.UsesTarget())
 			continue;
-		if (!scene.Contains(action.target)) {
+		const auto *target = scene.FindObject(action.target);
+		if (!target) {
 			add(id, "Trigger Actions require an existing target "
 			        "for each action.");
 			break;
@@ -152,10 +153,9 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 			break;
 		}
 
-		const auto &target = *scene.FindObject(action.target);
 		if (action.operation ==
 		        TriggerAction::Operation::SET_CHECKPOINT &&
-		    (!target.character || !target.respawn)) {
+		    (!target->character || !target->respawn)) {
 			add(id, "Set Checkpoint requires a target with "
 			        "Character Controller and Respawn.");
 			break;
@@ -163,26 +163,26 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 
 		if (action.operation ==
 		        TriggerAction::Operation::SET_CAMERA &&
-		    !target.camera) {
+		    !target->camera) {
 			add(id, "Set Camera requires a target with a Camera "
 			        "component.");
 			break;
 		}
 
 		if (action.IsAnimationClipOperation() &&
-		    !target.animationClip) {
+		    !target->animationClip) {
 			add(id, "Animation Clip controls require a target with Animation Clip.");
 			break;
 		}
 
-		if (action.IsMotionPathOperation() && !target.motionPath) {
+		if (action.IsMotionPathOperation() && !target->motionPath) {
 			add(id, "Motion Path Trigger Actions require a target "
 			        "with a Motion Path.");
 			break;
 		}
 
 		if (action.IsTransformAnimationOperation() &&
-		    !target.transformAnimation) {
+		    !target->transformAnimation) {
 			add(id, "Transform Animation Trigger Actions require a "
 			        "target with Transform Animation.");
 			break;
@@ -190,7 +190,7 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 
 		if (action.operation ==
 		        TriggerAction::Operation::EMIT_PARTICLES &&
-		    !target.particleEmitter) {
+		    !target->particleEmitter) {
 			add(id, "Emit Particles requires a target with a "
 			        "Particle Emitter.");
 			break;
@@ -198,19 +198,19 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 
 		if (action.operation ==
 		        TriggerAction::Operation::LAUNCH_CHARACTER &&
-		    !target.character) {
+		    !target->character) {
 			add(id, "Launch Character requires a target with a "
 			        "Character Controller.");
 			break;
 		}
 		if (action.operation ==
 		        TriggerAction::Operation::RESPAWN_CHARACTER &&
-		    (!target.character || !target.respawn)) {
+		    (!target->character || !target->respawn)) {
 			add(id, "Respawn Character requires a target with "
 			        "Character Controller and Respawn.");
 			break;
 		}
-		if (action.IsAnimatorOperation() && !target.animator) {
+		if (action.IsAnimatorOperation() && !target->animator) {
 			add(id, "Animator Trigger Actions require a target "
 			        "with an Animator.");
 			break;
@@ -218,15 +218,15 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 
 		if (action.operation ==
 		        TriggerAction::Operation::SEND_SCRIPT_MESSAGE &&
-		    (action.messageName.empty() || !target.script ||
-		     !target.script->enabled ||
-		     target.script->asset.empty())) {
+		    (action.messageName.empty() || !target->script ||
+		     !target->script->enabled ||
+		     target->script->asset.empty())) {
 			add(id, "Send Script Message requires a name and a "
 			        "target with an enabled Lua Script.");
 			break;
 		}
 
-		if (action.IsAudioOperation() && !target.audioSource) {
+		if (action.IsAudioOperation() && !target->audioSource) {
 			add(id, "Audio Trigger Actions require an Audio Source "
 			        "on their target.");
 			break;
