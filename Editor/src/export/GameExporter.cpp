@@ -112,7 +112,7 @@ bool IsInside(const fs::path &root, const fs::path &path) {
 /// シミュレーションを検証できないときも、外部クリップの割り当てを確認する
 /// </summary>
 void CheckAnimationBindings(AnimationClipComponent player, const fs::path &path,
-                            const Scene &scene) {
+                            const std::map<SceneObjectId, SceneObject> &objects) {
 	player.asset = path;
 	AnimationClipComponent clip;
 	std::string error;
@@ -120,8 +120,8 @@ void CheckAnimationBindings(AnimationClipComponent player, const fs::path &path,
 		throw std::runtime_error(error);
 
 	for (const auto &track : clip.tracks) {
-		const auto *target = scene.FindObject(track.target);
-		if (!target || !target->CanAnimate(track))
+		const auto target = objects.find(track.target);
+		if (target == objects.end() || !target->second.CanAnimate(track))
 			throw std::runtime_error(
 			    "Animation Clip target is missing a required component "
 			    "or has another transform controller.");
@@ -1176,7 +1176,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 					             [&](const auto &path) {
 						             auto reference = assets.AddAnimationClip(path);
 						             if (!canCheckSimulation)
-							             CheckAnimationBindings(*object.animationClip, path, candidate);
+							             CheckAnimationBindings(*object.animationClip, path, objects);
 						             return reference;
 					             });
 				if (object.script && !object.script->asset.empty()) {
