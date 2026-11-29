@@ -145,14 +145,6 @@ bool SceneDocument::Save() {
 	return SaveAs(filePath_);
 }
 
-bool SceneDocument::WriteScene(const std::filesystem::path &path, bool overwrite,
-                               std::string *writtenText) {
-	// 名前の空欄処理などを、保存するデータへ先に反映する。
-	history_.CommitEdit();
-	const auto &root = projectRoot_.empty() ? fileProjectRoot_ : projectRoot_;
-	return SceneSerializer::Save(scene_, path, root, writtenText, overwrite, &error_);
-}
-
 bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
                                          bool isCopy) {
 	constexpr auto copyConflict =
@@ -189,54 +181,51 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 }
 
 bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
-	try {
-		const auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
-		if (!CheckSaveDestination(resolvedPath, /*isCopy=*/true)) {
-			Logger::Error("SceneDocument::SaveCopy: "
-			              "現在の保存先とは別の有効なパスを指定してください。");
-			return false;
-		}
-
-		if (!WriteScene(resolvedPath, false, nullptr)) {
-			error_ = std::format("Could not save a scene copy to {}.\n{}",
-			                     PathUtils::ToUtf8(resolvedPath), error_);
-			return false;
-		}
-
-		error_.clear();
-		return true;
-	} catch (const std::exception &error) {
-		error_ = error.what();
-		Logger::Error(std::format("SceneDocument::SaveCopy: {}", error_));
-		return false;
-	}
+	return SaveTo(filePath, /*overwrite=*/false, /*isCopy=*/true);
 }
 
 bool SceneDocument::SaveAs(const std::filesystem::path &filePath, bool overwrite) {
 	saveConflict_ = false;
+	return SaveTo(filePath, overwrite, /*isCopy=*/false);
+}
+
+bool SceneDocument::SaveTo(const std::filesystem::path &filePath,
+                           bool overwrite, bool isCopy) {
 	try {
 		auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
 
-		if (!CheckSaveDestination(resolvedPath, /*isCopy=*/false))
+		if (!CheckSaveDestination(resolvedPath, isCopy)) {
+			if (isCopy)
+				Logger::Error("SceneDocument::SaveCopy: "
+				              "現在の保存先とは別の有効なパスを指定してください。");
 			return false;
+		}
 
+		// 名前の空欄処理などを、保存するデータへ先に反映する。
+		history_.CommitEdit();
+		const auto &root = projectRoot_.empty() ? fileProjectRoot_ : projectRoot_;
 		std::string savedText;
-		if (!WriteScene(resolvedPath, overwrite, &savedText)) {
-			error_ = std::format("Could not save the scene to {}.\n{}",
+		if (!SceneSerializer::Save(scene_, resolvedPath, root,
+		                           isCopy ? nullptr : &savedText, overwrite, &error_)) {
+			error_ = std::format("Could not save {} to {}.\n{}",
+			                     isCopy ? "a scene copy" : "the scene",
 			                     PathUtils::ToUtf8(resolvedPath), error_);
 			return false;
 		}
 
 		// 保存成功後に、保存先と保存地点を更新する
-		filePath_.swap(resolvedPath);
-		savedText_.swap(savedText);
-		history_.MarkSaved();
+		if (!isCopy) {
+			filePath_.swap(resolvedPath);
+			savedText_.swap(savedText);
+			history_.MarkSaved();
+		}
 		error_.clear();
 
 		return true;
 	} catch (const std::exception &error) {
 		error_ = error.what();
-		Logger::Error(std::format("SceneDocument::SaveAs: {}", error_));
+		Logger::Error(std::format("SceneDocument::{}: {}",
+		                          isCopy ? "SaveCopy" : "SaveAs", error_));
 		return false;
 	}
 }
