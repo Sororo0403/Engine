@@ -123,6 +123,9 @@ class SceneDocument {
 	const EditorHistory &GetHistory() const;
 
   private:
+	bool WriteScene(const std::filesystem::path &path, bool overwrite,
+	                std::string *writtenText);
+
 	Scene scene_;
 	EditorHistory history_{scene_};
 

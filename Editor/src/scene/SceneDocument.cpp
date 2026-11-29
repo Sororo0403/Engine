@@ -156,6 +156,14 @@ bool SceneDocument::Save() {
 	return SaveAs(filePath_);
 }
 
+bool SceneDocument::WriteScene(const std::filesystem::path &path, bool overwrite,
+                               std::string *writtenText) {
+	// 名前の空欄処理などを、保存するデータへ先に反映する。
+	history_.CommitEdit();
+	const auto &root = projectRoot_.empty() ? fileProjectRoot_ : projectRoot_;
+	return SceneSerializer::Save(scene_, path, root, writtenText, overwrite, &error_);
+}
+
 bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
 	try {
 		const auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
@@ -173,12 +181,7 @@ bool SceneDocument::SaveCopy(const std::filesystem::path &filePath) {
 			return false;
 		}
 
-		history_.CommitEdit();
-
-		const auto &root =
-		    projectRoot_.empty() ? fileProjectRoot_ : projectRoot_;
-
-		if (!SceneSerializer::Save(scene_, resolvedPath, root, nullptr, false, &error_)) {
+		if (!WriteScene(resolvedPath, false, nullptr)) {
 			error_ = std::format("Could not save a scene copy to {}.\n{}",
 			                     PathUtils::ToUtf8(resolvedPath), error_);
 			return false;
@@ -223,14 +226,8 @@ bool SceneDocument::SaveAs(const std::filesystem::path &filePath, bool overwrite
 			saveConflict_ = false;
 		}
 
-		// 名前の空欄処理などを、保存するデータへ先に反映する
-		history_.CommitEdit();
-
 		std::string savedText;
-		const auto &root =
-		    projectRoot_.empty() ? fileProjectRoot_ : projectRoot_;
-
-		if (!SceneSerializer::Save(scene_, resolvedPath, root, &savedText, overwrite, &error_)) {
+		if (!WriteScene(resolvedPath, overwrite, &savedText)) {
 			error_ = std::format("Could not save the scene to {}.\n{}",
 			                     PathUtils::ToUtf8(resolvedPath), error_);
 			return false;
