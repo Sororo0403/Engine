@@ -23,6 +23,9 @@ class SceneDependencyGraph {
 		SceneObjectId nextSourceId = 0;
 		std::optional<LightingSettings> lighting;
 		FogSettings fog;
+
+		/// 依存先と一緒に取得した照明と霧を、書き出し用のシーンへ反映する。
+		void ApplyEnvironment(Scene &scene) const;
 	};
 
 	using Resolve =

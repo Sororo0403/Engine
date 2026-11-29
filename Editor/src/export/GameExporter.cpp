@@ -1222,8 +1222,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 			const auto &entry = graph[i];
 			Scene snapshot;
 			snapshot.ReplaceObjects(entry.objects);
-			snapshot.SetLighting(entry.lighting);
-			snapshot.SetFog(entry.fog);
+			entry.ApplyEnvironment(snapshot);
 			std::string text;
 
 			if (entry.prefab) {

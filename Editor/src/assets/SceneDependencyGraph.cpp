@@ -26,6 +26,11 @@ std::string DescribeDependencyError(const std::filesystem::path &source,
 }
 } // namespace
 
+void SceneDependencyGraph::Entry::ApplyEnvironment(Scene &scene) const {
+	scene.SetLighting(lighting);
+	scene.SetFog(fog);
+}
+
 std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
     Entry startup,
     const Resolve &resolve, const Load &load, const LoadPrefab &loadPrefab,

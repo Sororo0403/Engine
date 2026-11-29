@@ -366,8 +366,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 				    "An imported scene path conflicts with an asset.");
 			Scene loaded;
 			loaded.ReplaceObjects(std::move(entry.objects));
-			loaded.SetLighting(entry.lighting);
-			loaded.SetFog(entry.fog);
+			entry.ApplyEnvironment(loaded);
 			std::string text;
 
 			if (entry.prefab) {
@@ -412,9 +411,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		}
 		for (const auto &[path, text] : sceneTexts)
 			output.Text(path, text);
-		imported.AdoptValidatedObjects(startup);
-		imported.SetLighting(graph.front().lighting);
-		imported.SetFog(graph.front().fog);
+		imported.AdoptValidated(startup);
 		createdFolder.swap(folderReference);
 
 
