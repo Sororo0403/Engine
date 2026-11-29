@@ -213,13 +213,16 @@ void SceneSimulation::QueueOccupancySignals(
 
 void SceneSimulation::CollectQueuedActionSignals(float seconds,
                                                  std::vector<ActionSignal> &signals) {
+	const auto isDue = [](const DelayedTriggerAction &pending) {
+		return pending.remaining <= 0;
+	};
 	// 新しく予約する操作には、条件を満たすまでに使った今回の時間を引かない。
 	for (auto &pending : delayedActions_) {
 		pending.remaining -= seconds;
-		if (pending.remaining <= 0)
+		if (isDue(pending))
 			signals.push_back(pending.signal);
 	}
-	std::erase_if(delayedActions_, [](const auto &pending) { return pending.remaining <= 0; });
+	std::erase_if(delayedActions_, isDue);
 
 	signals.insert(signals.end(), pendingActionSignals_.begin(),
 	               pendingActionSignals_.end());
