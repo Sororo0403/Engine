@@ -255,10 +255,12 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 		}
 	}
 
-	std::vector<SceneObjectId> allowedReferences(sourceIds.begin(),
-	                                             sourceIds.end());
-	for (const auto &[id, existing] : scene_.GetObjects()) {
-		allowedReferences.push_back(id);
+	std::vector<SceneObjectId> allowedReferences;
+	if (!sourceIds.empty()) {
+		allowedReferences.reserve(sourceIds.size() + scene_.GetObjects().size());
+		allowedReferences.assign(sourceIds.begin(), sourceIds.end());
+		for (const auto &[id, existing] : scene_.GetObjects())
+			allowedReferences.push_back(id);
 	}
 
 	bool hasPrimary =
@@ -266,12 +268,9 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 		    return entry.second.camera && entry.second.camera->primary;
 	    });
 
-	for (std::size_t i = 0; i < objects.size(); ++i) {
-		auto &object = objects[i];
-
-		if (object.prefabLink &&
-		    std::find(sourceIds.begin(), sourceIds.end(),
-		              object.prefabLink->root) == sourceIds.end()) {
+	for (auto &object : objects) {
+		// Prefabの所有関係は、ルートも複製される場合だけ引き継ぐ。
+		if (object.prefabLink && !remap.contains(object.prefabLink->root)) {
 			object.prefabLink.reset();
 		}
 
