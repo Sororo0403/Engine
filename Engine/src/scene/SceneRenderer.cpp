@@ -26,6 +26,13 @@
 #include <vector>
 
 namespace {
+void AppendParticleImage(const SceneObject &object,
+                         std::vector<std::filesystem::path> &images) {
+	if (object.particleEmitter && !object.particleEmitter->texture.empty()) {
+		images.push_back(object.particleEmitter->texture);
+	}
+}
+
 void PreparePrefabMaterials(const MeshRendererComponent &renderer,
                             RenderSystem &render, std::string &error) {
 	for (const auto &slot : renderer.materials.slots) {
@@ -150,8 +157,7 @@ bool SceneRenderer::PreparePrefabResources(
 						    "Spatial Prefab audio requires mono WAV.");
 				}
 
-				if (o.particleEmitter && !o.particleEmitter->texture.empty())
-					particleImages.push_back(o.particleEmitter->texture);
+				AppendParticleImage(o, particleImages);
 				if (o.image && !o.image->texture.empty())
 					images.push_back(o.image->texture);
 			}
@@ -192,8 +198,7 @@ bool SceneRenderer::Update(int width, int height) {
 
 			for (const auto &[id, o] : scene_.GetObjects()) {
 				(void)id;
-				if (o.particleEmitter && !o.particleEmitter->texture.empty())
-					images.push_back(o.particleEmitter->texture);
+				AppendParticleImage(o, images);
 			}
 			for (const auto &batch : particleBatches_) {
 				if (!batch.texture.empty())
