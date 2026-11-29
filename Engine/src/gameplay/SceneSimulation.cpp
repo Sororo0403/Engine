@@ -1042,6 +1042,21 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 		auto world = world_;
 		FrameRespawns respawns;
 		SceneCameraUtils::FollowObstacleCache cameraObstacles(working);
+		const auto advanceCharacter = [&](SceneObjectId id, const SceneObject &object,
+		                                  CharacterController &controller) {
+			if (!object.collider || !object.character ||
+			    !SynchronizeCharacterCollision(working, id, controller, world, physics.GetWorld()) ||
+			    !controller.Update(seconds, id == character_ ? controls.character : CharacterInput{}, world))
+				return false;
+			if (object.respawn && object.respawn->HasCrossed(controller.GetPosition()) &&
+			    !respawns.Teleport(working, id, controller, spawns_.at(id), world)) {
+				return false;
+			}
+			if (!SceneHierarchy::SetWorldPosition(working, id, controller.GetPosition()))
+				return false;
+			cameraObstacles.TransformChanged(id);
+			return true;
+		};
 		// 親と追従対象を先に更新する。カメラを親にしたキャラクターも同じ依存順で処理する。
 		for (const auto id : updateOrder_) {
 			const auto *object = working.FindObject(id);
@@ -1056,19 +1071,9 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 				cameraObstacles.TransformChanged(id);
 			}
 
-			if (const auto entry = controllers.find(id); entry != controllers.end()) {
-				auto &next = entry->second;
-				if (!object->collider || !object->character ||
-				    !SynchronizeCharacterCollision(working, id, next, world, physics.GetWorld()) ||
-				    !next.Update(seconds, id == character_ ? controls.character : CharacterInput{}, world))
-					return false;
-				if (object->respawn && object->respawn->HasCrossed(next.GetPosition()) &&
-				    !respawns.Teleport(working, id, next, spawns_.at(id), world)) {
-					return false;
-				}
-				if (!SceneHierarchy::SetWorldPosition(working, id, next.GetPosition()))
-					return false;
-				cameraObstacles.TransformChanged(id);
+			if (const auto entry = controllers.find(id);
+			    entry != controllers.end() && !advanceCharacter(id, *object, entry->second)) {
+				return false;
 			}
 
 			if (object->followCamera &&
