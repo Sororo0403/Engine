@@ -52,13 +52,6 @@ class ObjectCommand {
   private:
 	bool Apply(Scene &scene, Kind operation) const;
 
-	/// <summary>
-	/// 現在の物体が記録したデータと一致する場合だけ削除する
-	/// </summary>
-	/// <param name="scene">編集対象のシーン</param>
-	/// <returns>true:削除成功 false:物体がない、または内容が一致しない</returns>
-	bool Remove(Scene &scene) const;
-
 	SceneObjectId objectId_ = 0;
 	SceneObject object_;
 	Kind kind_ = Kind::CREATE;

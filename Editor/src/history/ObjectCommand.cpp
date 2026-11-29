@@ -18,16 +18,10 @@ bool ObjectCommand::Redo(Scene &scene) const {
 }
 
 bool ObjectCommand::Apply(Scene &scene, Kind operation) const {
-	return operation == Kind::CREATE ? scene.RestoreObject(objectId_, object_)
-	                                 : Remove(scene);
-}
+	if (operation == Kind::CREATE)
+		return scene.RestoreObject(objectId_, object_);
 
-bool ObjectCommand::Remove(Scene &scene) const {
-	const SceneObject *current = scene.FindObject(objectId_);
-
-	if (!current || !(*current == object_)) {
-		return false;
-	}
-
-	return scene.DestroyObject(objectId_);
+	// 履歴の記録と一致する物体だけを削除する。
+	const auto *current = scene.FindObject(objectId_);
+	return current && *current == object_ && scene.DestroyObject(objectId_);
 }
