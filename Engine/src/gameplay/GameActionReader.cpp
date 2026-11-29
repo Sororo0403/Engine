@@ -55,35 +55,36 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 	const bool padConnected = enabled && gamepad && gamepad->IsConnected();
 
 	for (std::size_t index = 0; index < history_.size(); ++index) {
-		auto &h = history_[index];
+		auto &history = history_[index];
 		auto &state = states_[index];
-		const auto &binding = h.binding;
+		const auto &binding = history.binding;
 
 		if (!enabled) {
-			h.devices = {};
-			h.down = false;
+			history.devices = {};
+			history.down = false;
 			state.down = state.pressed = state.released = false;
 			state.value = 0.f;
 			continue;
 		}
 
 		// 押下と解放で閾値を分け、復帰時も解放側の閾値まで戻るのを待つ。
-		float strength = 0.f;
+		float axisStrength = 0.f;
 		bool axisDown = false;
 		if (padConnected && binding.gamepadAxis) {
-			strength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
-			axisDown = (h.devices.axis.held || h.devices.axis.blocked)
-			               ? strength > releaseThreshold
-			               : strength >= pressThreshold;
+			axisStrength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
+			axisDown = (history.devices.axis.held || history.devices.axis.blocked)
+			               ? axisStrength > releaseThreshold
+			               : axisStrength >= pressThreshold;
 		}
 		bool down = false;
-		bool cancelled = false;
+		bool releaseSuppressed = false;
 		float value = 0.f;
 
 		const auto sample = [&](DeviceHistory &device, bool allowed, bool held, float strength) {
 			if (!allowed) {
+				// 切断や入力無効化で押下が途切れても、解放イベントは出さない。
 				device.blocked = true;
-				cancelled = cancelled || device.held;
+				releaseSuppressed |= device.held;
 			} else if (!held) {
 				device.blocked = false;
 			}
@@ -97,18 +98,18 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		const auto sampleButton = [&](DeviceHistory &device, bool allowed, bool held) {
 			sample(device, allowed, held, held ? 1.f : 0.f);
 		};
-		sampleButton(h.devices.keyboard, true, binding.keyboard && keyboard.IsDown(*binding.keyboard));
-		sampleButton(h.devices.mouse, mouseAllowed,
+		sampleButton(history.devices.keyboard, true, binding.keyboard && keyboard.IsDown(*binding.keyboard));
+		sampleButton(history.devices.mouse, mouseAllowed,
 		             mouseAllowed && binding.mouse && mouse->IsDown(*binding.mouse));
-		sampleButton(h.devices.button, padConnected,
+		sampleButton(history.devices.button, padConnected,
 		             padConnected && binding.gamepad && gamepad->IsDown(*binding.gamepad));
-		sample(h.devices.axis, padConnected, axisDown, (std::max)(0.f, strength));
+		sample(history.devices.axis, padConnected, axisDown, (std::max)(0.f, axisStrength));
 
 		state.down = down;
-		state.pressed = down && !h.down;
-		state.released = !down && h.down && !cancelled;
+		state.pressed = down && !history.down;
+		state.released = !down && history.down && !releaseSuppressed;
 		state.value = value;
-		h.down = down;
+		history.down = down;
 	}
 
 	return states_;
