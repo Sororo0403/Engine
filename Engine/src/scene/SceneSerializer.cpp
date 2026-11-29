@@ -1260,7 +1260,7 @@ void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 	ValidateGameplayComponents(object, id);
 }
 
-Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
+Json BuildSceneObjects(const Scene &scene, const Scene *validated = nullptr) {
 	const auto transforms = ValidateSceneHierarchy(scene);
 
 	ValidatePrefabLinks(scene);
@@ -1278,11 +1278,14 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 
 		objects.push_back(WriteSceneObject(id, object));
 	}
+	return objects;
+}
 
+Json BuildSceneDocument(const Scene &scene) {
 	Json document{
 	    {"format", "EngineScene"},
 	    {"version", SceneSerializer::kCurrentVersion},
-	    {"objects", std::move(objects)},
+	    {"objects", BuildSceneObjects(scene)},
 	};
 
 	if (const auto &lighting = scene.GetLighting()) {
@@ -1295,10 +1298,9 @@ Json BuildSceneDocument(const Scene &scene, const Scene *validated) {
 	return document;
 }
 
-bool SerializeScene(const Scene &scene, const Scene *validated,
-                    auto output) {
+bool SerializeScene(const Scene &scene, auto output) {
 	return WithSceneDiagnostics("Serialize", nullptr, [&] {
-		output(BuildSceneDocument(scene, validated));
+		output(BuildSceneDocument(scene));
 	});
 }
 
@@ -1324,13 +1326,13 @@ std::string SerializeSceneFile(const Scene &scene,
 				return EncodeProjectReference(path, root);
 			});
 
-			auto document = BuildSceneDocument(snapshot, nullptr);
+			auto document = BuildSceneDocument(snapshot);
 			document[kProjectRootField] =
 			    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
 			return FormatSceneDocument(document);
 		}
 	}
-	return FormatSceneDocument(BuildSceneDocument(scene, nullptr));
+	return FormatSceneDocument(BuildSceneDocument(scene));
 }
 
 void ValidateJsonOutput(const Json &document) {
@@ -1342,24 +1344,26 @@ void ValidateJsonOutput(const Json &document) {
 } // namespace
 
 bool SceneSerializer::Serialize(const Scene &scene, std::string &text) {
-	return SerializeScene(scene, nullptr, [&](const Json &document) {
+	return SerializeScene(scene, [&](const Json &document) {
 		text = FormatSceneDocument(document);
 	});
 }
 
 bool EmbeddedSceneDocument::Write(const Scene &scene, nlohmann::json &document) {
-	return SerializeScene(scene, nullptr, [&](Json value) {
+	return SerializeScene(scene, [&](Json value) {
 		ValidateJsonOutput(value);
 		document = std::move(value);
 	});
 }
 
 bool SceneSerializer::Validate(const Scene &scene) {
-	return SerializeScene(scene, nullptr, ValidateJsonOutput);
+	return SerializeScene(scene, ValidateJsonOutput);
 }
 
 bool SceneSerializer::ValidateChanges(const Scene &scene, const Scene &validated) {
-	return SerializeScene(scene, &validated, ValidateJsonOutput);
+	return WithSceneDiagnostics("Serialize", nullptr, [&] {
+		ValidateJsonOutput(BuildSceneObjects(scene, &validated));
+	});
 }
 
 bool SceneSerializer::SerializeForFile(
