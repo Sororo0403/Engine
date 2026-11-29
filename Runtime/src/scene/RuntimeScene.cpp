@@ -7,7 +7,6 @@
 #include "graphics/render/RenderSystem.h"
 #include "input/InputSystem.h"
 #include "platform/windows/PathUtils.h"
-#include "scene/ScenePresentation.h"
 #include "scene/SceneSerializer.h"
 #include "ui/UIInputReader.h"
 #include <format>
@@ -72,12 +71,19 @@ bool RuntimeScene::Initialize() {
 
 	if (!simulation_.Start(source, error, config_.fallbackCamera, &invalidObject,
 	                       scriptSave_.GetSavedData()) ||
-	    !ScenePresentation::PrepareScene(
-	        renderer_, audioPlayer_, simulation_.GetCameraPose(), simulation_.IsGamePaused(),
-	        simulation_.GetAudioActions(), error, &invalidObject)) {
+	    !UpdateAudio(false, ScenePresentation::AudioUpdate::PREPARE_SCENE,
+	                 error, invalidObject)) {
 		return failStartupPreparation(error);
 	}
 	return true;
+}
+
+bool RuntimeScene::UpdateAudio(bool suspended, ScenePresentation::AudioUpdate update,
+                               std::string &error, SceneObjectId &invalidObject) {
+	const bool paused = suspended || simulation_.IsGamePaused();
+	return ScenePresentation::UpdateAudio(
+	    renderer_, audioPlayer_, simulation_.GetCameraPose(), update, paused,
+	    simulation_.GetAudioActions(), error, &invalidObject);
 }
 
 bool RuntimeScene::AdvanceGame(float seconds, bool inputActive,
@@ -141,12 +147,9 @@ bool RuntimeScene::Update(float seconds) {
 	if (!inputActive)
 		simulation_.CancelUIInput();
 	std::string audioError;
-	const bool audioPaused = !inputActive || simulation_.IsGamePaused();
 	const auto audioUpdate = sceneChanged ? ScenePresentation::AudioUpdate::PREPARE_SCENE
 	                                      : ScenePresentation::AudioUpdate::SYNC;
-	if (!ScenePresentation::UpdateAudio(
-	        renderer_, audioPlayer_, simulation_.GetCameraPose(), audioUpdate, audioPaused,
-	        simulation_.GetAudioActions(), audioError, &invalidObject)) {
+	if (!UpdateAudio(!inputActive, audioUpdate, audioError, invalidObject)) {
 		reportSceneError(audioError);
 		return false;
 	}

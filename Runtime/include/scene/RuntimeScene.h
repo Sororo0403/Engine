@@ -5,8 +5,7 @@
 #include "gameplay/GameScriptSave.h"
 #include "gameplay/SceneSimulation.h"
 #include "scene/IScene.h"
-#include "scene/SceneAudioPlayer.h"
-#include "scene/SceneRenderer.h"
+#include "scene/ScenePresentation.h"
 
 struct EngineContext;
 class InputSystem;
@@ -52,6 +51,8 @@ class RuntimeScene final : public IScene {
 
   private:
 	bool AdvanceGame(float seconds, bool inputActive, SceneObjectId &invalidObject);
+	bool UpdateAudio(bool suspended, ScenePresentation::AudioUpdate update,
+	                 std::string &error, SceneObjectId &invalidObject);
 
 	const InputSystem &input_;
 	RenderSystem &render_;
