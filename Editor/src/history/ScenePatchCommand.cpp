@@ -64,7 +64,7 @@ bool ScenePatchCommand::Apply(Scene &scene, bool undo) const {
 	}
 
 	return scene.ApplyTransaction([&](Scene &candidate) {
-		auto objects = candidate.GetObjects();
+		auto objects = std::move(candidate).TakeObjects();
 
 		for (const auto &[id, before, after] : changes_) {
 			const auto &value = undo ? before : after;
@@ -74,7 +74,6 @@ bool ScenePatchCommand::Apply(Scene &scene, bool undo) const {
 		}
 
 		candidate.ReplaceObjects(std::move(objects));
-		std::string text;
-		return SceneSerializer::Serialize(candidate, text);
+		return SceneSerializer::Validate(candidate);
 	});
 }

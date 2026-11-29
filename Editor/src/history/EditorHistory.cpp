@@ -1445,9 +1445,7 @@ bool EditorHistory::ApplySceneChanges(
 			return false;
 		}
 
-		std::string text;
-
-		if (!SceneSerializer::Serialize(candidate, text)) {
+		if (!SceneSerializer::Validate(candidate)) {
 			return false;
 		}
 
