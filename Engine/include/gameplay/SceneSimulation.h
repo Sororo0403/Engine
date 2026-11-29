@@ -391,6 +391,10 @@ class SceneSimulation {
 	                 const OrbitCameraInput &cameraInput, const UIInput &uiInput,
 	                 std::span<const GameActionState> actions, SceneObjectId *invalidObject);
 
+	bool RunFrame(float seconds, const CharacterInput &input,
+	              const OrbitCameraInput &cameraInput, const UIInput &uiInput,
+	              std::span<const GameActionState> actions, SceneObjectId *invalidObject);
+
 	bool ApplyPendingScene(std::span<const GameActionBinding> destinationBindings);
 
 	bool AdvanceAndCollectCollisions(float seconds, const CharacterInput &input,

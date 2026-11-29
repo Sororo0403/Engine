@@ -792,27 +792,7 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 		if (pendingScene_) {
 			return ApplyPendingScene(destinationBindings);
 		}
-
-		SceneSimulation working;
-		working.CopyFrom(*this);
-		working.audioActions_.clear();
-
-		if (audioRevision_ == (std::numeric_limits<std::uint64_t>::max)()) {
-			lastUpdateError_ =
-			    "The simulation audio revision limit was reached.";
-			return false;
-		}
-
-		if (!working.UpdateFrame(seconds, input, cameraInput, uiInput, actions, invalidObject)) {
-			lastUpdateError_ = std::move(working.lastUpdateError_);
-			return false;
-		}
-
-		working.lastUpdateError_.clear();
-		working.audioRevision_ = audioRevision_ + 1;
-		Adopt(working);
-		scripts_.FlushLogs();
-		return true;
+		return UpdateFrame(seconds, input, cameraInput, uiInput, actions, invalidObject);
 	} catch (const std::exception &exception) {
 		lastUpdateError_ = exception.what();
 		return false;
@@ -820,6 +800,30 @@ bool SceneSimulation::Update(float seconds, const CharacterInput &input,
 }
 
 bool SceneSimulation::UpdateFrame(
+    float seconds, const CharacterInput &input, const OrbitCameraInput &cameraInput,
+    const UIInput &uiInput, std::span<const GameActionState> actions,
+    SceneObjectId *invalidObject) {
+	if (audioRevision_ == (std::numeric_limits<std::uint64_t>::max)()) {
+		lastUpdateError_ = "The simulation audio revision limit was reached.";
+		return false;
+	}
+
+	SceneSimulation working;
+	working.CopyFrom(*this);
+	working.audioActions_.clear();
+	if (!working.RunFrame(seconds, input, cameraInput, uiInput, actions, invalidObject)) {
+		lastUpdateError_ = std::move(working.lastUpdateError_);
+		return false;
+	}
+
+	working.lastUpdateError_.clear();
+	working.audioRevision_ = audioRevision_ + 1;
+	Adopt(working);
+	scripts_.FlushLogs();
+	return true;
+}
+
+bool SceneSimulation::RunFrame(
     float seconds, const CharacterInput &input, const OrbitCameraInput &cameraInput,
     const UIInput &uiInput, std::span<const GameActionState> actions,
     SceneObjectId *invalidObject) {
