@@ -156,20 +156,29 @@ void ClearPrefabLinks(Scene &scene) {
 }
 
 SceneObjectId SelectInputCharacter(const Scene &scene, SceneObjectId previous = 0) {
-	SceneObjectId first = 0, enabled = 0;
-	bool previousActive = false;
+	// 明示指定を最優先し、同じ優先度ではID順の先頭を選ぶ。
+	enum class Priority { NONE, ACTIVE, INPUT_ENABLED, PREVIOUS, PREFERRED };
+	Priority best = Priority::NONE;
+	SceneObjectId selected = 0;
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if (!object.character || !SceneActivity::IsActive(scene, id))
 			continue;
+
+		auto priority = Priority::ACTIVE;
 		if (object.character->preferredInputTarget)
-			return id;
-		if (!first)
-			first = id;
-		if (!enabled && object.character->inputEnabled)
-			enabled = id;
-		previousActive |= id == previous;
+			priority = Priority::PREFERRED;
+		else if (id == previous)
+			priority = Priority::PREVIOUS;
+		else if (object.character->inputEnabled)
+			priority = Priority::INPUT_ENABLED;
+		if (priority > best) {
+			selected = id;
+			best = priority;
+		}
+		if (best == Priority::PREFERRED)
+			break;
 	}
-	return previousActive ? previous : enabled ? enabled : first;
+	return selected;
 }
 
 /// <summary>
@@ -186,8 +195,6 @@ bool PlaceSceneArrival(Scene &scene, std::string_view tag, std::string &error,
 	if (tag.empty())
 		return true;
 	SceneObjectId arrival = 0;
-	const auto character = SelectInputCharacter(scene);
-
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if (object.tag != tag || !SceneActivity::IsActive(scene, id))
 			continue;
@@ -207,6 +214,7 @@ bool PlaceSceneArrival(Scene &scene, std::string_view tag, std::string &error,
 		return false;
 	}
 
+	const auto character = SelectInputCharacter(scene);
 	if (!character) {
 		error = "A tagged arrival requires an active Character Controller.";
 		return false;
