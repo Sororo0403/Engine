@@ -20,19 +20,19 @@ bool ApplyCommand(Scene &scene, const auto &entry, Direction direction) {
 	    entry);
 }
 
-// 履歴上の位置は、先頭から適用済みのコマンド数を表す。
+// カーソルは適用済みのコマンド数。全件を適用できた場合だけシーンを更新する。
 template <class CommandAt>
-bool ApplyRangeTransaction(Scene &scene, std::size_t from, std::size_t to,
+bool ApplyRangeTransaction(Scene &scene, std::size_t fromCursor, std::size_t toCursor,
                            CommandAt commandAt) {
-	if (from == to) {
+	if (fromCursor == toCursor) {
 		return true;
 	}
-	return scene.ApplyTransaction([&](Scene &working) {
-		const auto direction = to < from ? Direction::UNDO : Direction::REDO;
-		for (auto cursor = from; cursor != to;
+	const auto direction = toCursor < fromCursor ? Direction::UNDO : Direction::REDO;
+	return scene.ApplyTransaction([&](Scene &candidate) {
+		for (auto cursor = fromCursor; cursor != toCursor;
 		     cursor = direction == Direction::UNDO ? cursor - 1 : cursor + 1) {
 			const auto commandIndex = NextCommandIndex(cursor, direction);
-			if (!ApplyCommand(working, commandAt(commandIndex), direction)) {
+			if (!ApplyCommand(candidate, commandAt(commandIndex), direction)) {
 				return false;
 			}
 		}
