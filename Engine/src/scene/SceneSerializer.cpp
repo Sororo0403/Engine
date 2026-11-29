@@ -495,9 +495,9 @@ class DiscardedJsonOutput final : public std::streambuf {
 
 void ValidateSceneHierarchy(const Scene &scene) {
 	SceneHierarchy::WorldTransforms transforms;
-	std::string error;
+	SceneHierarchy::EvaluationError error;
 	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms, nullptr, &error)) {
-		throw std::runtime_error(error);
+		throw std::runtime_error(error.message);
 	}
 
 	for (const auto &[id, object] : scene.GetObjects()) {

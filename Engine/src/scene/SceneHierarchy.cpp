@@ -55,7 +55,7 @@ bool Compose(const Transform &local, const SceneWorldTransform *parent,
 bool ComposeWorldTransforms(const Scene &scene,
                             std::span<const SceneObjectId> order,
                             SceneHierarchy::WorldTransforms &transforms,
-                            std::string *error) {
+                            SceneHierarchy::EvaluationError *error) {
 	SceneHierarchy::WorldTransforms result;
 	for (const auto id : order) {
 		const auto &object = *scene.FindObject(id);
@@ -64,7 +64,7 @@ bool ComposeWorldTransforms(const Scene &scene,
 		SceneWorldTransform world;
 		if (!Compose(object.transform, parent, world)) {
 			if (error)
-				*error = std::format("変形をワールド座標に合成できません。物体ID: {}", id);
+				*error = {id, std::format("変形をワールド座標に合成できません。物体ID: {}", id)};
 			return false;
 		}
 		result.emplace(id, world);
@@ -133,7 +133,7 @@ bool CollectSelectionIds(const Scene &scene, std::span<const SceneObjectId> ids,
 
 bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
                                         std::vector<SceneObjectId> &order,
-                                        std::string *error) {
+                                        EvaluationError *error) {
 	std::vector<SceneObjectId> result;
 	result.reserve(scene.GetObjects().size());
 	enum class Visit { VISITING, COMPLETE };
@@ -150,7 +150,7 @@ bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
 			if (!inserted) {
 				if (visit->second == Visit::VISITING) {
 					if (error)
-						*error = std::format("親子関係が循環しています。物体ID: {}", current);
+						*error = {current, std::format("親子関係が循環しています。物体ID: {}", current)};
 					return false;
 				}
 				break;
@@ -158,7 +158,8 @@ bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
 			const auto *node = current == id ? &object : scene.FindObject(current);
 			if (!node) {
 				if (error)
-					*error = std::format("親の物体が存在しません。親ID: {}", current);
+					*error = {pending.back().first,
+					          std::format("親の物体が存在しません。親ID: {}", current)};
 				return false;
 			}
 			pending.emplace_back(current, &visit->second);
@@ -176,7 +177,7 @@ bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
 
 	order.swap(result);
 	if (error)
-		error->clear();
+		*error = {};
 	return true;
 }
 
@@ -244,7 +245,7 @@ bool SceneHierarchy::ExpandSelection(const Scene &scene,
 bool SceneHierarchy::BuildWorldTransforms(const Scene &scene,
                                           WorldTransforms &transforms,
                                           std::vector<SceneObjectId> *evaluationOrder,
-                                          std::string *error) {
+                                          EvaluationError *error) {
 	std::vector<SceneObjectId> order;
 
 	if (!GetEvaluationOrder(scene, order, error) ||

@@ -12,6 +12,10 @@ class Scene;
 
 namespace SceneHierarchy {
 using WorldTransforms = std::map<SceneObjectId, SceneWorldTransform>;
+struct EvaluationError {
+	SceneObjectId objectId = 0;
+	std::string message;
+};
 
 /// <summary>
 /// 親を先に評価する順序を作り、親の存在と循環のないことを確認する
@@ -20,7 +24,7 @@ using WorldTransforms = std::map<SceneObjectId, SceneWorldTransform>;
 /// <param name="order">成功時だけ置き換える、全物体の評価順</param>
 /// <returns>true:有効 false:親が存在しない、または循環している</returns>
 bool GetEvaluationOrder(const Scene &scene, std::vector<SceneObjectId> &order,
-                        std::string *error = nullptr);
+                        EvaluationError *error = nullptr);
 
 /// <summary>
 /// 直下の子を物体IDの昇順で列挙する
@@ -71,7 +75,7 @@ bool ExpandSelection(const Scene &scene, std::span<const SceneObjectId> ids,
 /// <param name="error">指定時は失敗理由を返す。成功時は空にする</param>
 bool BuildWorldTransforms(const Scene &scene, WorldTransforms &transforms,
                          std::vector<SceneObjectId> *evaluationOrder = nullptr,
-                         std::string *error = nullptr);
+                         EvaluationError *error = nullptr);
 
 /// <summary>
 /// 指定物体と祖先だけをたどり、ワールド行列と向きを取得する

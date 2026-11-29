@@ -275,10 +275,10 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 	}
 
 	SceneHierarchy::WorldTransforms sourceTransforms;
-	std::string hierarchyError;
+	SceneHierarchy::EvaluationError hierarchyError;
 
 	if (!SceneHierarchy::BuildWorldTransforms(scene, sourceTransforms, nullptr, &hierarchyError)) {
-		add(0, hierarchyError);
+		issues.push_back({hierarchyError.objectId, std::move(hierarchyError.message), {}});
 		return issues;
 	}
 
@@ -308,7 +308,7 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 	SceneHierarchy::WorldTransforms resolvedTransforms;
 	if (useResolved &&
 	    !SceneHierarchy::BuildWorldTransforms(resolved, resolvedTransforms, nullptr, &hierarchyError)) {
-		add(0, hierarchyError);
+		issues.push_back({hierarchyError.objectId, std::move(hierarchyError.message), {}});
 		return issues;
 	}
 	const auto &transforms = useResolved ? resolvedTransforms : sourceTransforms;
