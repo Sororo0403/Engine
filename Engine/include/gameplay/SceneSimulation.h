@@ -191,19 +191,19 @@ class SceneSimulation {
 	/// 遷移先から読み込んだ現在のシーンファイル。最初のシーンではnullptr
 	/// </summary>
 	const std::filesystem::path *GetLoadedScenePath() const {
-		return loadedScenePath_.get();
+		return origin_.path.get();
 	}
 
 	/// <summary>
 	/// 現在のシーンの開始時データに物体があるか確認する
 	/// </summary>
 	bool HasSourceObject(SceneObjectId id) const {
-		return restartSource_ && restartSource_->Contains(id);
+		return origin_.snapshot && origin_.snapshot->Contains(id);
 	}
 
 	/// 現在のシーンの開始時データ。遷移後も元の開始時データを保持できる。
 	std::shared_ptr<const Scene> GetRestartSource() const {
-		return restartSource_;
+		return origin_.snapshot;
 	}
 
 	/// <summary>
@@ -597,9 +597,12 @@ class SceneSimulation {
 	std::optional<std::variant<SceneRestartRequest, SceneLoadRequest>> pendingScene_;
 	// 遷移先の読み込みから開始までの間に失敗したときに値を持つ。
 	std::optional<FailedSceneDestination> failedDestination_;
-	// 到着位置を反映済みで、Lua開始処理とシミュレーションを実行する前の状態。
-	std::shared_ptr<const Scene> restartSource_;
-	std::shared_ptr<const std::filesystem::path> loadedScenePath_;
+	struct SceneOrigin {
+		// 到着位置を反映済みで、Lua開始処理とシミュレーションを実行する前の状態。
+		std::shared_ptr<const Scene> snapshot;
+		std::shared_ptr<const std::filesystem::path> path;
+	};
+	SceneOrigin origin_;
 	bool quitRequested_ = false;
 	bool gamePaused_ = false;
 	std::uint64_t sceneRevision_ = 0;

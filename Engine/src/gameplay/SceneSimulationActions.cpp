@@ -136,8 +136,7 @@ void SceneSimulation::TransferState(Source &&source) {
 	lastUpdateError_ = std::forward<Source>(source).lastUpdateError_;
 	pendingScene_ = std::forward<Source>(source).pendingScene_;
 	gamePaused_ = std::forward<Source>(source).gamePaused_;
-	restartSource_ = std::forward<Source>(source).restartSource_;
-	loadedScenePath_ = std::forward<Source>(source).loadedScenePath_;
+	origin_ = std::forward<Source>(source).origin_;
 	quitRequested_ = std::forward<Source>(source).quitRequested_;
 	sceneRevision_ = std::forward<Source>(source).sceneRevision_;
 }

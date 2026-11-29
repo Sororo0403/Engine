@@ -289,7 +289,7 @@ bool SceneSimulation::StartScene(
 			return false;
 		}
 
-		auto initialScene = restartSource_;
+		auto initialScene = origin_.snapshot;
 
 		if (&source != initialScene.get()) {
 			auto snapshot = std::make_shared<Scene>();
@@ -299,8 +299,7 @@ bool SceneSimulation::StartScene(
 		}
 
 		SceneSimulation working;
-		working.restartSource_ = initialScene;
-		working.loadedScenePath_ = std::move(loadedScenePath);
+		working.origin_ = {initialScene, std::move(loadedScenePath)};
 		working.resourceLoaders_ = resourceLoaders_;
 		working.rigidBodyGravity_ = rigidBodyGravity_;
 		working.sharedScriptData_ = initialScriptData;
@@ -716,8 +715,7 @@ void SceneSimulation::Stop() {
 	playing_ = false;
 	pendingScene_.reset();
 	failedDestination_.reset();
-	restartSource_.reset();
-	loadedScenePath_.reset();
+	origin_ = {};
 	quitRequested_ = false;
 	gamePaused_ = false;
 	cameraTransition_.reset();
@@ -883,8 +881,8 @@ bool SceneSimulation::ApplyPendingScene(
 	std::string error;
 	const auto *request = std::get_if<SceneLoadRequest>(&*pendingScene_);
 	if (!request) {
-		if (StartScene(*restartSource_, error, fallbackPose_, nullptr,
-		               sharedScriptData_, loadedScenePath_))
+		if (StartScene(*origin_.snapshot, error, fallbackPose_, nullptr,
+		               sharedScriptData_, origin_.path))
 			return true;
 		lastUpdateError_ = std::move(error);
 		return false;
