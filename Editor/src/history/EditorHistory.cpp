@@ -704,8 +704,7 @@ bool EditorHistory::HasPendingChanges() const {
 		for (const auto &snapshot : *pendingTransforms_) {
 			const SceneObject *object = scene_.FindObject(snapshot.objectId);
 
-			if (!object ||
-			    !TransformUtils::AreEqual(snapshot.before, object->transform)) {
+			if (!object || PendingValueChanged(snapshot.before, *object)) {
 				return true;
 			}
 		}
@@ -778,21 +777,17 @@ void EditorHistory::CommitTransformGroup() {
 			return;
 		}
 
-		TransformCommand command{snapshot.objectId, snapshot.before, object->transform};
-		if (command.HasChanges()) {
-			commands.emplace_back(std::move(command));
-		}
+		if (PendingValueChanged(snapshot.before, *object))
+			commands.emplace_back(
+			    TransformCommand{snapshot.objectId, snapshot.before, object->transform});
 	}
 
 	// 元の位置へ戻った場合は履歴へ追加しない
-	if (commands.empty()) {
-		pendingTransforms_.reset();
-		return;
+	if (!commands.empty()) {
+		const auto description = pendingTransforms_->size() == 1
+		                             ? "Transform Object" : "Transform Objects";
+		RecordAppliedEdit(Command{CommandGroup{std::move(commands)}}, description);
 	}
-
-	RecordAppliedEdit(Command{CommandGroup{std::move(commands)}},
-	                  pendingTransforms_->size() == 1 ? "Transform Object"
-	                                                  : "Transform Objects");
 	pendingTransforms_.reset();
 }
 
