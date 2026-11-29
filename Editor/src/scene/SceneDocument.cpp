@@ -59,7 +59,7 @@ bool SceneDocument::MatchesSavedText(std::string_view text) const {
 
 void SceneDocument::ApplyAssetRename(Scene &scene, std::filesystem::path path,
                                     std::string *savedText,
-                                    EditorHistory &preparedHistory) {
+                                    EditorHistory::PreparedAssetRewrite preparedHistory) {
 	scene_.Swap(scene);
 	filePath_.swap(path);
 
@@ -67,7 +67,7 @@ void SceneDocument::ApplyAssetRename(Scene &scene, std::filesystem::path path,
 		savedText_.swap(*savedText);
 	}
 
-	history_.ApplyAssetRewrite(preparedHistory);
+	history_.ApplyAssetRewrite(std::move(preparedHistory));
 }
 
 void SceneDocument::ClearFileAssociation() {

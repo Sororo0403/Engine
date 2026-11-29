@@ -966,21 +966,21 @@ void EditorHistory::Reset(bool modified) {
 	initialState_ = modified ? AllocateState() : savedState_;
 }
 
-std::unique_ptr<EditorHistory> EditorHistory::PrepareAssetRewrite(
+EditorHistory::PreparedAssetRewrite EditorHistory::PrepareAssetRewrite(
     const SceneAssetReferences::ObjectRewrite &rewrite) const {
 	if (IsEditing()) {
 		throw std::runtime_error("Finish the current edit before moving assets.");
 	}
-	auto prepared = std::make_unique<EditorHistory>(scene_);
-	prepared->entries_.reserve(entries_.size());
+	PreparedAssetRewrite prepared;
+	prepared.entries_.reserve(entries_.size());
 	for (const auto &original : entries_) {
-		auto &entry = prepared->entries_.emplace_back(original);
+		auto &entry = prepared.entries_.emplace_back(original);
 		HistoryDetail::VisitStoredObjects(entry.command, rewrite);
 	}
 	return prepared;
 }
 
-void EditorHistory::ApplyAssetRewrite(EditorHistory &prepared) noexcept {
+void EditorHistory::ApplyAssetRewrite(PreparedAssetRewrite prepared) noexcept {
 	entries_.swap(prepared.entries_);
 }
 

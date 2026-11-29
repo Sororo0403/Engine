@@ -66,7 +66,7 @@ class SceneDocument {
 	/// ファイル名の変更と、準備済みのシーン・履歴の参照書き換えを反映する
 	/// </summary>
 	void ApplyAssetRename(Scene &scene, std::filesystem::path path,
-	                      std::string *savedText, EditorHistory &preparedHistory);
+	                      std::string *savedText, EditorHistory::PreparedAssetRewrite preparedHistory);
 
 	/// <summary>
 	/// 空のシーンを作成し、保存先と変更状態をクリアする

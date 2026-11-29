@@ -1049,7 +1049,7 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 
 		document.ApplyAssetRename(live, std::move(movedOpen),
 		                          refreshSavedText ? &liveSavedText : nullptr,
-		                          *history);
+		                          std::move(history));
 		if (updatedClipboard) {
 			static_assert(std::is_nothrow_move_assignable_v<EditorClipboard>);
 			clipboard = std::move(*updatedClipboard);

@@ -165,16 +165,18 @@ class EditorHistory {
 	/// <param name="modified">初期状態を未保存の変更として扱うか</param>
 	void Reset(bool modified = false);
 
+	class PreparedAssetRewrite;
+
 	/// <summary>
 	/// 確定済みの履歴を複製し、移動前のパスを参照する値を書き換える
 	/// </summary>
-	std::unique_ptr<EditorHistory>
+	PreparedAssetRewrite
 	PrepareAssetRewrite(const SceneAssetReferences::ObjectRewrite &rewrite) const;
 
 	/// <summary>
 	/// 素材移動が成功したあと、準備済みの履歴を反映する。保存地点と操作位置は保持する
 	/// </summary>
-	void ApplyAssetRewrite(EditorHistory &prepared) noexcept;
+	void ApplyAssetRewrite(PreparedAssetRewrite prepared) noexcept;
 
 	/// <summary>
 	/// UndoとRedoが保持する物体・コンポーネントの値を読み取る
@@ -832,4 +834,15 @@ class EditorHistory {
 	std::uint64_t initialState_ = 0;
 	std::uint64_t savedState_ = 0;
 	std::uint64_t nextState_ = 1;
+};
+
+class EditorHistory::PreparedAssetRewrite {
+  public:
+	PreparedAssetRewrite(PreparedAssetRewrite &&) noexcept = default;
+
+  private:
+	friend class EditorHistory;
+	PreparedAssetRewrite() = default;
+
+	std::vector<Entry> entries_;
 };
