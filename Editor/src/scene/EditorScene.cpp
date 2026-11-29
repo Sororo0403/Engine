@@ -2592,8 +2592,11 @@ void EditorScene::ExecutePendingAction() {
 			ShowError(std::format("Could not open {}. The current scene was kept.\n{}",
 			                      PathUtils::ToUtf8(path),
 			                      document_.GetError()));
-			failedSceneOpen_ = {std::move(path), object,
-			                    action == EditorAction::OPEN_SCENE_CHECK_REFERENCE};
+			failedSceneOpen_ = {
+			    .path = std::move(path),
+			    .objectId = object,
+			    .fromSceneCheck = action == EditorAction::OPEN_SCENE_CHECK_REFERENCE,
+			};
 		}
 		return;
 	}
@@ -2987,16 +2990,16 @@ void EditorScene::ReloadScene(const std::filesystem::path &copy) {
 		if (action != EditorAction::NONE) {
 			ExecutePendingAction();
 		}
-	} else {
-		auto message = copy.empty() ? std::string{}
-		                           : std::format("Saved a copy to {}. ", PathUtils::ToUtf8(copy));
-		message += std::format("Could not reload {}. The editing scene was kept.\n{}",
-		                       PathUtils::ToUtf8(original), document_.GetError());
-		ShowError(std::move(message));
-		failedSceneOpen_.path = original;
-		failedSceneOpen_.reloadBackup = copy;
-		pendingAction_ = action;
+		return;
 	}
+
+	auto message = copy.empty() ? std::string{}
+	                           : std::format("Saved a copy to {}. ", PathUtils::ToUtf8(copy));
+	message += std::format("Could not reload {}. The editing scene was kept.\n{}",
+	                       PathUtils::ToUtf8(original), document_.GetError());
+	ShowError(std::move(message));
+	failedSceneOpen_ = {.path = original, .reloadBackup = copy};
+	pendingAction_ = action;
 }
 
 void EditorScene::AppendPrefab(const std::filesystem::path &path) {
