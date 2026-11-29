@@ -392,13 +392,11 @@ bool SceneSimulation::SetActive(std::span<const SceneActiveChange> changes,
 	}
 
 	try {
-		Scene working;
-		working.CopyFrom(scene_);
 		std::set<SceneObjectId> seen;
 		bool changed = false;
 
 		for (const auto &change : changes) {
-			auto *object = working.FindObject(change.objectId);
+			const auto *object = scene_.FindObject(change.objectId);
 
 			if (!object || !seen.insert(change.objectId).second) {
 				error = "Activity changes require unique, existing object IDs.";
@@ -411,12 +409,16 @@ bool SceneSimulation::SetActive(std::span<const SceneActiveChange> changes,
 			}
 
 			changed |= object->active != change.active;
-			object->active = change.active;
 		}
 
 		if (!changed) {
 			return true;
 		}
+
+		Scene working;
+		working.CopyFrom(scene_);
+		for (const auto &change : changes)
+			working.FindObject(change.objectId)->active = change.active;
 
 		SceneSimulation next;
 		next.CopyFrom(*this);
