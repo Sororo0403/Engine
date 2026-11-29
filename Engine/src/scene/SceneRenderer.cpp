@@ -389,19 +389,20 @@ bool SceneRenderer::SynchronizeObjects() {
 		// 描画物体を作る前に、対応情報の格納先を確保する
 		auto it = objects_.try_emplace(id).first;
 		Object &renderObject = it->second;
+		const auto &modelPath = object.mesh->modelPath;
+		const bool modelPathChanged = renderObject.modelPath != modelPath;
 
 		if (renderObject.unavailable &&
-		    renderObject.modelPath == object.mesh->modelPath &&
+		    !modelPathChanged &&
 		    renderObject.failedCacheRevision == models_.GetCacheRevision()) {
 			continue;
 		}
 
-		bool needsCreate = !world_->Contains(renderObject.handle) ||
-		                   renderObject.modelPath != object.mesh->modelPath;
+		bool needsCreate = !world_->Contains(renderObject.handle) || modelPathChanged;
 		ModelHandle model;
 
 		if (needsCreate || modelsChanged) {
-			model = loadModel(object.mesh->modelPath);
+			model = loadModel(modelPath);
 
 			if (!model && !needsCreate) {
 				// 他のモデルの更新時にも、以前の有効な描画を保持する。
@@ -411,7 +412,7 @@ bool SceneRenderer::SynchronizeObjects() {
 			if (!model) {
 				if (modelLoadFailure_ == ModelLoadFailure::SKIP) {
 					// 参照とシーンの値は保持し、古い形状を描き続けない。
-					auto path = object.mesh->modelPath;
+					auto path = modelPath;
 					world_->DestroyObject(renderObject.handle);
 					renderObject.modelPath = std::move(path);
 					renderObject.handle = {};
@@ -432,7 +433,7 @@ bool SceneRenderer::SynchronizeObjects() {
 		}
 
 		if (needsCreate) {
-			std::filesystem::path modelPath = object.mesh->modelPath;
+			auto newModelPath = modelPath;
 
 			const auto handle = world_->CreateObject(model);
 
@@ -445,7 +446,7 @@ bool SceneRenderer::SynchronizeObjects() {
 			// 新しい描画物体の作成に成功してから、以前の物体を削除する
 			world_->DestroyObject(renderObject.handle);
 
-			renderObject.modelPath = std::move(modelPath);
+			renderObject.modelPath = std::move(newModelPath);
 			renderObject.handle = handle;
 			renderObject.model = model;
 			renderObject.unavailable = false;
