@@ -828,19 +828,20 @@ void SceneSimulation::RemapTriggerHistory(const Scene &working,
 		const auto *after = working.FindObject(id);
 		if (!after || !before.triggerActions || !after->triggerActions)
 			continue;
+		const auto &oldActions = before.triggerActions->actions;
+		const auto &newActions = after->triggerActions->actions;
 		std::size_t current = 0;
 		for (std::size_t previous = 0;
-		     previous < before.triggerActions->actions.size() &&
-		     current < after->triggerActions->actions.size();
+		     previous < oldActions.size() && current < newActions.size();
 		     ++previous) {
-			if (before.triggerActions->actions[previous] !=
-			    after->triggerActions->actions[current])
+			if (oldActions[previous] != newActions[current])
 				continue;
-			if (firedActions_.contains({id, previous}))
+			const auto oldIndex = std::pair{id, previous};
+			if (firedActions_.contains(oldIndex))
 				fired.emplace(id, current);
-			if (occupiedActions_.contains({id, previous}))
+			if (occupiedActions_.contains(oldIndex))
 				occupied.emplace(id, current);
-			if (const auto index = delayedIndices.find({id, previous});
+			if (const auto index = delayedIndices.find(oldIndex);
 			    index != delayedIndices.end())
 				index->second = current;
 			++current;
