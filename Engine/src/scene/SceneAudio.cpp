@@ -27,6 +27,23 @@ AudioListenerPose FromWorld(const SceneWorldTransform &world) {
 	              XMVector3Rotate(XMVectorSet(0, 1, 0, 0), rotation));
 	return result;
 }
+
+AudioListenerPose FromCamera(const CameraPose &camera) {
+	Camera checked;
+	if (!checked.SetPose(camera))
+		throw std::runtime_error(
+		    "The fallback audio listener camera is invalid.");
+	using namespace DirectX;
+	AudioListenerPose result;
+	result.position = camera.position;
+	const auto front = XMVector3Normalize(XMVectorSubtract(
+	    XMLoadFloat3(&camera.target), XMLoadFloat3(&camera.position)));
+	const auto right = XMVector3Normalize(
+	    XMVector3Cross(XMLoadFloat3(&camera.up), front));
+	XMStoreFloat3(&result.forward, front);
+	XMStoreFloat3(&result.up, XMVector3Cross(front, right));
+	return result;
+}
 } // namespace
 
 bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
@@ -101,22 +118,10 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 		}
 
 		current = listenerObject;
-		if (listenerObject)
+		if (listenerObject) {
 			next.listener = FromWorld(transforms.at(listenerObject));
-
-		if (!listenerObject && !next.sources.empty()) {
-			Camera checked;
-			if (!checked.SetPose(camera))
-				throw std::runtime_error(
-				    "The fallback audio listener camera is invalid.");
-			using namespace DirectX;
-			next.listener.position = camera.position;
-			const auto front = XMVector3Normalize(XMVectorSubtract(
-			    XMLoadFloat3(&camera.target), XMLoadFloat3(&camera.position)));
-			const auto right = XMVector3Normalize(
-			    XMVector3Cross(XMLoadFloat3(&camera.up), front));
-			XMStoreFloat3(&next.listener.forward, front);
-			XMStoreFloat3(&next.listener.up, XMVector3Cross(front, right));
+		} else if (!next.sources.empty()) {
+			next.listener = FromCamera(camera);
 		}
 
 		if (!next.listener.IsValid())
