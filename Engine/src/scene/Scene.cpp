@@ -130,12 +130,13 @@ void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
 }
 
 bool Scene::RestoreObject(SceneObjectId id, const SceneObject &object) {
-	if (id == 0 || id >= nextObjectId_ || objects_.contains(id) ||
-	    (object.GetParentId() != 0 && !Contains(object.GetParentId()))) {
+	const auto parentId = object.GetParentId();
+	// 履歴から復元できるのは発行済みのIDで、親が先に復元されている物体。
+	if (id == 0 || id >= nextObjectId_ || (parentId != 0 && !Contains(parentId))) {
 		return false;
 	}
 
-	return objects_.emplace(id, object).second;
+	return objects_.try_emplace(id, object).second;
 }
 
 bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
