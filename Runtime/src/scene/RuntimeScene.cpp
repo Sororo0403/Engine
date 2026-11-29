@@ -2,6 +2,7 @@
 #include "core/EngineContext.h"
 #include "core/Logger.h"
 #include "gameplay/SceneControls.h"
+#include "gameplay/SceneRunDiagnostics.h"
 #include "gameplay/SceneValidation.h"
 #include "graphics/model/ModelManager.h"
 #include "graphics/render/RenderSystem.h"
@@ -17,7 +18,7 @@ namespace {
 void LogSceneError(std::string message, const std::filesystem::path &path,
                    SceneObjectId sourceObject) {
 	if (sourceObject != 0)
-		message += std::format("\nSource object ID: {}", sourceObject);
+		message += std::format("\n{}{}", SceneRunDiagnostics::SourceObject, sourceObject);
 	Logger::Error(message, path);
 }
 }
@@ -38,27 +39,26 @@ bool RuntimeScene::Initialize() {
 	Scene source;
 	std::string error;
 	SceneObjectId invalidObject = 0;
-	const auto failStartup = [&](std::string_view operation, std::string_view reason) {
+	const auto failStartup = [&](std::string_view heading, std::string_view reason) {
 		const auto &path = config_.scenePath;
-		LogSceneError(std::format("Could not {} startup scene: {}\n{}",
-		                          operation, PathUtils::ToUtf8(path), reason),
+		LogSceneError(std::format("{}{}\n{}", heading, PathUtils::ToUtf8(path), reason),
 		              path, source.Contains(invalidObject) ? invalidObject : 0);
 		return false;
 	};
 
 	if (!SceneSerializer::Load(source, config_.scenePath, &error)) {
-		return failStartup("load", error);
+		return failStartup(SceneRunDiagnostics::StartupLoad, error);
 	}
 
 	if (!SceneValidation::ValidateInputs(source, config_.actions, error, &invalidObject)) {
-		return failStartup("prepare", error);
+		return failStartup(SceneRunDiagnostics::StartupPrepare, error);
 	}
 
 	if (!renderer_.Initialize()) {
-		return failStartup("prepare", "Could not initialize the scene renderer.");
+		return failStartup(SceneRunDiagnostics::StartupPrepare, "Could not initialize the scene renderer.");
 	}
 	if (!renderer_.SetFallbackAmbient(config_.lighting.ambient)) {
-		return failStartup("prepare", "Could not apply the game's ambient lighting.");
+		return failStartup(SceneRunDiagnostics::StartupPrepare, "Could not apply the game's ambient lighting.");
 	}
 
 	if (saveLocation_ && config_.HasPersistentScriptSettings()) {
@@ -69,7 +69,7 @@ bool RuntimeScene::Initialize() {
 	                       scriptSave_.GetSavedData()) ||
 	    !UpdateAudio(false, ScenePresentation::AudioUpdate::PREPARE_SCENE,
 	                 error, invalidObject)) {
-		return failStartup("prepare", error);
+		return failStartup(SceneRunDiagnostics::StartupPrepare, error);
 	}
 	return true;
 }
@@ -121,9 +121,9 @@ bool RuntimeScene::Update(float seconds) {
 		const auto *loaded = simulation_.GetLoadedScenePath();
 		const auto &path = loaded ? *loaded : config_.scenePath;
 		const bool hasDestination = sceneChanged && loaded;
-		auto message = std::string(reason) +
-		               (hasDestination ? "\nDestination scene: " : "\nRunning scene: ") +
-		               PathUtils::ToUtf8(path);
+		auto message = std::format("{}\n{}{}", reason,
+		                           hasDestination ? SceneRunDiagnostics::Destination : SceneRunDiagnostics::Running,
+		                           PathUtils::ToUtf8(path));
 		LogSceneError(std::move(message), path,
 		              simulation_.HasSourceObject(invalidObject) ? invalidObject : 0);
 	};

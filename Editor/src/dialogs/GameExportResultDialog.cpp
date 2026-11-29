@@ -1,6 +1,7 @@
 #include "dialogs/GameExportResultDialog.h"
 #include "gameplay/GameConfig.h"
 #include "gameplay/GameLaunchArguments.h"
+#include "gameplay/SceneRunDiagnostics.h"
 #include "graphics/ui/ImGuiSystem.h"
 #include "platform/windows/PathUtils.h"
 #include "platform/windows/ShellUtils.h"
@@ -20,10 +21,10 @@ namespace {
 constexpr auto kGameLogPath = L"logs/Engine.log";
 constexpr auto kLogRefreshInterval = std::chrono::milliseconds{500};
 constexpr std::streamoff kLogReadLimit = 64 * 1024;
-constexpr std::string_view kStartupLoadError = " [ERROR] Could not load startup scene: ";
-constexpr std::string_view kStartupPrepareError = " [ERROR] Could not prepare startup scene: ";
-constexpr std::string_view kDestinationLoadError = " [ERROR] Could not load destination scene: ";
-constexpr std::string_view kSourceObjectPrefix = "Source object ID: ";
+constexpr std::string_view kStartupLoadError = SceneRunDiagnostics::StartupLoad;
+constexpr std::string_view kStartupPrepareError = SceneRunDiagnostics::StartupPrepare;
+constexpr std::string_view kDestinationLoadError = SceneRunDiagnostics::DestinationLoad;
+constexpr std::string_view kSourceObjectPrefix = SceneRunDiagnostics::SourceObject;
 
 /// <summary>
 /// 診断の末尾から詳細行を一つ取得する
@@ -146,7 +147,8 @@ std::string FilterLogLevel(std::string_view log, LogLevel minimumLevel) {
 /// </summary>
 std::string_view LeadingLogError(std::string_view log) {
 	const auto heading = LogLevelPrefix(log.substr(0, log.find('\n')));
-	if (!heading.starts_with(" [ERROR] ")) {
+	constexpr std::string_view errorPrefix = " [ERROR] ";
+	if (!heading.starts_with(errorPrefix)) {
 		return {};
 	}
 
@@ -159,7 +161,7 @@ std::string_view LeadingLogError(std::string_view log) {
 		}
 		return true;
 	});
-	return log.substr(0, end);
+	return log.substr(errorPrefix.size(), end - errorPrefix.size());
 }
 }
 
@@ -488,8 +490,8 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 			detail = TakeLastDiagnosticDetail(diagnostic);
 		}
 
-		constexpr std::string_view destinationPrefix = "Destination scene: ";
-		constexpr std::string_view runningPrefix = "Running scene: ";
+		constexpr std::string_view destinationPrefix = SceneRunDiagnostics::Destination;
+		constexpr std::string_view runningPrefix = SceneRunDiagnostics::Running;
 		if (heading.starts_with(kDestinationLoadError)) {
 			run.destinationFailurePath =
 			    ResolveLogScene(directory_, heading.substr(kDestinationLoadError.size()));

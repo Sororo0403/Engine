@@ -1,4 +1,5 @@
 #include "gameplay/SceneSimulation.h"
+#include "gameplay/SceneRunDiagnostics.h"
 #include "gameplay/SceneControls.h"
 #include "animation/AnimationClipAsset.h"
 #include "gameplay/SceneCameraUtils.h"
@@ -926,13 +927,14 @@ bool SceneSimulation::LoadSceneDestination(
 	const auto &path = request.path;
 	failedDestination_.emplace(FailedSceneDestination{path});
 	const auto reportDestinationFailure = [this, &error] {
-		error += "\nDestination scene: " + PathUtils::ToUtf8(failedDestination_->path);
+		error += std::format("\n{}{}", SceneRunDiagnostics::Destination,
+		                     PathUtils::ToUtf8(failedDestination_->path));
 		lastUpdateError_ = std::move(error);
 		return false;
 	};
 	Scene destination;
 	if (!SceneSerializer::Load(destination, path, &error)) {
-		lastUpdateError_ = "Could not load destination scene: " +
+		lastUpdateError_ = SceneRunDiagnostics::DestinationLoad +
 		                   PathUtils::ToUtf8(path) + "\n" + error;
 		return false;
 	}
