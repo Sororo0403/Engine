@@ -3,7 +3,6 @@
 #include "platform/windows/PathUtils.h"
 #include <array>
 #include <format>
-#include <fstream>
 #include <json.hpp>
 #include <stdexcept>
 
@@ -80,8 +79,8 @@ bool MaterialSerializer::Serialize(const MaterialAsset &asset,
 bool MaterialSerializer::Load(const std::filesystem::path &path,
                               MaterialAsset &asset, std::string &error) {
 	try {
-		std::ifstream file(PathUtils::ResolveFromExecutable(path),
-		                   std::ios::binary);
+		auto file = FileUtils::OpenBinaryInput(PathUtils::ResolveFromExecutable(path),
+		                                       "Could not open the material file.");
 		const auto json = nlohmann::json::parse(file);
 
 		if (json.at("format") != kMaterialFormat ||
