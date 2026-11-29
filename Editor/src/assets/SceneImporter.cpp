@@ -8,6 +8,7 @@
 #include "files/OutputDirectory.h"
 #include "gameplay/GameConfig.h"
 #include "platform/windows/PathUtils.h"
+#include "scene/EmbeddedSceneDocument.h"
 #include "scene/PrefabSerializer.h"
 #include "scene/Scene.h"
 #include "scene/SceneSerializer.h"
@@ -249,7 +250,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		                           const char *errorMessage) {
 			auto document = Json::parse(ReadPackageJson(path));
 			ResolveReferences(document, sourceRoot);
-			if (!SceneSerializer::Deserialize(scene, document.dump()))
+			if (!EmbeddedSceneDocument::Read(scene, document))
 				throw std::runtime_error(errorMessage);
 		};
 		Scene candidate;

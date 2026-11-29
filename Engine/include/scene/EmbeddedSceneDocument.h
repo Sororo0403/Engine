@@ -5,7 +5,8 @@
 class Scene;
 
 namespace EmbeddedSceneDocument {
-// プレハブや復旧ファイルに埋め込むシーンを、プロジェクト基準のパス変換をせずJSONで読み書きする。
+// プロジェクト基準のパス変換をせず、解析済みのJSONでシーンを読み書きする。
+// プレハブ、復旧ファイル、配布パッケージからのインポートで使用する。
 bool Read(Scene &scene, const nlohmann::json &document);
 bool Write(const Scene &scene, nlohmann::json &document);
 }
