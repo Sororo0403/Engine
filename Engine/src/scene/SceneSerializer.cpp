@@ -217,6 +217,7 @@ bool WithSceneDiagnostics(std::string_view operation, std::string *error,
 }
 
 constexpr std::wstring_view kProjectReference = L"@project";
+constexpr auto kSceneFormat = "EngineScene";
 constexpr auto kProjectRootField = "projectRoot";
 
 /// <summary>
@@ -1284,7 +1285,7 @@ Json BuildSceneObjects(const Scene &scene, const Scene *validated = nullptr) {
 
 Json BuildSceneDocument(const Scene &scene) {
 	Json document{
-	    {"format", "EngineScene"},
+	    {"format", kSceneFormat},
 	    {"version", SceneSerializer::kCurrentVersion},
 	    {"objects", BuildSceneObjects(scene)},
 	};
@@ -1580,7 +1581,7 @@ std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
 
 void ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot) {
-	if (!document.is_object() || document.at("format") != "EngineScene" ||
+	if (!document.is_object() || document.at("format") != kSceneFormat ||
 	    !document.at("version").is_number_integer() ||
 	    document.at("version") != SceneSerializer::kCurrentVersion) {
 		throw std::runtime_error("未対応のシーンファイル形式です。");
