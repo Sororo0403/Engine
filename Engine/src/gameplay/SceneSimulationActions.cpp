@@ -177,13 +177,14 @@ void SceneSimulation::QueueOccupancySignals(
 			if (!trigger)
 				continue;
 			const auto other = contact.Other(id);
+			const auto *otherObject = scene_.FindObject(other);
 			const auto &actions = trigger->actions;
 
 			for (std::size_t i = 0; i < actions.size(); ++i) {
 				const auto &action = actions[i];
 				if (!action.UsesOccupancy() ||
 				    !MatchesContactCharacter(action, other) ||
-				    !MatchesContact(action, scene_.FindObject(other)))
+				    !MatchesContact(action, otherObject))
 					continue;
 				occupied.emplace(id, i);
 			}
@@ -192,15 +193,17 @@ void SceneSimulation::QueueOccupancySignals(
 
 	auto previous = occupiedActions_.begin();
 	auto current = occupied.cbegin();
-	while (previous != occupiedActions_.end() || current != occupied.cend()) {
-		if (previous != occupiedActions_.end() && current != occupied.cend() &&
-		    *previous == *current) {
+	const auto previousEnd = occupiedActions_.end();
+	const auto currentEnd = occupied.cend();
+	// 変更のあった組だけを、物体IDとアクションの添字の順に通知する。
+	while (previous != previousEnd || current != currentEnd) {
+		if (previous != previousEnd && current != currentEnd && *previous == *current) {
 			++previous;
 			++current;
 			continue;
 		}
-		const bool entered = previous == occupiedActions_.end() ||
-		                     (current != occupied.cend() && *current < *previous);
+		const bool entered = previous == previousEnd ||
+		                     (current != currentEnd && *current < *previous);
 		const auto [id, index] = entered ? *current++ : *previous++;
 		const auto *object = scene_.FindObject(id);
 		if (!object || !object->triggerActions ||
