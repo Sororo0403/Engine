@@ -3054,15 +3054,14 @@ bool EditorScene::PlaceDroppedObjects(const std::filesystem::path &path,
 		const bool loaded =
 		    prefab ? PrefabSerializer::Load(path, source.GetScene(), error)
 		           : source.Open(path);
-		auto sources = assetSources_;
-
-		if (prefab) {
-			sources.Register(
-			    PathUtils::ResolveFromExecutable(assets_.GetRootDirectory()));
+		if (!loaded) {
+			ShowError(std::format("Could not load {} for placement.\n{}",
+			                      PathUtils::ToUtf8(path),
+			                      prefab ? error : source.GetError()));
+			return false;
 		}
 
-		if (!loaded ||
-		    !ScenePlacement::Place(
+		if (!ScenePlacement::Place(
 		        source.GetScene(), document_.GetScene(), ray, models_,
 		        gizmo_.IsSnapping()
 		            ? std::optional{gizmo_.GetSnapSettings().translation}
@@ -3072,6 +3071,12 @@ bool EditorScene::PlaceDroppedObjects(const std::filesystem::path &path,
 			          "added. See the log for details.");
 			return false;
 		}
+		auto sources = assetSources_;
+		if (prefab) {
+			sources.Register(
+			    PathUtils::ResolveFromExecutable(assets_.GetRootDirectory()));
+		}
+
 		auto ids =
 		    prefab ? PrefabInstances::Instantiate(path, source.GetScene(),
 		                                          document_.GetHistory(), error)
