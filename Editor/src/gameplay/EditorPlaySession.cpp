@@ -69,7 +69,10 @@ bool EditorPlaySession::Start(const Scene &scene, std::string &error,
 		}
 
 		startSnapshot_.emplace(StartSnapshot{
-		    simulation_.GetRestartSource(), fallbackPose, std::move(initialScriptData)});
+		    .scene = simulation_.GetRestartSource(),
+		    .fallbackPose = fallbackPose,
+		    .scriptData = std::move(initialScriptData),
+		});
 		StartPlaybackClock(false);
 		return true;
 	} catch (const std::exception &exception) {
@@ -94,6 +97,7 @@ bool EditorPlaySession::Restart(std::string &error,
 
 	SceneObjectId invalidObject = 0;
 	const auto &snapshot = *startSnapshot_;
+	const bool wasPaused = clock_.IsPaused();
 	if (!simulation_.Start(*snapshot.scene, error, snapshot.fallbackPose,
 	                       &invalidObject, snapshot.scriptData)) {
 		if (failedScript) {
@@ -105,7 +109,7 @@ bool EditorPlaySession::Restart(std::string &error,
 		return false;
 	}
 
-	StartPlaybackClock(clock_.IsPaused());
+	StartPlaybackClock(wasPaused);
 	return true;
 }
 
