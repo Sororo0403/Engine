@@ -260,6 +260,19 @@ bool ReadPrefabBaseline(Scene &scene, std::string_view text) {
 	return ApplySceneDocument(scene, document);
 }
 
+void RewritePrefabLinkReferences(PrefabLinkComponent &link, const auto &rewrite) {
+	link.asset = rewrite(link.asset);
+	Scene baseline;
+	if (!ReadPrefabBaseline(baseline, link.baseline)) {
+		throw std::runtime_error("Could not read the Prefab baseline.");
+	}
+
+	SceneAssetReferences::Rewrite(baseline, rewrite);
+	if (!SceneSerializer::Serialize(baseline, link.baseline)) {
+		throw std::runtime_error("Could not serialize the Prefab baseline.");
+	}
+}
+
 /// <summary>
 /// シーンとPrefabリンクの基準データに含まれる素材参照を変換する
 /// </summary>
@@ -321,18 +334,7 @@ void RewriteProjectReferences(
 			continue;
 		}
 
-		auto &link = *scene.FindObject(id)->prefabLink;
-		link.asset = rewrite(link.asset);
-		Scene baseline;
-		if (!ReadPrefabBaseline(baseline, link.baseline)) {
-			throw std::runtime_error("Could not read the Prefab baseline.");
-		}
-
-		SceneAssetReferences::Rewrite(baseline, rewrite);
-
-		if (!SceneSerializer::Serialize(baseline, link.baseline)) {
-			throw std::runtime_error("Could not serialize the Prefab baseline.");
-		}
+		RewritePrefabLinkReferences(*scene.FindObject(id)->prefabLink, rewrite);
 	}
 }
 
