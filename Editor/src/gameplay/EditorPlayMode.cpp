@@ -330,10 +330,11 @@ void EditorPlayMode::TogglePause() {
 }
 
 bool EditorPlayMode::UpdateAudio(bool suspended, std::string &error,
-                                 SceneObjectId *invalidObject) {
+                                 SceneObjectId *invalidObject, bool sceneChanged) {
 	const bool paused = suspended || session_.IsPaused() || session_.IsGamePaused();
-	return audioPlayer_.Update(session_.GetCameraPose(), paused, error,
-	                           invalidObject, session_.GetAudioActions());
+	return ScenePresentation::UpdateAudio(
+	    renderer_, audioPlayer_, session_.GetCameraPose(), sceneChanged, paused,
+	    session_.GetAudioActions(), error, invalidObject);
 }
 
 UIInput EditorPlayMode::ReadGameViewUIInput(const InputSystem &input,
@@ -456,10 +457,8 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return true;
 	}
 
-	if (session_.GetSceneRevision() != revision) {
-		if (!PrepareScenePresentation(lastUpdateError_, invalidObject))
-			return false;
-	} else if (!UpdateAudio(suspended, lastUpdateError_, invalidObject)) {
+	if (!UpdateAudio(suspended, lastUpdateError_, invalidObject,
+	                 session_.GetSceneRevision() != revision)) {
 		return false;
 	}
 

@@ -193,7 +193,9 @@ bool RuntimeScene::Update(float seconds) {
 	std::string audioError;
 	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
 	const bool audioPaused = !inputActive || simulation_.IsGamePaused();
-	if (!UpdateAudio(sceneChanged, audioPaused, audioError, invalidObject)) {
+	if (!ScenePresentation::UpdateAudio(
+	        renderer_, audioPlayer_, simulation_.GetCameraPose(), sceneChanged, audioPaused,
+	        simulation_.GetAudioActions(), audioError, &invalidObject)) {
 		reportSceneError(audioError);
 		return false;
 	}
@@ -204,15 +206,6 @@ bool RuntimeScene::Update(float seconds) {
 		return false;
 	}
 	return true;
-}
-
-bool RuntimeScene::UpdateAudio(bool sceneChanged, bool paused, std::string &error,
-                               SceneObjectId &invalidObject) {
-	if (sceneChanged)
-		return PrepareScenePresentation(paused, error, &invalidObject);
-
-	return audioPlayer_.Update(simulation_.GetCameraPose(), paused, error,
-	                           &invalidObject, simulation_.GetAudioActions());
 }
 
 bool RuntimeScene::UpdateRendering(std::string &error) {

@@ -12,4 +12,14 @@ inline bool Prepare(SceneRenderer &renderer, SceneAudioPlayer &audio,
 	return renderer.PrepareSceneModels(error, invalidObject) &&
 	       audio.Start(camera, paused, error, invalidObject, actions);
 }
+
+/// 通常は再生状態を同期し、シーンが変わったフレームは素材準備からやり直す。
+inline bool UpdateAudio(SceneRenderer &renderer, SceneAudioPlayer &audio,
+                        const CameraPose &camera, bool sceneChanged, bool paused,
+                        const SceneAudioActions &actions, std::string &error,
+                        SceneObjectId *invalidObject) {
+	if (sceneChanged)
+		return Prepare(renderer, audio, camera, paused, actions, error, invalidObject);
+	return audio.Update(camera, paused, error, invalidObject, actions);
+}
 }
