@@ -49,7 +49,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
                                               const std::filesystem::path &startupScenePath,
                                               const std::filesystem::path &playSourcePath) {
 	visible_ = false;
-	ready_ = false;
+	preparedFrame_ = PreparedFrame::NONE;
 	viewport_ = {};
 
 	if (!IsPlaying()) {
@@ -282,7 +282,7 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 
 void EditorPlayMode::ResetGameViewForPlay() {
 	lastUpdateError_.clear();
-	ready_ = false;
+	preparedFrame_ = PreparedFrame::NONE;
 	visible_ = false;
 	viewport_ = {};
 	focusRequested_ = true;
@@ -371,7 +371,7 @@ void EditorPlayMode::Stop() {
 	renderer_.ClearPrefabResources();
 	audioPlayer_.Stop();
 	session_.Stop();
-	ready_ = false;
+	preparedFrame_ = PreparedFrame::NONE;
 	visible_ = false;
 	focusRequested_ = false;
 	viewport_ = {};
@@ -459,8 +459,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		return false;
 	}
 
-	previewFrame_ = false;
-	ready_ = true;
+	preparedFrame_ = PreparedFrame::PLAY;
 	return true;
 }
 
@@ -485,18 +484,18 @@ bool EditorPlayMode::UpdatePreview(const Scene &scene,
 		return false;
 	}
 
-	previewFrame_ = true;
-	ready_ = true;
+	preparedFrame_ = PreparedFrame::PREVIEW;
 	return true;
 }
 
 void EditorPlayMode::Draw() const {
-	if (ready_ && texture_) {
-		if (previewFrame_) {
-			previewRenderer_.Draw(texture_.get());
-		} else if (IsPlaying()) {
-			renderer_.Draw(texture_.get());
-		}
+	if (!texture_)
+		return;
+
+	if (preparedFrame_ == PreparedFrame::PREVIEW) {
+		previewRenderer_.Draw(texture_.get());
+	} else if (preparedFrame_ == PreparedFrame::PLAY && IsPlaying()) {
+		renderer_.Draw(texture_.get());
 	}
 }
 
@@ -510,5 +509,4 @@ void EditorPlayMode::Finalize() {
 	renderer_.Finalize();
 	previewRenderer_.Finalize();
 	preview_.Reset();
-	previewFrame_ = false;
 }

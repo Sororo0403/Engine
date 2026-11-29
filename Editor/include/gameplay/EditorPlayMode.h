@@ -209,7 +209,8 @@ class EditorPlayMode {
 	float frameTimeLimit_ = 0.0f;
 	int gameWidth_ = 1280;
 	int gameHeight_ = 720;
-	bool visible_ = false, focusRequested_ = false, ready_ = false;
-	bool previewFrame_ = false;
+	bool visible_ = false, focusRequested_ = false;
+	enum class PreparedFrame { NONE, PREVIEW, PLAY };
+	PreparedFrame preparedFrame_ = PreparedFrame::NONE;
 	bool loadTestSave_ = false;
 };
