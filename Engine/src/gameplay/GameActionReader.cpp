@@ -108,13 +108,13 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 
 		// 押下中も入力復帰時も、解放閾値まで戻るのを待つ。
 		auto &axis = history.devices.axis;
-		const bool axisAssigned = padConnected && binding.gamepadAxis.has_value();
-		const float axisStrength = axisAssigned
-		                               ? AxisValue(*binding.gamepadAxis, gamepad->GetState())
-		                               : 0.f;
-		const bool waitForRelease = axis.held || axis.blocked;
-		const bool axisDown = axisAssigned && (waitForRelease ? axisStrength > releaseThreshold
-		                                                       : axisStrength >= pressThreshold);
+		float axisStrength = 0.f;
+		bool axisDown = false;
+		if (padConnected && binding.gamepadAxis) {
+			axisStrength = AxisValue(*binding.gamepadAxis, gamepad->GetState());
+			axisDown = axis.held || axis.blocked ? axisStrength > releaseThreshold
+			                                    : axisStrength >= pressThreshold;
+		}
 		sample(axis, padConnected, axisDown, (std::max)(0.f, axisStrength));
 
 		state.pressed = state.down && !history.down;
