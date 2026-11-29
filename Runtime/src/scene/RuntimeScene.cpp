@@ -38,11 +38,12 @@ bool RuntimeScene::Initialize() {
 	Scene source;
 	std::string error;
 	SceneObjectId invalidObject = 0;
-	const auto reportStartupError = [&](std::string_view reason) {
+	const auto failStartupPreparation = [&](std::string_view reason) {
 		auto message = "Could not prepare startup scene: " + PathUtils::ToUtf8(config_.scenePath) +
 		               "\n" + std::string(reason);
 		LogSceneError(std::move(message), config_.scenePath,
 		              source.Contains(invalidObject) ? invalidObject : 0);
+		return false;
 	};
 
 	if (!SceneSerializer::Load(source, config_.scenePath, &error)) {
@@ -52,17 +53,14 @@ bool RuntimeScene::Initialize() {
 	}
 
 	if (!SceneValidation::ValidateInputs(source, config_.actions, error, &invalidObject)) {
-		reportStartupError(error);
-		return false;
+		return failStartupPreparation(error);
 	}
 
 	if (!renderer_.Initialize()) {
-		reportStartupError("Could not initialize the scene renderer.");
-		return false;
+		return failStartupPreparation("Could not initialize the scene renderer.");
 	}
 	if (!renderer_.SetFallbackAmbient(config_.lighting.ambient)) {
-		reportStartupError("Could not apply the game's ambient lighting.");
-		return false;
+		return failStartupPreparation("Could not apply the game's ambient lighting.");
 	}
 
 	if (saveMode_ != SaveMode::SESSION_ONLY && config_.HasPersistentScriptSettings()) {
@@ -76,8 +74,7 @@ bool RuntimeScene::Initialize() {
 	    !ScenePresentation::PrepareScene(
 	        renderer_, audioPlayer_, simulation_.GetCameraPose(), simulation_.IsGamePaused(),
 	        simulation_.GetAudioActions(), error, &invalidObject)) {
-		reportStartupError(error);
-		return false;
+		return failStartupPreparation(error);
 	}
 	return true;
 }
