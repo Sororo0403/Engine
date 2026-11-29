@@ -12,6 +12,7 @@
 
 class SceneRenderer;
 class AudioClipManager;
+struct SceneControls;
 
 /// <summary>
 /// 編集シーンの開始時データを保持し、再生・再実行・一時停止の状態を管理する
@@ -91,15 +92,13 @@ class EditorPlaySession {
 	/// 時間制御に従って再生シーンを更新する。開始・再実行後の最初の表示は初期状態を保持する
 	/// </summary>
 	/// <param name="seconds">有限な0以上の経過秒数</param>
-	/// <param name="input">今回の移動・ジャンプ入力</param>
-	/// <param name="cameraInput">今回の旋回・ズーム入力。一時停止と初期表示では反映しない</param>
+	/// <param name="controls">今回のキャラクターとカメラの操作入力</param>
 	/// <param name="uiInput">ゲーム内UIの入力。Pause中は実行しない</param>
 	/// <param name="actions">今回の名前付き入力。更新時だけLuaのinput.actionsへ渡す</param>
 	/// <param name="invalidObject">指定時は更新に失敗したスクリプトの物体ID。特定できなければ0</param>
 	/// <param name="destinationBindings">遷移先の名前付き入力と照合する設定</param>
 	/// <returns>true:更新成功または一時停止 false:未再生、無効な時間、または更新失敗</returns>
-	bool Update(float seconds, const CharacterInput &input,
-	            const OrbitCameraInput &cameraInput,
+	bool Update(float seconds, const SceneControls &controls,
 	            const UIInput &uiInput, std::span<const GameActionState> actions,
 	            SceneObjectId *invalidObject,
 	            std::span<const GameActionBinding> destinationBindings,

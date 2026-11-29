@@ -1,5 +1,6 @@
 #include "gameplay/EditorPlaySession.h"
 #include "gameplay/SceneCameraUtils.h"
+#include "gameplay/SceneControls.h"
 #include "gameplay/SceneScripts.h"
 #include "gameplay/SceneValidation.h"
 #include "scene/SceneRenderer.h"
@@ -131,8 +132,7 @@ void EditorPlaySession::RequestStep() {
 	clock_.RequestStep();
 }
 
-bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
-                               const OrbitCameraInput &cameraInput,
+bool EditorPlaySession::Update(float seconds, const SceneControls &controls,
                                const UIInput &uiInput,
                                std::span<const GameActionState> actions,
                                SceneObjectId *invalidObject,
@@ -155,7 +155,7 @@ bool EditorPlaySession::Update(float seconds, const CharacterInput &input,
 		return true;
 	}
 
-	return simulation_.Update(frame.seconds, input, cameraInput, uiInput, actions,
+	return simulation_.Update(frame.seconds, controls.character, controls.orbit, uiInput, actions,
 	                          invalidObject, destinationBindings, frameTimeLimit);
 }
 

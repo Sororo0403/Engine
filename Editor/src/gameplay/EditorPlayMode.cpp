@@ -433,8 +433,8 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 		        : SceneControls{};
 		const auto uiInput = ReadGameViewUIInput(input, gamepad, gameInputAllowed && visible_);
 
-		if (!session_.Update(seconds, controls.character, controls.orbit, uiInput, actions,
-		                            invalidObject, std::span<const GameActionBinding>{actionBindings_}, frameTimeLimit_)) {
+		if (!session_.Update(seconds, controls, uiInput, actions, invalidObject,
+		                     actionBindings_, frameTimeLimit_)) {
 			lastUpdateError_ = session_.GetLastUpdateError();
 			return false;
 		}
