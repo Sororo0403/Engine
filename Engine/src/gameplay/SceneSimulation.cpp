@@ -906,15 +906,17 @@ bool SceneSimulation::RunFrameInPlace(
 
 bool SceneSimulation::ApplyPendingScene(
     std::span<const GameActionBinding> destinationBindings) {
-	if (const auto *request = std::get_if<SceneLoadRequest>(&*pendingScene_)) {
-		return LoadSceneDestination(*request, destinationBindings);
+	if (std::holds_alternative<SceneRestartRequest>(*pendingScene_)) {
+		// 現在のシーンを開始時の状態に戻し、共有スクリプトデータは引き継ぐ。
+		std::string error;
+		if (StartScene(*origin_.snapshot, error, fallbackPose_, nullptr,
+		               sharedScriptData_, origin_.path))
+			return true;
+		lastUpdateError_ = std::move(error);
+		return false;
 	}
-	std::string error;
-	if (StartScene(*origin_.snapshot, error, fallbackPose_, nullptr,
-	               sharedScriptData_, origin_.path))
-		return true;
-	lastUpdateError_ = std::move(error);
-	return false;
+	return LoadSceneDestination(std::get<SceneLoadRequest>(*pendingScene_),
+	                            destinationBindings);
 }
 
 bool SceneSimulation::LoadSceneDestination(
