@@ -86,16 +86,13 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 		openedFile.diskSnapshot = FileUtils::ReadText(
 		    openedFile.path, "Could not open the scene file. It may be missing or locked.");
 
-		Scene candidate;
-		if (!SceneSerializer::Deserialize(candidate, openedFile.diskSnapshot, openedFile.path,
+		// デシリアライザーは検証完了後にだけシーンへ反映する。
+		if (!SceneSerializer::Deserialize(scene_, openedFile.diskSnapshot, openedFile.path,
 		                                  &openedFile.loadedProjectRoot, &error_)) {
 			if (error_.empty())
 				error_ = "The scene hierarchy did not pass validation.";
 			return false;
 		}
-
-		// 発行済みIDを引き継ぎ、検証済みのシーンを反映する。
-		scene_.AdoptValidated(candidate);
 
 		// 読み込み成功後に、保存先と変更状態を更新する
 		file_ = std::move(openedFile);
