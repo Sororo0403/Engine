@@ -1281,14 +1281,14 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 
 		std::error_code spaceError;
 		const auto space = fs::space(existingOutputParent, spaceError);
-		if (!spaceError && space.available != static_cast<std::uintmax_t>(-1)) {
-			if (space.available < result.contentBytes) {
-				appendIssue(std::format(
-				                "Not enough space for export: {} bytes needed, {} bytes available.",
-				                result.contentBytes, space.available),
-				            {}, 0, {}, {}, destination, GameExportField::OUTPUT_FOLDER);
-				return false;
-			}
+		const bool availableSpaceKnown =
+		    !spaceError && space.available != static_cast<std::uintmax_t>(-1);
+		if (availableSpaceKnown && space.available < result.contentBytes) {
+			appendIssue(std::format(
+			                "Not enough space for export: {} bytes needed, {} bytes available.",
+			                result.contentBytes, space.available),
+			            {}, 0, {}, {}, destination, GameExportField::OUTPUT_FOLDER);
+			return false;
 		}
 
 		if (!writeOutput) {
