@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <optional>
 
 bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
                                         float planeHeight) {
@@ -60,17 +59,18 @@ bool ModelPlacement::GetFallbackSurface(const Ray &ray, Surface &surface,
 	return true;
 }
 
-namespace {
-std::optional<std::size_t> SurfaceNormalAxis(const std::array<float, 3> &normal) {
+std::optional<std::size_t> ModelPlacement::Surface::GetNormalAxis() const {
+	const std::array components{normal.x, normal.y, normal.z};
 	const auto isNonzero = [](float component) { return component != 0.0f; };
-	const auto axis = std::ranges::find_if(normal, isNonzero);
-	if (axis == normal.end() || std::abs(*axis) != 1.0f ||
-	    std::ranges::any_of(axis + 1, normal.end(), isNonzero)) {
+	const auto axis = std::ranges::find_if(components, isNonzero);
+	if (axis == components.end() || std::abs(*axis) != 1.0f ||
+	    std::ranges::any_of(axis + 1, components.end(), isNonzero)) {
 		return std::nullopt;
 	}
-	return static_cast<std::size_t>(axis - normal.begin());
+	return static_cast<std::size_t>(axis - components.begin());
 }
 
+namespace {
 /// <summary>
 /// ボックスとの最初の交点と外向き法線を求める。内部からは出口の面を使用する
 /// </summary>
@@ -220,7 +220,7 @@ bool ModelPlacement::GetSurfaceTranslation(
 	                             surface.normal.z};
 	const std::array<float, 3> p{surface.position.x, surface.position.y,
 	                             surface.position.z};
-	const auto normalAxis = SurfaceNormalAxis(n);
+	const auto normalAxis = surface.GetNormalAxis();
 	if (!normalAxis) {
 		return false;
 	}
@@ -290,7 +290,7 @@ bool ModelPlacement::SnapAlongSurface(const Surface &surface,
 	}
 
 	if (surface.onSurface) {
-		const auto axis = SurfaceNormalAxis({surface.normal.x, surface.normal.y, surface.normal.z});
+		const auto axis = surface.GetNormalAxis();
 		if (!axis)
 			return false;
 		const std::array components{&DirectX::XMFLOAT3::x, &DirectX::XMFLOAT3::y,

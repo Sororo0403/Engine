@@ -122,11 +122,11 @@ bool FitsSurface(const Scene &scene, ModelManager &models,
 	    surface.normal.x, surface.normal.y, surface.normal.z};
 	const std::array<float, 3> at{
 	    surface.position.x, surface.position.y, surface.position.z};
-	const auto nonzero = std::ranges::find_if(normal, [](float value) { return value != 0; });
-	if (nonzero == normal.end()) {
+	const auto normalAxis = surface.GetNormalAxis();
+	if (!normalAxis) {
 		return false;
 	}
-	const auto axis = static_cast<std::size_t>(nonzero - normal.begin());
+	const auto axis = *normalAxis;
 
 	double closestDistance = std::numeric_limits<double>::infinity();
 	double largestDistance = 0;

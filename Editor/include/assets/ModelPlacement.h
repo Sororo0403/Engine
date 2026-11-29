@@ -2,6 +2,7 @@
 
 #include <DirectXMath.h>
 #include <array>
+#include <optional>
 
 struct Ray;
 class Scene;
@@ -18,6 +19,8 @@ class ModelPlacement {
 		DirectX::XMFLOAT3 position{};
 		DirectX::XMFLOAT3 normal{};
 		bool onSurface = false;
+		/// 法線が一軸だけを向く単位ベクトルなら、その軸を返す。
+		std::optional<std::size_t> GetNormalAxis() const;
 	};
 
 	/// <summary>
