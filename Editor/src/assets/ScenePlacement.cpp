@@ -168,18 +168,14 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 			    surface.normal.x, surface.normal.y, surface.normal.z};
 			const std::array<float, 3> at{
 			    surface.position.x, surface.position.y, surface.position.z};
-			std::size_t axis = 0;
-
-			while (axis < normal.size() && normal[axis] == 0) {
-				++axis;
-			}
-
-			if (axis == normal.size()) {
+			const auto nonzero = std::ranges::find_if(normal, [](float value) { return value != 0; });
+			if (nonzero == normal.end()) {
 				return false;
 			}
+			const auto axis = static_cast<std::size_t>(nonzero - normal.begin());
 
-			double gap = std::numeric_limits<double>::infinity();
-			double span = 0;
+			double closestDistance = std::numeric_limits<double>::infinity();
+			double largestDistance = 0;
 
 			const bool validBounds = VisitBounds(working, models, [&](const Corners &box) {
 				for (const auto &point : box) {
@@ -190,8 +186,8 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 					const std::array<float, 3> value{point.x, point.y, point.z};
 					const double distance =
 					    (double(value[axis]) - at[axis]) * normal[axis];
-					gap = (std::min)(gap, distance);
-					span = (std::max)(span, std::abs(distance));
+					closestDistance = (std::min)(closestDistance, distance);
+					largestDistance = (std::max)(largestDistance, std::abs(distance));
 				}
 				return true;
 			});
@@ -204,10 +200,10 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 			const double tolerance =
 			    kSurfaceClearance +
 			    kRoundoffFactor * std::numeric_limits<float>::epsilon() *
-			        (std::max)({1.0, std::abs(double(at[axis])), span,
+			        (std::max)({1.0, std::abs(double(at[axis])), largestDistance,
 			                    std::abs(double(originalCenter[axis])),
 			                    std::abs(double(movement[axis]))});
-			if (gap < 0 || gap > tolerance) {
+			if (closestDistance < 0 || closestDistance > tolerance) {
 				return false;
 			}
 		} else if (!VisitBounds(working, models, [](const Corners &) { return true; })) {
