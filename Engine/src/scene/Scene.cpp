@@ -105,10 +105,13 @@ void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
 
 	if (!objects.empty()) {
 		const auto largestId = objects.rbegin()->first;
-		if (objects.begin()->first == 0 ||
-		    largestId == (std::numeric_limits<SceneObjectId>::max)()) {
+		if (objects.begin()->first == 0) {
 			throw std::invalid_argument(
-			    "Scene::ReplaceObjects: 物体のIDが無効です。");
+			    "Scene::ReplaceObjects: 物体のIDには0を使用できません。");
+		}
+		if (largestId == (std::numeric_limits<SceneObjectId>::max)()) {
+			throw std::invalid_argument(
+			    "Scene::ReplaceObjects: 最大値の物体IDでは次のIDを発行できません。");
 		}
 
 		nextId = (std::max)(nextId, largestId + 1);
