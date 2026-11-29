@@ -349,8 +349,8 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	}
 
 	// 操作後は、確保済みのデータを移動して履歴へ記録する
-	AppendPrepared(Command{CommandGroup{std::move(commands)}}, next,
-	               createdIds.size() == 1 ? "Create Object" : "Create Objects");
+	AppendPrepared({CommandGroup{std::move(commands)}, next,
+	                createdIds.size() == 1 ? "Create Object" : "Create Objects"});
 
 	return createdIds;
 }
@@ -738,12 +738,11 @@ SceneObjectId EditorHistory::CreateObjectWithHistory(SceneObject object) {
 	// 履歴用のデータを保持したまま、完成した状態の物体を作成する
 	const SceneObjectId id = scene_.CreateObject(object);
 
-	AppendPrepared(Command{ObjectCommand{
+	AppendPrepared({ObjectCommand{
 	                   id,
 	                   std::move(object),
 	                   ObjectCommand::Kind::CREATE,
-	               }},
-	               next, "Create Object");
+	               }, next, "Create Object"});
 
 	return id;
 }
@@ -1008,7 +1007,7 @@ std::uint64_t EditorHistory::PrepareAppend() {
 
 void EditorHistory::RecordAppliedEdit(Command command, std::string_view description) {
 	const auto next = PrepareAppend();
-	AppendPrepared(std::move(command), next, description);
+	AppendPrepared({std::move(command), next, description});
 }
 
 bool EditorHistory::ApplyAndRecord(Command command, std::string_view description) {
@@ -1016,7 +1015,7 @@ bool EditorHistory::ApplyAndRecord(Command command, std::string_view description
 	if (!HistoryDetail::ApplyCommand(scene_, command, /*undo=*/false)) {
 		return false;
 	}
-	AppendPrepared(std::move(command), next, description);
+	AppendPrepared({std::move(command), next, description});
 	return true;
 }
 
@@ -1028,8 +1027,7 @@ bool EditorHistory::ApplyCommandGroup(std::vector<CommandGroup::Command> command
 	return ApplyAndRecord(CommandGroup{std::move(commands)}, description);
 }
 
-void EditorHistory::AppendPrepared(Command command, std::uint64_t nextState,
-                                   std::string_view description) noexcept {
+void EditorHistory::AppendPrepared(Entry entry) noexcept {
 	assert(cursor_ < entries_.capacity());
 
 	// Undo後の新しい編集では、Redo側の履歴を取り除く
@@ -1037,11 +1035,7 @@ void EditorHistory::AppendPrepared(Command command, std::uint64_t nextState,
 		entries_.pop_back();
 	}
 
-	entries_.push_back(Entry{
-	    std::move(command),
-	    nextState,
-	    description,
-	});
+	entries_.push_back(std::move(entry));
 
 	++cursor_;
 }
@@ -1386,8 +1380,7 @@ bool EditorHistory::ApplySceneChanges(
 		return false;
 	}
 
-	std::optional<ScenePatchCommand> command;
-	std::optional<std::uint64_t> state;
+	std::optional<Entry> entry;
 	const bool applied = scene_.ApplyTransaction([&](Scene &candidate) {
 		if (!operation(candidate)) {
 			return false;
@@ -1397,17 +1390,16 @@ bool EditorHistory::ApplySceneChanges(
 			return false;
 		}
 
-		command.emplace(scene_, candidate);
-
-		if (command->HasChanges()) {
-			state = PrepareAppend();
+		ScenePatchCommand command{scene_, candidate};
+		if (command.HasChanges()) {
+			entry.emplace(Entry{std::move(command), PrepareAppend(), description});
 		}
 
 		return true;
 	});
 
-	if (applied && state) {
-		AppendPrepared(Command{std::move(*command)}, *state, description);
+	if (applied && entry) {
+		AppendPrepared(std::move(*entry));
 	}
 
 	return applied;

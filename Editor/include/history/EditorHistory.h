@@ -804,11 +804,8 @@ class EditorHistory {
 	/// <summary>
 	/// シーンへ反映済みの操作を、確保済みの領域へ記録する
 	/// </summary>
-	/// <param name="command">反映済みの操作</param>
-	/// <param name="nextState">PrepareAppendで取得した状態番号</param>
-	/// <param name="description">静的な寿命を持つ操作の表示名</param>
-	void AppendPrepared(Command command, std::uint64_t nextState,
-	                    std::string_view description) noexcept;
+	/// <param name="entry">反映済みの操作、PrepareAppendで取得した状態番号、表示名</param>
+	void AppendPrepared(Entry entry) noexcept;
 
 	/// <summary>
 	/// 物体の全データを使って作成し、追加操作を履歴へ記録する
