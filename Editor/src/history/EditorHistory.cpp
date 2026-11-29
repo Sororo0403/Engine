@@ -760,10 +760,11 @@ bool EditorHistory::BeginTransform(SceneObjectId objectId,
 }
 
 void EditorHistory::CommitTransformGroup() {
+	const auto &snapshots = *pendingTransforms_;
 	std::vector<CommandGroup::Command> commands;
-	commands.reserve(pendingTransforms_->size());
+	commands.reserve(snapshots.size());
 
-	for (const auto &snapshot : *pendingTransforms_) {
+	for (const auto &snapshot : snapshots) {
 		const SceneObject *object = scene_.FindObject(snapshot.objectId);
 
 		if (!object || !TransformUtils::IsValid(object->transform)) {
@@ -778,9 +779,9 @@ void EditorHistory::CommitTransformGroup() {
 
 	// 元の位置へ戻った場合は履歴へ追加しない
 	if (!commands.empty()) {
-		const auto description = pendingTransforms_->size() == 1
+		const auto description = snapshots.size() == 1
 		                             ? "Transform Object" : "Transform Objects";
-		RecordAppliedEdit(Command{CommandGroup{std::move(commands)}}, description);
+		RecordAppliedEdit(CommandGroup{std::move(commands)}, description);
 	}
 	pendingTransforms_.reset();
 }
