@@ -252,9 +252,9 @@ AssetDependencies::MaterialFiles(const std::filesystem::path &path) {
 	std::string error;
 	if (!MaterialSerializer::IsPath(file) || !MaterialSerializer::Load(file, asset, error))
 		throw std::runtime_error("Invalid material: " + PathUtils::ToUtf8(file) + ": " + error);
-	if (asset.baseColorTexture.empty())
+	const auto texture = asset.GetBaseColorTexturePath(file).lexically_normal();
+	if (texture.empty())
 		return {file};
-	const auto texture = (file.parent_path() / asset.baseColorTexture).lexically_normal();
 	ResolveTexture(texture);
 	return {file, texture};
 }

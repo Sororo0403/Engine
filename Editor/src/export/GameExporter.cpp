@@ -316,8 +316,8 @@ class Assets {
 		const auto &file = entry->second;
 		if (!MaterialSerializer::Load(file, material, error))
 			throw std::runtime_error(error);
-		if (!material.baseColorTexture.empty()) {
-			const auto texture = AddTexture((file.parent_path() / material.baseColorTexture).lexically_normal());
+		if (const auto source = material.GetBaseColorTexturePath(file); !source.empty()) {
+			const auto texture = AddTexture(source.lexically_normal());
 			material.baseColorTexture = texture.lexically_relative(reference.parent_path());
 		}
 		std::string text;

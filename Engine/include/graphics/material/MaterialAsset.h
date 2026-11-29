@@ -12,6 +12,12 @@ struct MaterialAsset {
 	// 空は白い画像。指定時はマテリアルファイルを基準とした相対パス
 	std::filesystem::path baseColorTexture;
 
+	/// マテリアルファイルの位置を基準に画像パスを求める。画像未指定なら空を返す。
+	std::filesystem::path GetBaseColorTexturePath(const std::filesystem::path &materialPath) const {
+		return baseColorTexture.empty() ? std::filesystem::path{}
+		                                : materialPath.parent_path() / baseColorTexture;
+	}
+
 	/// <summary>
 	/// パラメーターとテクスチャの相対パスを検証する
 	/// </summary>
