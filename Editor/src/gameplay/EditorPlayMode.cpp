@@ -48,9 +48,7 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
                                               const std::filesystem::path &editingScenePath,
                                               const std::filesystem::path &startupScenePath,
                                               const std::filesystem::path &playSourcePath) {
-	visible_ = false;
-	preparedFrame_ = PreparedFrame::NONE;
-	viewport_ = {};
+	ClearPreparedGameView();
 
 	if (!IsPlaying()) {
 		fallbackAmbient_ = config.lighting.ambient;
