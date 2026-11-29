@@ -1250,6 +1250,17 @@ FogSettings ReadFog(const Json &value) {
 	return fog;
 }
 
+void ApplySceneEnvironment(const Json &document, Scene &candidate) {
+	if (const auto lighting = document.find("lighting");
+	    lighting != document.end() && !candidate.SetLighting(ReadLighting(*lighting))) {
+		throw std::runtime_error("シーンの照明設定が無効です。");
+	}
+	if (const auto fog = document.find("fog");
+	    fog != document.end() && !candidate.SetFog(ReadFog(*fog))) {
+		throw std::runtime_error("シーンの霧の設定が無効です。");
+	}
+}
+
 // 親子合成後の形状とは別に、物体単体の設定を保存・読み込みで共通に検証する。
 void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 	if (!TransformUtils::IsValid(object.transform)) {
@@ -1602,24 +1613,13 @@ void ValidateSceneDocumentHeader(const Json &document,
 		throw std::runtime_error("The scene requires legacy lighting migration.");
 }
 
-void ReadSceneEnvironment(const Json &document, Scene &candidate) {
-	if (const auto lighting = document.find("lighting");
-	    lighting != document.end() && !candidate.SetLighting(ReadLighting(*lighting))) {
-		throw std::runtime_error("シーンの照明設定が無効です。");
-	}
-	if (const auto fog = document.find("fog");
-	    fog != document.end() && !candidate.SetFog(ReadFog(*fog))) {
-		throw std::runtime_error("シーンの霧の設定が無効です。");
-	}
-}
-
 void ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot) {
 	ValidateSceneDocumentHeader(document, projectRoot);
 	Scene candidate;
 	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
 	candidate.ReplaceObjects(ReadSceneObjects(RequireSceneObjects(document)));
-	ReadSceneEnvironment(document, candidate);
+	ApplySceneEnvironment(document, candidate);
 	ValidateSceneHierarchy(candidate);
 
 	if (!projectRoot.empty()) {
