@@ -935,8 +935,8 @@ bool SceneSimulation::SynchronizeSceneChanges(
 	Scene candidate;
 	candidate.CopyFrom(working);
 	// Triggerは瞬間移動した物体を確定してから一度だけ更新する。
-	if (!next.Configure(candidate, error, fallbackPose_, invalidObject, true,
-	                    /*deferTriggerUpdate=*/true)) {
+	if (!next.Configure(candidate, error, fallbackPose_, invalidObject,
+	                    ConfigureMode::KEEP_STATE_DEFER_TRIGGERS)) {
 		return false;
 	}
 

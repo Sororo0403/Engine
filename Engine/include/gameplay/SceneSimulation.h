@@ -447,6 +447,8 @@ class SceneSimulation {
 	                         std::span<const GameActionState> namedInputs = {},
 	                         float seconds = 0, bool blockNamedInteraction = false);
 
+	enum class ConfigureMode { START, KEEP_STATE, KEEP_STATE_DEFER_TRIGGERS };
+
 	/// <summary>
 	/// 開始または有効設定の変更を、作業シーンで検証してから確定する
 	/// </summary>
@@ -454,12 +456,11 @@ class SceneSimulation {
 	/// <param name="error">失敗理由</param>
 	/// <param name="fallbackPose">Primaryがない場合の固定姿勢</param>
 	/// <param name="invalidObject">問題のIDの出力先</param>
-	/// <param name="preserve">継続するコンポーネントの実行状態を引き継ぐか</param>
-	/// <param name="deferTriggerUpdate">呼び出し側で瞬間移動を判定してからTriggerを更新するか</param>
+	/// <param name="mode">開始時か、実行状態を引き継ぐか。Trigger更新の延期は引き継ぎ時に限る</param>
 	/// <returns>true:確定成功 false:検証失敗。現在のシーンと実行状態は保持する</returns>
 	bool Configure(Scene &working, std::string &error,
 	               const CameraPose &fallbackPose, SceneObjectId *invalidObject,
-	               bool preserve, bool deferTriggerUpdate = false);
+	               ConfigureMode mode);
 
 	/// <summary>
 	/// Trigger操作の瞬間移動をまとめて検証し、衝突・追従・接触を同期する

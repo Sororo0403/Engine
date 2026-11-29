@@ -265,7 +265,7 @@ bool SceneSimulation::ValidateArrival(Scene &&runtime, std::string_view tag,
 
 		SceneSimulation check;
 		return check.Configure(runtime, error, fallbackPose, &invalidObject,
-		                       false);
+		                       ConfigureMode::START);
 	} catch (const std::exception &exception) {
 		error = exception.what();
 		return false;
@@ -306,7 +306,7 @@ bool SceneSimulation::StartScene(
 		Scene candidate;
 		candidate.CopyFrom(*initialScene);
 		if (!working.Configure(candidate, error, fallbackPose,
-		                       invalidObject, false)) {
+		                       invalidObject, ConfigureMode::START)) {
 			return false;
 		}
 
@@ -416,7 +416,7 @@ bool SceneSimulation::SetActive(std::span<const SceneActiveChange> changes,
 		next.CopyFrom(*this);
 
 		if (!next.Configure(working, error, next.fallbackPose_, invalidObject,
-		                    true)) {
+		                    ConfigureMode::KEEP_STATE)) {
 			return false;
 		}
 
@@ -433,8 +433,9 @@ bool SceneSimulation::SetActive(std::span<const SceneActiveChange> changes,
 
 bool SceneSimulation::Configure(Scene &working, std::string &error,
                                 const CameraPose &fallbackPose,
-                                SceneObjectId *invalidObject, bool preserve,
-                                bool deferTriggerUpdate) {
+                                SceneObjectId *invalidObject, ConfigureMode mode) {
+	const bool preserve = mode != ConfigureMode::START;
+	const bool deferTriggerUpdate = mode == ConfigureMode::KEEP_STATE_DEFER_TRIGGERS;
 	if (invalidObject) {
 		*invalidObject = 0;
 	}
