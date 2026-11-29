@@ -256,29 +256,30 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 				    throw std::runtime_error(problem);
 			    ResolvePackageReferences(loaded, sourceRoot);
 		    });
-		const auto reference = [&](const fs::path &path) {
-			const auto target = destination / addFile(path);
-			return AssetFolders::MakeReference(options.assetRoot, target);
+		const auto assetReference = [&](const fs::path &relative) {
+			return AssetFolders::MakeReference(options.assetRoot, destination / relative);
+		};
+		const auto copyReference = [&](const fs::path &path) {
+			return assetReference(addFile(path));
 		};
 		const auto textureReference = [&](const fs::path &path) {
 			const auto relative = addFile(path);
 			if (uiTextures.insert(relative).second)
 				ValidateTexture(files.at(relative), 4096);
-			return AssetFolders::MakeReference(options.assetRoot, destination / relative);
+			return assetReference(relative);
 		};
 
 		for (auto &entry : graph) {
 			for (auto &[id, object] : entry.objects) {
 				SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
-					return AssetFolders::MakeReference(
-					    options.assetRoot, destination / PathUtils::RelativeInside(sourceRoot, path));
+					return assetReference(PathUtils::RelativeInside(sourceRoot, path));
 				});
 
 				if (object.image && !object.image->texture.empty())
 					object.image->texture = textureReference(object.image->texture);
 
 				if (object.text && !object.text->fontAsset.empty())
-					object.text->fontAsset = reference(object.text->fontAsset);
+					object.text->fontAsset = copyReference(object.text->fontAsset);
 
 				if (object.particleEmitter && !object.particleEmitter->texture.empty())
 					object.particleEmitter->texture =
@@ -295,8 +296,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 					const auto relative = addFile(object.script->asset);
 					if (scripts.insert(relative).second)
 						ValidateScript(files.at(relative));
-					object.script->asset = AssetFolders::MakeReference(
-					    options.assetRoot, destination / relative);
+					object.script->asset = assetReference(relative);
 				}
 
 				if (object.audioSource &&
@@ -305,8 +305,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 					AssetDependencies::ResolveAudio(emitter.clipPath);
 					const auto relative = addFile(emitter.clipPath);
 					audio[relative] |= emitter.spatial;
-					emitter.clipPath = AssetFolders::MakeReference(
-					    options.assetRoot, destination / relative);
+					emitter.clipPath = assetReference(relative);
 				}
 
 				if (object.HasMesh()) {
@@ -315,7 +314,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 						addFile(file);
 					}
 
-					object.mesh->modelPath = reference(object.mesh->modelPath);
+					object.mesh->modelPath = copyReference(object.mesh->modelPath);
 					importedModels.insert(object.mesh->modelPath);
 				}
 
@@ -329,7 +328,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 							if (textures.insert(image).second)
 								ValidateTexture(files.at(image));
 						}
-						path = reference(material);
+						path = copyReference(material);
 					}
 					for (auto &[slot, path] :
 					     object.meshRenderer->textures.slots) {
@@ -340,8 +339,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 							ValidateTexture(files.at(relative));
 						}
 
-						path = AssetFolders::MakeReference(
-						    options.assetRoot, destination / relative);
+						path = assetReference(relative);
 					}
 				}
 			}
