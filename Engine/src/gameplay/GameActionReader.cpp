@@ -85,17 +85,17 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		auto &state = states_[index];
 		const auto &binding = history.binding;
 
-		state.down = false;
-		state.value = 0.f;
+		bool down = false;
+		float value = 0.f;
 		bool releaseSuppressed = false;
 
 		const auto sample = [&](DeviceHistory &device, bool allowed, bool held, float strength) {
 			// 切断や入力無効化で押下が途切れても、解放イベントは出さない。
 			releaseSuppressed |= device.Update(allowed, held);
-			state.down |= device.held;
+			down |= device.held;
 
 			if (allowed && !device.blocked)
-				state.value = (std::max)(state.value, strength);
+				value = (std::max)(value, strength);
 		};
 		const auto sampleButton = [&](DeviceHistory &device, bool allowed, bool held) {
 			sample(device, allowed, held, held ? 1.f : 0.f);
@@ -117,9 +117,11 @@ GameActionReader::Read(std::span<const GameActionBinding> bindings,
 		}
 		sample(axis, padConnected, axisDown, (std::max)(0.f, axisStrength));
 
-		state.pressed = state.down && !history.down;
-		state.released = !state.down && history.down && !releaseSuppressed;
-		history.down = state.down;
+		state.pressed = down && !history.down;
+		state.released = !down && history.down && !releaseSuppressed;
+		state.down = down;
+		state.value = value;
+		history.down = down;
 	}
 
 	return states_;
