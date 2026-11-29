@@ -286,9 +286,12 @@ void RewritePrefabLinkReferences(PrefabLinkComponent &link, const auto &rewrite)
 	}
 }
 
-/// <summary>
-/// シーンとPrefabリンクの基準データに含まれる素材参照を変換する
-/// </summary>
+// @project は相対パスの最初の要素としてだけ解釈する。
+bool IsProjectReference(const std::filesystem::path &path) {
+	return !path.empty() && !path.has_root_path() &&
+	       *path.begin() == kProjectReference;
+}
+
 std::filesystem::path EncodeProjectReference(const std::filesystem::path &path,
                                              const std::filesystem::path &root) {
 	const auto absolute = PathUtils::ResolveFromExecutable(path);
@@ -297,12 +300,12 @@ std::filesystem::path EncodeProjectReference(const std::filesystem::path &path,
 	if (!relative.empty()) {
 		return std::filesystem::path(kProjectReference) / relative;
 	}
-	return *path.begin() == kProjectReference ? absolute : path;
+	return IsProjectReference(path) ? absolute : path;
 }
 
 std::filesystem::path DecodeProjectReference(const std::filesystem::path &path,
                                              const std::filesystem::path &projectRoot) {
-	if (path.has_root_path() || *path.begin() != kProjectReference) {
+	if (!IsProjectReference(path)) {
 		return path;
 	}
 
@@ -329,10 +332,8 @@ std::filesystem::path DecodeProjectReference(const std::filesystem::path &path,
 	return resolved;
 }
 
-void RewriteProjectReferences(
-    Scene &scene,
-    const std::function<std::filesystem::path(const std::filesystem::path &)> &
-        resolve) {
+// シーンとPrefabの基準データで同じ素材パスの変換結果を再利用する。
+void RewriteProjectReferences(Scene &scene, const auto &resolve) {
 	std::map<std::filesystem::path, std::filesystem::path> rewrittenPaths;
 	const auto rewrite = [&](const std::filesystem::path &path) {
 		if (const auto found = rewrittenPaths.find(path); found != rewrittenPaths.end()) {
