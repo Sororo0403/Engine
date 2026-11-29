@@ -96,9 +96,9 @@ bool EditorHistory::SetParent(std::span<const SceneObjectId> ids,
 		if (!SceneHierarchy::SetParent(working, id, parent, keepWorld))
 			return false;
 		const auto &after = *working.FindObject(id);
-		commands.emplace_back(ParentCommand{id, before.GetParentId(),
-		                                    after.GetParentId(), before.transform,
-		                                    after.transform});
+		commands.emplace_back(ParentCommand{id,
+		                                    {before.GetParentId(), before.transform},
+		                                    {after.GetParentId(), after.transform}});
 	}
 
 	if (commands.empty())

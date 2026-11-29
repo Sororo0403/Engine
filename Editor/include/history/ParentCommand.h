@@ -10,17 +10,19 @@ class Scene;
 /// </summary>
 class ParentCommand {
   public:
+	struct Placement {
+		SceneObjectId parent;
+		Transform local;
+	};
+
 	/// <summary>
 	/// 親とローカル変形の変更内容を保持する。シーンへの反映は行わない
 	/// </summary>
 	/// <param name="id">変更する物体ID</param>
-	/// <param name="beforeParent">変更前の親。0はルート</param>
-	/// <param name="afterParent">変更後の親。0はルート</param>
-	/// <param name="before">変更前のローカル変形</param>
-	/// <param name="after">変更後のローカル変形</param>
-	ParentCommand(SceneObjectId id, SceneObjectId beforeParent,
-	              SceneObjectId afterParent, const Transform &before,
-	              const Transform &after) noexcept;
+	/// <param name="before">変更前の親とローカル変形。親が0の場合はルート</param>
+	/// <param name="after">変更後の親とローカル変形。親が0の場合はルート</param>
+	ParentCommand(SceneObjectId id, const Placement &before,
+	              const Placement &after) noexcept;
 
 	/// <summary>
 	/// 親とローカル変形を変更前へ戻す
@@ -37,7 +39,8 @@ class ParentCommand {
 	bool Redo(Scene &scene) const;
 
   private:
+	bool Apply(Scene &scene, const Placement &expected, const Placement &next) const;
+
 	SceneObjectId objectId_ = 0;
-	SceneObjectId beforeParent_ = 0, afterParent_ = 0;
-	Transform before_, after_;
+	Placement before_, after_;
 };
