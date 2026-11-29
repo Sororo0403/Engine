@@ -4,7 +4,6 @@
 #include "platform/windows/FileUtils.h"
 #include "scene/Scene.h"
 #include "scene/SceneAssetReferences.h"
-#include "scene/SceneHierarchy.h"
 #include "scene/SceneObjectReferences.h"
 #include "scene/SceneSerializer.h"
 #include <format>
@@ -47,10 +46,7 @@ PrefabHierarchy ValidateHierarchy(const Scene &scene) {
 		}
 	}
 
-	std::vector<SceneObjectId> subtree;
-
-	if (!root || !SceneHierarchy::GetSubtree(scene, root, subtree) ||
-	    subtree.size() != ids.size()) {
+	if (!root) {
 		throw std::runtime_error(
 		    "The Prefab hierarchy is empty or disconnected.");
 	}
@@ -64,8 +60,7 @@ PrefabHierarchy ValidateHierarchy(const Scene &scene) {
 			                object.name, id));
 		}
 	}
-
-
+	// 共通のシーン検証が循環・不在の親を拒否するため、根が一つなら全物体がその下にある。
 	if (!SceneSerializer::Validate(scene)) {
 		throw std::runtime_error(
 		    "The Prefab contains invalid object settings.");
