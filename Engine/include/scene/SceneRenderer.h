@@ -231,19 +231,6 @@ class SceneRenderer {
 	/// </summary>
 	void ClearPrefabResources();
 
-	/// <summary>
-	/// 次の更新で描く粒子のスナップショットを受け取る
-	/// </summary>
-	/// <param name="batches">移動・物理・Luaを反映したワールド座標の粒子</param>
-	void SetParticles(std::vector<ParticleDrawBatch> batches);
-
-	/// <summary>
-	/// 同じ再生シーンの骨・ノード姿勢を受け取る。次のUpdateで描画・影・選択へ反映する
-	/// </summary>
-	/// <param name="poses">モデルと姿勢の変更しない共有参照。空は全物体を静止描画へ戻す</param>
-	/// <returns>true:成功 false:物体・モデル・重複が無効。失敗時は以前の一覧を保持する</returns>
-	bool SetAnimatorPoses(std::vector<AnimatorDrawPose> poses);
-
 	/// 再生中のアニメーター姿勢とパーティクルを描画へ反映する。
 	bool UpdateSimulationEffects(const SceneSimulation &simulation,
 	                             std::string &error);
@@ -254,6 +241,9 @@ class SceneRenderer {
 	                    std::optional<float> fallbackAmbient = std::nullopt);
 
   private:
+	/// 検証済みの骨・ノード姿勢を描画・影・選択に使う。失敗時は以前の姿勢を保持する。
+	bool SetAnimatorPoses(std::vector<AnimatorDrawPose> poses);
+
 	/// <summary>
 	/// シーン上の物体と対応する描画物体の情報
 	/// </summary>

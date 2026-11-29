@@ -670,10 +670,6 @@ bool SceneRenderer::SetUIButtonVisuals(
 	return true;
 }
 
-void SceneRenderer::SetParticles(std::vector<ParticleDrawBatch> batches) {
-	particleBatches_ = std::move(batches);
-}
-
 bool SceneRenderer::UpdateSimulationEffects(const SceneSimulation &simulation,
                                             std::string &error) {
 	std::vector<AnimatorDrawPose> poses;
@@ -684,11 +680,7 @@ bool SceneRenderer::UpdateSimulationEffects(const SceneSimulation &simulation,
 		return false;
 	}
 
-	std::vector<ParticleDrawBatch> particles;
-	if (!simulation.GetParticles(particles, error))
-		return false;
-	SetParticles(std::move(particles));
-	return true;
+	return simulation.GetParticles(particleBatches_, error);
 }
 
 bool SceneRenderer::UpdateGameView(const SceneSimulation &simulation,
