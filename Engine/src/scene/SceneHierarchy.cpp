@@ -67,6 +67,17 @@ bool GetParentTransform(const Scene &scene, SceneObjectId parent,
 	return SceneHierarchy::GetWorldTransform(scene, parent, world);
 }
 
+bool TryLocalTransform(const DirectX::XMFLOAT4X4 &world,
+                       const SceneWorldTransform &parent, Transform &local) {
+	using namespace DirectX;
+	XMFLOAT4X4 inverse, relative;
+	if (!TransformUtils::TryInverseWorldMatrix(parent.matrix, inverse))
+		return false;
+
+	XMStoreFloat4x4(&relative, XMLoadFloat4x4(&world) * XMLoadFloat4x4(&inverse));
+	return TransformUtils::TryFromWorldMatrix(relative, local);
+}
+
 bool CollectSelectionIds(const Scene &scene, std::span<const SceneObjectId> ids,
                          std::set<SceneObjectId> &selected) {
 	for (const auto id : ids) {
@@ -286,19 +297,8 @@ bool SceneHierarchy::SetParent(Scene &scene, SceneObjectId id,
 
 	if (keepWorld) {
 		SceneWorldTransform world;
-		DirectX::XMFLOAT4X4 inverse, relative;
-
 		if (!GetWorldTransform(scene, id, world) ||
-		    !TransformUtils::TryInverseWorldMatrix(parentWorld.matrix,
-		                                           inverse)) {
-			return false;
-		}
-
-		DirectX::XMStoreFloat4x4(&relative,
-		                         DirectX::XMLoadFloat4x4(&world.matrix) *
-		                             DirectX::XMLoadFloat4x4(&inverse));
-
-		if (!TransformUtils::TryFromWorldMatrix(relative, local)) {
+		    !TryLocalTransform(world.matrix, parentWorld, local)) {
 			return false;
 		}
 	}
@@ -318,19 +318,15 @@ bool SceneHierarchy::SetWorldTransform(Scene &scene, SceneObjectId id,
                                        const DirectX::XMFLOAT4X4 &matrix) {
 	auto *object = scene.FindObject(id);
 	SceneWorldTransform parent;
-	DirectX::XMFLOAT4X4 inverse, relative;
 
-	if (!object || !GetParentTransform(scene, object->GetParentId(), parent) ||
-	    !TransformUtils::TryInverseWorldMatrix(parent.matrix, inverse)) {
+	if (!object || !GetParentTransform(scene, object->GetParentId(), parent)) {
 		return false;
 	}
 
-	DirectX::XMStoreFloat4x4(&relative, DirectX::XMLoadFloat4x4(&matrix) *
-	                                        DirectX::XMLoadFloat4x4(&inverse));
 	Transform local;
 	SceneWorldTransform candidate;
 
-	if (!TransformUtils::TryFromWorldMatrix(relative, local) ||
+	if (!TryLocalTransform(matrix, parent, local) ||
 	    !Compose(local, &parent, candidate)) {
 		return false;
 	}
