@@ -1424,16 +1424,18 @@ struct SceneObjectRecord {
 	SceneObject object;
 };
 
-SceneObjectId ReadObjectId(const Json &value, std::string_view field) {
-	if (!value.is_number_unsigned())
+SceneObjectId ReadObjectId(const Json &object, std::string_view key,
+                           std::string_view field) {
+	const auto value = object.find(key);
+	if (value == object.end() || !value->is_number_unsigned())
 		throw std::runtime_error(
 		    std::format("{} には符号なし整数が必要です。", field));
-	return value.get<SceneObjectId>();
+	return value->get<SceneObjectId>();
 }
 
 SceneObjectRecord ReadSceneObject(const Json &item) {
-	const auto id = ReadObjectId(item.at("id"), "物体ID");
-	const auto parentId = ReadObjectId(item.at("parent"), "親ID");
+	const auto id = ReadObjectId(item, "id", "物体ID");
+	const auto parentId = ReadObjectId(item, "parent", "親ID");
 
 	SceneObject object;
 	object.active = item.at("active").get<bool>();
