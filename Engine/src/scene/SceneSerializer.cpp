@@ -327,11 +327,13 @@ std::filesystem::path DecodeProjectReference(const std::filesystem::path &path,
 // シーンとPrefabの基準データで同じ素材パスの変換結果を再利用する。
 void RewriteProjectReferences(Scene &scene, const auto &resolve) {
 	std::map<std::filesystem::path, std::filesystem::path> rewrittenPaths;
-	const auto rewrite = [&](const std::filesystem::path &path) {
+	const auto rewrite = [&](const std::filesystem::path &path)
+	    -> const std::filesystem::path & {
 		if (const auto found = rewrittenPaths.find(path); found != rewrittenPaths.end()) {
 			return found->second;
 		}
-		return rewrittenPaths.emplace(path, resolve(path)).first->second;
+		const auto inserted = rewrittenPaths.emplace(path, resolve(path));
+		return inserted.first->second;
 	};
 	SceneAssetReferences::Rewrite(scene, rewrite);
 
