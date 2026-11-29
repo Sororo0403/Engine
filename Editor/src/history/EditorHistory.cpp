@@ -701,15 +701,10 @@ bool EditorHistory::ApplyTransform(SceneObjectId objectId,
 
 bool EditorHistory::HasPendingChanges() const {
 	if (pendingTransforms_) {
-		for (const auto &snapshot : *pendingTransforms_) {
-			const SceneObject *object = scene_.FindObject(snapshot.objectId);
-
-			if (!object || PendingValueChanged(snapshot.before, *object)) {
-				return true;
-			}
-		}
-
-		return false;
+		return std::ranges::any_of(*pendingTransforms_, [this](const auto &snapshot) {
+			const auto *object = scene_.FindObject(snapshot.objectId);
+			return !object || PendingValueChanged(snapshot.before, *object);
+		});
 	}
 
 	if (!pending_) {
@@ -800,14 +795,14 @@ void EditorHistory::CommitEdit() {
 		return;
 	}
 
-	SceneObject *object = scene_.FindObject(pending_->objectId);
+	const auto id = pending_->objectId;
+	SceneObject *object = scene_.FindObject(id);
 
 	if (!object) {
 		Invalidate();
 		return;
 	}
 
-	const auto id = pending_->objectId;
 	const bool valid = std::visit(
 	    [this, id, object](auto &edit) {
 		    using Edit = std::decay_t<decltype(edit)>;
