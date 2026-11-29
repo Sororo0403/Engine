@@ -1018,9 +1018,9 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 		auto motion = motion_;
 		// 時間を進める更新だけが Trigger の接触履歴とイベントを作り直す。
 		auto triggers = seconds > 0 ? std::optional{triggers_} : std::nullopt;
-		std::vector<TriggerEvent> motionEvents;
+		std::vector<TriggerEvent> triggerEvents;
 		if (!motion.Advance(working, seconds, controllers, triggers ? &*triggers : nullptr,
-		                    triggers ? &motionEvents : nullptr))
+		                    triggers ? &triggerEvents : nullptr))
 			return false;
 		auto physics = physics_;
 		std::string physicsError;
@@ -1120,8 +1120,9 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 			return false;
 
 		if (triggers) {
-			AppendFinalContactEvents(motionEvents, *triggers);
-			frameEvents_ = std::move(motionEvents);
+			AppendFinalContactEvents(triggerEvents, *triggers);
+			// 接触イベントの組み立てまで成功してから、作業中の状態を反映する。
+			frameEvents_ = std::move(triggerEvents);
 			triggers_ = std::move(*triggers);
 		}
 
