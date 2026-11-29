@@ -1418,12 +1418,6 @@ bool SceneSerializer::Save(const Scene &scene,
 }
 
 namespace {
-struct SceneObjectRecord {
-	SceneObjectId id;
-	SceneObjectId parentId;
-	SceneObject object;
-};
-
 SceneObjectId ReadObjectId(const Json &object, std::string_view key,
                            std::string_view field) {
 	const auto value = object.find(key);
@@ -1433,10 +1427,7 @@ SceneObjectId ReadObjectId(const Json &object, std::string_view key,
 	return value->get<SceneObjectId>();
 }
 
-SceneObjectRecord ReadSceneObject(const Json &item) {
-	const auto id = ReadObjectId(item, "id", "物体ID");
-	const auto parentId = ReadObjectId(item, "parent", "親ID");
-
+SceneObject ReadSceneObject(const Json &item, SceneObjectId id) {
 	SceneObject object;
 	object.active = item.at("active").get<bool>();
 	object.name = item.at("name").get<std::string>();
@@ -1574,7 +1565,7 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 	object.transform = ReadTransform(item.at("transform"));
 	ValidateObjectSettings(object, id);
 
-	return {id, parentId, std::move(object)};
+	return object;
 }
 
 // 物体をIDで索引化し、重複を検出する。親子関係は全件取得後に検証する。
@@ -1582,8 +1573,9 @@ std::map<SceneObjectId, SceneObject> ReadSceneObjects(const Json &items) {
 	std::map<SceneObjectId, SceneObject> objects;
 
 	for (const auto &item : items) {
-		auto [id, parentId, object] = ReadSceneObject(item);
-		const bool inserted = objects.try_emplace(id, std::move(object), parentId).second;
+		const auto id = ReadObjectId(item, "id", "物体ID");
+		const auto parentId = ReadObjectId(item, "parent", "親ID");
+		const bool inserted = objects.try_emplace(id, ReadSceneObject(item, id), parentId).second;
 
 		if (!inserted) {
 			throw std::runtime_error(std::format("物体IDが重複しています: {}", id));
