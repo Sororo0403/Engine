@@ -389,30 +389,29 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	}
 
 	lastUpdateError_.clear();
-	inputBlocked = inputBlocked || suspended;
+	const auto &io = ImGui::GetIO();
+	const bool inputSuppressed = inputBlocked || suspended;
 	const bool gameInputAllowed =
-	    !inputBlocked && viewport_.applicationFocused &&
-	    !viewport_.widgetActive && !ImGui::GetIO().WantTextInput;
+	    !inputSuppressed && viewport_.applicationFocused &&
+	    !viewport_.widgetActive && !io.WantTextInput;
 	const bool gameViewInputEnabled = gameInputAllowed && viewport_.windowFocused;
 	const bool actionsEnabled =
-	    gameViewInputEnabled && visible_ && input.IsActive() &&
-	    !ImGui::GetIO().AppFocusLost;
+	    gameViewInputEnabled && visible_ && input.IsActive() && !io.AppFocusLost;
+	const auto &keyboard = input.GetKeyboard();
+	const auto *gameViewMouse = viewport_.imageHovered ? &input.GetMouse() : nullptr;
 	const auto tunedGamepad = inputBindings_.ReadGamepad(
-	    input.GetGamepad(), !inputBlocked && gamepadEnabled_);
+	    input.GetGamepad(), !inputSuppressed && gamepadEnabled_);
 	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
-	    actionBindings_, input.GetKeyboard(),
-	    viewport_.imageHovered ? &input.GetMouse() : nullptr,
-	    gamepad, actionsEnabled,
-	    inputBindings_);
-	if (gameViewInputEnabled && input.GetKeyboard().IsPressed(Key::ESCAPE) &&
+	    actionBindings_, keyboard, gameViewMouse, gamepad, actionsEnabled, inputBindings_);
+	if (gameViewInputEnabled && keyboard.IsPressed(Key::ESCAPE) &&
 	    !GameActionBinding::UsesKey(actionBindings_, Key::ESCAPE)) {
 		Stop();
 		return true;
 	}
 
 	// Sceneだけが表示されている間も再生し、アプリ全体のフォーカス喪失時は止める。
-	if ((!visible_ && !sceneVisible) || ImGui::GetIO().AppFocusLost ||
+	if ((!visible_ && !sceneVisible) || io.AppFocusLost ||
 	    (!sceneVisible && !viewport_.applicationFocused)) {
 		session_.CancelUIInput();
 		return UpdateAudio(true, lastUpdateError_, invalidObject);
@@ -428,8 +427,7 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	} else {
 		const auto controls =
 		    gameViewInputEnabled
-		        ? SceneControls::Read(input.GetKeyboard(),
-		                              viewport_.imageHovered ? &input.GetMouse() : nullptr,
+		        ? SceneControls::Read(keyboard, gameViewMouse,
 		                              gamepad, inputBindings_, session_.GetCameraPose(),
 		                              cameraRelativeMovement_, session_.GetInputCharacterSettings())
 		        : SceneControls{};
