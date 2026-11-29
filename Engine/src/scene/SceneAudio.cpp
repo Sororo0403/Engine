@@ -44,6 +44,26 @@ AudioListenerPose FromCamera(const CameraPose &camera) {
 	XMStoreFloat3(&result.up, XMVector3Cross(front, right));
 	return result;
 }
+
+void ValidateCollectedAudio(const SceneAudioFrame &frame, SceneObjectId &current) {
+	if (!frame.listener.IsValid())
+		throw std::runtime_error("Audio Listener world pose is invalid.");
+	std::size_t automatic = 0;
+
+	for (const auto &source : frame.sources) {
+		current = source.id;
+		if (source.playOnStart &&
+		    ++automatic > AudioSystem::kMaximumVoices)
+			throw std::runtime_error(
+			    "At most 64 Audio Sources may Play on Start at once.");
+		if (source.playback.spatial &&
+		    !SpatialAudio::CanCalculate(frame.listener,
+		                                source.playback.emitter)) {
+			throw std::runtime_error("Audio Source distance from the "
+			                         "listener cannot be represented.");
+		}
+	}
+}
 } // namespace
 
 bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
@@ -126,23 +146,7 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 			next.listener = FromCamera(camera);
 		}
 
-		if (!next.listener.IsValid())
-			throw std::runtime_error("Audio Listener world pose is invalid.");
-		std::size_t automatic = 0;
-
-		for (const auto &source : next.sources) {
-			current = source.id;
-			if (source.playOnStart &&
-			    ++automatic > AudioSystem::kMaximumVoices)
-				throw std::runtime_error(
-				    "At most 64 Audio Sources may Play on Start at once.");
-			if (source.playback.spatial &&
-			    !SpatialAudio::CanCalculate(next.listener,
-			                                source.playback.emitter)) {
-				throw std::runtime_error("Audio Source distance from the "
-				                         "listener cannot be represented.");
-			}
-		}
+		ValidateCollectedAudio(next, current);
 
 		frame = std::move(next);
 		return true;
