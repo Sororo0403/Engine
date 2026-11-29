@@ -1,9 +1,18 @@
 #include "scene/SceneAssetReferences.h"
 #include "scene/Scene.h"
 #include <stdexcept>
+#include <utility>
 
 namespace {
 using SceneAssetReferences::Kind;
+
+auto SkipUnassignedPaths(auto apply) {
+	return [apply = std::move(apply)](auto &path, Kind kind) {
+		if (!path.empty()) {
+			apply(path, kind);
+		}
+	};
+}
 
 template <class Object, class Apply>
 void ForEachTriggerDestination(Object &object, const Apply &apply) {
@@ -57,10 +66,9 @@ void ForEach(Object &object, const Apply &apply) {
 		apply(object.audioSource->clipPath, Kind::ASSET);
 }
 
-void RewritePaths(SceneObject &object, const auto &rewrite) {
-	ForEach(object, [&](auto &path, Kind) {
-		if (!path.empty())
-			path = rewrite(path);
+auto RewriteAssignedPaths(const auto &rewrite) {
+	return SkipUnassignedPaths([&rewrite](auto &path, Kind) {
+		path = rewrite(path);
 	});
 }
 } // namespace
@@ -74,11 +82,7 @@ void SceneAssetReferences::Visit(
 void SceneAssetReferences::Visit(
     const SceneObject &object,
     const std::function<void(const std::filesystem::path &, Kind)> &visit) {
-	ForEach(object, [&](const auto &path, Kind kind) {
-		if (!path.empty()) {
-			visit(path, kind);
-		}
-	});
+	ForEach(object, SkipUnassignedPaths(std::cref(visit)));
 }
 
 void SceneAssetReferences::Rewrite(
@@ -87,7 +91,7 @@ void SceneAssetReferences::Rewrite(
         &rewrite) {
 	if (!rewrite)
 		throw std::invalid_argument("An asset reference resolver is required.");
-	RewritePaths(object, rewrite);
+	ForEach(object, RewriteAssignedPaths(rewrite));
 }
 
 void SceneAssetReferences::RewriteSceneDependencies(
@@ -96,10 +100,7 @@ void SceneAssetReferences::RewriteSceneDependencies(
         &rewrite) {
 	if (!rewrite)
 		throw std::invalid_argument("An asset reference resolver is required.");
-	const auto apply = [&](auto &path, Kind) {
-		if (!path.empty())
-			path = rewrite(path);
-	};
+	const auto apply = RewriteAssignedPaths(rewrite);
 	if (object.script)
 		ForEachScriptDependency(*object.script, apply);
 	ForEachTriggerDestination(object, apply);
@@ -111,8 +112,9 @@ void SceneAssetReferences::Rewrite(
         &rewrite) {
 	if (!rewrite)
 		throw std::invalid_argument("An asset reference resolver is required.");
+	const auto apply = RewriteAssignedPaths(rewrite);
 	for (const auto &[id, value] : scene.GetObjects()) {
 		(void)value;
-		RewritePaths(*scene.FindObject(id), rewrite);
+		ForEach(*scene.FindObject(id), apply);
 	}
 }
