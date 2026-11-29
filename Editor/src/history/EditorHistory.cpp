@@ -1036,11 +1036,11 @@ void EditorHistory::RecordAppliedEdit(Command command, std::string_view descript
 }
 
 bool EditorHistory::ApplyAndRecord(Command command, std::string_view description) {
-	const auto resultStateId = PrepareAppend();
-	if (!HistoryDetail::ApplyCommand(scene_, command, HistoryDetail::Direction::REDO)) {
+	Entry entry{std::move(command), PrepareAppend(), description};
+	if (!HistoryDetail::ApplyCommand(scene_, entry.command, HistoryDetail::Direction::REDO)) {
 		return false;
 	}
-	AppendPrepared({std::move(command), resultStateId, description});
+	AppendPrepared(std::move(entry));
 	return true;
 }
 
