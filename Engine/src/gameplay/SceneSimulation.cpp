@@ -841,14 +841,15 @@ bool SceneSimulation::RunFrameInPlace(
 	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
 	const bool pointerCaptured = uiInput.capturesGameplay && ui_.ConsumesPointer();
 	const bool gameplayInputCaptured = navigationCaptured || pointerCaptured;
-	const auto controls = pausedAtFrameStart || navigationCaptured
-	                          ? CharacterInput{}
-	                          : frameControls.character;
-	const auto orbit = gameplayInputCaptured ? OrbitCameraInput{} : frameControls.orbit;
+	const SceneControls gameplayControls{
+	    .character = pausedAtFrameStart || navigationCaptured
+	                     ? CharacterInput{} : frameControls.character,
+	    .orbit = gameplayInputCaptured ? OrbitCameraInput{} : frameControls.orbit,
+	};
 	if (pausedAtFrameStart) {
 		frameEvents_.clear();
 		collisions_.ClearEvents();
-	} else if (!AdvanceAndCollectCollisions(seconds, controls, orbit)) {
+	} else if (!AdvanceAndCollectCollisions(seconds, gameplayControls)) {
 		return false;
 	}
 
@@ -856,7 +857,7 @@ bool SceneSimulation::RunFrameInPlace(
 	SceneObjectId triggerObject = 0;
 	if (!ApplyTriggerActions(error, &triggerObject,
 	                         {.seconds = seconds,
-	                          .interactPressed = controls.interactPressed,
+	                          .interactPressed = gameplayControls.character.interactPressed,
 	                          .namedActions = actions,
 	                          .blockNamedInteraction = gameplayInputCaptured}))
 		return fail(triggerObject);
@@ -875,7 +876,7 @@ bool SceneSimulation::RunFrameInPlace(
 	// UIがポインターを使用した更新では、同じクリックを3D操作へ渡さない。
 	scriptViewport.pointerValid &= !pointerCaptured;
 	SceneObjectId scriptObject = 0;
-	if (!ApplyScripts(scriptSeconds, controls, ScriptPhase::FRAME,
+	if (!ApplyScripts(scriptSeconds, gameplayControls.character, ScriptPhase::FRAME,
 	                          error, &scriptObject, scriptActions,
 	                          &scriptViewport))
 		return fail(scriptObject);
@@ -941,9 +942,8 @@ bool SceneSimulation::LoadSceneDestination(
 }
 
 bool SceneSimulation::AdvanceAndCollectCollisions(
-    float seconds, const CharacterInput &input,
-    const OrbitCameraInput &cameraInput) {
-	if (!Advance(seconds, input, cameraInput)) {
+    float seconds, const SceneControls &controls) {
+	if (!Advance(seconds, controls.character, controls.orbit)) {
 		if (lastUpdateError_.empty()) {
 			lastUpdateError_ =
 			    "Simulation update failed. Check active physics and camera settings.";

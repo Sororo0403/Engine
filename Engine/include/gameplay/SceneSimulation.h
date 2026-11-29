@@ -406,8 +406,7 @@ class SceneSimulation {
 	bool LoadSceneDestination(const SceneLoadRequest &request,
 	                          std::span<const GameActionBinding> destinationBindings);
 
-	bool AdvanceAndCollectCollisions(float seconds, const CharacterInput &input,
-	                                 const OrbitCameraInput &cameraInput);
+	bool AdvanceAndCollectCollisions(float seconds, const SceneControls &controls);
 
 	/// <summary>
 	/// 操作の処理前に、物理・追従・復帰とTriggerの更新を行う
