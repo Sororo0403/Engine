@@ -903,23 +903,23 @@ bool EditorHistory::MoveTo(std::size_t index) {
 		return true;
 	}
 
-	return ApplyHistoryMove(index, /*atomicRange=*/true);
+	return ApplyHistoryMove(index, HistoryMove::JUMP);
 }
 
 bool EditorHistory::Undo() {
-	return CanUndo() && ApplyHistoryMove(cursor_ - 1, /*atomicRange=*/false);
+	return CanUndo() && ApplyHistoryMove(cursor_ - 1, HistoryMove::UNDO);
 }
 
 bool EditorHistory::Redo() {
-	return CanRedo() && ApplyHistoryMove(cursor_ + 1, /*atomicRange=*/false);
+	return CanRedo() && ApplyHistoryMove(cursor_ + 1, HistoryMove::REDO);
 }
 
-bool EditorHistory::ApplyHistoryMove(std::size_t index, bool atomicRange) {
-	const bool undo = index < cursor_;
-	const auto operation = atomicRange ? "MoveTo" : undo ? "Undo" : "Redo";
+bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
+	const bool jump = move == HistoryMove::JUMP;
+	const bool undo = move == HistoryMove::UNDO;
 	try {
 		bool applied;
-		if (atomicRange) {
+		if (jump) {
 			const auto commandAt = [this](std::size_t i) -> const Command & {
 				return entries_[i].command;
 			};
@@ -936,6 +936,7 @@ bool EditorHistory::ApplyHistoryMove(std::size_t index, bool atomicRange) {
 		return true;
 	} catch (const std::exception &error) {
 		// 復元時の確保失敗では、再試行できるよう履歴を保持する
+		const auto operation = jump ? "MoveTo" : undo ? "Undo" : "Redo";
 		Logger::Error(std::format("EditorHistory::{}: {}", operation, error.what()));
 		return false;
 	}

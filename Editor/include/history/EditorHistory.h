@@ -764,7 +764,8 @@ class EditorHistory {
 
 
 	// index は検証済み。atomicRange が false の場合は前後1件に限る。
-	bool ApplyHistoryMove(std::size_t index, bool atomicRange);
+	enum class HistoryMove { UNDO, REDO, JUMP };
+	bool ApplyHistoryMove(std::size_t index, HistoryMove move);
 	void CommitTransformGroup();
 
 	template <auto Member>
