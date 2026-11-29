@@ -381,6 +381,8 @@ class SceneSimulation {
 	/// </summary>
 	/// <param name="source">確定する作業結果</param>
 	void Adopt(SceneSimulation &source);
+	template <class Source>
+	void TransferState(Source &&source);
 
 	bool UpdateFrame(float seconds, const CharacterInput &input,
 	                 const OrbitCameraInput &cameraInput, const UIInput &uiInput,

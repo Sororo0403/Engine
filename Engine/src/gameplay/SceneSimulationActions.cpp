@@ -86,94 +86,60 @@ bool MatchesContact(const TriggerAction &action, const SceneObject *other) {
 
 void SceneSimulation::CopyFrom(const SceneSimulation &source) {
 	scene_.CopyFrom(source.scene_);
-	sharedScriptData_ = source.sharedScriptData_;
-	world_ = source.world_;
-	triggers_ = source.triggers_;
-	collisions_ = source.collisions_;
-	controllers_ = source.controllers_;
-	motion_ = source.motion_;
-	animations_ = source.animations_;
-	particles_ = source.particles_;
-	animators_ = source.animators_;
-	resourceLoaders_ = source.resourceLoaders_;
-	rigidBodyGravity_ = source.rigidBodyGravity_;
-	physics_ = source.physics_;
-	scripts_ = source.scripts_;
-	ui_ = source.ui_;
-	character_ = source.character_;
-	camera_ = source.camera_;
-	updateOrder_ = source.updateOrder_;
-	followPoses_ = source.followPoses_;
-	orbitStates_ = source.orbitStates_;
-	spawns_ = source.spawns_;
-	respawnCount_ = source.respawnCount_;
-	pose_ = source.pose_;
-	cameraTransition_ = source.cameraTransition_;
-	fallbackPose_ = source.fallbackPose_;
-	cameraSettings_ = source.cameraSettings_;
-	playing_ = source.playing_;
-	frameEvents_ = source.frameEvents_;
-	audioActions_ = source.audioActions_;
-	audioRevision_ = source.audioRevision_;
-	animationClips_ = source.animationClips_;
-	pendingActionSignals_ = source.pendingActionSignals_;
-	delayedActions_ = source.delayedActions_;
-	firedActions_ = source.firedActions_;
-	occupiedActions_ = source.occupiedActions_;
-	lastUpdateError_ = source.lastUpdateError_;
-	pendingScene_ = source.pendingScene_;
-	gamePaused_ = source.gamePaused_;
-	restartSource_ = source.restartSource_;
-	loadedScenePath_ = source.loadedScenePath_;
-	quitRequested_ = source.quitRequested_;
-	sceneRevision_ = source.sceneRevision_;
+	TransferState(source);
 }
 
 void SceneSimulation::Adopt(SceneSimulation &source) {
-	// 検証済みの候補を、物体を複製せずに反映する。
+	// 検証済みの候補を、発行済みIDを保持したまま反映する。
 	scene_.AdoptValidated(source.scene_);
-	sharedScriptData_ = std::move(source.sharedScriptData_);
-	world_ = std::move(source.world_);
-	triggers_ = std::move(source.triggers_);
-	collisions_ = std::move(source.collisions_);
-	controllers_ = std::move(source.controllers_);
-	motion_ = std::move(source.motion_);
-	animations_ = std::move(source.animations_);
-	particles_ = std::move(source.particles_);
-	animators_ = std::move(source.animators_);
-	resourceLoaders_ = std::move(source.resourceLoaders_);
-	rigidBodyGravity_ = source.rigidBodyGravity_;
-	physics_ = std::move(source.physics_);
-	scripts_ = std::move(source.scripts_);
-	ui_ = std::move(source.ui_);
-	character_ = source.character_;
-	camera_ = source.camera_;
-	updateOrder_ = std::move(source.updateOrder_);
-	followPoses_ = std::move(source.followPoses_);
-	orbitStates_ = std::move(source.orbitStates_);
-	spawns_ = std::move(source.spawns_);
-	respawnCount_ = source.respawnCount_;
-	pose_ = source.pose_;
-	cameraTransition_ = std::move(source.cameraTransition_);
-	fallbackPose_ = source.fallbackPose_;
-	cameraSettings_ = source.cameraSettings_;
-	playing_ = source.playing_;
-	frameEvents_ = std::move(source.frameEvents_);
-	audioActions_ = std::move(source.audioActions_);
-	audioRevision_ = source.audioRevision_;
-	animationClips_ = std::move(source.animationClips_);
-	pendingActionSignals_ = std::move(source.pendingActionSignals_);
-	delayedActions_ = std::move(source.delayedActions_);
-	firedActions_ = std::move(source.firedActions_);
-	occupiedActions_ = std::move(source.occupiedActions_);
-	lastUpdateError_ = std::move(source.lastUpdateError_);
+	TransferState(std::move(source));
 	failedDestination_.reset();
-	pendingScene_ = std::move(source.pendingScene_);
-	gamePaused_ = source.gamePaused_;
-	restartSource_ = std::move(source.restartSource_);
-	loadedScenePath_ = std::move(source.loadedScenePath_);
-	quitRequested_ = source.quitRequested_;
-	sceneRevision_ = source.sceneRevision_;
+}
+
+template <class Source>
+void SceneSimulation::TransferState(Source &&source) {
+	// コピーと反映で同じ状態を引き継ぐ。シーン本体と遷移失敗情報は呼び出し側で扱う。
+	sharedScriptData_ = std::forward<Source>(source).sharedScriptData_;
+	world_ = std::forward<Source>(source).world_;
+	triggers_ = std::forward<Source>(source).triggers_;
+	collisions_ = std::forward<Source>(source).collisions_;
+	controllers_ = std::forward<Source>(source).controllers_;
+	motion_ = std::forward<Source>(source).motion_;
+	animations_ = std::forward<Source>(source).animations_;
+	particles_ = std::forward<Source>(source).particles_;
+	animators_ = std::forward<Source>(source).animators_;
+	resourceLoaders_ = std::forward<Source>(source).resourceLoaders_;
+	rigidBodyGravity_ = std::forward<Source>(source).rigidBodyGravity_;
+	physics_ = std::forward<Source>(source).physics_;
+	scripts_ = std::forward<Source>(source).scripts_;
+	ui_ = std::forward<Source>(source).ui_;
+	character_ = std::forward<Source>(source).character_;
+	camera_ = std::forward<Source>(source).camera_;
+	updateOrder_ = std::forward<Source>(source).updateOrder_;
+	followPoses_ = std::forward<Source>(source).followPoses_;
+	orbitStates_ = std::forward<Source>(source).orbitStates_;
+	spawns_ = std::forward<Source>(source).spawns_;
+	respawnCount_ = std::forward<Source>(source).respawnCount_;
+	pose_ = std::forward<Source>(source).pose_;
+	cameraTransition_ = std::forward<Source>(source).cameraTransition_;
+	fallbackPose_ = std::forward<Source>(source).fallbackPose_;
+	cameraSettings_ = std::forward<Source>(source).cameraSettings_;
+	playing_ = std::forward<Source>(source).playing_;
+	frameEvents_ = std::forward<Source>(source).frameEvents_;
+	audioActions_ = std::forward<Source>(source).audioActions_;
+	audioRevision_ = std::forward<Source>(source).audioRevision_;
+	animationClips_ = std::forward<Source>(source).animationClips_;
+	pendingActionSignals_ = std::forward<Source>(source).pendingActionSignals_;
+	delayedActions_ = std::forward<Source>(source).delayedActions_;
+	firedActions_ = std::forward<Source>(source).firedActions_;
+	occupiedActions_ = std::forward<Source>(source).occupiedActions_;
+	lastUpdateError_ = std::forward<Source>(source).lastUpdateError_;
+	pendingScene_ = std::forward<Source>(source).pendingScene_;
+	gamePaused_ = std::forward<Source>(source).gamePaused_;
+	restartSource_ = std::forward<Source>(source).restartSource_;
+	loadedScenePath_ = std::forward<Source>(source).loadedScenePath_;
+	quitRequested_ = std::forward<Source>(source).quitRequested_;
+	sceneRevision_ = std::forward<Source>(source).sceneRevision_;
 }
 
 void SceneSimulation::QueueActionSignals(
