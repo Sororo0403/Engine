@@ -194,15 +194,6 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 	return result;
 }
 
-void ValidateClipAndUI(const SceneObject &object, SceneObjectId id) {
-	if (object.animationClip && !object.animationClip->IsValid())
-		throw std::runtime_error(
-		    std::format("Animation Clip settings are invalid. Object ID: {}.", id));
-	if (!SceneUISerializer::IsValid(object))
-		throw std::runtime_error(
-		    std::format("UI component settings are invalid. Object ID: {}.", id));
-}
-
 /// シーンJSONを検証し、成功時だけ現在のシーンを置き換える。
 void ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot = {});
@@ -1269,6 +1260,14 @@ void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 		throw std::runtime_error("衝突用ボックスが無効です。");
 	}
 	ValidateGameplayComponents(object, id);
+	if (object.animationClip && !object.animationClip->IsValid()) {
+		throw std::runtime_error(
+		    std::format("Animation Clip settings are invalid. Object ID: {}.", id));
+	}
+	if (!SceneUISerializer::IsValid(object)) {
+		throw std::runtime_error(
+		    std::format("UI component settings are invalid. Object ID: {}.", id));
+	}
 }
 
 Json BuildSceneObjects(const Scene &scene, const Scene *baseline = nullptr) {
@@ -1280,7 +1279,6 @@ Json BuildSceneObjects(const Scene &scene, const Scene *baseline = nullptr) {
 	for (const auto &[id, object] : scene.GetObjects()) {
 		ValidateObjectSettings(object, id);
 		ValidateWorldCollider(object, id, transforms);
-		ValidateClipAndUI(object, id);
 
 		// 差分検証でも全件の設定を検証し、同一の物体はJSONへの変換だけ省く。
 		const auto *previous = baseline ? baseline->FindObject(id) : nullptr;
@@ -1480,7 +1478,6 @@ SceneObjectRecord ReadSceneObject(const Json &item) {
 
 	SceneAnimationClipSerializer::Read(item, object);
 	SceneUISerializer::Read(item, object);
-	ValidateClipAndUI(object, id);
 	SceneRigidBodySerializer::Read(item, object);
 
 	if (item.contains("script")) {
