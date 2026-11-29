@@ -33,16 +33,21 @@ void AppendParticleImage(const SceneObject &object,
 	}
 }
 
+std::string MaterialLoadError(const std::filesystem::path &path, std::string_view reason) {
+	return std::format("Could not load material {}: {}", PathUtils::ToUtf8(path), reason);
+}
+
 void PreparePrefabMaterials(const MeshRendererComponent &renderer,
                             RenderSystem &render, std::string &error) {
 	for (const auto &slot : renderer.materials.slots) {
 		const auto &path = slot.second;
 		MaterialAsset asset;
 		if (!MaterialSerializer::Load(path, asset, error))
-			throw std::runtime_error(error);
+			throw std::runtime_error(MaterialLoadError(path, error));
 		const auto texture = asset.GetBaseColorTexturePath(path);
 		if (!texture.empty() && !render.GetMaterials().LoadTexture(texture))
-			throw std::runtime_error("Could not prepare Prefab material texture.");
+			throw std::runtime_error(std::format("Could not prepare Prefab material texture: {}",
+			                                     PathUtils::ToUtf8(texture)));
 	}
 	for (const auto &slot : renderer.textures.slots) {
 		if (!render.GetMaterials().LoadTexture(slot.second))
@@ -316,7 +321,7 @@ bool SceneRenderer::SynchronizeObjects() {
 				record.asset = std::move(asset);
 			else {
 				record.asset.reset();
-				Logger::Error("Could not load material " + PathUtils::ToUtf8(file) + ": " + problem);
+				Logger::Error(MaterialLoadError(file, problem));
 			}
 			record.modified = modified;
 			record.size = size;
