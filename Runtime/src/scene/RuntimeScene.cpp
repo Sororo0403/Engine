@@ -59,9 +59,8 @@ bool RuntimeScene::Initialize() {
 		return false;
 	}
 
-	if (const auto issue = SceneValidation::FindFirstInputIssue(source, config_.actions)) {
-		invalidObject = issue->objectId;
-		reportStartupError(issue->message);
+	if (!SceneValidation::ValidateInputs(source, config_.actions, error, &invalidObject)) {
+		reportStartupError(error);
 		return false;
 	}
 

@@ -1,6 +1,4 @@
 #pragma once
-#include <optional>
-
 #include "graphics/camera/CameraPose.h"
 #include "scene/SceneObjectId.h"
 #include <filesystem>
@@ -51,9 +49,9 @@ Inspect(const Scene &scene, const CameraPose &fallbackPose = CameraPose{},
 std::vector<SceneValidationIssue>
 InspectInputs(const Scene &scene, std::span<const GameActionBinding> bindings);
 
-/// 起動や遷移を中止する原因となる、最初の入力設定の問題を返す。
-std::optional<SceneValidationIssue>
-FindFirstInputIssue(const Scene &scene, std::span<const GameActionBinding> bindings);
+/// 起動や遷移の入力設定を確認する。失敗時は最初の問題の理由と物体IDを返す。
+bool ValidateInputs(const Scene &scene, std::span<const GameActionBinding> bindings,
+                    std::string &error, SceneObjectId *invalidObject);
 
 /// <summary>物体一覧を直接検査する。Sceneの作成や複製は行わない</summary>
 std::vector<SceneValidationIssue>

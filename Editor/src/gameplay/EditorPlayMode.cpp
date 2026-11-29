@@ -229,10 +229,7 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		return false;
 	}
 
-	if (const auto issue = SceneValidation::FindFirstInputIssue(scene, config.actions)) {
-		error = issue->message;
-		if (invalidObject)
-			*invalidObject = issue->objectId;
+	if (!SceneValidation::ValidateInputs(scene, config.actions, error, invalidObject)) {
 		return false;
 	}
 

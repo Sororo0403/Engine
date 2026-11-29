@@ -900,9 +900,9 @@ bool SceneSimulation::PrepareSceneDestination(
 		return false;
 	}
 
-	if (const auto issue = SceneValidation::FindFirstInputIssue(destination, destinationBindings)) {
-		failedDestination_->objectId = issue->objectId;
-		lastUpdateError_ = AddDestinationContext(issue->message, path);
+	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error,
+	                                    &failedDestination_->objectId)) {
+		lastUpdateError_ = AddDestinationContext(std::move(error), path);
 		return false;
 	}
 

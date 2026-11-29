@@ -477,7 +477,7 @@ SceneValidation::InspectInputs(const Scene &scene,
 }
 
 namespace {
-void VisitInputIssues(const std::map<SceneObjectId, SceneObject> &objects,
+bool VisitInputIssues(const std::map<SceneObjectId, SceneObject> &objects,
                       std::span<const GameActionBinding> bindings, auto visit) {
 	for (const auto &[id, object] : objects) {
 		if (!object.triggerActions)
@@ -505,9 +505,10 @@ void VisitInputIssues(const std::map<SceneObjectId, SceneObject> &objects,
 			                     name, problem,
 			                     object.name.empty() ? "Object" : object.name,
 			                     id, i + 1)}))
-				return;
+				return false;
 		}
 	}
+	return true;
 }
 }
 
@@ -522,13 +523,13 @@ SceneValidation::InspectInputs(const std::map<SceneObjectId, SceneObject> &objec
 	return issues;
 }
 
-std::optional<SceneValidationIssue>
-SceneValidation::FindFirstInputIssue(const Scene &scene,
-                                     std::span<const GameActionBinding> bindings) {
-	std::optional<SceneValidationIssue> first;
-	VisitInputIssues(scene.GetObjects(), bindings, [&](SceneValidationIssue issue) {
-		first.emplace(std::move(issue));
+bool SceneValidation::ValidateInputs(
+    const Scene &scene, std::span<const GameActionBinding> bindings,
+    std::string &error, SceneObjectId *invalidObject) {
+	return VisitInputIssues(scene.GetObjects(), bindings, [&](SceneValidationIssue issue) {
+		error = std::move(issue.message);
+		if (invalidObject)
+			*invalidObject = issue.objectId;
 		return false;
 	});
-	return first;
 }
