@@ -70,17 +70,13 @@ bool RuntimeScene::Initialize() {
 
 	if (!simulation_.Start(source, error, config_.fallbackCamera, &invalidObject,
 	                       scriptSave_.GetSavedData()) ||
-	    !PrepareScenePresentation(simulation_.IsGamePaused(), error, &invalidObject)) {
+	    !ScenePresentation::PrepareScene(
+	        renderer_, audioPlayer_, simulation_.GetCameraPose(), simulation_.IsGamePaused(),
+	        simulation_.GetAudioActions(), error, &invalidObject)) {
 		reportStartupError(error);
 		return false;
 	}
 	return true;
-}
-
-bool RuntimeScene::PrepareScenePresentation(bool paused, std::string &error,
-                                            SceneObjectId *invalidObject) {
-	return ScenePresentation::Prepare(renderer_, audioPlayer_, simulation_.GetCameraPose(),
-	                                  paused, simulation_.GetAudioActions(), error, invalidObject);
 }
 
 bool RuntimeScene::UpdateSimulation(float seconds, bool inputActive,

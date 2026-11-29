@@ -289,9 +289,10 @@ void EditorPlayMode::ResetGameViewForPlay() {
 
 bool EditorPlayMode::PrepareScenePresentation(std::string &error,
                                               SceneObjectId *invalidObject) {
-	return ScenePresentation::Prepare(renderer_, audioPlayer_, session_.GetCameraPose(),
-	                                  session_.IsPaused() || session_.IsGamePaused(),
-	                                  session_.GetAudioActions(), error, invalidObject);
+	return ScenePresentation::PrepareScene(
+	    renderer_, audioPlayer_, session_.GetCameraPose(),
+	    session_.IsPaused() || session_.IsGamePaused(), session_.GetAudioActions(),
+	    error, invalidObject);
 }
 
 bool EditorPlayMode::Restart(std::string &error,
