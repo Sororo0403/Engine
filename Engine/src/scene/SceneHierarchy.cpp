@@ -66,6 +66,15 @@ bool GetParentTransform(const Scene &scene, SceneObjectId parent,
 
 	return SceneHierarchy::GetWorldTransform(scene, parent, world);
 }
+
+bool CollectSelectionIds(const Scene &scene, std::span<const SceneObjectId> ids,
+                         std::set<SceneObjectId> &selected) {
+	for (const auto id : ids) {
+		if (!scene.Contains(id) || !selected.insert(id).second)
+			return false;
+	}
+	return true;
+}
 } // namespace
 
 bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
@@ -130,14 +139,10 @@ bool SceneHierarchy::GetSelectionRoots(const Scene &scene,
                                        std::span<const SceneObjectId> ids,
                                        std::vector<SceneObjectId> &roots) {
 	std::vector<SceneObjectId> order, result;
-	if (ids.empty() || !GetEvaluationOrder(scene, order))
-		return false;
 	std::set<SceneObjectId> selected;
-
-	for (const auto id : ids) {
-		if (!scene.Contains(id) || !selected.insert(id).second)
-			return false;
-	}
+	if (ids.empty() || !GetEvaluationOrder(scene, order) ||
+	    !CollectSelectionIds(scene, ids, selected))
+		return false;
 
 	for (const auto id : ids) {
 		auto parent = scene.FindObject(id)->GetParentId();
@@ -155,13 +160,10 @@ bool SceneHierarchy::ExpandSelection(const Scene &scene,
                                      std::span<const SceneObjectId> ids,
                                      std::vector<SceneObjectId> &objects) {
 	std::vector<SceneObjectId> order, result;
-	if (ids.empty() || !GetEvaluationOrder(scene, order))
-		return false;
 	std::set<SceneObjectId> included;
-	for (const auto id : ids) {
-		if (!scene.Contains(id) || !included.insert(id).second)
-			return false;
-	}
+	if (ids.empty() || !GetEvaluationOrder(scene, order) ||
+	    !CollectSelectionIds(scene, ids, included))
+		return false;
 
 	// 親が先に評価されるので、選択された祖先からすべての子へ展開できる。
 	for (const auto id : order) {
