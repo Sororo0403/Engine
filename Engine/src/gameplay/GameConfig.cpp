@@ -420,24 +420,33 @@ bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
 		error.clear();
 		if (data.at("format") != "EngineGame" ||
 		    !data.at("version").is_number_integer() ||
-		    data.at("version") != GameConfig::kCurrentVersion ||
-		    !data.at("width").is_number_integer() ||
-		    !data.at("height").is_number_integer()) {
+		    data.at("version") != GameConfig::kCurrentVersion) {
 			throw std::runtime_error("Unsupported game configuration.");
 		}
 
-		if (data.at("width") < GameConfig::kMinimumWindowDimension ||
-		    data.at("width") > GameConfig::kMaximumWindowDimension ||
-		    data.at("height") < GameConfig::kMinimumWindowDimension ||
-		    data.at("height") > GameConfig::kMaximumWindowDimension) {
+		const auto &width = data.at("width");
+		if (!width.is_number_integer()) {
+			throw std::runtime_error("Unsupported game configuration.");
+		}
+		const auto &height = data.at("height");
+		if (!height.is_number_integer()) {
+			throw std::runtime_error("Unsupported game configuration.");
+		}
+
+		// 大きな整数が int への変換で切り詰められる前に範囲を確認する。
+		const auto inRange = [](const auto &value) {
+			return value >= GameConfig::kMinimumWindowDimension &&
+			       value <= GameConfig::kMaximumWindowDimension;
+		};
+		if (!inRange(width) || !inRange(height)) {
 			throw std::runtime_error(
 			    "Window dimensions are outside the supported range.");
 		}
 
 		GameConfig candidate;
 		candidate.title = data.at("title").get<std::string>();
-		candidate.width = data.at("width").get<int>();
-		candidate.height = data.at("height").get<int>();
+		candidate.width = width.get<int>();
+		candidate.height = height.get<int>();
 		candidate.fullscreen = data.at("fullscreen").get<bool>();
 		candidate.verticalSync = data.at("verticalSync").get<bool>();
 		candidate.frameTimeLimit = data.at("frameTimeLimit").get<float>();
