@@ -2538,22 +2538,7 @@ void EditorScene::ExecutePendingAction() {
 		try {
 			SaveEditorSession();
 			document_.New();
-			if (playFailureReplay_ && playFailureReplay_->path.empty()) {
-				playFailureReplay_.reset();
-			}
-			exportDialog_.ForgetUntitledDraft();
-			sceneCheckPanel_.Reset();
-			frameRequest_ = FrameRequest::NONE;
-			clipboard_.DetachExternalReferences();
-
-			ClearRecovery();
-			gizmo_.Cancel();
-			gizmoEditActive_ = false;
-			selection_.Clear();
-			cameraController_.Reset();
-			hierarchyPanel_.Clear();
-			pendingPlayCamera_ = 0;
-			inspectorPanel_.Clear();
+			OnUntitledSceneCreated();
 		} catch (const std::exception &error) {
 			Logger::Error(error.what());
 			ShowError("Could not create the scene. See the log for details.");
@@ -3926,21 +3911,7 @@ void EditorScene::UpdateDialogs() {
 		if (result == SceneImportResult::ACCEPTED) {
 			SaveEditorSession();
 			document_.SetUntitled();
-			if (playFailureReplay_ && playFailureReplay_->path.empty()) {
-				playFailureReplay_.reset();
-			}
-			exportDialog_.ForgetUntitledDraft();
-			ClearRecovery();
-			sceneCheckPanel_.Reset();
-			clipboard_.DetachExternalReferences();
-			frameRequest_ = FrameRequest::NONE;
-			gizmo_.Cancel();
-			gizmoEditActive_ = false;
-			selection_.Clear();
-			cameraController_.Reset();
-			hierarchyPanel_.Clear();
-			pendingPlayCamera_ = 0;
-			inspectorPanel_.Clear();
+			OnUntitledSceneCreated();
 			stage_ = DialogStage::IDLE;
 
 			assetsPanel_.RequestOpenDirectory(sceneImportDialog_.GetCreatedDirectory());
@@ -4952,6 +4923,24 @@ void EditorScene::SaveEditorSession(bool force,
 	if ((force || !(current == preferences_)) && current.Save()) {
 		preferences_ = std::move(current);
 	}
+}
+
+void EditorScene::OnUntitledSceneCreated() {
+	if (playFailureReplay_ && playFailureReplay_->path.empty()) {
+		playFailureReplay_.reset();
+	}
+	exportDialog_.ForgetUntitledDraft();
+	ClearRecovery();
+	sceneCheckPanel_.Reset();
+	clipboard_.DetachExternalReferences();
+	frameRequest_ = FrameRequest::NONE;
+	gizmo_.Cancel();
+	gizmoEditActive_ = false;
+	selection_.Clear();
+	cameraController_.Reset();
+	hierarchyPanel_.Clear();
+	pendingPlayCamera_ = 0;
+	inspectorPanel_.Clear();
 }
 
 bool EditorScene::OpenScene(const std::filesystem::path &path, bool reportError,
