@@ -44,7 +44,7 @@ Json Document(const Scene &scene) {
 /// </summary>
 /// <param name="source">リンクを含まないアセット階層</param>
 /// <returns>根のID。設定や階層が無効な場合は例外</returns>
-SceneObjectId RootOf(const Scene &source) {
+SceneObjectId RequirePrefabAssetRoot(const Scene &source) {
 	SceneObjectId root = 0;
 	std::string error;
 	if (!PrefabSerializer::Validate(source, root, error))
@@ -72,7 +72,7 @@ void ValidateResources(const Scene &source) {
 void ReadBaseline(const PrefabLinkComponent &link, Scene &result) {
 	if (!link.IsValid() || link.asset.empty() ||
 	    !SceneSerializer::Deserialize(result, link.baseline) ||
-	    RootOf(result) != link.source) {
+	    RequirePrefabAssetRoot(result) != link.source) {
 		throw std::runtime_error("The Prefab baseline is invalid. Unpack the "
 		                         "instance to keep its objects.");
 	}
@@ -213,7 +213,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 	Scene base, next;
 	ReadBaseline(link, base);
 
-	if (RootOf(latest) != link.source) {
+	if (RequirePrefabAssetRoot(latest) != link.source) {
 		throw std::runtime_error("The Prefab root identity changed. Unpack and "
 		                         "recreate this instance.");
 	}
@@ -512,7 +512,7 @@ PrefabInstances::Instantiate(const std::filesystem::path &asset,
 			    "Finish the current edit before placing a Prefab.");
 		}
 
-		const auto sourceRoot = RootOf(placed);
+		const auto sourceRoot = RequirePrefabAssetRoot(placed);
 		ValidateResources(placed);
 		const auto path = PathUtils::ResolveFromExecutable(asset);
 
@@ -647,7 +647,7 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 			return false;
 		}
 
-		if (RootOf(disk) != link.source) {
+		if (RequirePrefabAssetRoot(disk) != link.source) {
 			throw std::runtime_error("The Prefab root identity changed. "
 			                         "Refresh or unpack the instance first.");
 		}
@@ -742,7 +742,7 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 
 		Scene source;
 		source.ReplaceObjects(std::move(objects));
-		RootOf(source);
+		RequirePrefabAssetRoot(source);
 		ValidateResources(source);
 		std::string text;
 		if (!PrefabSerializer::Serialize(source, link.source, link.asset, text,
