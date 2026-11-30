@@ -1310,29 +1310,27 @@ std::string FormatSceneDocument(const Json &document) {
 	return text;
 }
 
-// ファイル保存と素材参照の書き換えで、同じ保存用テキストを生成する。
 // プロジェクト内のシーンでは、同じプロジェクト内の素材を相対パスで記録する。
-std::string BuildSceneFileText(const Scene &scene,
-                               const std::filesystem::path &file,
-                               const std::filesystem::path &projectRoot) {
-	if (!projectRoot.empty()) {
-		const auto root = std::filesystem::weakly_canonical(projectRoot);
-		const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
-		if (!TryProjectRelativePath(root, sceneDirectory / file.filename()).empty()) {
-			Scene snapshot;
-			snapshot.CopyFrom(scene);
-			RewriteProjectReferences(snapshot, [&](const auto &path) {
-				return EncodeProjectReference(path, root);
-			});
+Json BuildSceneFileDocument(const Scene &scene, const std::filesystem::path &file,
+                            const std::filesystem::path &projectRoot) {
+	if (projectRoot.empty())
+		return BuildSceneDocument(scene);
 
-			auto document = BuildSceneDocument(snapshot);
-			document[kProjectRootField] =
-			    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
-			return FormatSceneDocument(document);
-		}
-	}
+	const auto root = std::filesystem::weakly_canonical(projectRoot);
+	const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
+	if (TryProjectRelativePath(root, sceneDirectory / file.filename()).empty())
+		return BuildSceneDocument(scene);
 
-	return FormatSceneDocument(BuildSceneDocument(scene));
+	Scene snapshot;
+	snapshot.CopyFrom(scene);
+	RewriteProjectReferences(snapshot, [&](const auto &path) {
+		return EncodeProjectReference(path, root);
+	});
+
+	auto document = BuildSceneDocument(snapshot);
+	document[kProjectRootField] =
+	    PathUtils::ToUtf8(root.lexically_relative(sceneDirectory));
+	return document;
 }
 
 class DiscardedJsonOutput final : public std::streambuf {
@@ -1395,7 +1393,7 @@ bool SceneSerializer::SerializeForFile(
     const std::filesystem::path &projectRoot) {
 	return WithSceneDiagnostics("SerializeForFile", nullptr, [&] {
 		const auto targetPath = PathUtils::ResolveFromExecutable(filePath);
-		text = BuildSceneFileText(scene, targetPath, projectRoot);
+		text = FormatSceneDocument(BuildSceneFileDocument(scene, targetPath, projectRoot));
 	});
 }
 
@@ -1406,7 +1404,7 @@ bool SceneSerializer::Save(const Scene &scene,
                            std::string *error) {
 	const bool saved = WithSceneDiagnostics("Save", error, [&] {
 		const auto targetPath = PathUtils::ResolveFromExecutable(filePath);
-		auto text = BuildSceneFileText(scene, targetPath, projectRoot);
+		auto text = FormatSceneDocument(BuildSceneFileDocument(scene, targetPath, projectRoot));
 		std::filesystem::create_directories(targetPath.parent_path());
 
 		std::string writeError;
