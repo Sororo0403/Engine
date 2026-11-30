@@ -365,19 +365,18 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 	if (!revert) {
 		// 残すローカル子を持つ古い親は、通常物体として残して階層を壊さない。
-		bool changed;
+		for (const auto &[id, object] : objects) {
+			if (remove.contains(id))
+				continue;
 
-		do {
-			changed = false;
-
-			for (const auto &[id, object] : objects) {
-				if (!remove.contains(id)) {
-					changed |=
-					    remove.erase(
-					        object.at("parent").get<SceneObjectId>()) != 0;
-				}
+			auto parent = object.at("parent").get<SceneObjectId>();
+			while (remove.erase(parent) != 0) {
+				const auto ancestor = objects.find(parent);
+				if (ancestor == objects.end())
+					break;
+				parent = ancestor->second.at("parent").get<SceneObjectId>();
 			}
-		} while (changed);
+		}
 	}
 
 	for (const auto id : remove) {
