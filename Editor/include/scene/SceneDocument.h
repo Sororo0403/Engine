@@ -123,7 +123,6 @@ class SceneDocument {
 	// コピー保存だけは、成功しても編集中のファイルとの関連付けを変更しない。
 	enum class SaveMode { ALLOW_OVERWRITE, NO_OVERWRITE, COPY };
 
-	void ClearFileAssociation();
 	bool CheckSaveDestination(const std::filesystem::path &path, bool isCopy);
 	bool CheckActiveFileUnchanged(const std::filesystem::path &path);
 	bool SaveTo(const std::filesystem::path &path, SaveMode mode);
@@ -138,6 +137,8 @@ class SceneDocument {
 		std::string diskSnapshot;
 		bool saveConflict = false;
 	};
+	void ResetDocumentState(FileAssociation file, bool modified = false);
+
 	FileAssociation file_;
 	std::filesystem::path projectRoot_;
 	std::string error_;

@@ -57,20 +57,19 @@ void SceneDocument::ApplyAssetRename(Scene &scene, std::filesystem::path path,
 	history_.ApplyAssetRewrite(std::move(preparedHistory));
 }
 
-void SceneDocument::ClearFileAssociation() {
-	file_ = {};
+void SceneDocument::ResetDocumentState(FileAssociation file, bool modified) {
+	file_ = std::move(file);
+	history_.Reset(modified);
 	error_.clear();
 }
 
 void SceneDocument::New() {
 	scene_.Clear();
-	ClearFileAssociation();
-	history_.Reset();
+	ResetDocumentState({});
 }
 
 void SceneDocument::SetUntitled() {
-	ClearFileAssociation();
-	history_.Reset(/*modified=*/true);
+	ResetDocumentState({}, /*modified=*/true);
 }
 
 bool SceneDocument::Open(const std::filesystem::path &filePath) {
@@ -100,9 +99,7 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 	}
 
 	// 読み込みに成功したシーンを、編集中のファイルと履歴の新しい起点にする。
-	file_ = std::move(openedFile);
-	history_.Reset();
-	error_.clear();
+	ResetDocumentState(std::move(openedFile));
 	return true;
 }
 
