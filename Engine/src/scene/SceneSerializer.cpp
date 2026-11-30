@@ -223,6 +223,11 @@ std::filesystem::path TryProjectRelativePath(const std::filesystem::path &root,
 	}
 }
 
+std::filesystem::path SceneFileDirectory(const std::filesystem::path &filePath) {
+	return std::filesystem::weakly_canonical(
+	    PathUtils::ResolveFromExecutable(filePath).parent_path());
+}
+
 // シーンファイルを基準に、素材参照の復元に使うプロジェクトルートを解決する。
 std::filesystem::path ResolveSceneProjectRoot(
     const Json &document, const std::filesystem::path &filePath) {
@@ -242,9 +247,7 @@ std::filesystem::path ResolveSceneProjectRoot(
 		throw std::runtime_error("The scene has an invalid project root.");
 	}
 
-	const auto sceneDirectory = std::filesystem::weakly_canonical(
-	    PathUtils::ResolveFromExecutable(filePath).parent_path());
-	return std::filesystem::canonical(sceneDirectory / relativeRoot);
+	return std::filesystem::canonical(SceneFileDirectory(filePath) / relativeRoot);
 }
 
 const Json &RequireSceneObjects(const Json &document) {
@@ -1317,7 +1320,7 @@ Json BuildSceneFileDocument(const Scene &scene, const std::filesystem::path &fil
 		return BuildSceneDocument(scene);
 
 	const auto root = std::filesystem::weakly_canonical(projectRoot);
-	const auto sceneDirectory = std::filesystem::weakly_canonical(file.parent_path());
+	const auto sceneDirectory = SceneFileDirectory(file);
 	if (TryProjectRelativePath(root, sceneDirectory / file.filename()).empty())
 		return BuildSceneDocument(scene);
 
