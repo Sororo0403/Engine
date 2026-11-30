@@ -41,7 +41,7 @@ bool SceneAudioPlayer::Start(const CameraPose &camera, bool paused,
 bool SceneAudioPlayer::Update(const CameraPose &camera, bool paused,
                               std::string &error, SceneObjectId *invalidObject,
                               const SceneAudioActions &actions) {
-	if (!actionRevision_) {
+	if (!lastSynchronizedActionRevision_) {
 		error = "Start scene audio before updating it.";
 		if (invalidObject)
 			*invalidObject = 0;
@@ -213,16 +213,16 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 	};
 
 	try {
-		if (!restart && actionRevision_ &&
-		    actions.revision < *actionRevision_) {
+		if (!restart && lastSynchronizedActionRevision_ &&
+		    actions.revision < *lastSynchronizedActionRevision_) {
 			error =
 			    "Use the latest simulation audio actions when synchronizing "
 			    "scene audio.";
 			return false;
 		}
 
-		const bool applyRequests = restart || actionRevision_ != actions.revision;
-		if (applyRequests && !ValidateAudioRequests(scene_, actions, current, error))
+		const bool shouldApplyCommands = restart || lastSynchronizedActionRevision_ != actions.revision;
+		if (shouldApplyCommands && !ValidateAudioRequests(scene_, actions, current, error))
 			return failAtCurrentSource();
 
 		std::map<SceneObjectId, Entry> next;
@@ -230,7 +230,7 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		if (!PrepareEntries(frame, restart, next, current, error))
 			return failAtCurrentSource();
 
-		if (applyRequests) {
+		if (shouldApplyCommands) {
 			ApplyCommands(actions, next);
 		}
 
@@ -241,7 +241,7 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 		if (!UpdateSources(frame, paused, error, current))
 			return failAtCurrentSource();
 
-		actionRevision_ = actions.revision;
+		lastSynchronizedActionRevision_ = actions.revision;
 		return true;
 	} catch (const std::exception &exception) {
 		error = std::format("Scene audio object ID {}: {}", current,
@@ -254,5 +254,5 @@ void SceneAudioPlayer::Stop() {
 	for (auto &[id, entry] : entries_)
 		ReleasePlayback(entry);
 	entries_.clear();
-	actionRevision_.reset();
+	lastSynchronizedActionRevision_.reset();
 }
