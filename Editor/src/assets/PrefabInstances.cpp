@@ -136,9 +136,9 @@ Json Mapped(SceneObject source, SceneObjectId id, const IdMap &map) {
 /// <param name="current">配置後に編集した値</param>
 /// <param name="latest">アセットの新しい値</param>
 /// <returns>合成した値。配列と任意コンポーネントの追加・削除は一単位として扱う</returns>
-std::optional<Json> Merge(const std::optional<Json> &base,
-                          const std::optional<Json> &current,
-                          const std::optional<Json> &latest) {
+std::optional<Json> MergePrefabOverrides(const std::optional<Json> &base,
+                                        const std::optional<Json> &current,
+                                        const std::optional<Json> &latest) {
 	if (current == base) {
 		return latest;
 	}
@@ -151,9 +151,8 @@ std::optional<Json> Merge(const std::optional<Json> &base,
 	std::set<std::string> keys;
 
 	for (const auto *value : {&*base, &*current, &*latest}) {
-		for (const auto &[key, field] : value->items()) {
-			(void)field;
-			keys.insert(key);
+		for (auto it = value->begin(); it != value->end(); ++it) {
+			keys.insert(it.key());
 		}
 	}
 
@@ -167,9 +166,9 @@ std::optional<Json> Merge(const std::optional<Json> &base,
 	};
 
 	for (const auto &key : keys) {
-		if (const auto value = Merge(field(*base, key), field(*current, key),
-		                             field(*latest, key))) {
-			result[key] = *value;
+		if (auto value = MergePrefabOverrides(field(*base, key), field(*current, key),
+		                                      field(*latest, key))) {
+			result[key] = std::move(*value);
 		}
 	}
 
@@ -353,7 +352,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 		if (!revert && current.contains(source) && base.Contains(source)) {
 			merged =
-			    *Merge(Mapped(*base.FindObject(source), source, baselineMap),
+			    *MergePrefabOverrides(Mapped(*base.FindObject(source), source, baselineMap),
 			           objects.at(id), value);
 		}
 
