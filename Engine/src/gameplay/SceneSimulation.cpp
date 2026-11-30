@@ -927,9 +927,8 @@ bool SceneSimulation::LoadSceneDestination(
     std::span<const GameActionBinding> destinationBindings) {
 	std::string error;
 	const auto &path = request.path;
-	const auto reportDestinationFailure = [this, &error, &path](
-	                                          SceneObjectId objectId,
-	                                          std::filesystem::path scriptPath = {}) {
+	const auto failToPrepareDestination = [&](SceneObjectId objectId,
+	                                         std::filesystem::path scriptPath = {}) {
 		failedDestination_.emplace(FailedSceneDestination{
 		    path, objectId, std::move(scriptPath)});
 		error += std::format("\n{}{}", SceneRunDiagnostics::Destination,
@@ -948,21 +947,23 @@ bool SceneSimulation::LoadSceneDestination(
 	SceneObjectId invalidObject = 0;
 	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &invalidObject) ||
 	    !PlaceSceneArrival(destination, request.arrivalTag, error, invalidObject)) {
-		return reportDestinationFailure(invalidObject);
+		return failToPrepareDestination(invalidObject);
 	}
 
+	// 成功時は保留中の要求が置き換わるため、読込元のパスを先に保持する。
+	auto loadedPath = std::make_shared<const std::filesystem::path>(path);
 	SceneObjectId destinationObject = 0;
 	if (StartScene(destination, error, fallbackPose_, &destinationObject,
-	               sharedScriptData_, std::make_shared<const std::filesystem::path>(path))) {
+	               sharedScriptData_, std::move(loadedPath))) {
 		return true;
 	}
 
 	if (destination.Contains(destinationObject)) {
-		return reportDestinationFailure(
+		return failToPrepareDestination(
 		    destinationObject,
 		    SceneScripts::FindFailedScript(destination, destinationObject, error));
 	}
-	return reportDestinationFailure(0);
+	return failToPrepareDestination(0);
 }
 
 bool SceneSimulation::AdvanceAndCollectCollisions(
