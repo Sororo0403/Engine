@@ -205,10 +205,6 @@ std::vector<SceneObjectId>
 EditorHistory::DuplicateObjects(std::span<const SceneObjectId> objectIds) {
 	CommitEdit();
 
-	if (objectIds.empty()) {
-		return {};
-	}
-
 	std::vector<SceneObjectId> expanded;
 	if (!SceneHierarchy::ExpandSelection(scene_, objectIds, expanded))
 		return {};
@@ -217,13 +213,8 @@ EditorHistory::DuplicateObjects(std::span<const SceneObjectId> objectIds) {
 	copies.reserve(expanded.size());
 
 	for (const SceneObjectId id : expanded) {
-		const SceneObject *source = scene_.FindObject(id);
-
-		if (!source) {
-			return {};
-		}
-
-		auto &copy = copies.emplace_back(*source);
+		// ExpandSelection が存在と親子関係を確認した物体を複製する。
+		auto &copy = copies.emplace_back(*scene_.FindObject(id));
 		if (copy.name.empty()) {
 			copy.name = "Object";
 		}
