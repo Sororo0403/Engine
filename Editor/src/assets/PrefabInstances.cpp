@@ -202,7 +202,7 @@ void PreservePrimaryCamera(Scene &scene, const std::set<SceneObjectId> &affected
 /// <param name="adopt">アセットへ保存したローカル追加物体の対応。通常更新は空</param>
 void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
                 bool revert, const IdMap &adopt) {
-	const auto originalRoot = *scene.FindObject(root);
+	const auto &originalRoot = *scene.FindObject(root);
 	const auto &link = *originalRoot.prefabLink;
 	const IdMap baselineMap(link.objects.begin(), link.objects.end());
 	Scene base, next;
@@ -249,10 +249,11 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		           adopted != adopt.end() && scene.Contains(adopted->second)) {
 			mappings[source] = adopted->second;
 			current[source] = adopted->second;
-		} else if (!revert && base.Contains(source)) {
-			mappings[source] = link.GetInstance(source);
 		} else {
-			mappings[source] = 0;
+			// 元の対応は、更新で保持する個別削除の記録にも使う。
+			const auto original = baselineMap.find(source);
+			mappings[source] = !revert && base.Contains(source) && original != baselineMap.end()
+			                       ? original->second : 0;
 		}
 	}
 
