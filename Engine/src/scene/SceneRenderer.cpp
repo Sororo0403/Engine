@@ -726,8 +726,11 @@ bool SceneRenderer::SetAnimatorPoses(std::vector<AnimatorDrawPose> poses) {
 
 	for (auto &pose : poses) {
 		const auto *object = scene_.FindObject(pose.object);
-		if (!object || !object->animator || !pose.model || !pose.pose ||
-		    !next.emplace(pose.object, std::move(pose)).second)
+		if (!object || !object->animator || !pose.model || !pose.pose)
+			return false;
+
+		// 1つの物体に適用する描画ポーズは1件だけ。
+		if (!next.try_emplace(pose.object, std::move(pose)).second)
 			return false;
 	}
 
