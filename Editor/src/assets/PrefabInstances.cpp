@@ -266,11 +266,11 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		throw std::runtime_error("The asset hierarchy is invalid.");
 	}
 
-	std::set<SceneObjectId> eligible;
+	std::set<SceneObjectId> placedSources;
 
 	for (const auto source : order) {
 		if (current.contains(source)) {
-			eligible.insert(source);
+			placedSources.insert(source);
 			continue;
 		}
 
@@ -280,18 +280,19 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 		const auto parent = next.FindObject(source)->GetParentId();
 
-		if (parent && !eligible.contains(parent)) {
+		if (parent && !placedSources.contains(parent)) {
 			continue;
 		}
 
 		mappings[source] = scene.CreateObject("Prefab Object");
-		eligible.insert(source);
+		placedSources.insert(source);
 	}
 
+	// 対応表には個別に削除した物体のIDも残す。参照の付け替えではそのIDを使わない。
 	IdMap references = mappings;
 
 	for (auto &[source, id] : references) {
-		if (!eligible.contains(source)) {
+		if (!placedSources.contains(source)) {
 			id = 0;
 		}
 	}
@@ -340,7 +341,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 	std::set<SceneObjectId> affected;
 
-	for (const auto source : eligible) {
+	for (const auto source : placedSources) {
 		const auto id = mappings.at(source);
 		const auto value = Mapped(*next.FindObject(source), source, references);
 		Json merged = value;
@@ -406,7 +407,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		}
 	}
 
-	for (const auto source : eligible) {
+	for (const auto source : placedSources) {
 		const auto id = mappings.at(source);
 		result.FindObject(id)->prefabLink =
 		    PrefabLinkComponent{root, source, {}, {}, {}};
