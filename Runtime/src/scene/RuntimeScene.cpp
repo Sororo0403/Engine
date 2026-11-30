@@ -118,9 +118,8 @@ bool RuntimeScene::AdvanceGame(float seconds, bool inputActive,
 bool RuntimeScene::Update(float seconds) {
 	const bool inputActive = input_.IsActive();
 	const auto revision = simulation_.GetSceneRevision();
-	SceneObjectId invalidObject = 0;
-
-	const bool advanced = AdvanceGame(seconds, inputActive, invalidObject);
+	SceneObjectId simulationObject = 0;
+	const bool advanced = AdvanceGame(seconds, inputActive, simulationObject);
 	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
 	const auto reportSceneError = [&](std::string_view reason, SceneObjectId object) {
 		const auto *loaded = simulation_.GetLoadedScenePath();
@@ -136,10 +135,11 @@ bool RuntimeScene::Update(float seconds) {
 		if (const auto failed = simulation_.GetFailedSceneDestination()) {
 			LogSceneError(simulation_.GetLastUpdateError(), failed->path, failed->objectId);
 		} else {
-			reportSceneError(simulation_.GetLastUpdateError(), invalidObject);
+			reportSceneError(simulation_.GetLastUpdateError(), simulationObject);
 		}
 		return false;
 	}
+	// 終了要求を出したフレームの進行も保存してから終了する。
 	if (inputActive) {
 		scriptSave_.Update(config_, simulation_.GetSharedScriptData());
 	}
@@ -148,15 +148,16 @@ bool RuntimeScene::Update(float seconds) {
 	}
 
 	std::string audioError;
+	SceneObjectId audioObject = 0;
 	const auto audioUpdate = ScenePresentation::AudioUpdateForFrame(sceneChanged);
-	if (!UpdateAudio(!inputActive, audioUpdate, audioError, invalidObject)) {
-		reportSceneError(audioError, invalidObject);
+	if (!UpdateAudio(!inputActive, audioUpdate, audioError, audioObject)) {
+		reportSceneError(audioError, audioObject);
 		return false;
 	}
 
 	std::string renderError;
 	if (!renderer_.UpdateGameView(simulation_, renderError)) {
-		reportSceneError(renderError, invalidObject);
+		reportSceneError(renderError, 0);
 		return false;
 	}
 	return true;
