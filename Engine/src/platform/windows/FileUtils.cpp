@@ -112,6 +112,28 @@ class StagedFile {
 	HANDLE handle_ = INVALID_HANDLE_VALUE;
 	bool staged_ = true;
 };
+
+void WriteAndFlush(HANDLE handle, std::span<const std::byte> bytes) {
+	std::size_t offset = 0;
+
+	while (offset < bytes.size()) {
+		const auto size = static_cast<DWORD>(
+		    (std::min)(bytes.size() - offset, std::size_t(65536)));
+		DWORD written = 0;
+
+		if (!WriteFile(handle, bytes.data() + offset, size, &written,
+		               nullptr) ||
+		    written == 0) {
+			throw std::runtime_error("Could not write the save file.");
+		}
+
+		offset += written;
+	}
+
+	if (!FlushFileBuffers(handle)) {
+		throw std::runtime_error("Could not flush the save file.");
+	}
+}
 } // namespace
 
 std::ifstream FileUtils::OpenBinaryInput(const std::filesystem::path &path,
@@ -178,25 +200,7 @@ bool FileUtils::WriteBytesAtomically(const std::filesystem::path &path,
 			    std::to_string(GetLastError()) + ").");
 		}
 
-		std::size_t offset = 0;
-
-		while (offset < bytes.size()) {
-			const auto size = static_cast<DWORD>(
-			    (std::min)(bytes.size() - offset, std::size_t(65536)));
-			DWORD written = 0;
-
-			if (!WriteFile(file.Get(), bytes.data() + offset, size, &written,
-			               nullptr) ||
-			    written == 0) {
-				throw std::runtime_error("Could not write the save file.");
-			}
-
-			offset += written;
-		}
-
-		if (!FlushFileBuffers(file.Get())) {
-			throw std::runtime_error("Could not flush the save file.");
-		}
+		WriteAndFlush(file.Get(), bytes);
 
 		DWORD renameError = ERROR_SUCCESS;
 
