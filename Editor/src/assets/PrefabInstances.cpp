@@ -108,23 +108,6 @@ void AlignPrefabToPosition(Scene &scene, SceneObjectId root,
 }
 
 /// <summary>
-/// 所属情報を除いた物体の値を、比較・合成に使うJSONへ変換する
-/// </summary>
-/// <param name="value">変換する物体</param>
-/// <param name="id">JSONへ保持するID</param>
-/// <returns>親の存在に依存しない物体データ</returns>
-Json ObjectData(SceneObject value, SceneObjectId id) {
-	const auto parent = value.GetParentId();
-	value.prefabLink.reset();
-	Scene single;
-	single.ReplaceObjects({{1, SceneObject{std::move(value), 0}}});
-	auto object = Document(single).at("objects").at(0);
-	object["id"] = id;
-	object["parent"] = parent;
-	return object;
-}
-
-/// <summary>
 /// 元IDの物体を、配置先IDへ付け替えた比較用データにする
 /// </summary>
 /// <param name="source">基準または最新アセットの物体</param>
@@ -134,7 +117,14 @@ Json ObjectData(SceneObject value, SceneObjectId id) {
 Json Mapped(SceneObject source, SceneObjectId id, const IdMap &map) {
 	const auto parent = source.GetParentId();
 	SceneObjectReferences::Remap(source, map);
-	auto object = ObjectData(std::move(source), map.at(id));
+	const auto instance = map.at(id);
+	source.prefabLink.reset();
+	// 単体でシーン形式に変換してから、配置先のIDと親IDを設定する。
+	Scene single;
+	single.ReplaceObjects({{1, SceneObject{std::move(source), 0}}});
+	auto document = Document(single);
+	auto object = std::move(document.at("objects").at(0));
+	object["id"] = instance;
 	object["parent"] = parent ? map.at(parent) : 0;
 	return object;
 }
