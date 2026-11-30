@@ -228,8 +228,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
                              std::span<const SceneObjectId> sourceIds) {
 	CommitEdit();
 
-	const bool hasSourceIds = !sourceIds.empty();
-	if (objects.empty() || (hasSourceIds && sourceIds.size() != objects.size())) {
+	if (objects.empty() || (!sourceIds.empty() && sourceIds.size() != objects.size())) {
 		return {};
 	}
 
@@ -243,7 +242,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	}
 
 	std::vector<SceneObjectId> allowedReferences;
-	if (hasSourceIds) {
+	if (!sourceIds.empty()) {
 		allowedReferences.reserve(sourceIds.size() + scene_.GetObjects().size());
 		allowedReferences.assign(sourceIds.begin(), sourceIds.end());
 		for (const auto id : scene_.GetObjects() | std::views::keys)
@@ -266,7 +265,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 			return {};
 		}
 
-		if (hasSourceIds) {
+		if (!sourceIds.empty()) {
 			// コピー範囲外の対象が削除されていた場合は、全種類の参照を同じ規則で解除する。
 			SceneObjectReferences::ClearExternal(object, allowedReferences);
 		}
@@ -274,10 +273,6 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 		if (object.camera && object.camera->primary) {
 			object.camera->primary = !hasPrimary;
 			hasPrimary = true;
-		}
-
-		if (object.name.empty()) {
-			object.name = "Object";
 		}
 	}
 
@@ -291,16 +286,12 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 
 	const bool created = scene_.ApplyTransaction([&objects, &createdIds,
 	                                              &commands, &sourceToCreated,
-	                                              sourceIds, hasSourceIds](Scene &working) {
+	                                              sourceIds](Scene &working) {
 		// 全IDが決まってから参照を解決し、入力順に依存しないようにする。
-		for (std::size_t i = 0; i < objects.size(); ++i) {
-			const auto id = working.CreateObject(SceneObject{objects[i], 0});
-			createdIds.push_back(id);
-
-			if (hasSourceIds) {
-				sourceToCreated.at(sourceIds[i]) = id;
-			}
-		}
+		for (const auto &object : objects)
+			createdIds.push_back(working.CreateObject(SceneObject{object, 0}));
+		for (std::size_t i = 0; i < sourceIds.size(); ++i)
+			sourceToCreated.at(sourceIds[i]) = createdIds[i];
 
 		for (std::size_t i = 0; i < objects.size(); ++i) {
 			const auto id = createdIds[i];
@@ -313,7 +304,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 				return false;
 
 			// 元のIDがある場合は、コンポーネントの参照も新しいIDへ付け替える。
-			if (hasSourceIds)
+			if (!sourceToCreated.empty())
 				SceneObjectReferences::Remap(*working.FindObject(id), sourceToCreated);
 		}
 
