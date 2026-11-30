@@ -929,43 +929,43 @@ bool SceneSimulation::LoadSceneDestination(
     std::span<const GameActionBinding> destinationBindings) {
 	std::string error;
 	const auto &path = request.path;
-	const auto failToPrepareDestination = [&](SceneObjectId objectId,
-	                                         std::filesystem::path scriptPath = {}) {
+	const auto fail = [&](std::string message, SceneObjectId objectId = 0,
+	                      std::filesystem::path scriptPath = {}) {
 		failedDestination_.emplace(FailedSceneDestination{
 		    path, objectId, std::move(scriptPath)});
-		error += std::format("\n{}{}", SceneRunDiagnostics::Destination,
-		                     PathUtils::ToUtf8(path));
-		lastUpdateError_ = std::move(error);
+		lastUpdateError_ = std::move(message);
 		return false;
+	};
+	const auto failToPrepare = [&](SceneObjectId objectId,
+	                               std::filesystem::path scriptPath = {}) {
+		return fail(std::format("{}\n{}{}", error, SceneRunDiagnostics::Destination,
+		                        PathUtils::ToUtf8(path)),
+		            objectId, std::move(scriptPath));
 	};
 	Scene destination;
 	if (!SceneSerializer::Load(destination, path, &error)) {
-		failedDestination_.emplace(FailedSceneDestination{path});
-		lastUpdateError_ = SceneRunDiagnostics::DestinationLoad +
-		                   PathUtils::ToUtf8(path) + "\n" + error;
-		return false;
+		return fail(SceneRunDiagnostics::DestinationLoad +
+		            PathUtils::ToUtf8(path) + "\n" + error);
 	}
 
 	SceneObjectId invalidObject = 0;
 	if (!SceneValidation::ValidateInputs(destination, destinationBindings, error, &invalidObject) ||
 	    !PlaceSceneArrival(destination, request.arrivalTag, error, invalidObject)) {
-		return failToPrepareDestination(invalidObject);
+		return failToPrepare(invalidObject);
 	}
 
 	// 成功時は保留中の要求が置き換わるため、読込元のパスを先に保持する。
 	auto loadedPath = std::make_shared<const std::filesystem::path>(path);
-	SceneObjectId destinationObject = 0;
-	if (StartScene(destination, error, fallbackPose_, &destinationObject,
+	if (StartScene(destination, error, fallbackPose_, &invalidObject,
 	               sharedScriptData_, std::move(loadedPath))) {
 		return true;
 	}
 
-	if (destination.Contains(destinationObject)) {
-		return failToPrepareDestination(
-		    destinationObject,
-		    SceneScripts::FindFailedScript(destination, destinationObject, error));
+	if (destination.Contains(invalidObject)) {
+		return failToPrepare(
+		    invalidObject, SceneScripts::FindFailedScript(destination, invalidObject, error));
 	}
-	return failToPrepareDestination(0);
+	return failToPrepare(0);
 }
 
 bool SceneSimulation::AdvanceAndCollectCollisions(
