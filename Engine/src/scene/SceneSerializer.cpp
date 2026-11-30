@@ -23,9 +23,11 @@
 
 #include <exception>
 #include <format>
+#include <functional>
 #include <limits>
 #include <map>
 #include <ostream>
+#include <ranges>
 #include <set>
 #include <streambuf>
 #include <stdexcept>
@@ -329,22 +331,19 @@ std::filesystem::path DecodeProjectReference(const std::filesystem::path &path,
 // シーンとPrefabの基準データで同じ素材パスの変換結果を再利用する。
 void RewriteProjectReferences(Scene &scene, const auto &resolve) {
 	std::map<std::filesystem::path, std::filesystem::path> rewrittenPaths;
-	const auto rewrite = [&](const std::filesystem::path &path)
-	    -> const std::filesystem::path & {
-		if (const auto found = rewrittenPaths.find(path); found != rewrittenPaths.end()) {
-			return found->second;
-		}
-		const auto inserted = rewrittenPaths.emplace(path, resolve(path));
-		return inserted.first->second;
-	};
-	SceneAssetReferences::Rewrite(scene, rewrite);
-
-	for (const auto &[id, object] : scene.GetObjects()) {
-		if (!object.prefabLink || object.prefabLink->asset.empty()) {
-			continue;
-		}
-
-		RewritePrefabLinkReferences(*scene.FindObject(id)->prefabLink, rewrite);
+	const std::function<std::filesystem::path(const std::filesystem::path &)> rewrite =
+	    [&](const std::filesystem::path &path) {
+		    if (const auto found = rewrittenPaths.find(path); found != rewrittenPaths.end()) {
+			    return found->second;
+		    }
+		    const auto inserted = rewrittenPaths.emplace(path, resolve(path));
+		    return inserted.first->second;
+	    };
+	for (const auto id : scene.GetObjects() | std::views::keys) {
+		auto &object = *scene.FindObject(id);
+		SceneAssetReferences::Rewrite(object, rewrite);
+		if (object.prefabLink && !object.prefabLink->asset.empty())
+			RewritePrefabLinkReferences(*object.prefabLink, rewrite);
 	}
 }
 
