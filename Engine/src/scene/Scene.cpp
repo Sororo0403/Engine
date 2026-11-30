@@ -156,11 +156,7 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 	// 現在の状態を複製し、検証は操作が終わった候補に対して行う。
 	Scene candidate;
 	candidate.objects_ = objects_;
-	candidate.lighting_ = lighting_;
-	candidate.fog_ = fog_;
-
-	// 削除済み物体のIDも復元できるよう、発行済み番号を引き継ぐ
-	candidate.IncludeIssuedIdsFrom(*this);
+	candidate.CopySettingsAndIssuedIdsFrom(*this);
 
 	if (!operation(candidate)) {
 		return false;
@@ -180,10 +176,15 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 void Scene::CopyFrom(const Scene &source) {
 	Scene candidate;
 	candidate.ReplaceObjects(source.objects_);
-	candidate.lighting_ = source.lighting_;
-	candidate.fog_ = source.fog_;
-	candidate.IncludeIssuedIdsFrom(source);
+	candidate.CopySettingsAndIssuedIdsFrom(source);
 	AdoptValidated(candidate);
+}
+
+void Scene::CopySettingsAndIssuedIdsFrom(const Scene &source) {
+	lighting_ = source.lighting_;
+	fog_ = source.fog_;
+	// 削除済み物体のIDも復元できるよう、発行済み番号を引き継ぐ。
+	IncludeIssuedIdsFrom(source);
 }
 
 bool Scene::SetLighting(std::optional<LightingSettings> lighting) {
