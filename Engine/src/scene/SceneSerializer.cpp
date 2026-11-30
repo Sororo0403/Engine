@@ -1623,9 +1623,11 @@ void ValidateSceneDocumentHeader(const Json &document,
 void ApplySceneDocument(Scene &scene, const Json &document,
                         const std::filesystem::path &projectRoot) {
 	ValidateSceneDocumentHeader(document, projectRoot);
+
+	// 親が後から現れる場合もあるので、全件をIDで索引化してから階層を検証する。
+	auto objects = ReadSceneObjects(RequireSceneObjects(document));
 	Scene candidate;
-	// 親のID順に依存せず全件を読み込み、循環・不在の親・合成後の形状を検証する。
-	candidate.ReplaceObjects(ReadSceneObjects(RequireSceneObjects(document)));
+	candidate.ReplaceObjects(std::move(objects));
 	ApplySceneEnvironment(document, candidate);
 	ValidateWorldTransformsAndColliders(candidate);
 
@@ -1635,6 +1637,7 @@ void ApplySceneDocument(Scene &scene, const Json &document,
 		});
 	}
 
+	// プレハブの検証には復元済みの素材参照を使う。
 	ValidatePrefabLinks(candidate);
 
 	// 全データの読み込みに成功してから、現在のシーンへ反映する。
