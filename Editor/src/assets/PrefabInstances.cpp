@@ -160,8 +160,10 @@ std::optional<Json> Merge(const std::optional<Json> &base,
 	Json result = Json::object();
 	const auto field = [](const Json &value,
 	                      const std::string &key) -> std::optional<Json> {
-		return value.contains(key) ? std::optional{value.at(key)}
-		                           : std::nullopt;
+		const auto found = value.find(key);
+		if (found == value.end())
+			return std::nullopt;
+		return *found;
 	};
 
 	for (const auto &key : keys) {
