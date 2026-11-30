@@ -158,16 +158,13 @@ bool PrefabSerializer::Serialize(const Scene &source,
 		if (!IsPrefabPath(path)) {
 			throw std::runtime_error("Prefab root or destination is invalid.");
 		}
-		const auto [root, minimum] = ValidateHierarchy(source);
+		const auto [root, minimumNextSourceId] = ValidateHierarchy(source);
 		if (expectedRoot && root != *expectedRoot) {
 			throw std::runtime_error("Prefab root or destination is invalid.");
 		}
 
-		if (!nextSourceId) {
-			nextSourceId = minimum;
-		}
-
-		if (nextSourceId < minimum) {
+		const auto counter = nextSourceId == 0 ? minimumNextSourceId : nextSourceId;
+		if (counter < minimumNextSourceId) {
 			throw std::runtime_error(
 			    "Prefab source ID counter must be greater than existing IDs.");
 		}
@@ -184,7 +181,7 @@ bool PrefabSerializer::Serialize(const Scene &source,
 		const Json document{{"format", kPrefabFormat},
 		                    {"version", kPrefabVersion},
 		                    {"root", root},
-		                    {"nextSourceId", nextSourceId},
+		                    {"nextSourceId", counter},
 		                    {"scene", std::move(data)}};
 		auto result = document.dump(2);
 		text.swap(result);
