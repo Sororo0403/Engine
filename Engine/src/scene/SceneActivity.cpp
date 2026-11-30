@@ -15,8 +15,8 @@ bool SceneActivity::BuildStates(const Scene &scene, States &states) {
 
 	for (const auto id : order) {
 		const auto &object = *scene.FindObject(id);
-		result.emplace(id, object.active && (object.GetParentId() == 0 ||
-		                                     result.at(object.GetParentId())));
+		const auto parent = object.GetParentId();
+		result.emplace(id, object.active && (parent == 0 || result.at(parent)));
 	}
 
 	states.swap(result);
@@ -28,19 +28,17 @@ bool SceneActivity::IsActive(const Scene &scene, SceneObjectId id) {
 		return false;
 	}
 
-	bool active = true;
 	std::size_t visited = 0;
 
 	while (id != 0) {
 		const auto *object = scene.FindObject(id);
 
-		if (!object || ++visited > scene.GetObjects().size()) {
+		if (!object || !object->active || ++visited > scene.GetObjects().size()) {
 			return false;
 		}
 
-		active &= object->active;
 		id = object->GetParentId();
 	}
 
-	return active;
+	return true;
 }
