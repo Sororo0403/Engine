@@ -981,11 +981,12 @@ void EditorHistory::Invalidate() {
 	initialState_ = newInitialState;
 }
 
-void EditorHistory::Reset(bool modified) {
+void EditorHistory::Reset(bool modified) noexcept {
 	ClearEdits();
 	savedState_ = 0;
-	nextState_ = 1;
-	initialState_ = modified ? AllocateState() : savedState_;
+	// 未保存で開始する場合は、保存地点とは別の状態番号を割り当てる。
+	initialState_ = modified ? 1 : savedState_;
+	nextState_ = initialState_ + 1;
 }
 
 EditorHistory::PreparedAssetRewrite EditorHistory::PrepareAssetRewrite(

@@ -164,7 +164,7 @@ class EditorHistory {
 	/// 履歴と編集状態をクリアして、新しい初期状態を作る
 	/// </summary>
 	/// <param name="modified">初期状態を未保存の変更として扱うか</param>
-	void Reset(bool modified = false);
+	void Reset(bool modified = false) noexcept;
 
 	class PreparedAssetRewrite;
 
