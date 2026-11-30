@@ -392,6 +392,7 @@ class SceneSimulation {
 	/// </summary>
 	/// <param name="source">取り込む候補</param>
 	void AdoptCandidate(SceneSimulation &source);
+	void CommitSceneUpdate(SceneSimulation &candidate);
 	template <class Source>
 	void TransferState(Source &&source);
 

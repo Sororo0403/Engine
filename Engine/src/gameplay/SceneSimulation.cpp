@@ -314,11 +314,8 @@ bool SceneSimulation::StartScene(
 		if (!working.RunStartup(error, invalidObject))
 			return false;
 
-		working.audioRevision_ = audioRevision_ + 1;
 		working.sceneRevision_ = sceneRevision_ + 1;
-		AdoptCandidate(working);
-		// 開始処理全体が成功してから、候補に蓄えたLuaログを出力する。
-		scripts_.FlushLogs();
+		CommitSceneUpdate(working);
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
@@ -844,11 +841,15 @@ bool SceneSimulation::RunFrameTransaction(
 	}
 
 	working.lastUpdateError_.clear();
-	working.audioRevision_ = audioRevision_ + 1;
-	AdoptCandidate(working);
-	// フレーム全体が成功してから、候補に蓄えたLuaログを出力する。
-	scripts_.FlushLogs();
+	CommitSceneUpdate(working);
 	return true;
+}
+
+void SceneSimulation::CommitSceneUpdate(SceneSimulation &candidate) {
+	candidate.audioRevision_ = audioRevision_ + 1;
+	AdoptCandidate(candidate);
+	// 開始処理またはフレーム全体が成功してから、候補のLuaログを出力する。
+	scripts_.FlushLogs();
 }
 
 bool SceneSimulation::RunFrameInPlace(
