@@ -1,6 +1,7 @@
 #include "scene/SceneObjectReferences.h"
 #include "scene/SceneObject.h"
 #include <algorithm>
+#include <ranges>
 
 namespace {
 /// <summary>
@@ -10,10 +11,9 @@ namespace {
 /// <typeparam name="F">対象IDを受け取る処理</typeparam>
 /// <param name="object">列挙する物体</param>
 /// <param name="visit">各対象IDに適用する処理</param>
-template <class T, class F> void Visit(T &object, F visit) {
+template <class T, class F> void VisitTargets(T &object, F visit) {
 	if (object.script) {
-		for (auto &[name, target] : object.script->references) {
-			(void)name;
+		for (auto &target : object.script->references | std::views::values) {
 			visit(target);
 		}
 	}
@@ -25,8 +25,7 @@ template <class T, class F> void Visit(T &object, F visit) {
 	if (object.animationClip) {
 		for (auto &track : object.animationClip->tracks)
 			visit(track.target);
-		for (auto &[slot, target] : object.animationClip->bindings) {
-			(void)slot;
+		for (auto &target : object.animationClip->bindings | std::views::values) {
 			visit(target);
 		}
 	}
@@ -49,7 +48,7 @@ void ClearMatchingTargets(SceneObject &object, auto matches) noexcept {
 	if (object.prefabLink && matches(object.prefabLink->root))
 		object.prefabLink.reset();
 
-	Visit(object, [&](SceneObjectId &target) {
+	VisitTargets(object, [&](SceneObjectId &target) {
 		if (target != 0 && matches(target))
 			target = 0;
 	});
@@ -60,14 +59,13 @@ void SceneObjectReferences::Remap(
     SceneObject &object, const std::map<SceneObjectId, SceneObjectId> &remap) {
 	if (object.prefabLink && remap.contains(object.prefabLink->root) &&
 	    !object.prefabLink->objects.empty()) {
-		for (auto &[source, current] : object.prefabLink->objects) {
-			(void)source;
+		for (auto &current : object.prefabLink->objects | std::views::values) {
 			const auto found = remap.find(current);
 			current = found == remap.end() ? 0 : found->second;
 		}
 	}
 
-	Visit(object, [&](SceneObjectId &target) {
+	VisitTargets(object, [&](SceneObjectId &target) {
 		const auto found = remap.find(target);
 
 		if (target != 0 && found != remap.end()) {
@@ -80,7 +78,7 @@ bool SceneObjectReferences::HasExternal(
     const SceneObject &object,
     std::span<const SceneObjectId> allowed) noexcept {
 	bool result = false;
-	Visit(object, [&](SceneObjectId target) {
+	VisitTargets(object, [&](SceneObjectId target) {
 		result |= target != 0 && std::find(allowed.begin(), allowed.end(),
 		                                   target) == allowed.end();
 	});
