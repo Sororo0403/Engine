@@ -238,10 +238,10 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 		return {};
 	}
 
-	std::map<SceneObjectId, SceneObjectId> remap;
+	std::map<SceneObjectId, SceneObjectId> sourceToCreated;
 	for (const auto id : sourceIds) {
 		if (id == 0 || id == (std::numeric_limits<SceneObjectId>::max)() ||
-		    !remap.emplace(id, 0).second) {
+		    !sourceToCreated.emplace(id, 0).second) {
 			return {};
 		}
 	}
@@ -261,7 +261,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 
 	for (auto &object : objects) {
 		// Prefabの所有関係は、ルートも複製される場合だけ引き継ぐ。
-		if (object.prefabLink && !remap.contains(object.prefabLink->root)) {
+		if (object.prefabLink && !sourceToCreated.contains(object.prefabLink->root)) {
 			object.prefabLink.reset();
 		}
 
@@ -294,7 +294,7 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	const auto resultStateId = PrepareAppend();
 
 	const bool created = scene_.ApplyTransaction([&objects, &createdIds,
-	                                              &commands, &remap,
+	                                              &commands, &sourceToCreated,
 	                                              sourceIds, hasSourceIds](Scene &working) {
 		// 全IDが決まってから参照を解決し、入力順に依存しないようにする。
 		for (std::size_t i = 0; i < objects.size(); ++i) {
@@ -302,22 +302,23 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 			createdIds.push_back(id);
 
 			if (hasSourceIds) {
-				remap.at(sourceIds[i]) = id;
+				sourceToCreated.at(sourceIds[i]) = id;
 			}
 		}
 
 		for (std::size_t i = 0; i < objects.size(); ++i) {
 			const auto id = createdIds[i];
-			auto parent = objects[i].GetParentId();
-			if (const auto found = remap.find(parent); found != remap.end())
-				parent = found->second;
+			const auto sourceParent = objects[i].GetParentId();
+			const auto copiedParent = sourceToCreated.find(sourceParent);
+			const auto parent = copiedParent != sourceToCreated.end()
+			                        ? copiedParent->second : sourceParent;
 			if (parent &&
 			    !SceneHierarchy::SetParent(working, id, parent, false))
 				return false;
 
 			// 元のIDがある場合は、コンポーネントの参照も新しいIDへ付け替える。
 			if (hasSourceIds)
-				SceneObjectReferences::Remap(*working.FindObject(id), remap);
+				SceneObjectReferences::Remap(*working.FindObject(id), sourceToCreated);
 		}
 
 		SceneHierarchy::WorldTransforms transforms;
