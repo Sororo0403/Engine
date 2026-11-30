@@ -717,12 +717,9 @@ AnimatorComponent ReadAnimator(const Json &v) {
 		throw std::runtime_error(
 		    "Animator requires a clip name, numeric speed and "
 		    "boolean flags.");
-	AnimatorComponent value{
+	return AnimatorComponent{
 	    v.at("clip").get<std::string>(), v.at("speed").get<float>(),
 	    v.at("loop").get<bool>(), v.at("playOnStart").get<bool>()};
-	if (!value.IsValid())
-		throw std::runtime_error("Animator settings are invalid.");
-	return value;
 }
 
 Json WriteParticleEmitter(const ParticleEmitterComponent &p) {
@@ -811,9 +808,6 @@ ParticleEmitterComponent ReadParticleEmitter(const Json &v) {
 		}
 	}
 
-	if (!p.IsValid())
-		throw std::runtime_error(
-		    "Particle Emitter settings are invalid.");
 	return p;
 }
 
@@ -908,9 +902,6 @@ TransformAnimationComponent ReadTransformAnimation(const Json &value) {
 		    "Animation interpolation is invalid.");
 	animation.speed = value.at("speed").get<float>();
 	animation.playOnStart = value.at("playOnStart").get<bool>();
-	if (!animation.IsValid())
-		throw std::runtime_error(
-		    "Transform Animation settings are invalid.");
 	return animation;
 }
 
@@ -957,9 +948,6 @@ MotionPathComponent ReadMotionPath(const Json &value) {
 
 	const auto mode = value.at("mode").get<std::string>();
 	path.mode = ReadPlaybackMode<MotionPathComponent::Mode>(mode, "Motion Path mode is invalid.");
-	if (!path.IsValid())
-		throw std::runtime_error(
-		    "Motion Path settings are invalid.");
 	return path;
 }
 
