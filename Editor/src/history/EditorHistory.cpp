@@ -135,14 +135,10 @@ bool EditorHistory::BeginRename(SceneObjectId objectId) {
 bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 	CommitEdit();
 
-	if (objectIds.empty()) {
-		return false;
-	}
-
 	std::vector<SceneObjectId> objectsToDelete;
 	if (!SceneHierarchy::ExpandSelection(scene_, objectIds, objectsToDelete))
 		return false;
-	const std::set<SceneObjectId> removed(objectsToDelete.begin(), objectsToDelete.end());
+	const std::set<SceneObjectId> deletedIds(objectsToDelete.begin(), objectsToDelete.end());
 	// 親から子へ展開した一覧を反転し、どちらの削除経路でも子を先に削除する。
 	const auto deletionOrder = objectsToDelete | std::views::reverse;
 	const auto clearRemovedTargets = [&](SceneObject &object) {
@@ -159,7 +155,7 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 			    for (const auto &[id, object] : candidate.GetObjects()) {
 				    (void)object;
 
-				    if (!removed.contains(id)) {
+				    if (!deletedIds.contains(id)) {
 					    clearRemovedTargets(*candidate.FindObject(id));
 				    }
 			    }
@@ -179,7 +175,7 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 
 	// Undoでは削除物体を先に復元し、その後で残る物体の参照を戻す。
 	for (const auto &[id, object] : scene_.GetObjects()) {
-		if (removed.contains(id)) {
+		if (deletedIds.contains(id)) {
 			continue;
 		}
 
