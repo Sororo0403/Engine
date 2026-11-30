@@ -4,9 +4,9 @@
 
 #include <utility>
 
-ObjectCommand::ObjectCommand(SceneObjectId objectId, SceneObject object,
+ObjectCommand::ObjectCommand(SceneObjectId objectId, SceneObject snapshot,
                              Kind kind) noexcept
-    : objectId_(objectId), object_(std::move(object)), kind_(kind) {
+    : objectId_(objectId), snapshot_(std::move(snapshot)), kind_(kind) {
 }
 
 bool ObjectCommand::Undo(Scene &scene) const {
@@ -19,9 +19,9 @@ bool ObjectCommand::Redo(Scene &scene) const {
 
 bool ObjectCommand::Apply(Scene &scene, Kind operation) const {
 	if (operation == Kind::CREATE)
-		return scene.RestoreObject(objectId_, object_);
+		return scene.RestoreObject(objectId_, snapshot_);
 
 	// 履歴の記録と一致する物体だけを削除する。
 	const auto *current = scene.FindObject(objectId_);
-	return current && *current == object_ && scene.DestroyObject(objectId_);
+	return current && *current == snapshot_ && scene.DestroyObject(objectId_);
 }

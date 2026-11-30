@@ -23,9 +23,9 @@ class ObjectCommand {
 	/// 物体の追加・削除内容を保持する。シーンへの反映は行わない
 	/// </summary>
 	/// <param name="objectId">操作した物体のID</param>
-	/// <param name="object">操作した物体のデータ</param>
+	/// <param name="snapshot">追加した時点または削除する直前の物体データ</param>
 	/// <param name="kind">記録する操作の種類</param>
-	ObjectCommand(SceneObjectId objectId, SceneObject object,
+	ObjectCommand(SceneObjectId objectId, SceneObject snapshot,
 	              Kind kind) noexcept;
 
 	/// <summary>
@@ -46,13 +46,13 @@ class ObjectCommand {
 	/// 履歴に保持する値の素材参照を更新する
 	/// </summary>
 	void RewriteObjects(const SceneAssetReferences::ObjectRewrite &rewrite) {
-		rewrite(object_);
+		rewrite(snapshot_);
 	}
 
   private:
 	bool Apply(Scene &scene, Kind operation) const;
 
 	SceneObjectId objectId_ = 0;
-	SceneObject object_;
+	SceneObject snapshot_;
 	Kind kind_ = Kind::CREATE;
 };
