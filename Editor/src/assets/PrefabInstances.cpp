@@ -69,7 +69,8 @@ void ValidateResources(const Scene &source) {
 /// </summary>
 /// <param name="link">根が保持するリンク</param>
 /// <param name="result">読み込む基準シーン</param>
-void ReadBaseline(const PrefabLinkComponent &link, Scene &result) {
+// 前回取り込んだ素材の状態を復元し、リンクが記録したルートと照合する。
+void ReadInstanceBaseline(const PrefabLinkComponent &link, Scene &result) {
 	if (!link.IsValid() || link.asset.empty() ||
 	    !SceneSerializer::Deserialize(result, link.baseline) ||
 	    RequirePrefabAssetRoot(result) != link.source) {
@@ -211,7 +212,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 	const auto &link = *originalRoot.prefabLink;
 	const IdMap baselineMap(link.objects.begin(), link.objects.end());
 	Scene base, next;
-	ReadBaseline(link, base);
+	ReadInstanceBaseline(link, base);
 
 	if (RequirePrefabAssetRoot(latest) != link.source) {
 		throw std::runtime_error("The Prefab root identity changed. Unpack and "
@@ -640,7 +641,7 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 		const auto &scene = history.GetScene();
 		const auto link = *scene.FindObject(root)->prefabLink;
 		Scene base, disk;
-		ReadBaseline(link, base);
+		ReadInstanceBaseline(link, base);
 		SceneObjectId counter = 0;
 
 		if (!PrefabSerializer::Load(link.asset, disk, error, &counter)) {
