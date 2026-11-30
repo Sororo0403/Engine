@@ -86,14 +86,20 @@ bool EditorHistory::SetParent(std::span<const SceneObjectId> ids,
 	if (!SceneHierarchy::GetSelectionRoots(scene_, ids, roots) ||
 	    (parent != 0 && !scene_.Contains(parent)))
 		return false;
+
+	std::erase_if(roots, [&](SceneObjectId id) {
+		return scene_.FindObject(id)->GetParentId() == parent;
+	});
+	if (roots.empty())
+		return true;
+
 	Scene working;
 	working.ReplaceObjects(scene_.GetObjects());
 	std::vector<CommandGroup::Command> commands;
+	commands.reserve(roots.size());
 
 	for (const auto id : roots) {
 		const auto &before = *scene_.FindObject(id);
-		if (before.GetParentId() == parent)
-			continue;
 		if (!SceneHierarchy::SetParent(working, id, parent, keepWorld))
 			return false;
 		const auto &after = *working.FindObject(id);
@@ -102,8 +108,6 @@ bool EditorHistory::SetParent(std::span<const SceneObjectId> ids,
 		                                    {after.GetParentId(), after.transform}});
 	}
 
-	if (commands.empty())
-		return true;
 	SceneHierarchy::WorldTransforms transforms;
 	if (!SceneHierarchy::BuildWorldTransforms(working, transforms))
 		return false;
