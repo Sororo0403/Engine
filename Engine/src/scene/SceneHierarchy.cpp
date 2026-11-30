@@ -276,7 +276,7 @@ bool SceneHierarchy::GetWorldTransform(const Scene &scene, SceneObjectId id,
 		return false;
 	}
 
-	std::vector<SceneObjectId> pending;
+	std::vector<const Transform *> localTransforms;
 	// 物体数を超えて親をたどる場合は、同じ物体を再訪している。
 	const auto objectCount = scene.GetObjects().size();
 	auto current = id;
@@ -284,20 +284,21 @@ bool SceneHierarchy::GetWorldTransform(const Scene &scene, SceneObjectId id,
 	while (current != 0) {
 		const auto *object = scene.FindObject(current);
 
-		if (!object || pending.size() == objectCount) {
+		if (!object || localTransforms.size() == objectCount) {
 			return false;
 		}
 
-		pending.push_back(current);
+		localTransforms.push_back(&object->transform);
 		current = object->GetParentId();
 	}
 
 	SceneWorldTransform result;
 
-	for (auto it = pending.rbegin(); it != pending.rend(); ++it) {
+	// 取得済みのローカル変形を親から子へ合成する。
+	for (auto it = localTransforms.rbegin(); it != localTransforms.rend(); ++it) {
 		SceneWorldTransform next;
 
-		if (!Compose(scene.FindObject(*it)->transform, &result, next)) {
+		if (!Compose(**it, &result, next)) {
 			return false;
 		}
 
