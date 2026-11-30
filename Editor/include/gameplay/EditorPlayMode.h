@@ -182,6 +182,7 @@ class EditorPlayMode {
 	}
 
   private:
+	bool PrepareStartedSession(std::string &error, SceneObjectId *invalidObject);
 	void ResetPlayFrameState();
 	void ClearPreparedGameView();
 	bool DrawGameViewImage(const ImGuiSystem &ui);

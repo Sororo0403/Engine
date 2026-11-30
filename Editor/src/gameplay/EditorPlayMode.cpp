@@ -267,8 +267,7 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		return false;
 	}
 
-	if (!UpdateAudio(false, error, invalidObject, AudioUpdate::PREPARE_SCENE)) {
-		Stop();
+	if (!PrepareStartedSession(error, invalidObject)) {
 		return false;
 	}
 
@@ -280,7 +279,6 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	frameTimeLimit_ = config.frameTimeLimit;
 	gameWidth_ = config.width;
 	gameHeight_ = config.height;
-	ResetPlayFrameState();
 	return true;
 }
 
@@ -307,6 +305,11 @@ bool EditorPlayMode::Restart(std::string &error,
 		return false;
 	}
 
+	return PrepareStartedSession(error, invalidObject);
+}
+
+bool EditorPlayMode::PrepareStartedSession(std::string &error,
+                                           SceneObjectId *invalidObject) {
 	if (!UpdateAudio(false, error, invalidObject, AudioUpdate::PREPARE_SCENE)) {
 		if (invalidObject && !session_.HasSourceObject(*invalidObject)) {
 			*invalidObject = 0;
