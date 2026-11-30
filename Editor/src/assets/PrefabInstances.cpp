@@ -16,6 +16,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 
@@ -400,9 +401,9 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 	}
 
 	for (const auto &[id, previous] : previousLinks) {
-		if (result.Contains(id) && previous.root != root &&
-		    result.Contains(previous.root)) {
-			result.FindObject(id)->prefabLink = previous;
+		if (auto *object = result.FindObject(id);
+		    object && previous.root != root && result.Contains(previous.root)) {
+			object->prefabLink = previous;
 		}
 	}
 
@@ -416,11 +417,11 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 	updated.asset = link.asset;
 	updated.baseline = Document(next).dump(2);
 	updated.objects.assign(mappings.begin(), mappings.end());
-	const std::vector<SceneObjectId> removed(remove.begin(), remove.end());
-
-	for (const auto &[id, object] : result.GetObjects()) {
-		(void)object;
-		SceneObjectReferences::ClearTargets(*result.FindObject(id), removed);
+	if (!remove.empty()) {
+		const std::vector<SceneObjectId> removed(remove.begin(), remove.end());
+		for (const auto id : result.GetObjects() | std::views::keys) {
+			SceneObjectReferences::ClearTargets(*result.FindObject(id), removed);
+		}
 	}
 
 	PreservePrimaryCamera(result, affected);
