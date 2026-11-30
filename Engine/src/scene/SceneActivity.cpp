@@ -11,6 +11,12 @@ bool SceneActivity::BuildStates(const Scene &scene, States &states) {
 		return false;
 	}
 
+	BuildStatesInEvaluationOrder(scene, order, states);
+	return true;
+}
+
+void SceneActivity::BuildStatesInEvaluationOrder(
+    const Scene &scene, std::span<const SceneObjectId> order, States &states) {
 	States result;
 
 	for (const auto id : order) {
@@ -20,7 +26,6 @@ bool SceneActivity::BuildStates(const Scene &scene, States &states) {
 	}
 
 	states.swap(result);
-	return true;
 }
 
 bool SceneActivity::IsActive(const Scene &scene, SceneObjectId id) {

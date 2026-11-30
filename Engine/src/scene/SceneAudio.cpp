@@ -77,12 +77,13 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 	try {
 		SceneHierarchy::WorldTransforms transforms;
 		SceneActivity::States active;
+		std::vector<SceneObjectId> order;
 
-		if (!SceneHierarchy::BuildWorldTransforms(scene, transforms) ||
-		    !SceneActivity::BuildStates(scene, active)) {
+		if (!SceneHierarchy::BuildWorldTransforms(scene, transforms, &order)) {
 			throw std::runtime_error(
 			    "Audio source or listener hierarchy is invalid.");
 		}
+		SceneActivity::BuildStatesInEvaluationOrder(scene, order, active);
 		return Collect(scene, camera, transforms, active, frame, error,
 		               invalidObject);
 	} catch (const std::exception &exception) {
