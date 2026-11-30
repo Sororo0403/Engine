@@ -344,18 +344,19 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 	for (const auto source : placedSources) {
 		const auto id = mappings.at(source);
-		const auto value = Mapped(*next.FindObject(source), source, references);
-		Json merged = value;
+		auto latestObject = Mapped(*next.FindObject(source), source, references);
+		Json merged;
 
 		if (!revert && current.contains(source) && base.Contains(source)) {
 			const auto previous = Mapped(*base.FindObject(source), source, baselineMap);
-			merged = *MergePrefabOverrides(&previous, &objects.at(id), &value);
+			merged = *MergePrefabOverrides(&previous, &objects.at(id), &latestObject);
+		} else {
+			merged = std::move(latestObject);
 		}
 
 		if (source == link.source) {
 			merged["parent"] = originalRoot.GetParentId();
-			merged["transform"] =
-			    ObjectData(originalRoot, root).at("transform");
+			merged["transform"] = objects.at(root).at("transform");
 		}
 
 		objects[id] = std::move(merged);
