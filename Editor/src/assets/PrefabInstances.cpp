@@ -522,6 +522,7 @@ PrefabInstances::Instantiate(const std::filesystem::path &asset,
 		}
 
 		const auto baseline = Document(placed).dump(2);
+		ids.reserve(placed.GetObjects().size());
 		const bool applied = history.ApplySceneChanges(
 		    [&](Scene &candidate) {
 			    IdMap map;
@@ -529,16 +530,16 @@ PrefabInstances::Instantiate(const std::filesystem::path &asset,
 			    for (const auto &[source, object] : placed.GetObjects()) {
 				    const auto id =
 				        candidate.CreateObject(SceneObject{object, 0});
-				    map[source] = id;
+				    map.emplace(source, id);
 				    ids.push_back(id);
 			    }
 
 			    const auto root = map.at(sourceRoot);
 
-			    for (const auto &[source, value] : placed.GetObjects()) {
-				    const auto id = map.at(source);
+			    // IDの対応がすべて揃ってから、親子関係と物体参照を設定する。
+			    for (const auto &[source, id] : map) {
 				    auto &object = *candidate.FindObject(id);
-				    const auto parent = value.GetParentId();
+				    const auto parent = placed.FindObject(source)->GetParentId();
 
 				    SceneObjectReferences::Remap(object, map);
 				    object.prefabLink =
