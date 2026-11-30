@@ -4,6 +4,11 @@
 #include <ranges>
 
 namespace {
+bool IsOutsideScope(SceneObjectId target,
+                    std::span<const SceneObjectId> allowed) noexcept {
+	return std::ranges::find(allowed, target) == allowed.end();
+}
+
 /// <summary>
 /// 対象IDを持つ各コンポーネントを、複製・削除・コピーで共通に列挙する
 /// </summary>
@@ -79,8 +84,7 @@ bool SceneObjectReferences::HasExternal(
     std::span<const SceneObjectId> allowed) noexcept {
 	bool result = false;
 	VisitTargets(object, [&](SceneObjectId target) {
-		result |= target != 0 && std::find(allowed.begin(), allowed.end(),
-		                                   target) == allowed.end();
+		result = result || (target != 0 && IsOutsideScope(target, allowed));
 	});
 	return result;
 }
@@ -88,7 +92,7 @@ bool SceneObjectReferences::HasExternal(
 void SceneObjectReferences::ClearExternal(
     SceneObject &object, std::span<const SceneObjectId> allowed) noexcept {
 	ClearMatchingTargets(object, [&](SceneObjectId target) {
-		return std::ranges::find(allowed, target) == allowed.end();
+		return IsOutsideScope(target, allowed);
 	});
 }
 
