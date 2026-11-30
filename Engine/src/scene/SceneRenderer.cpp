@@ -710,11 +710,11 @@ bool SceneRenderer::UpdateGameView(const SceneSimulation &simulation,
                                   std::optional<float> fallbackAmbient) {
 	if (!UpdateSimulationEffects(simulation, error))
 		return false;
-	const bool viewConfigured =
-	    SetUIButtonVisuals(simulation.GetUI().GetVisuals()) &&
-	    (!fallbackAmbient || SetFallbackAmbient(*fallbackAmbient)) &&
-	    SetCamera(simulation.GetCameraPose(), simulation.GetCameraSettings());
-	if (!viewConfigured || !Update(width, height)) {
+	// UI、照明、カメラの設定を取り込んでから描画データを更新する。
+	if (!SetUIButtonVisuals(simulation.GetUI().GetVisuals()) ||
+	    (fallbackAmbient && !SetFallbackAmbient(*fallbackAmbient)) ||
+	    !SetCamera(simulation.GetCameraPose(), simulation.GetCameraSettings()) ||
+	    !Update(width, height)) {
 		error = "Could not prepare the scene for rendering.";
 		return false;
 	}
