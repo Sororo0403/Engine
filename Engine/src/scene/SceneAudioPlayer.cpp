@@ -41,13 +41,6 @@ bool SceneAudioPlayer::Start(const CameraPose &camera, bool paused,
 bool SceneAudioPlayer::Update(const CameraPose &camera, bool paused,
                               std::string &error, SceneObjectId *invalidObject,
                               const SceneAudioActions &actions) {
-	if (!lastSynchronizedActionRevision_) {
-		error = "Start scene audio before updating it.";
-		if (invalidObject)
-			*invalidObject = 0;
-		return false;
-	}
-
 	return Synchronize(camera, paused, SynchronizeMode::UPDATE, error, invalidObject, actions);
 }
 
@@ -201,6 +194,13 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
                                    SceneObjectId *invalidObject,
                                    const SceneAudioActions &actions) {
 	const bool restart = mode == SynchronizeMode::START;
+	if (!restart && !lastSynchronizedActionRevision_) {
+		error = "Start scene audio before updating it.";
+		if (invalidObject)
+			*invalidObject = 0;
+		return false;
+	}
+
 	SceneAudioFrame frame;
 	if (!SceneAudio::Collect(scene_, camera, frame, error, invalidObject))
 		return false;
@@ -213,8 +213,7 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 	};
 
 	try {
-		if (!restart && lastSynchronizedActionRevision_ &&
-		    actions.revision < *lastSynchronizedActionRevision_) {
+		if (!restart && actions.revision < *lastSynchronizedActionRevision_) {
 			error =
 			    "Use the latest simulation audio actions when synchronizing "
 			    "scene audio.";
