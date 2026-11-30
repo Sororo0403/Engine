@@ -92,22 +92,22 @@ bool SceneAudioPlayer::UpdateSpatialState(const SceneAudioFrame &frame,
 
 	for (const auto &source : frame.sources) {
 		auto &entry = entries_.at(source.id);
+		if (!entry.handle)
+			continue;
 
 		if (!audio_.IsAvailable()) {
-			if (entry.handle) {
-				ReleasePlayback(entry);
-				// デバイスが復帰したら、この音源を再生し直す。
-				entry.pending = true;
-			}
-
+			ReleasePlayback(entry);
+			// デバイスが復帰したら、この音源を再生し直す。
+			entry.pending = true;
 			continue;
 		}
 
-		if (entry.handle && audio_.GetState(entry.handle) == AudioPlaybackState::STOPPED) {
+		if (audio_.GetState(entry.handle) == AudioPlaybackState::STOPPED) {
 			ReleasePlayback(entry);
+			continue;
 		}
 
-		if (entry.handle && source.playback.spatial)
+		if (source.playback.spatial)
 			changes.push_back({entry.handle, source.playback.emitter});
 	}
 
