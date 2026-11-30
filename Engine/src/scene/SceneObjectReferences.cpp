@@ -4,9 +4,9 @@
 #include <ranges>
 
 namespace {
-bool IsOutsideScope(SceneObjectId target,
-                    std::span<const SceneObjectId> allowed) noexcept {
-	return std::ranges::find(allowed, target) == allowed.end();
+bool ContainsTarget(std::span<const SceneObjectId> ids,
+                    SceneObjectId target) noexcept {
+	return std::ranges::find(ids, target) != ids.end();
 }
 
 /// <summary>
@@ -50,6 +50,7 @@ template <class T, class F> void VisitTargets(T &object, F visit) {
 }
 
 void ClearMatchingTargets(SceneObject &object, auto matches) noexcept {
+	// ルートを失うと所有関係を表せないため、Prefab Link全体を外す。
 	if (object.prefabLink && matches(object.prefabLink->root))
 		object.prefabLink.reset();
 
@@ -62,8 +63,8 @@ void ClearMatchingTargets(SceneObject &object, auto matches) noexcept {
 
 void SceneObjectReferences::Remap(
     SceneObject &object, const std::map<SceneObjectId, SceneObjectId> &remap) {
-	if (object.prefabLink && remap.contains(object.prefabLink->root) &&
-	    !object.prefabLink->objects.empty()) {
+	// Prefabのルートを複製するときは、所有する物体の対応表も付け替える。
+	if (object.prefabLink && remap.contains(object.prefabLink->root)) {
 		for (auto &current : object.prefabLink->objects | std::views::values) {
 			const auto found = remap.find(current);
 			current = found == remap.end() ? 0 : found->second;
@@ -71,9 +72,9 @@ void SceneObjectReferences::Remap(
 	}
 
 	VisitTargets(object, [&](SceneObjectId &target) {
-		const auto found = remap.find(target);
-
-		if (target != 0 && found != remap.end()) {
+		if (target == 0)
+			return;
+		if (const auto found = remap.find(target); found != remap.end()) {
 			target = found->second;
 		}
 	});
@@ -84,7 +85,7 @@ bool SceneObjectReferences::HasExternal(
     std::span<const SceneObjectId> allowed) noexcept {
 	bool result = false;
 	VisitTargets(object, [&](SceneObjectId target) {
-		result = result || (target != 0 && IsOutsideScope(target, allowed));
+		result = result || (target != 0 && !ContainsTarget(allowed, target));
 	});
 	return result;
 }
@@ -92,13 +93,13 @@ bool SceneObjectReferences::HasExternal(
 void SceneObjectReferences::ClearExternal(
     SceneObject &object, std::span<const SceneObjectId> allowed) noexcept {
 	ClearMatchingTargets(object, [&](SceneObjectId target) {
-		return IsOutsideScope(target, allowed);
+		return !ContainsTarget(allowed, target);
 	});
 }
 
 void SceneObjectReferences::ClearTargets(
     SceneObject &object, std::span<const SceneObjectId> removed) noexcept {
 	ClearMatchingTargets(object, [&](SceneObjectId target) {
-		return std::ranges::find(removed, target) != removed.end();
+		return ContainsTarget(removed, target);
 	});
 }

@@ -9,6 +9,7 @@ struct SceneObject;
 namespace SceneObjectReferences {
 /// <summary>
 /// 親子関係以外のコンポーネント参照を、対応表にある新しいIDへ付け替える
+/// Prefabのルートを付け替える場合、その所有物体の対応表では未対応の物体を0にする
 /// </summary>
 /// <param name="object">Follow CameraとTrigger Actionsを含む変更対象</param>
 /// <param name="remap">旧IDと新IDの対応。対応表にない参照は保持する</param>
