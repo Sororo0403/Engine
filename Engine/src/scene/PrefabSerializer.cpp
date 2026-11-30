@@ -21,11 +21,11 @@ struct PrefabHierarchy {
 };
 
 /// <summary>
-/// 全物体が1つの階層を構成し、範囲外を参照しないことを確認する
+/// 単一ルート、参照範囲、シーン形式での書き出し可否を検証する
 /// </summary>
 /// <param name="scene">検証するPrefab</param>
 /// <returns>根のIDと、既存IDと重ならない次のIDの最小値。無効な階層や参照は例外</returns>
-PrefabHierarchy ValidateHierarchy(const Scene &scene) {
+PrefabHierarchy ValidatePrefabContents(const Scene &scene) {
 	SceneObjectId root = 0;
 	std::vector<SceneObjectId> ids;
 
@@ -103,7 +103,7 @@ bool ReadPrefab(const std::filesystem::path &path, Scene &result,
 			throw std::runtime_error("The Prefab object settings are invalid.");
 		}
 		ResolvePrefabAssetPaths(candidate, source.parent_path());
-		const auto hierarchy = ValidateHierarchy(candidate);
+		const auto hierarchy = ValidatePrefabContents(candidate);
 		if (hierarchy.root != document.at("root").get<SceneObjectId>()) {
 			throw std::runtime_error("The Prefab root does not match its hierarchy.");
 		}
@@ -158,7 +158,7 @@ bool PrefabSerializer::Serialize(const Scene &source,
 		if (!IsPrefabPath(path)) {
 			throw std::runtime_error("Prefab root or destination is invalid.");
 		}
-		const auto [root, minimumNextSourceId] = ValidateHierarchy(source);
+		const auto [root, minimumNextSourceId] = ValidatePrefabContents(source);
 		if (expectedRoot && root != *expectedRoot) {
 			throw std::runtime_error("Prefab root or destination is invalid.");
 		}
@@ -196,7 +196,7 @@ bool PrefabSerializer::Serialize(const Scene &source,
 bool PrefabSerializer::Validate(const Scene &scene, SceneObjectId &root,
                                 std::string &error) {
 	try {
-		root = ValidateHierarchy(scene).root;
+		root = ValidatePrefabContents(scene).root;
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
