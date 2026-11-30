@@ -354,7 +354,7 @@ class SceneSimulation {
 	bool StartScene(const Scene &source, std::string &error,
 	                const CameraPose &fallbackPose,
 	                SceneObjectId *invalidObject, std::string_view initialScriptData,
-	                std::shared_ptr<const std::filesystem::path> loadedScenePath = {});
+	                std::shared_ptr<const std::filesystem::path> loadedScenePath);
 
 	bool RunStartup(std::string &error, SceneObjectId *invalidObject);
 	bool PlayStartupClips(std::string &error, SceneObjectId *invalidObject);

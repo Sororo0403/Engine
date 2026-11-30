@@ -232,7 +232,9 @@ bool SceneSimulation::Start(const Scene &source, std::string &error,
                             const CameraPose &fallbackPose,
                             SceneObjectId *invalidObject,
                             std::string_view initialScriptData) {
-	return StartScene(source, error, fallbackPose, invalidObject, initialScriptData);
+	// 呼び出し元が用意したシーンで開始する。遷移先としての読込元パスは持たない。
+	return StartScene(source, error, fallbackPose, invalidObject, initialScriptData,
+	                  /*loadedScenePath=*/{});
 }
 
 bool SceneSimulation::Validate(const Scene &source, std::string &error,
