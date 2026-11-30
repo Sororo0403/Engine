@@ -145,9 +145,10 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 	const std::set<SceneObjectId> deletedIds(objectsToDelete.begin(), objectsToDelete.end());
 	// 親から子へ展開した一覧を反転し、どちらの削除経路でも子を先に削除する。
 	const auto deletionOrder = objectsToDelete | std::views::reverse;
-	const auto clearRemovedTargets = [&](SceneObject &object) {
-		SceneObjectReferences::ClearTargets(object, objectsToDelete);
-	};
+	auto survivingObjects =
+	    scene_.GetObjects() | std::views::filter([&](const auto &entry) {
+		    return !deletedIds.contains(entry.first);
+	    });
 	const auto description = objectIds.size() == 1 ? "Delete Object" : "Delete Objects";
 
 	// Prefabの所有関係と削除後の参照を、最終状態までまとめて検証する。
@@ -157,10 +158,8 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 		return ApplySceneChanges(
 		    [&](Scene &candidate) {
 			    // 削除する物体の内容は保持し、残る物体から参照だけを外す。
-			    for (const auto id : candidate.GetObjects() | std::views::keys) {
-				    if (!deletedIds.contains(id))
-					    clearRemovedTargets(*candidate.FindObject(id));
-			    }
+			    for (const auto id : survivingObjects | std::views::keys)
+				    SceneObjectReferences::ClearTargets(*candidate.FindObject(id), objectsToDelete);
 
 			    for (const auto id : deletionOrder) {
 				    if (!candidate.DestroyObject(id))
@@ -176,13 +175,9 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 	commands.reserve(objectsToDelete.size());
 
 	// Undoでは削除物体を先に復元し、その後で残る物体の参照を戻す。
-	for (const auto &[id, object] : scene_.GetObjects()) {
-		if (deletedIds.contains(id)) {
-			continue;
-		}
-
+	for (const auto &[id, object] : survivingObjects) {
 		auto cleared = object;
-		clearRemovedTargets(cleared);
+		SceneObjectReferences::ClearTargets(cleared, objectsToDelete);
 
 		const auto record = [&]<auto Member>() {
 			const auto &before = object.*Member;
