@@ -146,16 +146,15 @@ Json Mapped(SceneObject source, SceneObjectId id, const IdMap &map) {
 /// <param name="current">配置後に編集した値</param>
 /// <param name="latest">アセットの新しい値</param>
 /// <returns>合成した値。配列と任意コンポーネントの追加・削除は一単位として扱う</returns>
-std::optional<Json> MergePrefabOverrides(const std::optional<Json> &base,
-                                        const std::optional<Json> &current,
-                                        const std::optional<Json> &latest) {
-	if (current == base) {
-		return latest;
+std::optional<Json> MergePrefabOverrides(const Json *base, const Json *current,
+                                        const Json *latest) {
+	if (current == base || (current && base && *current == *base)) {
+		return latest ? std::optional{*latest} : std::nullopt;
 	}
 
 	if (!base || !current || !latest || !base->is_object() ||
 	    !current->is_object() || !latest->is_object()) {
-		return current;
+		return current ? std::optional{*current} : std::nullopt;
 	}
 
 	std::set<std::string> keys;
@@ -167,12 +166,9 @@ std::optional<Json> MergePrefabOverrides(const std::optional<Json> &base,
 	}
 
 	Json result = Json::object();
-	const auto field = [](const Json &value,
-	                      const std::string &key) -> std::optional<Json> {
+	const auto field = [](const Json &value, const std::string &key) -> const Json * {
 		const auto found = value.find(key);
-		if (found == value.end())
-			return std::nullopt;
-		return *found;
+		return found == value.end() ? nullptr : &*found;
 	};
 
 	for (const auto &key : keys) {
@@ -357,9 +353,8 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		Json merged = value;
 
 		if (!revert && current.contains(source) && base.Contains(source)) {
-			merged =
-			    *MergePrefabOverrides(Mapped(*base.FindObject(source), source, baselineMap),
-			           objects.at(id), value);
+			const auto previous = Mapped(*base.FindObject(source), source, baselineMap);
+			merged = *MergePrefabOverrides(&previous, &objects.at(id), &value);
 		}
 
 		if (source == link.source) {
