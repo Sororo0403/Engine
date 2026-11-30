@@ -192,9 +192,12 @@ MaterialSlotBindings ReadBindings(const Json &bindings) {
 	return result;
 }
 
+enum class SceneDocumentKind { SCENE, PREFAB_BASELINE };
+
 /// シーンJSONを検証し、成功時だけ現在のシーンを置き換える。
 void ApplySceneDocument(Scene &scene, const Json &document,
-                        const std::filesystem::path &projectRoot = {});
+                        const std::filesystem::path &projectRoot = {},
+                        SceneDocumentKind kind = SceneDocumentKind::SCENE);
 
 bool WithSceneDiagnostics(std::string_view operation, std::string *error,
                           auto process) {
@@ -261,13 +264,7 @@ const Json &RequireSceneObjects(const Json &document) {
 }
 
 void ReadPrefabBaseline(Scene &scene, std::string_view text) {
-	const auto document = Json::parse(text);
-	for (const auto &value : RequireSceneObjects(document)) {
-		if (value.contains("prefabLink")) {
-			throw std::runtime_error("Prefab baselines cannot contain nested links.");
-		}
-	}
-	ApplySceneDocument(scene, document);
+	ApplySceneDocument(scene, Json::parse(text), {}, SceneDocumentKind::PREFAB_BASELINE);
 }
 
 void RewritePrefabLinkReferences(PrefabLinkComponent &link, const auto &rewrite) {
@@ -1617,11 +1614,16 @@ void ValidateSceneDocumentHeader(const Json &document,
 }
 
 void ApplySceneDocument(Scene &scene, const Json &document,
-                        const std::filesystem::path &projectRoot) {
+                        const std::filesystem::path &projectRoot, SceneDocumentKind kind) {
 	ValidateSceneDocumentHeader(document, projectRoot);
 
+	const auto &items = RequireSceneObjects(document);
+	if (kind == SceneDocumentKind::PREFAB_BASELINE &&
+	    std::ranges::any_of(items, [](const auto &item) { return item.contains("prefabLink"); }))
+		throw std::runtime_error("Prefab baselines cannot contain nested links.");
+
 	// 親が後から現れる場合もあるので、全件をIDで索引化してから階層を検証する。
-	auto objects = ReadSceneObjects(RequireSceneObjects(document));
+	auto objects = ReadSceneObjects(items);
 	Scene candidate;
 	candidate.ReplaceObjects(std::move(objects));
 	ApplySceneEnvironment(document, candidate);
