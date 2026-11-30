@@ -97,10 +97,12 @@ bool EditorHistory::SetParent(std::span<const SceneObjectId> ids,
 	working.ReplaceObjects(scene_.GetObjects());
 	std::vector<CommandGroup::Command> commands;
 	commands.reserve(roots.size());
+	SceneHierarchy::WorldTransforms transforms;
 
 	for (const auto id : roots) {
 		const auto &before = *scene_.FindObject(id);
-		if (!SceneHierarchy::SetParent(working, id, parent, keepWorld))
+		if (!SceneHierarchy::SetParent(working, id, parent, keepWorld) ||
+		    !SceneHierarchy::BuildWorldTransforms(working, transforms))
 			return false;
 		const auto &after = *working.FindObject(id);
 		commands.emplace_back(ParentCommand{id,
@@ -108,10 +110,12 @@ bool EditorHistory::SetParent(std::span<const SceneObjectId> ids,
 		                                    {after.GetParentId(), after.transform}});
 	}
 
-	SceneHierarchy::WorldTransforms transforms;
-	if (!SceneHierarchy::BuildWorldTransforms(working, transforms))
-		return false;
-	return ApplyCommandGroup(std::move(commands), parent == 0 ? "Unparent Objects" : "Parent Objects");
+	// 検証済みの配置を反映し、Undo/Redo用に前後の配置を記録する。
+	const auto resultStateId = PrepareAppend();
+	scene_.AdoptValidatedObjects(working);
+	AppendPrepared({CommandGroup{std::move(commands)}, resultStateId,
+	                parent == 0 ? "Unparent Objects" : "Parent Objects"});
+	return true;
 }
 
 bool EditorHistory::BeginRename(SceneObjectId objectId) {
