@@ -169,7 +169,7 @@ bool SceneAudioPlayer::PrepareEntries(const SceneAudioFrame &frame, bool restart
 	return true;
 }
 
-void SceneAudioPlayer::ReplaceEntries(std::map<SceneObjectId, Entry> &next) {
+void SceneAudioPlayer::CommitEntries(std::map<SceneObjectId, Entry> &next) {
 	for (auto &[id, entry] : entries_) {
 		const auto kept = next.find(id);
 		if (kept == next.end() || kept->second.handle != entry.handle)
@@ -178,11 +178,12 @@ void SceneAudioPlayer::ReplaceEntries(std::map<SceneObjectId, Entry> &next) {
 	entries_.swap(next);
 }
 
-void SceneAudioPlayer::ApplyCommands(const SceneAudioActions &actions,
-                                     std::map<SceneObjectId, Entry> &entries) {
+void SceneAudioPlayer::ApplyPlaybackRequests(const SceneAudioActions &actions,
+                                             std::map<SceneObjectId, Entry> &next) {
 	// 再生開始前に要求を順に反映し、各音源には最後の要求を残す。
 	for (const auto &action : actions.commands) {
-		if (const auto found = entries.find(action.target); found != entries.end()) {
+		if (const auto found = next.find(action.target); found != next.end()) {
+			// 候補からハンドルを外す。現在の再生は一覧を確定するときに停止する。
 			found->second.handle = {};
 			found->second.pending = action.operation == SceneAudioAction::Operation::PLAY;
 		}
@@ -230,10 +231,10 @@ bool SceneAudioPlayer::Synchronize(const CameraPose &camera, bool paused,
 			return failAtCurrentSource();
 
 		if (shouldApplyCommands) {
-			ApplyCommands(actions, next);
+			ApplyPlaybackRequests(actions, next);
 		}
 
-		ReplaceEntries(next);
+		CommitEntries(next);
 		if (!UpdateSpatialState(frame, error))
 			return false;
 
