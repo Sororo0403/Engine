@@ -27,9 +27,11 @@ struct PrefabHierarchy {
 /// <returns>根のIDと、既存IDと重ならない次のIDの最小値。無効な階層や参照は例外</returns>
 PrefabHierarchy ValidatePrefabContents(const Scene &scene) {
 	SceneObjectId root = 0;
+	const auto &objects = scene.GetObjects();
 	std::vector<SceneObjectId> ids;
+	ids.reserve(objects.size());
 
-	for (const auto &[id, object] : scene.GetObjects()) {
+	for (const auto &[id, object] : objects) {
 		if (object.prefabLink) {
 			throw std::runtime_error(
 			    "Prefab assets must contain unpacked object data.");
@@ -52,7 +54,7 @@ PrefabHierarchy ValidatePrefabContents(const Scene &scene) {
 		    "The Prefab hierarchy is empty or disconnected.");
 	}
 
-	for (const auto &[id, object] : scene.GetObjects()) {
+	for (const auto &[id, object] : objects) {
 		if (SceneObjectReferences::HasExternal(object, ids)) {
 			throw std::runtime_error(
 			    std::format("Object '{}' (ID {}) references an object outside "
@@ -103,12 +105,12 @@ bool ReadPrefab(const std::filesystem::path &path, Scene &result,
 			throw std::runtime_error("The Prefab object settings are invalid.");
 		}
 		ResolvePrefabAssetPaths(candidate, source.parent_path());
-		const auto hierarchy = ValidatePrefabContents(candidate);
-		if (hierarchy.root != document.at("root").get<SceneObjectId>()) {
+		const auto [root, minimumNextSourceId] = ValidatePrefabContents(candidate);
+		if (root != document.at("root").get<SceneObjectId>()) {
 			throw std::runtime_error("The Prefab root does not match its hierarchy.");
 		}
 		const auto &nextId = document.at("nextSourceId");
-		if (!nextId.is_number_unsigned() || nextId < hierarchy.minimumNextSourceId) {
+		if (!nextId.is_number_unsigned() || nextId < minimumNextSourceId) {
 			throw std::runtime_error("Prefab source ID counter is invalid.");
 		}
 		const auto counter = nextId.get<SceneObjectId>();
