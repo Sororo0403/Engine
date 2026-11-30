@@ -360,9 +360,10 @@ bool SceneAnimators::Snapshot(const Scene &scene,
 		std::vector<AnimatorDrawPose> next;
 
 		for (const auto &[id, state] : states_) {
-			if (!scene.Contains(id))
+			const auto activity = active.find(id);
+			if (activity == active.end())
 				throw std::runtime_error("Animator object is missing.");
-			if (active.at(id) && state.applied && state.pose)
+			if (activity->second && state.applied && state.pose)
 				next.push_back({id, state.resource->data, state.pose});
 		}
 
