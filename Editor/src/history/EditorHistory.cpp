@@ -913,19 +913,13 @@ bool EditorHistory::ApplyHistoryMove(std::size_t index, HistoryMove move) {
 	const bool jump = move == HistoryMove::TRANSACTIONAL_JUMP;
 	const bool undo = index < cursor_;
 	try {
-		bool applied;
-		if (jump) {
-			const auto commandAt = [this](std::size_t i) -> const Command & {
-				return entries_[i].command;
-			};
-			applied = HistoryDetail::ApplyRangeTransaction(scene_, cursor_, index, commandAt);
-		} else {
-			assert(undo ? cursor_ - index == 1 : index - cursor_ == 1);
-			const auto direction = undo ? HistoryDetail::Direction::UNDO
-			                            : HistoryDetail::Direction::REDO;
-			const auto &entry = entries_[HistoryDetail::NextCommandIndex(cursor_, direction)];
-			applied = HistoryDetail::ApplyCommand(scene_, entry.command, direction);
-		}
+		assert(jump || (undo ? cursor_ - index == 1 : index - cursor_ == 1));
+		const auto commandAt = [this](std::size_t i) -> const Command & {
+			return entries_[i].command;
+		};
+		const bool applied =
+		    jump ? HistoryDetail::ApplyRangeTransaction(scene_, cursor_, index, commandAt)
+		         : HistoryDetail::ApplyRange(scene_, cursor_, index, commandAt);
 		if (!applied) {
 			Invalidate();
 			return false;

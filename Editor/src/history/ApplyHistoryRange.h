@@ -20,23 +20,27 @@ bool ApplyCommand(Scene &scene, const auto &entry, Direction direction) {
 	    entry);
 }
 
-// カーソルは適用済みのコマンド数。全件を適用できた場合だけシーンを更新する。
-template <class CommandAt>
+// カーソルは適用済みのコマンド数。複数件の場合は呼び出し側で候補シーンを使う。
+bool ApplyRange(Scene &scene, std::size_t fromCursor, std::size_t toCursor,
+                const auto &commandAt) {
+	const auto direction = toCursor < fromCursor ? Direction::UNDO : Direction::REDO;
+	for (auto cursor = fromCursor; cursor != toCursor;
+	     cursor = direction == Direction::UNDO ? cursor - 1 : cursor + 1) {
+		if (!ApplyCommand(scene, commandAt(NextCommandIndex(cursor, direction)), direction)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// 全件を適用できた場合だけシーンを更新する。
 bool ApplyRangeTransaction(Scene &scene, std::size_t fromCursor, std::size_t toCursor,
-                           CommandAt commandAt) {
+                           const auto &commandAt) {
 	if (fromCursor == toCursor) {
 		return true;
 	}
-	const auto direction = toCursor < fromCursor ? Direction::UNDO : Direction::REDO;
 	return scene.ApplyTransaction([&](Scene &candidate) {
-		for (auto cursor = fromCursor; cursor != toCursor;
-		     cursor = direction == Direction::UNDO ? cursor - 1 : cursor + 1) {
-			const auto commandIndex = NextCommandIndex(cursor, direction);
-			if (!ApplyCommand(candidate, commandAt(commandIndex), direction)) {
-				return false;
-			}
-		}
-		return true;
+		return ApplyRange(candidate, fromCursor, toCursor, commandAt);
 	});
 }
 }
