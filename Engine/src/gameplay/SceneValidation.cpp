@@ -268,16 +268,11 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 	};
 	SceneObjectId primary = 0;
 	SceneActivity::States active;
-
-	if (!SceneActivity::BuildStates(scene, active)) {
-		add(0, "Parent hierarchy is invalid.");
-		return issues;
-	}
-
 	SceneHierarchy::WorldTransforms sourceTransforms;
 	SceneHierarchy::EvaluationError hierarchyError;
 
-	if (!SceneHierarchy::BuildWorldTransforms(scene, sourceTransforms, nullptr, &hierarchyError)) {
+	if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, sourceTransforms,
+	                                                  &hierarchyError)) {
 		issues.push_back({hierarchyError.objectId, std::move(hierarchyError.message), {}});
 		return issues;
 	}

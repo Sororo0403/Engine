@@ -18,8 +18,10 @@ bool BuildStates(const Scene &scene, States &states);
 
 /// 親子の評価順を共有して、有効状態とワールド変形を求める。
 /// 親子関係や変形が無効な場合はfalseを返し、両方の出力を保持する。
+/// errorを指定した場合は、失敗した物体と理由を返す。
 bool BuildStatesAndWorldTransforms(const Scene &scene, States &states,
-                                   SceneHierarchy::WorldTransforms &transforms);
+                                   SceneHierarchy::WorldTransforms &transforms,
+                                   SceneHierarchy::EvaluationError *error = nullptr);
 
 /// <summary>
 /// 指定物体と祖先をたどり、実効的な有効状態を確認する

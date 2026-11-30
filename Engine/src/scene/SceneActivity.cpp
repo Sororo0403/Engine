@@ -32,9 +32,10 @@ bool SceneActivity::BuildStates(const Scene &scene, States &states) {
 }
 
 bool SceneActivity::BuildStatesAndWorldTransforms(
-    const Scene &scene, States &states, SceneHierarchy::WorldTransforms &transforms) {
+    const Scene &scene, States &states, SceneHierarchy::WorldTransforms &transforms,
+    SceneHierarchy::EvaluationError *error) {
 	std::vector<SceneObjectId> order;
-	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms, &order)) {
+	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms, &order, error)) {
 		return false;
 	}
 
