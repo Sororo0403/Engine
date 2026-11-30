@@ -304,14 +304,9 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 	}
 
 	std::map<SceneObjectId, Json> objects;
-	std::map<SceneObjectId, PrefabLinkComponent> previousLinks;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		objects.emplace(id, ObjectData(object, id));
-
-		if (object.prefabLink) {
-			previousLinks.emplace(id, *object.prefabLink);
-		}
 	}
 
 	std::set<SceneObjectId> remove;
@@ -404,11 +399,13 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		    "The scene was kept.");
 	}
 
-	for (const auto &[id, previous] : previousLinks) {
-		if (auto *object = result.FindObject(id);
-		    object && previous.root != root && result.Contains(previous.root)) {
+	// 別の配置のリンクは、物体とそのルートが更新後も残る場合に引き継ぐ。
+	for (const auto &[id, original] : scene.GetObjects()) {
+		const auto &previous = original.prefabLink;
+		if (!previous || previous->root == root || !result.Contains(previous->root))
+			continue;
+		if (auto *object = result.FindObject(id))
 			object->prefabLink = previous;
-		}
 	}
 
 	for (const auto source : placedSources) {
