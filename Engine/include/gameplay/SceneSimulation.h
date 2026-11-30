@@ -396,7 +396,8 @@ class SceneSimulation {
 	template <class Source>
 	void TransferState(Source &&source);
 
-	bool RefreshWithoutAdvancingTime(const SceneControls &controls);
+	bool RefreshWithoutAdvancingTime(const SceneControls &controls,
+	                                SceneObjectId *invalidObject);
 
 	bool RunFrameTransaction(float seconds, const SceneControls &controls,
 	                         const UIInput &uiInput, std::span<const GameActionState> actions,
@@ -411,7 +412,8 @@ class SceneSimulation {
 	bool LoadSceneDestination(const SceneLoadRequest &request,
 	                          std::span<const GameActionBinding> destinationBindings);
 
-	bool AdvanceAndCollectCollisions(float seconds, const SceneControls &controls);
+	bool AdvanceAndCollectCollisions(float seconds, const SceneControls &controls,
+	                                 SceneObjectId *invalidObject);
 
 	/// <summary>
 	/// 操作の処理前に、物理・追従・復帰とTriggerの更新を行う
@@ -419,7 +421,8 @@ class SceneSimulation {
 	/// <param name="seconds">有効な経過時間</param>
 	/// <param name="controls">移動・ジャンプとPrimary Cameraの旋回入力</param>
 	/// <returns>true:更新成功 false:更新失敗</returns>
-	bool Advance(float seconds, const SceneControls &controls);
+	bool Advance(float seconds, const SceneControls &controls,
+	             SceneObjectId *invalidObject);
 
 	/// <summary>
 	/// 進入・退出を、発生時に有効なTrigger Actionsの受信先へ振り分ける

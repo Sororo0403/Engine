@@ -794,7 +794,7 @@ bool SceneSimulation::UpdateWithControls(
 		if (quitRequested_)
 			return true;
 		if (frameSeconds == 0) {
-			return RefreshWithoutAdvancingTime(controls);
+			return RefreshWithoutAdvancingTime(controls, invalidObject);
 		}
 
 		if (pendingScene_) {
@@ -810,8 +810,9 @@ bool SceneSimulation::UpdateWithControls(
 	}
 }
 
-bool SceneSimulation::RefreshWithoutAdvancingTime(const SceneControls &controls) {
-	if (!gamePaused_ && !Advance(0.f, controls)) {
+bool SceneSimulation::RefreshWithoutAdvancingTime(const SceneControls &controls,
+                                                  SceneObjectId *invalidObject) {
+	if (!gamePaused_ && !Advance(0.f, controls, invalidObject)) {
 		if (lastUpdateError_.empty()) {
 			lastUpdateError_ = "The zero-time simulation update failed.";
 		}
@@ -878,7 +879,7 @@ bool SceneSimulation::RunFrameInPlace(
 	if (pausedAtFrameStart) {
 		frameEvents_.clear();
 		collisions_.ClearEvents();
-	} else if (!AdvanceAndCollectCollisions(seconds, gameplayControls)) {
+	} else if (!AdvanceAndCollectCollisions(seconds, gameplayControls, invalidObject)) {
 		return false;
 	}
 
@@ -970,8 +971,8 @@ bool SceneSimulation::LoadSceneDestination(
 }
 
 bool SceneSimulation::AdvanceAndCollectCollisions(
-    float seconds, const SceneControls &controls) {
-	if (!Advance(seconds, controls)) {
+    float seconds, const SceneControls &controls, SceneObjectId *invalidObject) {
+	if (!Advance(seconds, controls, invalidObject)) {
 		if (lastUpdateError_.empty()) {
 			lastUpdateError_ =
 			    "Simulation update failed. Check active physics and camera settings.";
@@ -1016,11 +1017,14 @@ bool SceneSimulation::AdvanceCameraTransition(
 	return SceneCameraUtils::BlendPose(transition->from, pose, blend, pose);
 }
 
-bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
+bool SceneSimulation::Advance(float seconds, const SceneControls &controls,
+                              SceneObjectId *invalidObject) {
 	assert(playing_ && std::isfinite(seconds) && seconds >= 0);
 	lastUpdateError_.clear();
 	const auto failObject = [&](SceneObjectId id, std::string_view reason) {
 		lastUpdateError_ = std::format("{} Object ID: {}.", reason, id);
+		if (invalidObject)
+			*invalidObject = id;
 		return false;
 	};
 
