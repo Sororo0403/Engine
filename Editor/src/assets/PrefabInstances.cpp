@@ -445,21 +445,21 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 bool RefreshGroup(EditorHistory &history, SceneObjectId root, bool revert,
                   bool all, const IdMap &adopt = {}) {
 	const auto path = history.GetScene().FindObject(root)->prefabLink->asset;
-	std::map<SceneObjectId, const Scene *> latest{{root, nullptr}};
+	std::map<SceneObjectId, const Scene *> instances{{root, nullptr}};
 
 	if (all) {
 		for (const auto &[id, object] : history.GetScene().GetObjects()) {
 			if (id != root && object.prefabLink && object.prefabLink->root == id &&
 			    PathUtils::IsSameFile(object.prefabLink->asset, path)) {
-				latest.try_emplace(id);
+				instances.try_emplace(id);
 			}
 		}
 	}
 
-	std::map<std::filesystem::path::string_type, Scene> sources;
-	for (auto &[id, source] : latest) {
+	std::map<std::filesystem::path::string_type, Scene> loadedAssets;
+	for (auto &[id, source] : instances) {
 		const auto &asset = history.GetScene().FindObject(id)->prefabLink->asset;
-		const auto [entry, inserted] = sources.try_emplace(asset.native());
+		const auto [entry, inserted] = loadedAssets.try_emplace(asset.native());
 		if (inserted) {
 			std::string error;
 			if (!PrefabSerializer::Load(asset, entry->second, error))
@@ -469,11 +469,12 @@ bool RefreshGroup(EditorHistory &history, SceneObjectId root, bool revert,
 		source = &entry->second;
 	}
 
+	const IdMap noAdoptedObjects;
 	return history.ApplySceneChanges(
 	    [&](Scene &candidate) {
-		    for (const auto &[id, source] : latest) {
+		    for (const auto &[id, source] : instances) {
 			    RefreshOne(candidate, id, *source, revert,
-			               id == root ? adopt : IdMap{});
+			               id == root ? adopt : noAdoptedObjects);
 		    }
 
 		    return true;
