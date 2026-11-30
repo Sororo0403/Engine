@@ -137,9 +137,13 @@ bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
 	std::vector<SceneObjectId> result;
 	result.reserve(scene.GetObjects().size());
 	enum class Visit { VISITING, COMPLETE };
+	struct PendingVisit {
+		SceneObjectId id;
+		Visit *state;
+	};
 	std::unordered_map<SceneObjectId, Visit> visits;
 	visits.reserve(scene.GetObjects().size());
-	std::vector<std::pair<SceneObjectId, Visit *>> pending;
+	std::vector<PendingVisit> pending;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		auto current = id;
@@ -158,11 +162,11 @@ bool SceneHierarchy::GetEvaluationOrder(const Scene &scene,
 			const auto *node = current == id ? &object : scene.FindObject(current);
 			if (!node) {
 				if (error)
-					*error = {pending.back().first,
+					*error = {pending.back().id,
 					          std::format("親の物体が存在しません。親ID: {}", current)};
 				return false;
 			}
-			pending.emplace_back(current, &visit->second);
+			pending.push_back({current, &visit->second});
 			current = node->GetParentId();
 		}
 
