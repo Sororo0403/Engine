@@ -137,15 +137,19 @@ bool SceneDocument::CheckSaveDestination(const std::filesystem::path &path,
 	if (isCopy)
 		return rejectDestination(copyConflict);
 
+	return CheckActiveFileUnchanged(path);
+}
+
+bool SceneDocument::CheckActiveFileUnchanged(const std::filesystem::path &path) {
 	// 保存時と同じ内容を読めるまでは、編集中のファイルとの競合として扱う。
 	file_.saveConflict = true;
 	const auto diskText = FileUtils::ReadText(
 	    path, "Could not read the scene file. It may be missing or locked. "
 	          "Use Save As or Save Copy to a different file.");
 	if (!MatchesSavedText(diskText)) {
-		return rejectDestination(
-		    "The scene changed outside the editor. Save a copy of "
-		    "your edits or reload the scene from disk.");
+		error_ = "The scene changed outside the editor. Save a copy of "
+		         "your edits or reload the scene from disk.";
+		return false;
 	}
 	file_.saveConflict = false;
 	return true;

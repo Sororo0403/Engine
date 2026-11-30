@@ -125,6 +125,7 @@ class SceneDocument {
 
 	void ClearFileAssociation();
 	bool CheckSaveDestination(const std::filesystem::path &path, bool isCopy);
+	bool CheckActiveFileUnchanged(const std::filesystem::path &path);
 	bool SaveTo(const std::filesystem::path &path, SaveMode mode);
 
 	Scene scene_;
