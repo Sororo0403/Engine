@@ -69,20 +69,16 @@ PrefabHierarchy ValidateHierarchy(const Scene &scene) {
 	return {root, ids.back() + 1};
 }
 
-/// <summary>
-/// 素材の直接参照だけを、保存先基準または読み込み後の絶対パスへ変換する
-/// </summary>
-/// <param name="scene">階層を変更せず参照を更新するシーン</param>
-/// <param name="base">Prefabファイルの絶対フォルダ</param>
-/// <param name="saving">true:実行ファイル基準から保存先基準へ変換 false:保存先基準を絶対パスへ変換</param>
-void RewriteReferences(Scene &scene, const std::filesystem::path &base,
-                       bool saving) {
+void ResolvePrefabAssetPaths(Scene &scene, const std::filesystem::path &directory) {
 	SceneAssetReferences::Rewrite(scene, [&](const auto &path) {
-		if (!saving) {
-			return (base / path).lexically_normal();
-		}
+		return (directory / path).lexically_normal();
+	});
+}
+
+void MakePrefabAssetPathsRelative(Scene &scene, const std::filesystem::path &directory) {
+	SceneAssetReferences::Rewrite(scene, [&](const auto &path) {
 		const auto absolute = PathUtils::ResolveFromExecutable(path);
-		const auto relative = absolute.lexically_relative(base);
+		const auto relative = absolute.lexically_relative(directory);
 		return relative.empty() ? absolute : relative;
 	});
 }
@@ -105,7 +101,7 @@ bool ReadPrefab(const std::filesystem::path &path, Scene &result,
 		if (!EmbeddedSceneDocument::Read(candidate, document.at("scene"))) {
 			throw std::runtime_error("The Prefab object settings are invalid.");
 		}
-		RewriteReferences(candidate, source.parent_path(), false);
+		ResolvePrefabAssetPaths(candidate, source.parent_path());
 		const auto hierarchy = ValidateHierarchy(candidate);
 		if (hierarchy.root != document.at("root").get<SceneObjectId>()) {
 			throw std::runtime_error("The Prefab root does not match its hierarchy.");
@@ -177,9 +173,8 @@ bool PrefabSerializer::Serialize(const Scene &source,
 
 		Scene candidate;
 		candidate.ReplaceObjects(source.GetObjects());
-		RewriteReferences(candidate,
-		                  PathUtils::ResolveFromExecutable(path).parent_path(),
-		                  true);
+		MakePrefabAssetPathsRelative(
+		    candidate, PathUtils::ResolveFromExecutable(path).parent_path());
 		Json data;
 		if (!EmbeddedSceneDocument::Write(candidate, data)) {
 			throw std::runtime_error("Could not encode the Prefab references.");
