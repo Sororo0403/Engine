@@ -408,17 +408,19 @@ void ValidatePrefabRoot(const PrefabLinkComponent &link) {
 	}
 	Scene original;
 	ReadPrefabBaseline(original, link.baseline);
-	if (!original.Contains(link.source) ||
-	    original.FindObject(link.source)->GetParentId() != 0 ||
+	const auto *root = original.FindObject(link.source);
+	if (!root || root->GetParentId() != 0 ||
 	    original.GetObjects().size() != link.objects.size()) {
 		throw std::runtime_error(
 		    "Prefab baseline or source map is invalid.");
 	}
 	std::vector<SceneObjectId> ids;
-
-	if (!SceneHierarchy::GetSubtree(original, link.source, ids) ||
-	    ids.size() != original.GetObjects().size()) {
-		throw std::runtime_error("Prefab baseline must be one hierarchy.");
+	ids.reserve(original.GetObjects().size());
+	// 読み込み済みの階層は循環と不在の親を含まない。根が一つなら全物体がその下にある。
+	for (const auto &[id, object] : original.GetObjects()) {
+		if (id != link.source && object.GetParentId() == 0)
+			throw std::runtime_error("Prefab baseline must be one hierarchy.");
+		ids.push_back(id);
 	}
 
 	for (const auto &[source, value] : original.GetObjects()) {
