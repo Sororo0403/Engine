@@ -448,22 +448,24 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 /// <returns>true:成功 false:処理失敗。例外は呼び出し側で扱う</returns>
 bool RefreshGroup(EditorHistory &history, SceneObjectId root, bool revert,
                   bool all, const IdMap &adopt = {}) {
-	const auto path = history.GetScene().FindObject(root)->prefabLink->asset;
-	std::map<SceneObjectId, const Scene *> instances{{root, nullptr}};
+	const auto &scene = history.GetScene();
+	const auto &path = scene.FindObject(root)->prefabLink->asset;
+	std::map<SceneObjectId, const Scene *> sourcesByRoot{{root, nullptr}};
 
 	if (all) {
-		for (const auto &[id, object] : history.GetScene().GetObjects()) {
+		for (const auto &[id, object] : scene.GetObjects()) {
 			if (id != root && object.prefabLink && object.prefabLink->root == id &&
 			    PathUtils::IsSameFile(object.prefabLink->asset, path)) {
-				instances.try_emplace(id);
+				sourcesByRoot.try_emplace(id);
 			}
 		}
 	}
 
-	std::map<std::filesystem::path::string_type, Scene> loadedAssets;
-	for (auto &[id, source] : instances) {
-		const auto &asset = history.GetScene().FindObject(id)->prefabLink->asset;
-		const auto [entry, inserted] = loadedAssets.try_emplace(asset.native());
+	// 同じ実ファイルでも、素材の相対パスは各リンクが持つパスを基準に解決する。
+	std::map<std::filesystem::path::string_type, Scene> loadedAssetsByPath;
+	for (auto &[id, source] : sourcesByRoot) {
+		const auto &asset = scene.FindObject(id)->prefabLink->asset;
+		const auto [entry, inserted] = loadedAssetsByPath.try_emplace(asset.native());
 		if (inserted) {
 			std::string error;
 			if (!PrefabSerializer::Load(asset, entry->second, error))
@@ -476,7 +478,7 @@ bool RefreshGroup(EditorHistory &history, SceneObjectId root, bool revert,
 	const IdMap noAdoptedObjects;
 	return history.ApplySceneChanges(
 	    [&](Scene &candidate) {
-		    for (const auto &[id, source] : instances) {
+		    for (const auto &[id, source] : sourcesByRoot) {
 			    RefreshOne(candidate, id, *source, revert,
 			               id == root ? adopt : noAdoptedObjects);
 		    }
