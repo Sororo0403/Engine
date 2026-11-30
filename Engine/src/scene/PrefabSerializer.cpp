@@ -12,6 +12,7 @@
 
 namespace {
 using Json = nlohmann::json;
+constexpr auto kPrefabFormat = "EnginePrefab";
 constexpr int kPrefabVersion = 2;
 
 struct PrefabHierarchy {
@@ -91,7 +92,7 @@ bool ReadPrefab(const std::filesystem::path &path, Scene &result,
 			throw std::invalid_argument("Choose a .prefab.json asset.");
 		const auto source = PathUtils::ResolveFromExecutable(path);
 		const auto document = readDocument(source);
-		if (document.at("format") != "EnginePrefab" ||
+		if (document.at("format") != kPrefabFormat ||
 		    !document.at("version").is_number_integer() ||
 		    document.at("version") != kPrefabVersion ||
 		    !document.at("root").is_number_unsigned()) {
@@ -180,7 +181,7 @@ bool PrefabSerializer::Serialize(const Scene &source,
 			throw std::runtime_error("Could not encode the Prefab references.");
 		}
 
-		const Json document{{"format", "EnginePrefab"},
+		const Json document{{"format", kPrefabFormat},
 		                    {"version", kPrefabVersion},
 		                    {"root", root},
 		                    {"nextSourceId", nextSourceId},
