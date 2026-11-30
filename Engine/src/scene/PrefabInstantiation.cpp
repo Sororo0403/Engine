@@ -44,19 +44,18 @@ PrefabInstantiation::Instantiate(const Scene &prefab, Scene &scene,
 		if (!scene.ApplyTransaction([&](Scene &candidate) {
 			    std::map<SceneObjectId, SceneObjectId> sourceToCreated;
 
-			    for (auto id : order) {
+			    // 親を先に作成するため、各物体は配置先の親IDを持った状態で登録できる。
+			    for (const auto id : order) {
 				    auto object = *prefab.FindObject(id);
 				    const auto parent = object.GetParentId();
+				    const auto createdParent = parent ? sourceToCreated.at(parent) : 0;
 				    if (id == root)
 					    object.transform.translation = position;
 				    if (object.respawn)
 					    object.respawn->Translate(delta);
 
 				    const auto added =
-				        candidate.CreateObject(SceneObject{std::move(object), 0});
-				    if (parent && !SceneHierarchy::SetParent(candidate, added,
-				                                             sourceToCreated.at(parent), false))
-					    return false;
+				        candidate.CreateObject(SceneObject{std::move(object), createdParent});
 				    sourceToCreated.emplace(id, added);
 			    }
 
