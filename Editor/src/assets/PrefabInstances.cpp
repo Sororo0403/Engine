@@ -83,19 +83,17 @@ void ReadBaseline(const PrefabLinkComponent &link, Scene &result) {
 /// <param name="scene">変更するアセット用コピー</param>
 /// <param name="root">根の元ID</param>
 /// <param name="position">基準にするワールド位置</param>
-void Align(Scene &scene, SceneObjectId root,
+void AlignPrefabToPosition(Scene &scene, SceneObjectId root,
            const DirectX::XMFLOAT3 &position) {
-	const auto old = scene.FindObject(root)->transform.translation;
-	const DirectX::XMFLOAT3 delta{position.x - old.x, position.y - old.y,
-	                              position.z - old.z};
-	scene.FindObject(root)->transform.translation = position;
+	auto &rootPosition = scene.FindObject(root)->transform.translation;
+	const DirectX::XMFLOAT3 delta{position.x - rootPosition.x,
+	                              position.y - rootPosition.y,
+	                              position.z - rootPosition.z};
+	rootPosition = position;
 
 	for (const auto &[id, value] : scene.GetObjects()) {
-		(void)value;
-
-		if (auto &respawn = scene.FindObject(id)->respawn; respawn) {
-			respawn->Translate(delta);
-		}
+		if (value.respawn)
+			scene.FindObject(id)->respawn->Translate(delta);
 	}
 }
 
@@ -231,7 +229,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		anchor = world.GetPosition();
 	}
 
-	Align(next, link.source, anchor);
+	AlignPrefabToPosition(next, link.source, anchor);
 
 	IdMap current;
 
@@ -656,7 +654,8 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 		}
 
 		const auto diskRootTransform = disk.FindObject(link.source)->transform;
-		Align(disk, link.source, base.FindObject(link.source)->transform.translation);
+		AlignPrefabToPosition(disk, link.source,
+		                      base.FindObject(link.source)->transform.translation);
 		if (disk.GetObjects() != base.GetObjects()) {
 			throw std::runtime_error(
 			    "The Prefab asset changed outside this instance. Refresh "
