@@ -32,38 +32,31 @@ bool SceneDestruction::Apply(Scene &scene, std::span<const SceneObjectId> roots,
 		std::map<SceneObjectId, SceneObjectId> removed;
 		for (const auto id : objectsToDelete)
 			removed.emplace(id, 0);
-		if (!scene.ApplyTransaction([&](Scene &working) {
-			    auto objects = working.GetObjects();
-			    for (const auto id : objectsToDelete)
-				    objects.erase(id);
+		auto objects = scene.GetObjects();
+		for (const auto id : objectsToDelete)
+			objects.erase(id);
 
-			    for (auto &[id, o] : objects) {
-				    if (o.followCamera &&
-				        removed.contains(o.followCamera->target))
-					    o.followCamera.reset();
-				    if (o.triggerActions)
-					    std::erase_if(
-					        o.triggerActions->actions, [&](const auto &action) {
-						        const bool targetRemoved =
-						            removed.contains(action.target);
-						        const bool destinationRemoved =
-						            action.UsesDestination() &&
-						            removed.contains(action.destination);
-						        return action.UsesTarget() &&
-						               (targetRemoved || destinationRemoved);
-					        });
-				    if (o.prefabLink && removed.contains(o.prefabLink->root))
-					    o.prefabLink.reset();
-				    SceneObjectReferences::Remap(o, removed);
-			    }
+		for (auto &[id, object] : objects) {
+			if (object.followCamera && removed.contains(object.followCamera->target))
+				object.followCamera.reset();
+			if (object.triggerActions)
+				std::erase_if(object.triggerActions->actions, [&](const auto &action) {
+					return action.UsesTarget() &&
+					       (removed.contains(action.target) ||
+					        (action.UsesDestination() && removed.contains(action.destination)));
+				});
+			if (object.prefabLink && removed.contains(object.prefabLink->root))
+				object.prefabLink.reset();
+			SceneObjectReferences::Remap(object, removed);
+		}
 
-			    working.ReplaceObjects(std::move(objects));
-			    if (!SceneSerializer::Validate(working))
-				    throw std::runtime_error(
-				        "Destruction produced invalid scene data.");
-			    return true;
-		    }))
-			throw std::runtime_error("Could not apply object destruction.");
+		Scene candidate;
+		candidate.ReplaceObjects(std::move(objects));
+		if (!candidate.SetLighting(scene.GetLighting()) ||
+		    !candidate.SetFog(scene.GetFog()) ||
+		    !SceneSerializer::Validate(candidate))
+			throw std::runtime_error("Destruction produced invalid scene data.");
+		scene.AdoptValidatedObjects(candidate);
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
