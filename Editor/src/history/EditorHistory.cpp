@@ -784,8 +784,7 @@ void EditorHistory::CommitEdit() {
 		Invalidate();
 		return;
 	}
-	pending_.reset();
-	pendingTransforms_.reset();
+	ClearPendingEdit();
 }
 
 bool EditorHistory::RecordPendingObjectEdit(PendingEdit &pending) {
@@ -941,26 +940,27 @@ void EditorHistory::MarkSaved() noexcept {
 	savedState_ = GetCurrentStateId();
 }
 
-void EditorHistory::ClearEdits() noexcept {
+void EditorHistory::ClearPendingEdit() noexcept {
 	pending_.reset();
 	pendingTransforms_.reset();
+}
 
+void EditorHistory::ResetEntries(std::uint64_t initialState) noexcept {
+	ClearPendingEdit();
 	entries_.clear();
 	cursor_ = 0;
+	initialState_ = initialState;
 }
 
 void EditorHistory::Invalidate() {
 	// 新しい開始地点を確保できてから、古い履歴を破棄する。
-	const auto newInitialState = AllocateState();
-	ClearEdits();
-	initialState_ = newInitialState;
+	ResetEntries(AllocateState());
 }
 
 void EditorHistory::Reset(bool modified) noexcept {
-	ClearEdits();
 	savedState_ = 0;
 	// 未保存で開始する場合は、保存地点とは別の状態番号を割り当てる。
-	initialState_ = modified ? 1 : savedState_;
+	ResetEntries(modified ? 1 : savedState_);
 	nextState_ = initialState_ + 1;
 }
 

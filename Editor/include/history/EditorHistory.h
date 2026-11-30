@@ -759,7 +759,8 @@ class EditorHistory {
 	};
 
   private:
-	void ClearEdits() noexcept;
+	void ClearPendingEdit() noexcept;
+	void ResetEntries(std::uint64_t initialState) noexcept;
 
 	bool ApplyAndRecord(Command command, std::string_view description);
 
