@@ -291,12 +291,13 @@ bool SceneSimulation::ApplyTriggerActions(
 		if (input.pressed)
 			pressedNames[pressedCount++] = input.name;
 	}
-	const auto pressedActions = std::span{pressedNames}.first(pressedCount);
-	const auto isPressed = [&](std::string_view name) {
-		return std::ranges::find(pressedActions, name) != pressedActions.end();
-	};
+	const std::span<const std::string_view> pressedActions{pressedNames.data(), pressedCount};
+	// UIに入力を渡した場合も、グローバルな INPUT_PRESSED は元の一覧を使う。
+	const auto interactionActions = frame.blockNamedInteraction
+	                                    ? std::span<const std::string_view>{}
+	                                    : pressedActions;
 
-	if (frame.interactPressed || (!pressedActions.empty() && !frame.blockNamedInteraction)) {
+	if (frame.interactPressed || !interactionActions.empty()) {
 		QueueInteractionSignals(signals);
 	}
 
@@ -364,7 +365,7 @@ bool SceneSimulation::ApplyTriggerActions(
 				const bool pressed =
 				    action.inputAction.empty()
 				        ? frame.interactPressed
-				        : !frame.blockNamedInteraction && isPressed(action.inputAction);
+				        : std::ranges::find(interactionActions, action.inputAction) != interactionActions.end();
 				if (!pressed)
 					continue;
 			}
