@@ -24,6 +24,14 @@ namespace {
 using Json = nlohmann::json;
 using IdMap = std::map<SceneObjectId, SceneObjectId>;
 
+// 配置のルートだけが、素材・基準シーン・全元IDの対応表を保持する。
+void SetPrefabRootData(PrefabLinkComponent &link, const std::filesystem::path &asset,
+                       std::string baseline, const IdMap &mappings) {
+	link.asset = asset;
+	link.baseline = std::move(baseline);
+	link.objects.assign(mappings.begin(), mappings.end());
+}
+
 /// <summary>
 /// 基準値用に、Prefabリンクを含まないシーンをJSONへ変換する
 /// </summary>
@@ -414,10 +422,8 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		    PrefabLinkComponent{root, source, {}, {}, {}};
 	}
 
-	auto &updated = *result.FindObject(root)->prefabLink;
-	updated.asset = link.asset;
-	updated.baseline = Document(next).dump(2);
-	updated.objects.assign(mappings.begin(), mappings.end());
+	SetPrefabRootData(*result.FindObject(root)->prefabLink,
+	                  link.asset, Document(next).dump(2), mappings);
 	if (!remove.empty()) {
 		const std::vector<SceneObjectId> removed(remove.begin(), remove.end());
 		for (const auto id : result.GetObjects() | std::views::keys) {
@@ -549,10 +555,7 @@ PrefabInstances::Instantiate(const std::filesystem::path &asset,
 					    return false;
 			    }
 
-			    auto &link = *candidate.FindObject(root)->prefabLink;
-			    link.asset = path;
-			    link.baseline = baseline;
-			    link.objects.assign(map.begin(), map.end());
+			    SetPrefabRootData(*candidate.FindObject(root)->prefabLink, path, baseline, map);
 			    PreservePrimaryCamera(
 			        candidate, std::set<SceneObjectId>{ids.begin(), ids.end()});
 			    return true;
