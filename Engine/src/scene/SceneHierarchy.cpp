@@ -18,8 +18,8 @@ namespace {
 /// <param name="parent">親の合成結果。nullptrはルート</param>
 /// <param name="world">成功時だけ置き換える合成結果</param>
 /// <returns>true:成功 false:変形を有限な可逆行列で表現できない</returns>
-bool Compose(const Transform &local, const SceneWorldTransform *parent,
-             SceneWorldTransform &world) {
+bool TryComposeWorldTransform(const Transform &local, const SceneWorldTransform *parent,
+                              SceneWorldTransform &world) {
 	using namespace DirectX;
 
 	if (!TransformUtils::IsValid(local)) {
@@ -59,10 +59,10 @@ bool ComposeWorldTransforms(const Scene &scene,
 	SceneHierarchy::WorldTransforms result;
 	for (const auto id : order) {
 		const auto &object = *scene.FindObject(id);
-		const auto *parent =
-		    object.GetParentId() == 0 ? nullptr : &result.at(object.GetParentId());
+		const auto parentId = object.GetParentId();
+		const auto *parent = parentId == 0 ? nullptr : &result.at(parentId);
 		SceneWorldTransform world;
-		if (!Compose(object.transform, parent, world)) {
+		if (!TryComposeWorldTransform(object.transform, parent, world)) {
 			if (error)
 				*error = {id, std::format("変形をワールド座標に合成できません。物体ID: {}", id)};
 			return false;
@@ -115,7 +115,7 @@ bool TryLocalPosition(const DirectX::XMFLOAT3 &world,
 bool ApplyLocalTransform(SceneObject &object, const Transform &local,
                          const SceneWorldTransform &parent) {
 	SceneWorldTransform world;
-	if (!Compose(local, &parent, world))
+	if (!TryComposeWorldTransform(local, &parent, world))
 		return false;
 	object.transform = local;
 	return true;
@@ -298,7 +298,7 @@ bool SceneHierarchy::GetWorldTransform(const Scene &scene, SceneObjectId id,
 	for (auto it = localTransforms.rbegin(); it != localTransforms.rend(); ++it) {
 		SceneWorldTransform next;
 
-		if (!Compose(**it, &result, next)) {
+		if (!TryComposeWorldTransform(**it, &result, next)) {
 			return false;
 		}
 
@@ -391,7 +391,7 @@ bool SceneHierarchy::LookAt(Scene &scene, SceneObjectId id,
 	XMFLOAT4X4 inverse;
 	if (!object || !MathUtils::IsFinite(target) ||
 	    !GetParentTransform(scene, object->GetParentId(), parent) ||
-	    !Compose(object->transform, &parent, world) ||
+	    !TryComposeWorldTransform(object->transform, &parent, world) ||
 	    !TransformUtils::TryInverseWorldMatrix(parent.matrix, inverse))
 		return false;
 
@@ -429,7 +429,7 @@ bool SceneHierarchy::LookAt(Scene &scene, SceneObjectId id,
 	auto local = object->transform;
 	XMStoreFloat4(&local.rotation,
 	              XMQuaternionNormalize(XMQuaternionRotationMatrix(basis)));
-	if (!Compose(local, &parent, world))
+	if (!TryComposeWorldTransform(local, &parent, world))
 		return false;
 	object->transform.rotation = local.rotation;
 	return true;
