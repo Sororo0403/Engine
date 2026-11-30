@@ -106,11 +106,11 @@ bool ReadPrefab(const std::filesystem::path &path, Scene &result,
 		if (hierarchy.root != document.at("root").get<SceneObjectId>()) {
 			throw std::runtime_error("The Prefab root does not match its hierarchy.");
 		}
-		if (!document.at("nextSourceId").is_number_unsigned() ||
-		    document.at("nextSourceId") < hierarchy.minimumNextSourceId) {
+		const auto &nextId = document.at("nextSourceId");
+		if (!nextId.is_number_unsigned() || nextId < hierarchy.minimumNextSourceId) {
 			throw std::runtime_error("Prefab source ID counter is invalid.");
 		}
-		const auto counter = document.at("nextSourceId").get<SceneObjectId>();
+		const auto counter = nextId.get<SceneObjectId>();
 
 		result.AdoptValidatedObjects(candidate);
 
