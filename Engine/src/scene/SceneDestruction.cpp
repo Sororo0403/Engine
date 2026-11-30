@@ -25,24 +25,19 @@ bool SceneDestruction::Apply(Scene &scene, std::span<const SceneObjectId> roots,
 			requested.insert(id);
 		}
 
-		std::vector<SceneObjectId> order;
-		if (!SceneHierarchy::GetEvaluationOrder(scene, order))
+		const std::vector<SceneObjectId> uniqueRoots(requested.begin(), requested.end());
+		std::vector<SceneObjectId> objectsToDelete;
+		if (!SceneHierarchy::ExpandSelection(scene, uniqueRoots, objectsToDelete))
 			throw std::runtime_error("Destruction hierarchy is invalid.");
 		std::map<SceneObjectId, SceneObjectId> removed;
-		for (auto id : order)
-			if (requested.contains(id) ||
-			    removed.contains(scene.FindObject(id)->GetParentId()))
-				removed.emplace(id, 0);
+		for (const auto id : objectsToDelete)
+			removed.emplace(id, 0);
 		if (!scene.ApplyTransaction([&](Scene &working) {
 			    auto objects = working.GetObjects();
+			    for (const auto id : objectsToDelete)
+				    objects.erase(id);
 
-			    for (auto id : order) {
-				    if (removed.contains(id)) {
-					    objects.erase(id);
-					    continue;
-				    }
-
-				    auto &o = objects.at(id);
+			    for (auto &[id, o] : objects) {
 				    if (o.followCamera &&
 				        removed.contains(o.followCamera->target))
 					    o.followCamera.reset();
