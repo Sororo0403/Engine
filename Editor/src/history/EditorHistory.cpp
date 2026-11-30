@@ -152,12 +152,10 @@ bool EditorHistory::DeleteObjects(std::span<const SceneObjectId> objectIds) {
 	    })) {
 		return ApplySceneChanges(
 		    [&](Scene &candidate) {
-			    for (const auto &[id, object] : candidate.GetObjects()) {
-				    (void)object;
-
-				    if (!deletedIds.contains(id)) {
+			    // 削除する物体の内容は保持し、残る物体から参照だけを外す。
+			    for (const auto id : candidate.GetObjects() | std::views::keys) {
+				    if (!deletedIds.contains(id))
 					    clearRemovedTargets(*candidate.FindObject(id));
-				    }
 			    }
 
 			    for (const auto id : deletionOrder) {
