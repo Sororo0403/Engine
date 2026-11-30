@@ -50,13 +50,8 @@ bool SceneDestruction::Apply(Scene &scene, std::span<const SceneObjectId> roots,
 			SceneObjectReferences::Remap(object, removed);
 		}
 
-		Scene candidate;
-		candidate.ReplaceObjects(std::move(objects));
-		if (!candidate.SetLighting(scene.GetLighting()) ||
-		    !candidate.SetFog(scene.GetFog()) ||
-		    !SceneSerializer::Validate(candidate))
+		if (!SceneSerializer::ReplaceObjectsIfSerializable(scene, std::move(objects)))
 			throw std::runtime_error("Destruction produced invalid scene data.");
-		scene.AdoptValidatedObjects(candidate);
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();

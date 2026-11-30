@@ -1372,6 +1372,18 @@ bool SceneSerializer::Validate(const Scene &scene) {
 	return SerializeScene(scene, ValidateJsonOutput);
 }
 
+bool SceneSerializer::ReplaceObjectsIfSerializable(
+    Scene &scene, std::map<SceneObjectId, SceneObject> objects) {
+	Scene candidate;
+	candidate.ReplaceObjects(std::move(objects));
+	if (!candidate.SetLighting(scene.GetLighting()) ||
+	    !candidate.SetFog(scene.GetFog()) ||
+	    !Validate(candidate))
+		return false;
+	scene.AdoptValidatedObjects(candidate);
+	return true;
+}
+
 bool SceneSerializer::ValidateChanges(const Scene &scene, const Scene &validated) {
 	return WithSceneDiagnostics("Serialize", nullptr, [&] {
 		ValidateJsonOutput(BuildSceneObjects(scene, &validated));

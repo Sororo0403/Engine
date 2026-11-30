@@ -72,14 +72,5 @@ bool ScenePatchCommand::Apply(Scene &scene, ObjectState expectedState,
 			objects.try_emplace(change.id, *value);
 	}
 
-	Scene candidate;
-	candidate.ReplaceObjects(std::move(objects));
-	if (!candidate.SetLighting(scene.GetLighting()) ||
-	    !candidate.SetFog(scene.GetFog()) ||
-	    !SceneSerializer::Validate(candidate))
-		return false;
-
-	// シーン全体を検証した後、この履歴が扱う物体だけを反映する。
-	scene.AdoptValidatedObjects(candidate);
-	return true;
+	return SceneSerializer::ReplaceObjectsIfSerializable(scene, std::move(objects));
 }

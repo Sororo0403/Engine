@@ -1,10 +1,13 @@
 #pragma once
 
+#include "scene/SceneObjectId.h"
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 
 class Scene;
+struct SceneObject;
 
 /// <summary>
 /// シーンの物体データをJSON形式で保存・読み込みする
@@ -26,6 +29,11 @@ class SceneSerializer {
 
 	/// <summary>保存可能かどうかをJSON文字列を保持せず検証する</summary>
 	static bool Validate(const Scene &scene);
+
+	/// 現在のシーン設定で保存可能な場合だけ物体一覧を反映する。
+	/// 親子関係の破損など、物体一覧を構築できない場合は例外を送出する。
+	static bool ReplaceObjectsIfSerializable(
+	    Scene &scene, std::map<SceneObjectId, SceneObject> objects);
 
 	/// <summary>
 	/// シーン全体の階層と設定を確認し、変更された物体だけJSONに変換できるか検証する
