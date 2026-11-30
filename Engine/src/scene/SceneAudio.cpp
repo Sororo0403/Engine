@@ -7,6 +7,7 @@
 #include "scene/SceneActivity.h"
 #include "scene/SceneHierarchy.h"
 #include <exception>
+#include <format>
 #include <stdexcept>
 #include <utility>
 
@@ -48,14 +49,15 @@ AudioListenerPose FromCamera(const CameraPose &camera) {
 void ValidateCollectedAudio(const SceneAudioFrame &frame, SceneObjectId &current) {
 	if (!frame.listener.IsValid())
 		throw std::runtime_error("Audio Listener world pose is invalid.");
-	std::size_t automatic = 0;
+	std::size_t playOnStartCount = 0;
 
 	for (const auto &source : frame.sources) {
 		current = source.id;
 		if (source.playOnStart &&
-		    ++automatic > AudioSystem::kMaximumVoices)
-			throw std::runtime_error(
-			    "At most 64 Audio Sources may Play on Start at once.");
+		    ++playOnStartCount > AudioSystem::kMaximumVoices)
+			throw std::runtime_error(std::format(
+			    "At most {} Audio Sources may Play on Start at once.",
+			    AudioSystem::kMaximumVoices));
 		if (source.playback.spatial &&
 		    !SpatialAudio::CanCalculate(frame.listener,
 		                                source.playback.emitter)) {
