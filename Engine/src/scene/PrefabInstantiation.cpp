@@ -6,6 +6,7 @@
 #include "scene/SceneObjectReferences.h"
 #include "scene/SceneSerializer.h"
 #include <map>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -41,7 +42,7 @@ PrefabInstantiation::Instantiate(const Scene &prefab, Scene &scene,
 		SceneObjectId created = 0;
 
 		if (!scene.ApplyTransaction([&](Scene &candidate) {
-			    std::map<SceneObjectId, SceneObjectId> remap;
+			    std::map<SceneObjectId, SceneObjectId> sourceToCreated;
 
 			    for (auto id : order) {
 				    auto object = *prefab.FindObject(id);
@@ -59,22 +60,22 @@ PrefabInstantiation::Instantiate(const Scene &prefab, Scene &scene,
 				    const auto added =
 				        candidate.CreateObject(SceneObject{std::move(object), 0});
 				    if (parent && !SceneHierarchy::SetParent(candidate, added,
-				                                             remap.at(parent), false))
+				                                             sourceToCreated.at(parent), false))
 					    return false;
-				    remap.emplace(id, added);
+				    sourceToCreated.emplace(id, added);
 			    }
 
-			    for (const auto &[source, target] : remap) {
-				    (void)source;
-				    SceneObjectReferences::Remap(*candidate.FindObject(target),
-				                                 remap);
+			    // 子や兄弟を指す参照は、すべての新しいIDが揃ってから解決する。
+			    for (const auto id : sourceToCreated | std::views::values) {
+				    SceneObjectReferences::Remap(*candidate.FindObject(id),
+				                                 sourceToCreated);
 			    }
 
 			    if (!SceneSerializer::Validate(candidate))
 				    throw std::runtime_error(
 				        "Instantiated Prefab contains invalid settings or "
 				        "translated coordinates.");
-			    created = remap.at(root);
+			    created = sourceToCreated.at(root);
 			    return true;
 		    }))
 			throw std::runtime_error(
