@@ -303,10 +303,14 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		}
 	}
 
+	auto document = Document(scene);
+	auto &documentObjects = document.at("objects");
 	std::map<SceneObjectId, Json> objects;
-
-	for (const auto &[id, object] : scene.GetObjects()) {
-		objects.emplace(id, ObjectData(object, id));
+	for (auto &object : documentObjects) {
+		const auto id = object.at("id").get<SceneObjectId>();
+		// リンクは差分合成の対象外。物体の更新後に所属を設定する。
+		object.erase("prefabLink");
+		objects.emplace(id, std::move(object));
 	}
 
 	std::set<SceneObjectId> remove;
@@ -384,8 +388,6 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		objects.erase(id);
 	}
 
-	auto document = Document(scene);
-	auto &documentObjects = document["objects"];
 	documentObjects = Json::array();
 
 	for (auto &object : objects | std::views::values) {
