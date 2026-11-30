@@ -253,8 +253,7 @@ SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &
 SceneBodies CollectSceneBodies(const Scene &scene, SceneObjectId &invalid) {
 	SceneActivity::States active;
 	SceneHierarchy::WorldTransforms transforms;
-	if (!SceneActivity::BuildStates(scene, active) ||
-	    !SceneHierarchy::BuildWorldTransforms(scene, transforms))
+	if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms))
 		throw std::runtime_error(
 		    "Rigid Body hierarchy or world transform is invalid.");
 	return CollectSceneBodies(scene, active, transforms, invalid);

@@ -1,8 +1,7 @@
 #pragma once
 
-#include "scene/SceneObjectId.h"
+#include "scene/SceneHierarchy.h"
 #include <map>
-#include <span>
 
 class Scene;
 
@@ -17,10 +16,10 @@ using States = std::map<SceneObjectId, bool>;
 /// <returns>true:成功 false:親子関係が無効。失敗時は出力を保持する</returns>
 bool BuildStates(const Scene &scene, States &states);
 
-/// 同じシーンの検証済み評価順を使い、親から子の順に有効状態を求める。
-void BuildStatesInEvaluationOrder(const Scene &scene,
-                                  std::span<const SceneObjectId> order,
-                                  States &states);
+/// 親子の評価順を共有して、有効状態とワールド変形を求める。
+/// 親子関係や変形が無効な場合はfalseを返し、両方の出力を保持する。
+bool BuildStatesAndWorldTransforms(const Scene &scene, States &states,
+                                   SceneHierarchy::WorldTransforms &transforms);
 
 /// <summary>
 /// 指定物体と祖先をたどり、実効的な有効状態を確認する

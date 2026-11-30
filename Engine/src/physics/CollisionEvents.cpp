@@ -33,8 +33,7 @@ bool CollisionEvents::Update(const Scene &scene, const RigidBodyWorld *world,
 		} else {
 			SceneHierarchy::WorldTransforms transforms;
 			SceneActivity::States active;
-			if (!SceneHierarchy::BuildWorldTransforms(scene, transforms) ||
-			    !SceneActivity::BuildStates(scene, active))
+			if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms))
 				return false;
 
 			struct Shape {

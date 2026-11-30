@@ -217,14 +217,9 @@ bool CollisionWorld::Rebuild(const Scene &scene,
 	}
 
 	SceneHierarchy::WorldTransforms transforms;
-
-	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms)) {
-		return false;
-	}
-
 	SceneActivity::States active;
 
-	if (!SceneActivity::BuildStates(scene, active)) {
+	if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms)) {
 		return false;
 	}
 
@@ -343,14 +338,9 @@ bool CollisionWorld::FindSphereOverlaps(
 	}
 
 	SceneHierarchy::WorldTransforms transforms;
-
-	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms)) {
-		return false;
-	}
-
 	SceneActivity::States active;
 
-	if (!SceneActivity::BuildStates(scene, active)) {
+	if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms)) {
 		return false;
 	}
 

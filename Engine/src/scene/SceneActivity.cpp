@@ -1,8 +1,24 @@
 #include "scene/SceneActivity.h"
 
 #include "scene/Scene.h"
-#include "scene/SceneHierarchy.h"
+#include <span>
 #include <vector>
+
+namespace {
+void BuildStatesInEvaluationOrder(
+    const Scene &scene, std::span<const SceneObjectId> order,
+    SceneActivity::States &states) {
+	SceneActivity::States result;
+
+	for (const auto id : order) {
+		const auto &object = *scene.FindObject(id);
+		const auto parent = object.GetParentId();
+		result.emplace(id, object.active && (parent == 0 || result.at(parent)));
+	}
+
+	states.swap(result);
+}
+} // namespace
 
 bool SceneActivity::BuildStates(const Scene &scene, States &states) {
 	std::vector<SceneObjectId> order;
@@ -15,17 +31,15 @@ bool SceneActivity::BuildStates(const Scene &scene, States &states) {
 	return true;
 }
 
-void SceneActivity::BuildStatesInEvaluationOrder(
-    const Scene &scene, std::span<const SceneObjectId> order, States &states) {
-	States result;
-
-	for (const auto id : order) {
-		const auto &object = *scene.FindObject(id);
-		const auto parent = object.GetParentId();
-		result.emplace(id, object.active && (parent == 0 || result.at(parent)));
+bool SceneActivity::BuildStatesAndWorldTransforms(
+    const Scene &scene, States &states, SceneHierarchy::WorldTransforms &transforms) {
+	std::vector<SceneObjectId> order;
+	if (!SceneHierarchy::BuildWorldTransforms(scene, transforms, &order)) {
+		return false;
 	}
 
-	states.swap(result);
+	BuildStatesInEvaluationOrder(scene, order, states);
+	return true;
 }
 
 bool SceneActivity::IsActive(const Scene &scene, SceneObjectId id) {

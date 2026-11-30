@@ -205,8 +205,7 @@ bool SceneRaycast::Cast(const Scene &scene, const Ray &ray, RaycastHit &hit,
 bool SceneRaycast::Prepared::Build(const Scene &scene) {
 	scene_ = nullptr;
 	try {
-		if (!SceneHierarchy::BuildWorldTransforms(scene, transforms_) ||
-		    !SceneActivity::BuildStates(scene, active_))
+		if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active_, transforms_))
 			return false;
 		scene_ = &scene;
 		return true;
@@ -313,8 +312,7 @@ bool SceneRaycast::CastSphere(const Scene &scene, const Ray &ray, float radius,
 			return false;
 		SceneHierarchy::WorldTransforms transforms;
 		SceneActivity::States active;
-		if (!SceneHierarchy::BuildWorldTransforms(scene, transforms) ||
-		    !SceneActivity::BuildStates(scene, active))
+		if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms))
 			return false;
 		const auto origin = Value(ray.origin);
 		const DirectX::XMFLOAT3 delta{float(direction[0] * ray.maxDistance),

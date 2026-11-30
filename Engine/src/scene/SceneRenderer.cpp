@@ -344,8 +344,7 @@ bool SceneRenderer::SynchronizeObjects() {
 	SceneHierarchy::WorldTransforms transforms;
 	SceneActivity::States active;
 
-	if (!SceneHierarchy::BuildWorldTransforms(scene_, transforms) ||
-	    !SceneActivity::BuildStates(scene_, active)) {
+	if (!SceneActivity::BuildStatesAndWorldTransforms(scene_, active, transforms)) {
 		Logger::Error("SceneRenderer: 親子関係またはワールド変形が無効です。");
 		return false;
 	}

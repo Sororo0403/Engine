@@ -99,8 +99,7 @@ bool SceneParticles::Configure(const Scene &scene, bool preserve,
 		std::map<SceneObjectId, State> next;
 		SceneActivity::States active;
 		SceneHierarchy::WorldTransforms transforms;
-		if (!SceneActivity::BuildStates(scene, active) ||
-		    !SceneHierarchy::BuildWorldTransforms(scene, transforms))
+		if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms))
 			throw std::runtime_error("Particle hierarchy is invalid.");
 		std::size_t total = 0;
 
@@ -160,8 +159,7 @@ bool SceneParticles::Advance(const Scene &scene, float seconds,
 
 		SceneActivity::States active;
 		SceneHierarchy::WorldTransforms transforms;
-		if (!SceneActivity::BuildStates(scene, active) ||
-		    !SceneHierarchy::BuildWorldTransforms(scene, transforms))
+		if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms))
 			throw std::runtime_error("Particle hierarchy is invalid.");
 		std::size_t total = 0;
 
@@ -339,8 +337,7 @@ bool SceneParticles::Snapshot(const Scene &scene,
 		std::vector<ParticleDrawBatch> result;
 		SceneHierarchy::WorldTransforms transforms;
 		SceneActivity::States active;
-		if (!SceneHierarchy::BuildWorldTransforms(scene, transforms) ||
-		    !SceneActivity::BuildStates(scene, active))
+		if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms))
 			throw std::runtime_error("Particle hierarchy is invalid.");
 		for (const auto &[id, state] : states_) {
 			if (!scene.FindObject(id))

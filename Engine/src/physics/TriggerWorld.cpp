@@ -42,14 +42,9 @@ bool TriggerWorld::Update(const Scene &scene,
                           std::span<const SceneObjectId> teleported) {
 	try {
 		SceneHierarchy::WorldTransforms transforms;
-
-		if (!SceneHierarchy::BuildWorldTransforms(scene, transforms)) {
-			return false;
-		}
-
 		SceneActivity::States active;
 
-		if (!SceneActivity::BuildStates(scene, active)) {
+		if (!SceneActivity::BuildStatesAndWorldTransforms(scene, active, transforms)) {
 			return false;
 		}
 
