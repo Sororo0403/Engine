@@ -1019,6 +1019,10 @@ bool SceneSimulation::AdvanceCameraTransition(
 bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 	assert(playing_ && std::isfinite(seconds) && seconds >= 0);
 	lastUpdateError_.clear();
+	const auto failObject = [&](SceneObjectId id, std::string_view reason) {
+		lastUpdateError_ = std::format("{} Object ID: {}.", reason, id);
+		return false;
+	};
 
 	Scene working;
 	working.CopyFrom(scene_);
@@ -1052,7 +1056,7 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 	    found != orbits.end() &&
 	    !found->second.Update(seconds, controls.orbit,
 	                          *working.FindObject(camera_)->followCamera)) {
-		return false;
+		return failObject(camera_, "Could not update the Orbit Camera.");
 	}
 
 	auto scratchWorld = world_;
@@ -1077,35 +1081,32 @@ bool SceneSimulation::Advance(float seconds, const SceneControls &controls) {
 	for (const auto id : updateOrder_) {
 		const auto *object = working.FindObject(id);
 		if (!object)
-			return false;
+			return failObject(id, "An object in the update order is missing.");
 		if (!SceneActivity::IsActive(working, id))
 			continue;
 		// 親の追従・移動を反映した後も、動的な剛体のワールド姿勢を保持する。
 		if (object->HasEnabledRigidBody()) {
 			if (!physics.ApplyBodyPose(working, id))
-				return false;
+				return failObject(id, "Could not apply the Rigid Body pose.");
 			cameraObstacles.TransformChanged(id);
 		}
 
 		if (const auto entry = controllers.find(id);
 		    entry != controllers.end() && !advanceCharacter(id, *object, entry->second)) {
-			return false;
+			return failObject(id, "Could not update the Character Controller.");
 		}
 
 		if (object->followCamera &&
 		    !UpdateFollowCamera(working, id, *object, seconds, respawns.characters,
 		                        orbits, follows, cameraObstacles))
-			return false;
+			return failObject(id, "Could not update the Follow Camera.");
 	}
 
 	auto pose = pose_;
 
-	if (camera_) {
-		if (!SceneCameraUtils::GetWorldPose(working, camera_, pose))
-			return false;
-		if (!Camera::IsValidPose(pose))
-			return false;
-	}
+	if (camera_ && (!SceneCameraUtils::GetWorldPose(working, camera_, pose) ||
+	                !Camera::IsValidPose(pose)))
+		return failObject(camera_, "Could not resolve the Camera pose.");
 
 	auto transition = cameraTransition_;
 	if (!AdvanceCameraTransition(seconds, transition, pose)) {
