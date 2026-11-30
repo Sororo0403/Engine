@@ -34,8 +34,7 @@ struct PrefabLinkComponent {
 		}
 
 		if (asset.native().find(L'\0') != std::wstring::npos ||
-		    baseline.empty() || !ContainsSource(source) ||
-		    GetInstance(source) != root) {
+		    baseline.empty() || GetInstance(source) != root) {
 			return false;
 		}
 		std::set<SceneObjectId> used, originals;

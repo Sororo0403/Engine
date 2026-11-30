@@ -377,9 +377,7 @@ PrefabLinkComponent ReadPrefabLink(const Json &value) {
 
 	for (const auto &entry : value.at("objects")) {
 		if (!entry.at("source").is_number_unsigned() ||
-		    !entry.at("instance").is_number_unsigned() ||
-		    link.ContainsSource(
-		        entry.at("source").get<SceneObjectId>())) {
+		    !entry.at("instance").is_number_unsigned()) {
 			throw std::runtime_error(
 			    "Prefab source map is invalid.");
 		}
@@ -390,6 +388,11 @@ PrefabLinkComponent ReadPrefabLink(const Json &value) {
 	}
 
 	std::ranges::sort(link.objects);
+	const auto duplicate = std::ranges::adjacent_find(link.objects, [](const auto &a, const auto &b) {
+		return a.first == b.first;
+	});
+	if (duplicate != link.objects.end())
+		throw std::runtime_error("Prefab source map is invalid.");
 
 	return link;
 }
@@ -450,7 +453,6 @@ void ValidatePrefabLinks(const Scene &scene) {
 		if (!owner || !owner->prefabLink ||
 		    owner->prefabLink->root != link.root ||
 		    owner->prefabLink->asset.empty() ||
-		    !owner->prefabLink->ContainsSource(link.source) ||
 		    owner->prefabLink->GetInstance(link.source) != id) {
 			throw std::runtime_error(
 			    "Prefab member does not match its owning root.");
