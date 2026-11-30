@@ -160,16 +160,16 @@ DirectX::XMFLOAT4 ReadRotation(const Json &value) {
 }
 
 /// <summary>
-/// 画像または材質のスロット割り当てを読み込み、検証する
+/// 画像または材質のスロット割り当てを読み込み、スロット番号順に整える
 /// </summary>
 /// <param name="bindings">スロット番号と参照パスの配列</param>
-/// <returns>検証済みの画像割り当て。無効な場合は例外</returns>
-TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) {
+/// <returns>読み込んだ割り当て。JSONの形式が無効な場合は例外</returns>
+MaterialSlotBindings ReadBindings(const Json &bindings) {
 	if (!bindings.is_array()) {
 		throw std::runtime_error("画像の割り当て配列が無効です。");
 	}
 
-	TextureBindings result;
+	MaterialSlotBindings result;
 	result.slots.reserve(bindings.size());
 
 	for (const auto &binding : bindings) {
@@ -187,10 +187,6 @@ TextureBindings ReadBindings(const Json &bindings, bool materialAssets = false) 
 
 	std::sort(result.slots.begin(), result.slots.end(),
 	          [](const auto &a, const auto &b) { return a.first < b.first; });
-	if (!result.IsValid(materialAssets)) {
-		throw std::runtime_error("材質スロットの番号が重複しているか、参照先が無効です。");
-	}
-
 	return result;
 }
 
@@ -976,7 +972,7 @@ MeshRendererComponent ReadMeshRenderer(const Json &value) {
 	MeshRendererComponent renderer{
 	    value.at("visible").get<bool>(), ReadBindings(value.at("textures"))};
 	if (value.contains("materials"))
-		renderer.materials = ReadBindings(value.at("materials"), true);
+		renderer.materials = ReadBindings(value.at("materials"));
 	renderer.uvScale = ReadFloat2(value.at("uvScale"));
 	renderer.uvOffset = ReadFloat2(value.at("uvOffset"));
 	renderer.receiveFog = value.value("receiveFog", true);
@@ -1246,7 +1242,7 @@ void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 	if ((object.mesh && !object.mesh->IsValid()) ||
 	    (object.meshRenderer && !object.meshRenderer->IsValid())) {
 		throw std::runtime_error(
-		    "MeshまたはMesh Rendererの設定が無効です。");
+		    std::format("MeshまたはMesh Rendererの設定が無効です。物体ID: {}", id));
 	}
 	if (object.colorTint && !object.colorTint->IsValid()) {
 		throw std::runtime_error("色の設定が無効です。");
