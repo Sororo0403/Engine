@@ -162,8 +162,12 @@ bool Scene::ApplyTransaction(const std::function<bool(Scene &)> &operation) {
 	// 削除済み物体のIDも復元できるよう、発行済み番号を引き継ぐ
 	candidate.IncludeIssuedIdsFrom(*this);
 
+	if (!operation(candidate)) {
+		return false;
+	}
+
 	std::vector<SceneObjectId> order;
-	if (!operation(candidate) || !SceneHierarchy::GetEvaluationOrder(candidate, order)) {
+	if (!SceneHierarchy::GetEvaluationOrder(candidate, order)) {
 		return false;
 	}
 
