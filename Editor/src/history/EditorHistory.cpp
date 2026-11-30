@@ -230,18 +230,15 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	CommitEdit();
 
 	const bool hasSourceIds = !sourceIds.empty();
-	if (hasSourceIds && sourceIds.size() != objects.size()) {
-		return {};
-	}
-
-	if (objects.empty()) {
+	if (objects.empty() || (hasSourceIds && sourceIds.size() != objects.size())) {
 		return {};
 	}
 
 	std::map<SceneObjectId, SceneObjectId> sourceToCreated;
+	// 新しいIDは作成時に確定する。ここでは元のIDの有効性と一意性を確認する。
 	for (const auto id : sourceIds) {
 		if (id == 0 || id == (std::numeric_limits<SceneObjectId>::max)() ||
-		    !sourceToCreated.emplace(id, 0).second) {
+		    !sourceToCreated.try_emplace(id, 0).second) {
 			return {};
 		}
 	}
