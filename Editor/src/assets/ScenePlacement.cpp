@@ -201,11 +201,8 @@ bool ScenePlacement::Place(Scene &objects, const Scene &target, const Ray &ray,
 				translate(object->transform.translation);
 			}
 
-			if (object->respawn) {
-				auto &respawn = *object->respawn;
-				respawn.threshold += respawn.Coordinate(delta);
-				translate(respawn.position);
-			}
+			if (object->respawn)
+				object->respawn->Translate(delta);
 		}
 
 		const bool validBounds = surface.onSurface

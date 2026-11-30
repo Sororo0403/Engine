@@ -49,13 +49,8 @@ PrefabInstantiation::Instantiate(const Scene &prefab, Scene &scene,
 				    const auto parent = object.GetParentId();
 				    if (id == root)
 					    object.transform.translation = position;
-				    if (object.respawn) {
-					    auto &r = *object.respawn;
-					    r.threshold += r.Coordinate(delta);
-					    r.position = {r.position.x + delta.x,
-					                  r.position.y + delta.y,
-					                  r.position.z + delta.z};
-				    }
+				    if (object.respawn)
+					    object.respawn->Translate(delta);
 
 				    const auto added =
 				        candidate.CreateObject(SceneObject{std::move(object), 0});

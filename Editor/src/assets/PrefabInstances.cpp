@@ -94,10 +94,7 @@ void Align(Scene &scene, SceneObjectId root,
 		(void)value;
 
 		if (auto &respawn = scene.FindObject(id)->respawn; respawn) {
-			respawn->threshold += respawn->Coordinate(delta);
-			respawn->position = {respawn->position.x + delta.x,
-			                     respawn->position.y + delta.y,
-			                     respawn->position.z + delta.z};
+			respawn->Translate(delta);
 		}
 	}
 }

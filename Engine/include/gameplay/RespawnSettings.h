@@ -20,6 +20,12 @@ struct RespawnSettings {
 		return axis == Axis::X ? point.x : axis == Axis::Z ? point.z : point.y;
 	}
 
+	// ワールド座標での配置移動を、復帰位置と判定境界の両方に反映する。
+	void Translate(const DirectX::XMFLOAT3 &delta) {
+		threshold += Coordinate(delta);
+		position = {position.x + delta.x, position.y + delta.y, position.z + delta.z};
+	}
+
 	bool HasCrossed(const DirectX::XMFLOAT3 &point) const {
 		return whenAbove ? Coordinate(point) > threshold : Coordinate(point) < threshold;
 	}
