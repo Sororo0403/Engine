@@ -802,7 +802,7 @@ bool SceneSimulation::UpdateWithControls(
 
 		if (pendingScene_) {
 			if (std::holds_alternative<SceneRestartRequest>(*pendingScene_))
-				return RestartCurrentScene();
+				return RestartCurrentScene(invalidObject);
 			return LoadSceneDestination(std::get<SceneLoadRequest>(*pendingScene_),
 			                            destinationBindings);
 		}
@@ -914,10 +914,10 @@ bool SceneSimulation::RunFrameInPlace(
 	return true;
 }
 
-bool SceneSimulation::RestartCurrentScene() {
+bool SceneSimulation::RestartCurrentScene(SceneObjectId *invalidObject) {
 	// 現在のシーンを開始時の状態に戻し、共有スクリプトデータは引き継ぐ。
 	std::string error;
-	if (StartScene(*origin_.snapshot, error, fallbackPose_, nullptr,
+	if (StartScene(*origin_.snapshot, error, fallbackPose_, invalidObject,
 	               sharedScriptData_, origin_.path))
 		return true;
 	lastUpdateError_ = std::move(error);
