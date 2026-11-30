@@ -207,7 +207,7 @@ void PreservePrimaryCamera(Scene &scene, const std::set<SceneObjectId> &affected
 void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
                 bool revert, const IdMap &adopt) {
 	const auto originalRoot = *scene.FindObject(root);
-	const auto link = *originalRoot.prefabLink;
+	const auto &link = *originalRoot.prefabLink;
 	const IdMap baselineMap(link.objects.begin(), link.objects.end());
 	Scene base, next;
 	ReadBaseline(link, base);
@@ -233,18 +233,13 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 	AlignPrefabToPosition(next, link.source, anchor);
 
 	IdMap current;
+	std::set<SceneObjectId> originalMembers;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if (object.prefabLink && object.prefabLink->root == root) {
-			current.emplace(object.prefabLink->source, id);
+			if (current.try_emplace(object.prefabLink->source, id).second)
+				originalMembers.insert(id);
 		}
-	}
-
-	std::set<SceneObjectId> originalMembers;
-
-	for (const auto &[source, id] : current) {
-		(void)source;
-		originalMembers.insert(id);
 	}
 
 	IdMap mappings;
