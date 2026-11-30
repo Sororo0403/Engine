@@ -74,8 +74,8 @@ void SceneDocument::SetUntitled() {
 }
 
 bool SceneDocument::Open(const std::filesystem::path &filePath) {
+	FileAssociation openedFile;
 	try {
-		FileAssociation openedFile;
 		openedFile.path = PathUtils::ResolveFromExecutable(filePath);
 
 		if (openedFile.path.native().find(L'\0') != std::wstring::npos) {
@@ -93,17 +93,17 @@ bool SceneDocument::Open(const std::filesystem::path &filePath) {
 				error_ = "The scene hierarchy did not pass validation.";
 			return false;
 		}
-
-		// 読み込み成功後に、保存先と変更状態を更新する
-		file_ = std::move(openedFile);
-		history_.Reset();
-		error_.clear();
-		return true;
 	} catch (const std::exception &error) {
 		error_ = error.what();
 		Logger::Error(std::format("SceneDocument::Open: {}", error_));
 		return false;
 	}
+
+	// 読み込みに成功したシーンを、編集中のファイルと履歴の新しい起点にする。
+	file_ = std::move(openedFile);
+	history_.Reset();
+	error_.clear();
+	return true;
 }
 
 bool SceneDocument::Save() {
