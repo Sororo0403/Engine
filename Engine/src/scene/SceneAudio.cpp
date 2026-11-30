@@ -110,10 +110,11 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 			current = id;
 
 			// 最初の有効なリスナーを候補にし、最初の優先リスナーで確定する。
-			if (object.audioListener && !hasPreferredListener &&
-			    (listenerObject == 0 || object.audioListener->preferred)) {
+			if (const auto &listener = object.audioListener;
+			    listener && !hasPreferredListener &&
+			    (listenerObject == 0 || listener->preferred)) {
 				listenerObject = id;
-				hasPreferredListener = object.audioListener->preferred;
+				hasPreferredListener = listener->preferred;
 			}
 
 			if (!object.audioSource)
