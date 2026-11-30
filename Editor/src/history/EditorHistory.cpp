@@ -747,7 +747,7 @@ bool EditorHistory::BeginTransform(SceneObjectId objectId,
 	return true;
 }
 
-void EditorHistory::CommitTransformGroup(
+bool EditorHistory::RecordTransformGroup(
     std::span<const TransformSnapshot> snapshots) {
 	std::vector<CommandGroup::Command> commands;
 	commands.reserve(snapshots.size());
@@ -756,8 +756,7 @@ void EditorHistory::CommitTransformGroup(
 		const SceneObject *object = scene_.FindObject(snapshot.objectId);
 
 		if (!object || !TransformUtils::IsValid(object->transform)) {
-			Invalidate();
-			return;
+			return false;
 		}
 
 		if (PendingValueChanged(snapshot.before, *object))
@@ -771,28 +770,32 @@ void EditorHistory::CommitTransformGroup(
 		                             ? "Transform Object" : "Transform Objects";
 		RecordAppliedEdit(CommandGroup{std::move(commands)}, description);
 	}
+	return true;
 }
 
 void EditorHistory::CommitEdit() {
-	if (pendingTransforms_) {
-		CommitTransformGroup(*pendingTransforms_);
-		pendingTransforms_.reset();
+	if (!IsEditing()) {
 		return;
 	}
 
-	if (!pending_) {
-		return;
-	}
-
-	const auto id = pending_->objectId;
-	SceneObject *object = scene_.FindObject(id);
-
-	if (!object) {
+	const bool valid = pendingTransforms_ ? RecordTransformGroup(*pendingTransforms_)
+	                                      : RecordPendingObjectEdit(*pending_);
+	if (!valid) {
 		Invalidate();
 		return;
 	}
+	pending_.reset();
+	pendingTransforms_.reset();
+}
 
-	const bool valid = std::visit(
+bool EditorHistory::RecordPendingObjectEdit(PendingEdit &pending) {
+	const auto id = pending.objectId;
+	SceneObject *object = scene_.FindObject(id);
+	if (!object) {
+		return false;
+	}
+
+	return std::visit(
 	    [this, id, object](auto &edit) {
 		    using Edit = std::decay_t<decltype(edit)>;
 		    if constexpr (std::is_same_v<Edit, Transform>) {
@@ -823,12 +826,7 @@ void EditorHistory::CommitEdit() {
 		    }
 		    return true;
 	    },
-	    pending_->before);
-	if (!valid) {
-		Invalidate();
-		return;
-	}
-	pending_.reset();
+	    pending.before);
 }
 
 bool EditorHistory::IsEditing() const {
