@@ -425,7 +425,8 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 	}
 
 	PreservePrimaryCamera(result, affected);
-	Document(result);
+	if (!SceneSerializer::Validate(result))
+		throw std::runtime_error("Could not encode the Prefab scene.");
 	scene.AdoptValidatedObjects(result);
 }
 
