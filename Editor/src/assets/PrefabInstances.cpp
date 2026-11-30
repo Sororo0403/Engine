@@ -386,11 +386,11 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 	}
 
 	auto document = Document(scene);
-	document["objects"] = Json::array();
+	auto &documentObjects = document["objects"];
+	documentObjects = Json::array();
 
-	for (const auto &[id, object] : objects) {
-		(void)id;
-		document["objects"].push_back(object);
+	for (auto &object : objects | std::views::values) {
+		documentObjects.push_back(std::move(object));
 	}
 
 	Scene result;
