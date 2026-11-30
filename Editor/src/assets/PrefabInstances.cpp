@@ -180,8 +180,8 @@ std::optional<Json> MergePrefabOverrides(const std::optional<Json> &base,
 /// </summary>
 /// <param name="scene">更新する候補</param>
 /// <param name="affected">今回の配置または更新対象</param>
-void PreservePrimary(Scene &scene, const std::set<SceneObjectId> &affected) {
-	bool primary =
+void PreservePrimaryCamera(Scene &scene, const std::set<SceneObjectId> &affected) {
+	bool hasPrimaryCamera =
 	    std::ranges::any_of(scene.GetObjects(), [&](const auto &entry) {
 		    return !affected.contains(entry.first) && entry.second.camera &&
 		           entry.second.camera->primary;
@@ -190,8 +190,8 @@ void PreservePrimary(Scene &scene, const std::set<SceneObjectId> &affected) {
 		auto *object = scene.FindObject(id);
 
 		if (object && object->camera && object->camera->primary) {
-			object->camera->primary = !primary;
-			primary = true;
+			object->camera->primary = !hasPrimaryCamera;
+			hasPrimaryCamera = true;
 		}
 	}
 }
@@ -428,7 +428,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		SceneObjectReferences::ClearTargets(*result.FindObject(id), removed);
 	}
 
-	PreservePrimary(result, affected);
+	PreservePrimaryCamera(result, affected);
 	Document(result);
 	scene.AdoptValidatedObjects(result);
 }
@@ -553,7 +553,7 @@ PrefabInstances::Instantiate(const std::filesystem::path &asset,
 			    link.asset = path;
 			    link.baseline = baseline;
 			    link.objects.assign(map.begin(), map.end());
-			    PreservePrimary(
+			    PreservePrimaryCamera(
 			        candidate, std::set<SceneObjectId>{ids.begin(), ids.end()});
 			    return true;
 		    },
