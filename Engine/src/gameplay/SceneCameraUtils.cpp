@@ -507,6 +507,43 @@ bool SceneCameraUtils::CanSetFollowTarget(const Scene &scene, SceneObjectId id,
 	return true;
 }
 
+namespace {
+
+std::vector<SceneObjectId> SortReadyObjects(
+    std::map<SceneObjectId, std::set<SceneObjectId>> &dependencies,
+    std::map<SceneObjectId, std::vector<SceneObjectId>> &dependents,
+    std::set<SceneObjectId> &ready) {
+	std::vector<SceneObjectId> result;
+	result.reserve(dependencies.size());
+
+	while (!ready.empty()) {
+		const auto id = *ready.begin();
+		ready.erase(ready.begin());
+		result.push_back(id);
+
+		for (const auto child : dependents[id]) {
+			auto &values = dependencies.at(child);
+			values.erase(id);
+			if (values.empty())
+				ready.insert(child);
+		}
+
+		dependencies.erase(id);
+	}
+	return result;
+}
+
+SceneObjectId FindCycleMember(
+    const std::map<SceneObjectId, std::set<SceneObjectId>> &dependencies) {
+	auto current = dependencies.begin()->first;
+	std::set<SceneObjectId> visited;
+	while (visited.insert(current).second)
+		current = *dependencies.at(current).begin();
+	return current;
+}
+
+} // namespace
+
 bool SceneCameraUtils::GetUpdateOrder(const Scene &scene,
                                       std::vector<SceneObjectId> &order,
                                       std::string &error,
@@ -555,31 +592,11 @@ bool SceneCameraUtils::GetUpdateOrder(const Scene &scene,
 			dependents[dependency].push_back(id);
 	}
 
-	std::vector<SceneObjectId> result;
-	result.reserve(dependencies.size());
-
-	while (!ready.empty()) {
-		const auto id = *ready.begin();
-		ready.erase(ready.begin());
-		result.push_back(id);
-
-		for (const auto child : dependents[id]) {
-			auto &values = dependencies.at(child);
-			values.erase(id);
-			if (values.empty())
-				ready.insert(child);
-		}
-
-		dependencies.erase(id);
-	}
+	auto result = SortReadyObjects(dependencies, dependents, ready);
 
 	if (!dependencies.empty()) {
 		// 未解決の依存先をたどり、循環そのものに含まれる物体を通知する。
-		auto current = dependencies.begin()->first;
-		std::set<SceneObjectId> visited;
-		while (visited.insert(current).second)
-			current = *dependencies.at(current).begin();
-		return fail(current,
+		return fail(FindCycleMember(dependencies),
 		            "Parent and Follow Camera dependencies form a cycle.");
 	}
 
