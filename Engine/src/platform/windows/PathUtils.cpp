@@ -2,6 +2,7 @@
 #include "platform/windows/StringConversion.h"
 
 #include <Windows.h>
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 
@@ -200,15 +201,24 @@ bool PathUtils::IsFontFile(const std::filesystem::path &path) {
 }
 
 bool PathUtils::IsImageFile(const std::filesystem::path &path) {
-	for (const auto extension :
-	     {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".gif"}) {
-		if (HasExtension(path, extension)) {
-			return true;
-		}
-	}
-
-	return false;
+	constexpr std::string_view extensions[]{
+	    ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".gif"};
+	return std::ranges::any_of(extensions, [&](std::string_view extension) {
+		return HasExtension(path, extension);
+	});
 }
+
+namespace {
+bool IsReservedDeviceName(std::wstring_view base) {
+	constexpr std::wstring_view names[]{L"CON", L"PRN", L"AUX", L"NUL"};
+	if (std::ranges::find(names, base) != std::ranges::end(names))
+		return true;
+	if (base.size() != 4 || !(base.starts_with(L"COM") || base.starts_with(L"LPT")))
+		return false;
+	return std::wstring_view{L"123456789\u00b9\u00b2\u00b3"}.find(base.back()) !=
+	       std::wstring_view::npos;
+}
+} // namespace
 
 bool PathUtils::IsValidFileName(const std::filesystem::path &name) {
 	const auto &text = name.native();
@@ -218,11 +228,8 @@ bool PathUtils::IsValidFileName(const std::filesystem::path &name) {
 		return false;
 	}
 
-	for (const auto character : text) {
-		if (character < 32) {
-			return false;
-		}
-	}
+	if (std::ranges::any_of(text, [](wchar_t character) { return character < 32; }))
+		return false;
 
 	auto base = text.substr(0, text.find(L'.'));
 
@@ -230,27 +237,12 @@ bool PathUtils::IsValidFileName(const std::filesystem::path &name) {
 		base.pop_back();
 	}
 
-	for (auto &character : base) {
-		if (character >= L'a' && character <= L'z') {
-			character -= L'a' - L'A';
-		}
-	}
-
-	if (base == L"CON" || base == L"PRN" || base == L"AUX" || base == L"NUL") {
-		return false;
-	}
-
-	if (base.size() == 4 &&
-	    (base.starts_with(L"COM") || base.starts_with(L"LPT"))) {
-		const auto digit = base.back();
-
-		if ((digit >= L'1' && digit <= L'9') || digit == L'\u00b9' ||
-		    digit == L'\u00b2' || digit == L'\u00b3') {
-			return false;
-		}
-	}
-
-	return true;
+	std::ranges::transform(base, base.begin(), [](wchar_t character) {
+		return character >= L'a' && character <= L'z'
+		           ? static_cast<wchar_t>(character - (L'a' - L'A'))
+		           : character;
+	});
+	return !IsReservedDeviceName(base);
 }
 
 std::filesystem::path
