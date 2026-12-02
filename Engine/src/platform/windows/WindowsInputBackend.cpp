@@ -1,6 +1,7 @@
 #include "platform/windows/WindowsInputBackend.h"
 #include "core/Logger.h"
 
+#include <array>
 #include <format>
 #include <vector>
 
@@ -139,52 +140,36 @@ Key WindowsInputBackend::ToKey(unsigned int virtualKey) {
 		                        virtualKey - '0');
 	}
 
-	switch (virtualKey) {
-	case VK_SPACE:
-		return Key::SPACE;
-	case VK_F2:
-		return Key::F2;
-	case VK_F5:
-		return Key::F5;
-	case VK_F6:
-		return Key::F6;
-	case VK_F7:
-		return Key::F7;
-	case VK_F8:
-		return Key::F8;
-	case VK_RETURN:
-		return Key::ENTER;
-	case VK_ESCAPE:
-		return Key::ESCAPE;
-	case VK_TAB:
-		return Key::TAB;
-	case VK_BACK:
-		return Key::BACKSPACE;
-	case VK_DELETE:
-		return Key::DELETE_KEY;
-	case VK_LEFT:
-		return Key::LEFT;
-	case VK_RIGHT:
-		return Key::RIGHT;
-	case VK_UP:
-		return Key::UP;
-	case VK_DOWN:
-		return Key::DOWN;
-	case VK_SHIFT:
-	case VK_LSHIFT:
-	case VK_RSHIFT:
-		return Key::SHIFT;
-	case VK_CONTROL:
-	case VK_LCONTROL:
-	case VK_RCONTROL:
-		return Key::CTRL;
-	case VK_MENU:
-	case VK_LMENU:
-	case VK_RMENU:
-		return Key::ALT;
-	default:
-		return Key::UNKNOWN;
-	}
+	static constexpr auto specialKeys = [] {
+		std::array<Key, 256> keys{};
+		keys.fill(Key::UNKNOWN);
+		keys[VK_SPACE] = Key::SPACE;
+		keys[VK_F2] = Key::F2;
+		keys[VK_F5] = Key::F5;
+		keys[VK_F6] = Key::F6;
+		keys[VK_F7] = Key::F7;
+		keys[VK_F8] = Key::F8;
+		keys[VK_RETURN] = Key::ENTER;
+		keys[VK_ESCAPE] = Key::ESCAPE;
+		keys[VK_TAB] = Key::TAB;
+		keys[VK_BACK] = Key::BACKSPACE;
+		keys[VK_DELETE] = Key::DELETE_KEY;
+		keys[VK_LEFT] = Key::LEFT;
+		keys[VK_RIGHT] = Key::RIGHT;
+		keys[VK_UP] = Key::UP;
+		keys[VK_DOWN] = Key::DOWN;
+		keys[VK_SHIFT] = Key::SHIFT;
+		keys[VK_LSHIFT] = Key::SHIFT;
+		keys[VK_RSHIFT] = Key::SHIFT;
+		keys[VK_CONTROL] = Key::CTRL;
+		keys[VK_LCONTROL] = Key::CTRL;
+		keys[VK_RCONTROL] = Key::CTRL;
+		keys[VK_MENU] = Key::ALT;
+		keys[VK_LMENU] = Key::ALT;
+		keys[VK_RMENU] = Key::ALT;
+		return keys;
+	}();
+	return virtualKey < specialKeys.size() ? specialKeys[virtualKey] : Key::UNKNOWN;
 }
 
 bool WindowsInputBackend::ReadKeyboard(Keyboard::State &states) {
@@ -309,7 +294,7 @@ bool WindowsInputBackend::ReadGamepad(GamepadState &state) {
 
 	// 共通ボタンとGameInputのボタンの対応表
 	struct ButtonMapping {
-		GamepadButton button;
+		GamepadButton button = GamepadButton::SOUTH;
 		GameInputGamepadButtons flag;
 	};
 
@@ -428,7 +413,7 @@ bool WindowsInputBackend::ReadMouse(MouseState &state) {
 	mouseHadReading_ = true;
 
 	struct ButtonMapping {
-		MouseButton button;
+		MouseButton button = MouseButton::LEFT;
 		GameInputMouseButtons flag;
 	};
 

@@ -682,7 +682,7 @@ bool ResolveInitialContact(JPH::Vec3Arg center, JPH::Vec3Arg half,
 } // namespace
 
 struct RigidBodyWorld::ShapeQuery {
-	const JPH::Shape *shape;
+	const JPH::Shape *shape = nullptr;
 	JPH::Vec3 scale;
 	JPH::Quat rotation;
 	JPH::Vec3 center;
