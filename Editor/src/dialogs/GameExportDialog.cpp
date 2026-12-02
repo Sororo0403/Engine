@@ -264,6 +264,22 @@ void GameExportDialog::FollowMovedScene(
 	}
 }
 
+namespace {
+
+bool IsSameIssue(const GameExportIssue &issue, const GameExportIssue &previous) {
+	return issue.objectId == previous.objectId &&
+	       issue.scenePath == previous.scenePath &&
+	       issue.scriptPath == previous.scriptPath &&
+	       issue.assetPath == previous.assetPath &&
+	       issue.locationPath == previous.locationPath &&
+	       issue.field == previous.field &&
+	       issue.transitionScenePath == previous.transitionScenePath &&
+	       issue.transitionObjectId == previous.transitionObjectId &&
+	       issue.message == previous.message;
+}
+
+} // namespace
+
 void GameExportDialog::SetCheckResult(std::string message,
                                       std::vector<GameExportIssue> issues,
                                       bool continueFromIssue) {
@@ -274,15 +290,7 @@ void GameExportDialog::SetCheckResult(std::string message,
 		const auto searchPath = issueFilter_.empty()
 		    ? std::filesystem::path{} : PathUtils::FromPathSearch(issueFilter_);
 		const auto sameIssue = std::ranges::find_if(issues, [&](const GameExportIssue &issue) {
-			return issue.objectId == previous.objectId &&
-			       issue.scenePath == previous.scenePath &&
-			       issue.scriptPath == previous.scriptPath &&
-			       issue.assetPath == previous.assetPath &&
-			       issue.locationPath == previous.locationPath &&
-			       issue.field == previous.field &&
-			       issue.transitionScenePath == previous.transitionScenePath &&
-			       issue.transitionObjectId == previous.transitionObjectId &&
-			       issue.message == previous.message &&
+			return IsSameIssue(issue, previous) &&
 			       (issueFilter_.empty() || MatchesIssue(issue, issueFilter_, searchPath));
 		});
 		if (sameIssue != issues.end()) {
