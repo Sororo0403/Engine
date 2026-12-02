@@ -119,15 +119,8 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 		}
 		return retainedError && retainedError->id == id ? &*retainedError : nullptr;
 	};
-	const LogEntry *jumpError = nullptr;
 	const auto requested = std::exchange(requestedPlayErrorId_, 0);
-	if (requested != 0) {
-		jumpError = findError(requested);
-		if (!jumpError) {
-			selectedId_ = 0;
-			ui.Text("That play error is no longer in Console.");
-		}
-	}
+	const auto *jumpError = requested != 0 ? findError(requested) : nullptr;
 	if (jumpError) {
 		latestPlayOnly_ = jumpError->id > playStartBoundary_;
 		showErrors_ = true;
@@ -136,6 +129,9 @@ ConsolePanel::Request ConsolePanel::Draw(const ImGuiSystem &ui,
 			searchPath.clear();
 		}
 		selectedId_ = jumpError->id;
+	} else if (requested != 0) {
+		selectedId_ = 0;
+		ui.Text("That play error is no longer in Console.");
 	}
 
 	const bool jumpToSelection = jumpError ||
