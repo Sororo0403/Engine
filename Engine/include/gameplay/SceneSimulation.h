@@ -441,6 +441,9 @@ class SceneSimulation {
 	    std::vector<ActionSignal> &signals,
 	    std::set<std::pair<SceneObjectId, std::size_t>> &occupied) const;
 
+	void CollectOccupiedActions(
+	    std::set<std::pair<SceneObjectId, std::size_t>> &occupied) const;
+
 	void QueueInteractionSignals(std::vector<ActionSignal> &signals) const;
 
 	void QueueNamedInputSignals(std::span<const std::string_view> pressedActions,

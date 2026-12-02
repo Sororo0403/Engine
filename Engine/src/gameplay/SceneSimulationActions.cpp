@@ -169,8 +169,7 @@ void SceneSimulation::QueueActionSignals(
 	}
 }
 
-void SceneSimulation::QueueOccupancySignals(
-    std::vector<ActionSignal> &signals,
+void SceneSimulation::CollectOccupiedActions(
     std::set<std::pair<SceneObjectId, std::size_t>> &occupied) const {
 	for (const auto &contact : triggers_.GetContacts()) {
 		for (const auto id : std::array{contact.first, contact.second}) {
@@ -191,6 +190,12 @@ void SceneSimulation::QueueOccupancySignals(
 			}
 		}
 	}
+}
+
+void SceneSimulation::QueueOccupancySignals(
+    std::vector<ActionSignal> &signals,
+    std::set<std::pair<SceneObjectId, std::size_t>> &occupied) const {
+	CollectOccupiedActions(occupied);
 
 	auto previous = occupiedActions_.begin();
 	auto current = occupied.cbegin();
