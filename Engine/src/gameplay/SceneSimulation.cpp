@@ -855,6 +855,16 @@ void SceneSimulation::CommitSceneUpdate(SceneSimulation &candidate) {
 	scripts_.FlushLogs();
 }
 
+namespace {
+SceneControls FilterGameplayControls(const SceneControls &controls, bool paused,
+                                     bool navigationCaptured, bool pointerCaptured) {
+	return {
+	    .character = paused || navigationCaptured ? CharacterInput{} : controls.character,
+	    .orbit = navigationCaptured || pointerCaptured ? OrbitCameraInput{} : controls.orbit,
+	};
+}
+} // namespace
+
 bool SceneSimulation::RunFrameInPlace(
     float seconds, const SceneControls &frameControls,
     const UIInput &uiInput, std::span<const GameActionState> rawActions,
@@ -873,11 +883,8 @@ bool SceneSimulation::RunFrameInPlace(
 	const bool navigationCaptured = uiInput.capturesGameplay && ui_.ConsumesNavigation();
 	const bool pointerCaptured = uiInput.capturesGameplay && ui_.ConsumesPointer();
 	const bool uiCapturedGameplay = navigationCaptured || pointerCaptured;
-	const SceneControls gameplayControls{
-	    .character = pausedAtFrameStart || navigationCaptured
-	                     ? CharacterInput{} : frameControls.character,
-	    .orbit = uiCapturedGameplay ? OrbitCameraInput{} : frameControls.orbit,
-	};
+	const auto gameplayControls = FilterGameplayControls(
+	    frameControls, pausedAtFrameStart, navigationCaptured, pointerCaptured);
 	if (pausedAtFrameStart) {
 		frameEvents_.clear();
 		collisions_.ClearEvents();
