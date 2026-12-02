@@ -10,6 +10,8 @@ class ImGuiSystem;
 class RenderSystem;
 class RenderTexture;
 
+struct ImVec2;
+
 /// <summary>
 /// シーン画像の表示領域と描画先テクスチャを管理する
 /// </summary>
@@ -133,6 +135,8 @@ class SceneViewPanel {
 	void Finalize();
 
   private:
+	void AcceptAssetDrops(const ImVec2 &minimum, const ImVec2 &maximum);
+
 	bool focusRequested_ = false;
 
 	// 参照先はSceneViewPanelより長く保持する

@@ -94,6 +94,15 @@ bool SceneViewPanel::DrawUI(const ImGuiSystem &ui, TransformGizmo &gizmo,
 
 	input_ = ui.GetViewportInput();
 
+	AcceptAssetDrops(minimum, maximum);
+
+	visible_ = true;
+
+	ui.EndWindow();
+	return true;
+}
+
+void SceneViewPanel::AcceptAssetDrops(const ImVec2 &minimum, const ImVec2 &maximum) {
 	if (editable_) {
 		for (const auto kind :
 		     {AssetDragDrop::Kind::MODEL, AssetDragDrop::Kind::SCENE,
@@ -111,11 +120,6 @@ bool SceneViewPanel::DrawUI(const ImGuiSystem &ui, TransformGizmo &gizmo,
 			}
 		}
 	}
-
-	visible_ = true;
-
-	ui.EndWindow();
-	return true;
 }
 
 TransformGizmo::Result SceneViewPanel::DrawGizmo(
