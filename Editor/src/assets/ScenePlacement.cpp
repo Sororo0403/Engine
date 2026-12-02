@@ -15,6 +15,22 @@
 namespace {
 using Corners = std::array<DirectX::XMFLOAT3, 8>;
 
+bool GetModelWorldBounds(ModelManager &models, const std::filesystem::path &path,
+                         const DirectX::XMFLOAT4X4 &world, Corners &corners) {
+	const auto model = models.Load(path);
+	if (!model || !models.GetLocalBounds(model, corners))
+		return false;
+
+	const auto matrix = DirectX::XMLoadFloat4x4(&world);
+	std::ranges::transform(corners, corners.begin(), [&](const auto &point) {
+		DirectX::XMFLOAT3 transformed;
+		DirectX::XMStoreFloat3(&transformed, DirectX::XMVector3TransformCoord(
+		    DirectX::XMLoadFloat3(&point), matrix));
+		return transformed;
+	});
+	return true;
+}
+
 /// <summary>
 /// 配置する形状の範囲を集める。カメラなどの原点は、形状がない組でだけ使用する
 /// </summary>
@@ -41,22 +57,9 @@ bool VisitBounds(const Scene &scene, ModelManager &models, const auto &include) 
 		}
 
 		if (renderable) {
-			const auto model = models.Load(object.mesh->modelPath);
 			Corners corners;
-
-			if (!model || !models.GetLocalBounds(model, corners)) {
-				return false;
-			}
-
-			const auto matrix = DirectX::XMLoadFloat4x4(&world);
-
-			for (auto &point : corners) {
-				DirectX::XMStoreFloat3(
-				    &point, DirectX::XMVector3TransformCoord(
-				                DirectX::XMLoadFloat3(&point), matrix));
-			}
-
-			if (!include(corners))
+			if (!GetModelWorldBounds(models, object.mesh->modelPath, world, corners) ||
+			    !include(corners))
 				return false;
 			hasBounds = true;
 		}
