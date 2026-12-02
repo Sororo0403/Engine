@@ -5473,6 +5473,33 @@ void EditorScene::ShowSceneView() {
 	sceneViewPanel_.Show();
 }
 
+namespace {
+
+bool GetFrameObjectBounds(const Scene &scene, const SceneRenderer &renderer,
+                          const EditorSelection &selection, bool selectedOnly,
+                          SceneObjectId id, const SceneObject &object,
+                          std::array<DirectX::XMFLOAT3, 8> &corners) {
+	if ((!selectedOnly && !SceneActivity::IsActive(scene, id)) ||
+	    (object.IsHidden() && object.HasMesh()) ||
+	    (selectedOnly && !selection.Contains(id))) {
+		return false;
+	}
+
+	const bool missingModel = renderer.IsModelUnavailable(id);
+	bool boundsReady =
+	    (!object.HasMesh() || !object.meshRenderer || missingModel)
+	        ? ObjectFrameBounds::Get(scene, id, corners, missingModel)
+	        : renderer.GetObjectBounds(id, corners);
+	// 非アクティブな選択物体はColliderか原点へ寄せられる。
+	if (!boundsReady &&
+	    !SceneActivity::IsActive(scene, id)) {
+		boundsReady = ObjectFrameBounds::Get(scene, id, corners, true);
+	}
+	return boundsReady;
+}
+
+} // namespace
+
 bool EditorScene::FrameObjects(FrameRequest request,
                                const DirectX::XMFLOAT4X4 &projection,
                                bool runtimeScene) {
@@ -5487,26 +5514,9 @@ bool EditorScene::FrameObjects(FrameRequest request,
 	const bool selectedOnly = request == FrameRequest::SELECTED;
 
 	for (const auto &[id, object] : scene.GetObjects()) {
-		if ((!selectedOnly && !SceneActivity::IsActive(scene, id)) ||
-		    (object.IsHidden() && object.HasMesh()) ||
-		    (selectedOnly && !selection.Contains(id))) {
-			continue;
-		}
-
 		std::array<DirectX::XMFLOAT3, 8> corners;
-
-		const bool missingModel = renderer.IsModelUnavailable(id);
-		bool boundsReady =
-		    (!object.HasMesh() || !object.meshRenderer || missingModel)
-		        ? ObjectFrameBounds::Get(scene, id, corners, missingModel)
-		        : renderer.GetObjectBounds(id, corners);
-		// 非アクティブな選択物体はColliderか原点へ寄せられる。
-		if (!boundsReady &&
-		    !SceneActivity::IsActive(scene, id)) {
-			boundsReady = ObjectFrameBounds::Get(scene, id, corners, true);
-		}
-
-		if (!boundsReady) {
+		if (!GetFrameObjectBounds(scene, renderer, selection, selectedOnly,
+		                          id, object, corners)) {
 			continue;
 		}
 
