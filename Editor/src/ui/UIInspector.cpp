@@ -326,6 +326,29 @@ bool UIInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	return changed;
 }
 
+namespace {
+
+void DrawReadOnlyVisuals(const ImGuiSystem &ui, const SceneObject &object) {
+	if (object.text && ui.CollapsingHeader("UI Text")) {
+		ui.Text(object.text->enabled ? "Enabled" : "Disabled");
+		ImGui::TextWrapped("%s", object.text->text.c_str());
+		const auto &text = *object.text;
+		const auto font = text.fontAsset.empty() ? text.fontFamily
+		                                         : PathUtils::ToUtf8(text.fontAsset.filename());
+		ui.Text(std::format("Font: {} / {:.1f}", font, text.fontSize));
+	}
+
+	if (object.image && ui.CollapsingHeader("UI Image")) {
+		ui.Text(object.image->enabled ? "Enabled" : "Disabled");
+		ui.Text(object.image->texture.empty()
+		            ? "Solid Color"
+		            : PathUtils::ToUtf8(object.image->texture));
+		ui.Text(std::format("Fill Amount: {:.3f}", object.image->fillAmount));
+	}
+}
+
+} // namespace
+
 void UIInspector::DrawReadOnly(const ImGuiSystem &ui,
                                const SceneObject &object) const {
 	if (object.canvas && ui.CollapsingHeader("Canvas")) {
@@ -353,20 +376,5 @@ void UIInspector::DrawReadOnly(const ImGuiSystem &ui,
 		                                  : "Navigation: No");
 	}
 
-	if (object.text && ui.CollapsingHeader("UI Text")) {
-		ui.Text(object.text->enabled ? "Enabled" : "Disabled");
-		ImGui::TextWrapped("%s", object.text->text.c_str());
-		const auto &text = *object.text;
-		const auto font = text.fontAsset.empty() ? text.fontFamily
-		                                         : PathUtils::ToUtf8(text.fontAsset.filename());
-		ui.Text(std::format("Font: {} / {:.1f}", font, text.fontSize));
-	}
-
-	if (object.image && ui.CollapsingHeader("UI Image")) {
-		ui.Text(object.image->enabled ? "Enabled" : "Disabled");
-		ui.Text(object.image->texture.empty()
-		            ? "Solid Color"
-		            : PathUtils::ToUtf8(object.image->texture));
-		ui.Text(std::format("Fill Amount: {:.3f}", object.image->fillAmount));
-	}
+	DrawReadOnlyVisuals(ui, object);
 }
