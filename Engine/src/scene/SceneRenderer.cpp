@@ -91,10 +91,23 @@ void PreparePrefabMaterials(const MeshRendererComponent &renderer,
 			throw std::runtime_error(std::format("Could not prepare Prefab material texture: {}",
 			                                     PathUtils::ToUtf8(texture)));
 	}
-	for (const auto &slot : renderer.textures.slots) {
-		if (!render.GetMaterials().LoadTexture(slot.second))
-			throw std::runtime_error("Could not prepare Prefab material.");
-	}
+	const auto &textures = renderer.textures.slots;
+	const auto failed = std::ranges::find_if(textures, [&](const auto &slot) {
+		return !render.GetMaterials().LoadTexture(slot.second);
+	});
+	if (failed != textures.end())
+		throw std::runtime_error("Could not prepare Prefab material.");
+}
+
+void PreparePrefabAudio(const SceneObject &object, AudioClipManager &clips,
+                        std::string &error) {
+	if (!object.audioSource || object.audioSource->clipPath.empty())
+		return;
+	const auto clip = clips.Load(object.audioSource->clipPath, error);
+	if (!clip)
+		throw std::runtime_error(error);
+	if (object.audioSource->spatial && clip.GetChannels() != 1)
+		throw std::runtime_error("Spatial Prefab audio requires mono WAV.");
 }
 
 bool HasBackgroundCanvas(const Scene &scene) {
@@ -189,15 +202,7 @@ bool SceneRenderer::PreparePrefabResources(
 					throw std::runtime_error("Could not prepare Prefab model.");
 				if (o.meshRenderer)
 					PreparePrefabMaterials(*o.meshRenderer, render_, error);
-				if (o.audioSource && !o.audioSource->clipPath.empty()) {
-					const auto clip =
-					    clips.Load(o.audioSource->clipPath, error);
-					if (!clip)
-						throw std::runtime_error(error);
-					if (o.audioSource->spatial && clip.GetChannels() != 1)
-						throw std::runtime_error(
-						    "Spatial Prefab audio requires mono WAV.");
-				}
+				PreparePrefabAudio(o, clips, error);
 
 				AppendParticleImage(o, particleImages);
 				if (o.image && !o.image->texture.empty())
