@@ -515,15 +515,21 @@ bool GameConfig::Deserialize(std::string_view text, std::string &error) {
 	return ReadGameConfig(*this, error, [&] { return nlohmann::json::parse(text); });
 }
 
+namespace {
+void ValidateGameConfigVersion(const nlohmann::json &data) {
+	if (data.at("format") != kGameConfigFormat ||
+	    !data.at("version").is_number_integer() ||
+	    data.at("version") != GameConfig::kCurrentVersion) {
+		throw std::runtime_error("Unsupported game configuration.");
+	}
+}
+} // namespace
+
 bool GameConfigDocument::Read(GameConfig &config, const nlohmann::json &data,
                               std::string &error) {
 	try {
 		error.clear();
-		if (data.at("format") != kGameConfigFormat ||
-		    !data.at("version").is_number_integer() ||
-		    data.at("version") != GameConfig::kCurrentVersion) {
-			throw std::runtime_error("Unsupported game configuration.");
-		}
+		ValidateGameConfigVersion(data);
 
 		const auto readIntegerDimension = [&](const char *key) -> const nlohmann::json & {
 			const auto &value = data.at(key);
