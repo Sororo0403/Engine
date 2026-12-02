@@ -2,8 +2,23 @@
 #include "core/Logger.h"
 #include "math/MathUtils.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <span>
+
+namespace {
+bool IsValidLight(const DirectionalLightData &light) {
+	const auto &direction = light.direction;
+	const float lengthSquared = direction.x * direction.x +
+	                            direction.y * direction.y +
+	                            direction.z * direction.z;
+	return std::isfinite(lengthSquared) && lengthSquared > 0.0f &&
+	       std::isfinite(light.intensity) && light.intensity >= 0.0f &&
+	       MathUtils::IsFinite(light.color) && light.color.x >= 0.0f &&
+	       light.color.y >= 0.0f && light.color.z >= 0.0f;
+}
+} // namespace
 
 bool DirectionalLight::Initialize(ConstantBufferPool &pool) {
 	if (constantBuffer_.IsInitialized()) {
@@ -28,25 +43,10 @@ bool DirectionalLight::Update(const DirectionalLightsData &data) {
 
 	if (data.count > data.lights.size() || data.shadowIndex < -1 ||
 	    data.shadowIndex >= static_cast<std::int32_t>(data.count) ||
-	    !std::isfinite(data.ambient) || data.ambient < 0.0f) {
+	    !std::isfinite(data.ambient) || data.ambient < 0.0f ||
+	    !std::ranges::all_of(std::span{data.lights}.first(data.count), IsValidLight)) {
 		Logger::Error("DirectionalLight::Update: 光源データが無効です。");
 		return false;
-	}
-
-	for (std::uint32_t i = 0; i < data.count; ++i) {
-		const auto &light = data.lights[i];
-		const auto &direction = light.direction;
-		const float lengthSquared = direction.x * direction.x +
-		                            direction.y * direction.y +
-		                            direction.z * direction.z;
-
-		if (!std::isfinite(lengthSquared) || lengthSquared <= 0.0f ||
-		    !std::isfinite(light.intensity) || light.intensity < 0.0f ||
-		    !MathUtils::IsFinite(light.color) || light.color.x < 0.0f ||
-		    light.color.y < 0.0f || light.color.z < 0.0f) {
-			Logger::Error("DirectionalLight::Update: 光源データが無効です。");
-			return false;
-		}
 	}
 
 	return constantBuffer_.Update(data);

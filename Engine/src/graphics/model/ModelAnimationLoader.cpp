@@ -7,6 +7,7 @@
 #include <exception>
 #include <format>
 #include <map>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -214,15 +215,14 @@ bool ModelAnimationLoader::Read(const aiScene &scene, ModelAnimationData &data,
 				}
 
 				for (auto &w : mesh.weights) {
-					double sum = 0;
-					for (float v : w.weights)
-						sum += v;
+					const double sum = std::accumulate(w.weights.begin(), w.weights.end(), 0.0);
 					if (!std::isfinite(sum))
 						throw std::runtime_error(
 						    "Bone weight total is invalid.");
 					if (sum > 0)
-						for (auto &v : w.weights)
-							v = static_cast<float>(v / sum);
+						std::ranges::transform(w.weights, w.weights.begin(), [sum](float weight) {
+							return static_cast<float>(weight / sum);
+						});
 				}
 
 				result.meshes.push_back(std::move(mesh));
