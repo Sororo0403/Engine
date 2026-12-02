@@ -10,11 +10,8 @@
 
 std::vector<SceneObjectId> SceneObjects::Append(const Scene &source,
                                                 EditorHistory &history) {
-	std::vector<SceneObjectId> originalOrder;
-	originalOrder.reserve(source.GetObjects().size());
-	for (const auto id : source.GetObjects() | std::views::keys) {
-		originalOrder.push_back(id);
-	}
+	const auto ids = source.GetObjects() | std::views::keys;
+	const std::vector<SceneObjectId> originalOrder(ids.begin(), ids.end());
 
 	EditorClipboard copied;
 	if (!copied.Copy(source, originalOrder)) {

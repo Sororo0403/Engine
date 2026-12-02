@@ -130,13 +130,10 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		    {Component::UI_IMAGE, "UI Image"},
 		    {Component::UI_TEXT, "UI Text"},
 		};
-		const char *componentLabel = options[0].label;
-		for (const auto &option : options) {
-			if (option.component == filter_.component) {
-				componentLabel = option.label;
-				break;
-			}
-		}
+		const auto current = std::ranges::find(options, filter_.component,
+		                                       &ComponentOption::component);
+		const char *componentLabel =
+		    current == std::ranges::end(options) ? options[0].label : current->label;
 
 		ImGui::SetNextItemWidth(185.f);
 		if (ImGui::BeginCombo("Component", componentLabel, ImGuiComboFlags_HeightLarge)) {
@@ -583,11 +580,12 @@ bool HierarchyPanel::NavigateSelection(
 		return false;
 	}
 
-	for (const auto button : {ImGuiMouseButton_Left, ImGuiMouseButton_Right,
-	                          ImGuiMouseButton_Middle}) {
-		if (ImGui::IsMouseDown(button) || ImGui::IsMouseReleased(button)) {
-			return false;
-		}
+	const auto buttons = {ImGuiMouseButton_Left, ImGuiMouseButton_Right,
+	                      ImGuiMouseButton_Middle};
+	if (std::ranges::any_of(buttons, [](auto button) {
+	        return ImGui::IsMouseDown(button) || ImGui::IsMouseReleased(button);
+	    })) {
+		return false;
 	}
 
 	ImGuiKey pressed = ImGuiKey_None;

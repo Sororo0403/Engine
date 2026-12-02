@@ -2,7 +2,17 @@
 
 #include "math/MathUtils.h"
 
+#include <algorithm>
 #include <cmath>
+
+namespace {
+bool IsPerspectiveProjection(const DirectX::XMFLOAT4X4 &projection) {
+	return MathUtils::IsFinite(projection) && projection._11 > 0.0f &&
+	       projection._22 > 0.0f && projection._33 > 1.0f &&
+	       projection._43 < 0.0f && projection._34 == 1.0f &&
+	       projection._44 == 0.0f;
+}
+} // namespace
 
 bool SelectionFrustum::Initialize(const DirectX::XMFLOAT4X4 &view,
                                   const DirectX::XMFLOAT4X4 &projection,
@@ -10,24 +20,9 @@ bool SelectionFrustum::Initialize(const DirectX::XMFLOAT4X4 &view,
                                   const DirectX::XMFLOAT2 &maximum) {
 	initialized_ = false;
 
-	if (!MathUtils::IsFinite(minimum) || !MathUtils::IsFinite(maximum) ||
-	    minimum.x < 0.0f || minimum.y < 0.0f || maximum.x > 1.0f ||
-	    maximum.y > 1.0f || minimum.x >= maximum.x || minimum.y >= maximum.y) {
-		return false;
-	}
-
-	for (int row = 0; row < 4; ++row) {
-		for (int column = 0; column < 4; ++column) {
-			if (!std::isfinite(view.m[row][column]) ||
-			    !std::isfinite(projection.m[row][column])) {
-				return false;
-			}
-		}
-	}
-
-	if (projection._11 <= 0.0f || projection._22 <= 0.0f ||
-	    projection._33 <= 1.0f || projection._43 >= 0.0f ||
-	    projection._34 != 1.0f || projection._44 != 0.0f) {
+	if (!(minimum.x >= 0.0f && minimum.x < maximum.x && maximum.x <= 1.0f &&
+	      minimum.y >= 0.0f && minimum.y < maximum.y && maximum.y <= 1.0f) ||
+	    !MathUtils::IsFinite(view) || !IsPerspectiveProjection(projection)) {
 		return false;
 	}
 
@@ -68,14 +63,10 @@ bool SelectionFrustum::Initialize(const DirectX::XMFLOAT4X4 &view,
 
 bool SelectionFrustum::Intersects(
     const std::array<DirectX::XMFLOAT3, 8> &corners) const {
-	if (!initialized_) {
+	if (!initialized_ || !std::ranges::all_of(corners, [](const auto &corner) {
+	        return MathUtils::IsFinite(corner);
+	    })) {
 		return false;
-	}
-
-	for (const auto &corner : corners) {
-		if (!MathUtils::IsFinite(corner)) {
-			return false;
-		}
 	}
 
 	DirectX::BoundingOrientedBox bounds;

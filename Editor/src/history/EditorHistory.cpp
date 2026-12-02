@@ -18,6 +18,7 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <ranges>
@@ -234,19 +235,18 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 
 	std::map<SceneObjectId, SceneObjectId> sourceToCreated;
 	// 新しいIDは作成時に確定する。ここでは元のIDの有効性と一意性を確認する。
-	for (const auto id : sourceIds) {
-		if (id == 0 || id == (std::numeric_limits<SceneObjectId>::max)() ||
-		    !sourceToCreated.try_emplace(id, 0).second) {
-			return {};
-		}
-	}
+	if (std::ranges::any_of(sourceIds, [&](SceneObjectId id) {
+	        return id == 0 || id == (std::numeric_limits<SceneObjectId>::max)() ||
+	               !sourceToCreated.try_emplace(id, 0).second;
+	    }))
+		return {};
 
 	std::vector<SceneObjectId> allowedReferences;
 	if (!sourceIds.empty()) {
 		allowedReferences.reserve(sourceIds.size() + scene_.GetObjects().size());
 		allowedReferences.assign(sourceIds.begin(), sourceIds.end());
-		for (const auto id : scene_.GetObjects() | std::views::keys)
-			allowedReferences.push_back(id);
+		std::ranges::copy(scene_.GetObjects() | std::views::keys,
+		                  std::back_inserter(allowedReferences));
 	}
 
 	bool hasPrimary =
