@@ -9,6 +9,7 @@
 #include "scene/SceneHierarchy.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <set>
@@ -343,10 +344,8 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 			if (triggers) {
 				if (!triggers->Update(candidate))
 					return false;
-				for (const auto &event : triggers->GetEvents()) {
-					if (event.IsContactChange())
-						events->push_back(event);
-				}
+				std::ranges::copy_if(triggers->GetEvents(), std::back_inserter(*events),
+				                     &TriggerEvent::IsContactChange);
 			}
 
 			scene.AdoptValidated(candidate);

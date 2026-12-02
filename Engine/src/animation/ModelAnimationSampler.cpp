@@ -41,13 +41,10 @@ Value Evaluate(const std::vector<Key> &keys, double time, const Value &fallback,
 
 	if (keys.size() == 1)
 		return keys[0].value;
-	auto next = std::upper_bound(
+	const auto upper = std::upper_bound(
 	    keys.begin(), keys.end(), time,
 	    [](double t, const Key &key) { return t < key.seconds; });
-	if (next == keys.begin())
-		++next;
-	if (next == keys.end())
-		--next;
+	const auto next = std::clamp(upper, keys.begin() + 1, keys.end() - 1);
 	const auto &a = *(next - 1), &b = *next;
 	if (a.step && time < b.seconds)
 		return a.value;

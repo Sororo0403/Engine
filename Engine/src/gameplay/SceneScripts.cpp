@@ -10,6 +10,7 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -189,8 +190,10 @@ bool SceneScripts::Run(
 				    callback, error));
 			if (messages.size() > kMaximumLogs - logs_.size())
 				throw std::runtime_error("Script frame log limit exceeded.");
-			for (auto &line : messages)
-				logs_.push_back({id, instance.asset, std::move(line)});
+			std::ranges::transform(messages, std::back_inserter(logs_),
+			                       [&](auto &line) {
+			                       return PendingLog{id, instance.asset, std::move(line)};
+			                       });
 		};
 
 		for (auto &[id, instance] : instances_) {
@@ -293,9 +296,8 @@ bool SceneScripts::QueueTriggerMessage(const Scene &scene,
 void SceneScripts::QueueTriggers(std::span<const TriggerEvent> events) {
 	if (instances_.empty())
 		return;
-	for (const auto &event : events)
-		if (event.IsContactChange())
-			pending_.push_back(event);
+	std::ranges::copy_if(events, std::back_inserter(pending_),
+	                     &TriggerEvent::IsContactChange);
 }
 
 std::optional<std::string_view> SceneScripts::GetState(SceneObjectId id) const {
