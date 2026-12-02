@@ -27,6 +27,34 @@ bool CanRunScript(const Scene &scene, SceneObjectId id, const SceneObject &objec
 	return object.script && object.script->enabled && !object.script->asset.empty() &&
 	       SceneActivity::IsActive(scene, id);
 }
+using ScriptPrograms = std::map<std::filesystem::path, LuaScriptProgram>;
+
+const LuaScriptProgram &PrepareProgram(const std::filesystem::path &asset,
+                                       ScriptPrograms &programs, std::string &error) {
+	auto path = PathUtils::ResolveFromExecutable(asset);
+	path.make_preferred();
+	if (const auto program = programs.find(path); program != programs.end())
+		return program->second;
+
+	std::string source;
+	LuaScriptProgram compiled;
+	if (!LuaScript::Read(path, source, error) ||
+	    !LuaScript::Compile(source, PathUtils::ToUtf8(path), compiled, error))
+		throw std::runtime_error(error);
+	return programs.emplace(std::move(path), std::move(compiled)).first->second;
+}
+
+void PreparePrefabPrograms(const ScenePrefabs &prefabs, std::size_t firstNewPrefab,
+                           ScriptPrograms &programs, std::string &error) {
+	// 既存のPrefabは先頭に保持され、Luaコードも準備済み。
+	for (const auto &source : prefabs.GetScenes().subspan(firstNewPrefab))
+		for (const auto &[id, o] : source->GetObjects()) {
+			(void)id;
+			if (o.script && !o.script->asset.empty())
+				PrepareProgram(o.script->asset, programs, error);
+		}
+}
+
 } // namespace
 
 std::filesystem::path SceneScripts::FindFailedScript(const Scene &scene,
@@ -39,6 +67,20 @@ std::filesystem::path SceneScripts::FindFailedScript(const Scene &scene,
 	return {};
 }
 
+void SceneScripts::PruneInstances(const Scene &scene,
+                                  std::map<SceneObjectId, Instance> &instances) {
+	for (auto i = instances.begin(); i != instances.end();) {
+		// 無効化だけではインスタンスを保持し、再有効化時に状態を引き継ぐ。
+		const auto *object = scene.FindObject(i->first);
+		if (!object || !object->script || object->script->asset.empty() ||
+		    object->script->asset != i->second.asset ||
+		    object->script->initialState != i->second.initialState)
+			i = instances.erase(i);
+		else
+			++i;
+	}
+}
+
 bool SceneScripts::Configure(const Scene &scene, bool preserve,
                              std::string &error, SceneObjectId *invalidObject) {
 	SceneObjectId current = 0;
@@ -49,41 +91,12 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 		auto programs =
 		    preserve ? programs_
 		             : std::map<std::filesystem::path, LuaScriptProgram>{};
-		const auto prepareProgram = [&](const std::filesystem::path &asset)
-		    -> const LuaScriptProgram & {
-			auto path = PathUtils::ResolveFromExecutable(asset);
-			path.make_preferred();
-			if (const auto program = programs.find(path); program != programs.end())
-				return program->second;
-
-			std::string source;
-			LuaScriptProgram compiled;
-			if (!LuaScript::Read(path, source, error) ||
-			    !LuaScript::Compile(source, PathUtils::ToUtf8(path), compiled, error))
-				throw std::runtime_error(error);
-			return programs.emplace(std::move(path), std::move(compiled)).first->second;
-		};
 		auto prefabs = preserve ? prefabs_ : ScenePrefabs{};
 		const auto preparedPrefabCount = prefabs.GetScenes().size();
 		if (!prefabs.Configure(scene, preserve, error))
 			throw std::runtime_error(error);
-		// 既存のPrefabは先頭に保持され、Luaコードも準備済み。
-		for (const auto &source : prefabs.GetScenes().subspan(preparedPrefabCount))
-			for (const auto &[id, o] : source->GetObjects()) {
-				(void)id;
-				if (o.script && !o.script->asset.empty())
-					prepareProgram(o.script->asset);
-			}
-		for (auto i = instances.begin(); i != instances.end();) {
-			// 無効化だけではインスタンスを保持し、再有効化時に状態を引き継ぐ。
-			const auto *object = scene.FindObject(i->first);
-			if (!object || !object->script || object->script->asset.empty() ||
-			    object->script->asset != i->second.asset ||
-			    object->script->initialState != i->second.initialState)
-				i = instances.erase(i);
-			else
-				++i;
-		}
+		PreparePrefabPrograms(prefabs, preparedPrefabCount, programs, error);
+		PruneInstances(scene, instances);
 
 		for (const auto &[id, object] : scene.GetObjects()) {
 			current = id;
@@ -94,7 +107,7 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 			if (instances.size() >= kMaximumInstances)
 				throw std::runtime_error("Lua Script instance limit exceeded.");
 			Instance instance;
-			instance.program = prepareProgram(object.script->asset);
+			instance.program = PrepareProgram(object.script->asset, programs, error);
 			instance.asset = object.script->asset;
 			instance.initialState = object.script->initialState;
 			if (!LuaScript::NormalizeState(object.script->initialState,

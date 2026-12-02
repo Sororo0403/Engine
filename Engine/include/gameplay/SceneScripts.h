@@ -165,6 +165,9 @@ class SceneScripts {
 
 	ScenePrefabs prefabs_;
 	ScriptMailbox mailbox_;
+	static void PruneInstances(const Scene &scene,
+	                           std::map<SceneObjectId, Instance> &instances);
+
 	std::map<SceneObjectId, Instance> instances_;
 	std::map<std::filesystem::path, LuaScriptProgram> programs_;
 	std::vector<TriggerEvent> pending_;
