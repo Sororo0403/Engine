@@ -110,6 +110,7 @@ class GameExportResultDialog {
 	/// 出力したゲームのログを異常終了の原因行または末尾から読み直し、表示本文が変わった場合はtrueを返す
 	/// </summary>
 	bool RefreshLog();
+	bool UpdateLogText(std::string text);
 
 	/// <summary>
 	/// 異常終了した実行のログを原因の行から表示する

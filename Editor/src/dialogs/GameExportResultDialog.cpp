@@ -211,18 +211,64 @@ void GameExportResultDialog::ReloadGameSettings(GameConfig &config, bool support
 	supportsFreshStart_ = config.HasPersistentScriptSettings() && supportsFreshStart;
 }
 
+namespace {
+
+std::string PrepareLogText(std::string text, std::istream &input,
+                           bool partialLine, bool truncatedCrashLog) {
+	if (truncatedCrashLog && text.back() != '\n') {
+		// 表示上限が行の途中なら、不完全な行を取り除く。
+		if (const auto newline = text.rfind('\n'); newline != std::string::npos) {
+			text.resize(newline + 1);
+		} else if ((input.peek() & 0xc0) == 0x80) {
+			// 1行が上限を超える場合は、末尾の不完全なUTF-8文字だけを除く。
+			auto last = text.size() - 1;
+			while (last > 0 && (text[last] & 0xc0) == 0x80) {
+				--last;
+			}
+			text.resize(last);
+		}
+	}
+	if (partialLine) {
+		// 先頭が行の途中なら取り除く。長い1行ではUTF-8の継続バイトだけ除く。
+		const auto newline = text.find('\n');
+		if (newline != std::string::npos && newline + 1 < text.size()) {
+			text.erase(0, newline + 1);
+		} else {
+			const auto firstByte = std::ranges::find_if(text, [](unsigned char byte) {
+				return (byte & 0xc0) != 0x80;
+			});
+			text.erase(text.begin(), firstByte);
+		}
+	}
+	if (text.find('\0') == std::string::npos) {
+		return text;
+	}
+	std::string escaped;
+	escaped.reserve(text.size());
+	for (const char byte : text) {
+		if (byte == '\0')
+			escaped += "\\0";
+		else
+			escaped += byte;
+	}
+	return escaped;
+}
+
+} // namespace
+
+bool GameExportResultDialog::UpdateLogText(std::string text) {
+	if (log_ == text) {
+		return false;
+	}
+	log_ = std::move(text);
+	filteredLogLevel_.reset();
+	filteredLog_.clear();
+	return true;
+}
+
 bool GameExportResultDialog::RefreshLog() {
 	auto &run = runs_.at(directory_);
 	nextLogRefresh_ = std::chrono::steady_clock::now() + kLogRefreshInterval;
-	const auto updateLog = [&](std::string text) {
-		if (log_ == text) {
-			return false;
-		}
-		log_ = std::move(text);
-		filteredLogLevel_.reset();
-		filteredLog_.clear();
-		return true;
-	};
 	logError_.clear();
 	logTruncated_ = false;
 	const auto path = directory_ / kGameLogPath;
@@ -238,7 +284,7 @@ bool GameExportResultDialog::RefreshLog() {
 		} else {
 			logError_ = "Could not read the game log.";
 		}
-		return updateLog({});
+		return UpdateLogText({});
 	}
 	if (run.logStart && *run.logStart > static_cast<std::uintmax_t>(end)) {
 		// ログが切り詰められた場合は、新しいファイルの先頭から表示する。
@@ -266,47 +312,12 @@ bool GameExportResultDialog::RefreshLog() {
 	std::string text(static_cast<std::size_t>(size), '\0');
 	if (size > 0 && !input.read(text.data(), size)) {
 		logError_ = "Could not read the game log.";
-		return updateLog({});
+		return UpdateLogText({});
 	}
 
 	logTruncated_ = showingLogTail;
-	if (run.logErrorOffset && size < end - start && text.back() != '\n') {
-		// 表示上限が行の途中なら、不完全な行を取り除く。
-		if (const auto newline = text.rfind('\n'); newline != std::string::npos) {
-			text.resize(newline + 1);
-		} else if ((input.peek() & 0xc0) == 0x80) {
-			// 1行が上限を超える場合は、末尾の不完全なUTF-8文字だけを除く。
-			auto last = text.size() - 1;
-			while (last > 0 && (text[last] & 0xc0) == 0x80) {
-				--last;
-			}
-			text.resize(last);
-		}
-	}
-	if (partialLine) {
-		// 先頭が行の途中なら取り除く。長い1行ではUTF-8の継続バイトだけ除く。
-		const auto newline = text.find('\n');
-		if (newline != std::string::npos && newline + 1 < text.size()) {
-			text.erase(0, newline + 1);
-		} else {
-			const auto firstByte = std::ranges::find_if(text, [](unsigned char byte) {
-				return (byte & 0xc0) != 0x80;
-			});
-			text.erase(text.begin(), firstByte);
-		}
-	}
-	if (text.find('\0') == std::string::npos) {
-		return updateLog(std::move(text));
-	}
-	std::string escaped;
-	escaped.reserve(text.size());
-	for (const char byte : text) {
-		if (byte == '\0')
-			escaped += "\\0";
-		else
-			escaped += byte;
-	}
-	return updateLog(std::move(escaped));
+	return UpdateLogText(PrepareLogText(std::move(text), input, partialLine,
+	                                run.logErrorOffset && size < end - start));
 }
 
 bool GameExportResultDialog::OpenLogAtCrashCause() {
