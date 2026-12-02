@@ -59,6 +59,20 @@ bool MatchesSimulationExceptTransformAndVolume(const SceneObject &before,
 		compared.audioSource->volume = before.audioSource->volume;
 	return before.HasSameSimulationSettings(compared);
 }
+
+std::vector<SceneObjectId> CollectChangedTransforms(const Scene &original,
+                                                    const Scene &candidate) {
+	std::vector<SceneObjectId> transformed;
+
+	for (const auto &[id, object] : candidate.GetObjects()) {
+		const auto *before = original.FindObject(id);
+		if (!before)
+			continue;
+		if (!TransformUtils::AreEqual(before->transform, object.transform))
+			transformed.push_back(id);
+	}
+	return transformed;
+}
 } // namespace
 
 bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
@@ -124,15 +138,7 @@ bool SceneSimulation::ApplyScripts(float seconds, const CharacterInput &input,
 		return true;
 	}
 
-	std::vector<SceneObjectId> transformed;
-
-	for (const auto &[id, object] : candidate.GetObjects()) {
-		const auto *before = scene_.FindObject(id);
-		if (!before)
-			continue;
-		if (!TransformUtils::AreEqual(before->transform, object.transform))
-			transformed.push_back(id);
-	}
+	const auto transformed = CollectChangedTransforms(scene_, candidate);
 
 	SceneSimulation next;
 	next.CopyFrom(*this);
