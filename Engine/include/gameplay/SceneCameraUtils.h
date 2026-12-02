@@ -44,6 +44,8 @@ class FollowObstacleCache {
 	void TransformChanged(SceneObjectId id);
 
   private:
+	bool InitializeObstacleIndex();
+
 	const CollisionWorld *GetWorld(SceneObjectId target);
 
 	const Scene &scene_;

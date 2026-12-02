@@ -47,11 +47,10 @@ SceneCameraUtils::MakeFollowPose(const DirectX::XMFLOAT3 &target,
 	return result;
 }
 
-const CollisionWorld *
-SceneCameraUtils::FollowObstacleCache::GetWorld(SceneObjectId target) {
+bool SceneCameraUtils::FollowObstacleCache::InitializeObstacleIndex() {
 	if (active_.empty()) {
 		if (!SceneActivity::BuildStates(scene_, active_))
-			return nullptr;
+			return false;
 
 		for (const auto &[id, object] : scene_.GetObjects()) {
 			if (!object.collider || !active_.at(id))
@@ -68,6 +67,13 @@ SceneCameraUtils::FollowObstacleCache::GetWorld(SceneObjectId target) {
 			}
 		}
 	}
+	return true;
+}
+
+const CollisionWorld *
+SceneCameraUtils::FollowObstacleCache::GetWorld(SceneObjectId target) {
+	if (!InitializeObstacleIndex())
+		return nullptr;
 
 	const auto *object = scene_.FindObject(target);
 	if (!object || !object->collider || !active_.at(target) ||
