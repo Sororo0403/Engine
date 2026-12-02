@@ -147,6 +147,81 @@ bool SceneParticles::Configure(const Scene &scene, bool preserve,
 	}
 }
 
+void SceneParticles::AdvanceEmitter(State &state, const DirectX::XMFLOAT4X4 &matrix,
+                                    const DirectX::XMFLOAT3 &origin, double duration,
+                                    std::size_t &total) {
+	double advanced = 0;
+
+	while (advanced < duration) {
+		const double h =
+		    (std::min)({duration - advanced, 1.0 / 120.0,
+		                state.emitting
+		                    ? double(state.settings.duration) -
+		                          state.elapsed
+		                    : duration});
+		if (h <= 0)
+			throw std::runtime_error("Particle clock is invalid.");
+		const float step = static_cast<float>(h);
+		const auto before = state.particles.size();
+		for (auto &p : state.particles)
+			Integrate(p, state.settings, matrix, step);
+		std::erase_if(state.particles, [](const auto &p) {
+			return p.age >= p.lifetime;
+		});
+		total -= before - state.particles.size();
+
+		if (state.emitting) {
+			const double sum = state.fraction + h * state.settings.rate;
+			const int count = static_cast<int>(std::floor(sum + 1e-9));
+			for (int i = 0; i < count &&
+			                state.particles.size() <
+			                    static_cast<std::size_t>(
+			                        state.settings.maxParticles) &&
+			                total < kMaximumTotalParticles;
+			     ++i) {
+				const double birth = state.settings.rate > 0
+				                         ? ((i + 1) - state.fraction) /
+				                               state.settings.rate
+				                         : 0;
+				const float blend = static_cast<float>(std::clamp(
+				    (advanced + birth) / duration, 0.0, 1.0));
+				DirectX::XMFLOAT3 at{
+				    state.lastOrigin.x +
+				        (origin.x - state.lastOrigin.x) * blend,
+				    state.lastOrigin.y +
+				        (origin.y - state.lastOrigin.y) * blend,
+				    state.lastOrigin.z +
+				        (origin.z - state.lastOrigin.z) * blend};
+				Emit(state, matrix, at, 1,
+				     static_cast<float>((std::max)(0.0, h - birth)),
+				     total);
+			}
+			state.fraction = (std::max)(0.0, sum - count);
+			state.elapsed += h;
+
+			if (state.elapsed >= state.settings.duration - 1e-9) {
+				if (state.settings.loop) {
+					state.elapsed = 0;
+					Emit(state, matrix, origin,
+					     state.settings.burst, 0, total);
+				} else {
+					state.elapsed = state.settings.duration;
+					state.emitting = false;
+				}
+			}
+		}
+
+		advanced += h;
+	}
+
+	if (!std::ranges::all_of(state.particles, [](const Particle &particle) {
+	        return MathUtils::IsFinite(particle.position) &&
+	               MathUtils::IsFinite(particle.velocity);
+	    }))
+		throw std::runtime_error("Particle motion became non-finite.");
+	state.lastOrigin = origin;
+}
+
 bool SceneParticles::Advance(const Scene &scene, float seconds,
                              std::string &error) {
 	try {
@@ -171,7 +246,8 @@ bool SceneParticles::Advance(const Scene &scene, float seconds,
 		const double duration = (std::min)(double(seconds), .1);
 
 		for (auto &[id, state] : states_) {
-			if (!scene.FindObject(id) || !scene.FindObject(id)->particleEmitter)
+			const auto *object = scene.FindObject(id);
+			if (!object || !object->particleEmitter)
 				throw std::runtime_error("Particle Emitter is missing.");
 			const auto &world = transforms.at(id);
 			const auto origin = world.GetPosition();
@@ -181,76 +257,7 @@ bool SceneParticles::Advance(const Scene &scene, float seconds,
 				continue;
 			}
 
-			double advanced = 0;
-
-			while (advanced < duration) {
-				const double h =
-				    (std::min)({duration - advanced, 1.0 / 120.0,
-				                state.emitting
-				                    ? double(state.settings.duration) -
-				                          state.elapsed
-				                    : duration});
-				if (h <= 0)
-					throw std::runtime_error("Particle clock is invalid.");
-				const float step = static_cast<float>(h);
-				const auto before = state.particles.size();
-				for (auto &p : state.particles)
-					Integrate(p, state.settings, world.matrix, step);
-				std::erase_if(state.particles, [](const auto &p) {
-					return p.age >= p.lifetime;
-				});
-				total -= before - state.particles.size();
-
-				if (state.emitting) {
-					const double sum = state.fraction + h * state.settings.rate;
-					const int count = static_cast<int>(std::floor(sum + 1e-9));
-					for (int i = 0; i < count &&
-					                state.particles.size() <
-					                    static_cast<std::size_t>(
-					                        state.settings.maxParticles) &&
-					                total < kMaximumTotalParticles;
-					     ++i) {
-						const double birth = state.settings.rate > 0
-						                         ? ((i + 1) - state.fraction) /
-						                               state.settings.rate
-						                         : 0;
-						const float blend = static_cast<float>(std::clamp(
-						    (advanced + birth) / duration, 0.0, 1.0));
-						DirectX::XMFLOAT3 at{
-						    state.lastOrigin.x +
-						        (origin.x - state.lastOrigin.x) * blend,
-						    state.lastOrigin.y +
-						        (origin.y - state.lastOrigin.y) * blend,
-						    state.lastOrigin.z +
-						        (origin.z - state.lastOrigin.z) * blend};
-						Emit(state, world.matrix, at, 1,
-						     static_cast<float>((std::max)(0.0, h - birth)),
-						     total);
-					}
-					state.fraction = (std::max)(0.0, sum - count);
-					state.elapsed += h;
-
-					if (state.elapsed >= state.settings.duration - 1e-9) {
-						if (state.settings.loop) {
-							state.elapsed = 0;
-							Emit(state, world.matrix, origin,
-							     state.settings.burst, 0, total);
-						} else {
-							state.elapsed = state.settings.duration;
-							state.emitting = false;
-						}
-					}
-				}
-
-				advanced += h;
-			}
-
-			for (const auto &p : state.particles)
-				if (!MathUtils::IsFinite(p.position) ||
-				    !MathUtils::IsFinite(p.velocity))
-					throw std::runtime_error(
-					    "Particle motion became non-finite.");
-			state.lastOrigin = origin;
+			AdvanceEmitter(state, world.matrix, origin, duration, total);
 		}
 
 		error.clear();

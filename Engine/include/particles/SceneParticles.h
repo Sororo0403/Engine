@@ -87,6 +87,10 @@ class SceneParticles {
 	/// <param name="state">発生元の乱数状態</param>
 	/// <returns>一様乱数</returns>
 	static float Random(State &state);
+	static void AdvanceEmitter(State &state, const DirectX::XMFLOAT4X4 &matrix,
+	                           const DirectX::XMFLOAT3 &origin, double duration,
+	                           std::size_t &total);
+
 	/// <summary>
 	/// 上限内の粒子を作り、指定した残り時間だけ積分する
 	/// </summary>
