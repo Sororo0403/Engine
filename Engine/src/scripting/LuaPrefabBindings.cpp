@@ -10,6 +10,19 @@
 #include <stdexcept>
 
 namespace {
+void ConsumeInstantiationBudget(LuaInternal::Call &call) {
+	if (!call.executing)
+		throw std::runtime_error(
+		    "Instantiate Prefabs inside callbacks, not at module scope.");
+	if (++call.instantiations > LuaScript::kMaximumInstantiations ||
+	    (call.remainingInstantiations &&
+	     *call.remainingInstantiations <= 0))
+		throw std::runtime_error(
+		    "Script Prefab instantiation limit exceeded.");
+	if (call.remainingInstantiations)
+		--*call.remainingInstantiations;
+}
+
 /// <summary>
 /// Lua APIを呼ばずに候補へ階層を生成し、所有するC++値をこのフレームで破棄する
 /// </summary>
@@ -17,16 +30,7 @@ bool Perform(LuaInternal::Call &call, SceneObjectId owner, const char *name,
              std::size_t length, const float *position,
              SceneObjectId &created) noexcept {
 	try {
-		if (!call.executing)
-			throw std::runtime_error(
-			    "Instantiate Prefabs inside callbacks, not at module scope.");
-		if (++call.instantiations > LuaScript::kMaximumInstantiations ||
-		    (call.remainingInstantiations &&
-		     *call.remainingInstantiations <= 0))
-			throw std::runtime_error(
-			    "Script Prefab instantiation limit exceeded.");
-		if (call.remainingInstantiations)
-			--*call.remainingInstantiations;
+		ConsumeInstantiationBudget(call);
 		const auto *o = call.scene ? call.scene->FindObject(owner) : nullptr;
 		if (!o || !o->script || !call.prefabs)
 			throw std::runtime_error(
