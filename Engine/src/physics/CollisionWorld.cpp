@@ -64,6 +64,21 @@ Vector Cross(const Vector &a, const Vector &b) {
 	        a[0] * b[1] - a[1] * b[0]};
 }
 
+std::array<Vector, 15> BoxSweepAxes(const std::array<Vector, 3> &edges) {
+	const std::array<Vector, 3> world{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+	std::array<Vector, 15> axes;
+
+	for (int i = 0; i < 3; ++i) {
+		axes[i] = world[i];
+		axes[i + 3] = Cross(edges[(i + 1) % 3], edges[(i + 2) % 3]);
+	}
+
+	for (int i = 0; i < 3; ++i)
+		for (int j = 0; j < 3; ++j)
+			axes[6 + i * 3 + j] = Cross(world[i], edges[j]);
+	return axes;
+}
+
 /// <summary>
 /// AABBと合成した箱の15分離軸で移動区間を調べ、接触開始時も面の正しい法線を返す
 /// </summary>
@@ -101,17 +116,7 @@ std::optional<ColliderCastHit> SweepBox(const AxisAlignedBox &body,
 	     {double(box.halfExtents.z) * matrix._31,
 	      double(box.halfExtents.z) * matrix._32,
 	      double(box.halfExtents.z) * matrix._33}}};
-	const std::array<Vector, 3> world{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
-	std::array<Vector, 15> axes;
-
-	for (int i = 0; i < 3; ++i) {
-		axes[i] = world[i];
-		axes[i + 3] = Cross(edges[(i + 1) % 3], edges[(i + 2) % 3]);
-	}
-
-	for (int i = 0; i < 3; ++i)
-		for (int j = 0; j < 3; ++j)
-			axes[6 + i * 3 + j] = Cross(world[i], edges[j]);
+	const auto axes = BoxSweepAxes(edges);
 	const Vector delta{center[0] - boxCenter[0], center[1] - boxCenter[1],
 	                   center[2] - boxCenter[2]};
 	const Vector velocity{movement.x, movement.y, movement.z};
@@ -146,10 +151,8 @@ std::optional<ColliderCastHit> SweepBox(const AxisAlignedBox &body,
 			continue;
 		}
 
-		double first = (-radius - offset) / speed,
-		       last = (radius - offset) / speed;
-		if (first > last)
-			std::swap(first, last);
+		const auto [first, last] = std::minmax({(-radius - offset) / speed,
+		                                        (radius - offset) / speed});
 		if (first > enter) {
 			enter = first;
 			const double outward = speed > 0 ? -1. : 1.;
