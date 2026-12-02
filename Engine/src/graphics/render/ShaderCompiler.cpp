@@ -6,6 +6,78 @@
 #include <format>
 #include <iterator>
 
+namespace {
+
+Microsoft::WRL::ComPtr<IDxcBlob>
+ReadCompileResult(IDxcResult *result, const std::string &context) {
+	// 呼び出しの成功とは別に、HLSLのコンパイル結果を確認する
+	HRESULT status = E_FAIL;
+	HRESULT hr = result->GetStatus(&status);
+
+	if (FAILED(hr)) {
+		Logger::Error(std::format(
+		    "IDxcResult::GetStatusに失敗しました: {} HRESULT=0x{:08X}", context,
+		    static_cast<unsigned long>(hr)));
+		return nullptr;
+	}
+
+	// コンパイル失敗時の詳細と、成功時の警告をどちらも残す。
+	Microsoft::WRL::ComPtr<IDxcBlobUtf8> messages;
+	hr = result->GetOutput(DXC_OUT_ERRORS,
+	                       IID_PPV_ARGS(messages.GetAddressOf()), nullptr);
+
+	if (FAILED(hr)) {
+		Logger::Error(std::format(
+		    "DXCの診断メッセージを取得できませんでした: {} HRESULT=0x{:08X}",
+		    context, static_cast<unsigned long>(hr)));
+		return nullptr;
+	}
+
+	if (messages && messages->GetStringLength() > 0) {
+		std::string_view diagnostics(messages->GetStringPointer(),
+		                             messages->GetStringLength());
+
+		while (!diagnostics.empty() &&
+		       (diagnostics.back() == '\n' || diagnostics.back() == '\r')) {
+			diagnostics.remove_suffix(1);
+		}
+
+		const std::string message =
+		    std::format("HLSL診断: {}\n{}", context, diagnostics);
+
+		if (FAILED(status)) {
+			Logger::Error(message);
+		} else {
+			Logger::Warning(message);
+		}
+	}
+
+	if (FAILED(status)) {
+		Logger::Error(
+		    std::format("HLSLのコンパイルに失敗しました: {} HRESULT=0x{:08X}",
+		                context, static_cast<unsigned long>(status)));
+		return nullptr;
+	}
+
+	// コンパイル済みデータを取得する
+	Microsoft::WRL::ComPtr<IDxcBlob> shader;
+
+	hr = result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(shader.GetAddressOf()),
+	                       nullptr);
+
+	if (FAILED(hr)) {
+		Logger::Error(std::format("コンパイル済みシェーダーを取得できませんでし"
+		                          "た: {} HRESULT=0x{:08X}",
+		                          context, static_cast<unsigned long>(hr)));
+		return nullptr;
+	}
+
+	Logger::Info(std::format("シェーダーをコンパイルしました: {}", context));
+	return shader;
+}
+
+} // namespace
+
 bool ShaderCompiler::Initialize() {
 	if (utils_ || compiler_ || includeHandler_) {
 		Logger::Error("ShaderCompiler::Initialize: 初期化済みです。");
@@ -128,70 +200,7 @@ ShaderCompiler::Compile(const std::wstring &filePath,
 		return nullptr;
 	}
 
-	// 呼び出しの成功とは別に、HLSLのコンパイル結果を確認する
-	HRESULT status = E_FAIL;
-	hr = result->GetStatus(&status);
-
-	if (FAILED(hr)) {
-		Logger::Error(std::format(
-		    "IDxcResult::GetStatusに失敗しました: {} HRESULT=0x{:08X}", context,
-		    static_cast<unsigned long>(hr)));
-		return nullptr;
-	}
-
-	// コンパイル失敗時の詳細と、成功時の警告をどちらも残す。
-	Microsoft::WRL::ComPtr<IDxcBlobUtf8> messages;
-	hr = result->GetOutput(DXC_OUT_ERRORS,
-	                       IID_PPV_ARGS(messages.GetAddressOf()), nullptr);
-
-	if (FAILED(hr)) {
-		Logger::Error(std::format(
-		    "DXCの診断メッセージを取得できませんでした: {} HRESULT=0x{:08X}",
-		    context, static_cast<unsigned long>(hr)));
-		return nullptr;
-	}
-
-	if (messages && messages->GetStringLength() > 0) {
-		std::string_view diagnostics(messages->GetStringPointer(),
-		                             messages->GetStringLength());
-
-		while (!diagnostics.empty() &&
-		       (diagnostics.back() == '\n' || diagnostics.back() == '\r')) {
-			diagnostics.remove_suffix(1);
-		}
-
-		const std::string message =
-		    std::format("HLSL診断: {}\n{}", context, diagnostics);
-
-		if (FAILED(status)) {
-			Logger::Error(message);
-		} else {
-			Logger::Warning(message);
-		}
-	}
-
-	if (FAILED(status)) {
-		Logger::Error(
-		    std::format("HLSLのコンパイルに失敗しました: {} HRESULT=0x{:08X}",
-		                context, static_cast<unsigned long>(status)));
-		return nullptr;
-	}
-
-	// コンパイル済みデータを取得する
-	Microsoft::WRL::ComPtr<IDxcBlob> shader;
-
-	hr = result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(shader.GetAddressOf()),
-	                       nullptr);
-
-	if (FAILED(hr)) {
-		Logger::Error(std::format("コンパイル済みシェーダーを取得できませんでし"
-		                          "た: {} HRESULT=0x{:08X}",
-		                          context, static_cast<unsigned long>(hr)));
-		return nullptr;
-	}
-
-	Logger::Info(std::format("シェーダーをコンパイルしました: {}", context));
-	return shader;
+	return ReadCompileResult(result.Get(), context);
 }
 
 void ShaderCompiler::Finalize() {
