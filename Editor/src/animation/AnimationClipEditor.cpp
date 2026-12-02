@@ -10,6 +10,166 @@
 #include <format>
 #include <imgui.h>
 
+namespace {
+
+void DrawKeyValue(const AnimationClipTrack &track, AnimationClipKey &key) {
+	using Property = AnimationClipTrack::Property;
+	const bool opacity = track.property == Property::OPACITY;
+	const bool rotation = track.property == Property::ROTATION;
+	const bool uiRotation = track.property == Property::UI_ROTATION;
+	if (opacity)
+		ImGui::SliderFloat("Alpha", &key.value[0], 0.f, 1.f,
+		                   "%.2f", ImGuiSliderFlags_AlwaysClamp);
+	else if (uiRotation)
+		ImGui::DragFloat("Angle (deg)", &key.value[0], .5f, -36000, 36000,
+		                 "%.2f", ImGuiSliderFlags_AlwaysClamp);
+	else if (rotation) {
+		auto radians = TransformUtils::RotationToEuler(
+		    {key.value[0], key.value[1], key.value[2], key.value[3]});
+		float degrees[]{DirectX::XMConvertToDegrees(radians.x),
+		                DirectX::XMConvertToDegrees(radians.y),
+		                DirectX::XMConvertToDegrees(radians.z)};
+		if (ImGui::DragFloat3("Rotation (deg)", degrees, .5f)) {
+			const auto q = TransformUtils::RotationFromEuler(
+			    {DirectX::XMConvertToRadians(degrees[0]),
+			     DirectX::XMConvertToRadians(degrees[1]),
+			     DirectX::XMConvertToRadians(degrees[2])});
+			key.value = {q.x, q.y, q.z, q.w};
+		}
+	} else if (track.IsTransform()) {
+		const float limit = track.property == AnimationClipTrack::Property::SCALE
+		                        ? 1000.f : 100000.f;
+		ImGui::DragFloat3("XYZ", key.value.data(), .05f, -limit, limit,
+		                  "%.3f", ImGuiSliderFlags_AlwaysClamp);
+	} else
+		ImGui::DragFloat2(track.property == AnimationClipTrack::Property::SIZE_DELTA
+		                      ? "Width / Height" : "XY",
+		                  key.value.data(), 1.f, -100000, 100000,
+		                  "%.1f", ImGuiSliderFlags_AlwaysClamp);
+}
+
+void DrawTrackSettings(AnimationClipTrack &track) {
+	int slot = static_cast<int>(track.target);
+	if (ImGui::DragInt("Binding Slot", &slot, 1, 1,
+	                   static_cast<int>(AnimationClipComponent::kMaximumTracks),
+	                   "%d", ImGuiSliderFlags_AlwaysClamp))
+		track.target = static_cast<SceneObjectId>(slot);
+
+	int property = static_cast<int>(track.property);
+	if (ImGui::Combo("Property", &property,
+	                 "UI Position\0UI Opacity\0Translation\0Rotation\0Scale\0UI Size Delta\0UI Rotation\0")) {
+		track.property = static_cast<AnimationClipTrack::Property>(property);
+		if (track.property != AnimationClipTrack::Property::POSITION &&
+		    track.interpolation == AnimationClipTrack::Interpolation::EASE_OUT_BACK)
+			track.interpolation = AnimationClipTrack::Interpolation::LINEAR;
+		for (auto &key : track.keys) {
+			if (track.property == AnimationClipTrack::Property::OPACITY)
+				key.value = {std::clamp(key.value[0], 0.f, 1.f), 0};
+			else if (track.property == AnimationClipTrack::Property::ROTATION)
+				key.value = {0, 0, 0, 1};
+			else if (track.property == AnimationClipTrack::Property::SCALE)
+				key.value = {1, 1, 1, 0};
+			else if (track.property == AnimationClipTrack::Property::UI_ROTATION)
+				key.value = {};
+		}
+	}
+	int interpolation = static_cast<int>(track.interpolation);
+	const char *interpolations = track.property == AnimationClipTrack::Property::POSITION
+	    ? "Linear\0Smooth\0Step\0Ease Out Cubic\0Ease Out Back\0"
+	    : "Linear\0Smooth\0Step\0Ease Out Cubic\0";
+	if (ImGui::Combo("Interpolation", &interpolation, interpolations))
+		track.interpolation = static_cast<AnimationClipTrack::Interpolation>(interpolation);
+}
+
+void DrawKeyStrip(const AnimationClipTrack &track, float duration, float &playhead) {
+	// キーの印をクリックすると、その時刻へプレイヘッドを移す。
+	const auto origin = ImGui::GetCursorScreenPos();
+	const float width = (std::max)(ImGui::GetContentRegionAvail().x, 1.f);
+	ImGui::InvisibleButton("Key Strip", {width, 19});
+	if (ImGui::IsItemClicked()) {
+		const float fraction = (ImGui::GetMousePos().x - origin.x) / width;
+		const float time = std::clamp(fraction, 0.f, 1.f) * duration;
+		const auto closest = std::ranges::min_element(track.keys, {},
+		    [&](const auto &key) { return std::abs(key.seconds - time); });
+		playhead = closest != track.keys.end() &&
+		                   !(closest->seconds > duration) &&
+		                   std::abs(closest->seconds - time) <= 7 * duration / width
+		               ? closest->seconds
+		               : time;
+	}
+	auto *draw = ImGui::GetWindowDrawList();
+	draw->AddLine({origin.x, origin.y + 9}, {origin.x + width, origin.y + 9},
+	              ImGui::GetColorU32(ImGuiCol_Border));
+	for (const auto &key : track.keys) {
+		const float x = origin.x + width *
+		    std::clamp(key.seconds / duration, 0.f, 1.f);
+		draw->AddCircleFilled({x, origin.y + 9}, 4,
+		                      ImGui::GetColorU32(ImGuiCol_SliderGrab));
+	}
+	const float x = origin.x + width * playhead / duration;
+	draw->AddLine({x, origin.y}, {x, origin.y + 18},
+	              ImGui::GetColorU32(ImGuiCol_Text));
+}
+
+void DrawTrackKeys(AnimationClipTrack &track, float duration) {
+	std::optional<std::size_t> removedKey;
+	for (std::size_t k = 0; k < track.keys.size(); ++k) {
+		auto &key = track.keys[k];
+		ImGui::PushID(static_cast<int>(k));
+		ImGui::SetNextItemWidth(105);
+		ImGui::DragFloat("Time", &key.seconds, .02f, 0.f, duration,
+		                 "%.3f", ImGuiSliderFlags_AlwaysClamp);
+		if (key.seconds > duration) {
+			ImGui::SetItemTooltip("This key is past the clip end (%.3f s).", duration);
+		} else if ((k > 0 && track.keys[k - 1].seconds == key.seconds) ||
+		           (k + 1 < track.keys.size() && track.keys[k + 1].seconds == key.seconds)) {
+			ImGui::SetItemTooltip("Another key on this track has the same time (%.3f s).", key.seconds);
+		}
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(160);
+		DrawKeyValue(track, key);
+
+
+		if (track.keys.size() > 1) {
+			ImGui::SetItemTooltip("Right-click to remove this key.");
+			if (ImGui::BeginPopupContextItem("KeyActions")) {
+				if (ImGui::MenuItem("Remove Key"))
+					removedKey = k;
+				ImGui::EndPopup();
+			}
+		}
+		ImGui::PopID();
+	}
+	if (removedKey)
+		track.keys.erase(track.keys.begin() + static_cast<std::ptrdiff_t>(*removedKey));
+	std::ranges::sort(track.keys, {}, &AnimationClipKey::seconds);
+}
+
+void DrawPlayheadSample(const AnimationClipTrack &track, float playhead) {
+	using Property = AnimationClipTrack::Property;
+	const bool opacity = track.property == Property::OPACITY;
+	const bool rotation = track.property == Property::ROTATION;
+	const bool uiRotation = track.property == Property::UI_ROTATION;
+	const auto sample = track.Sample(playhead);
+	if (opacity)
+		ImGui::Text("At playhead: %.2f", sample[0]);
+	else if (uiRotation)
+		ImGui::Text("At playhead: %.2f deg", sample[0]);
+	else if (rotation) {
+		const auto euler = TransformUtils::RotationToEuler(
+		    {sample[0], sample[1], sample[2], sample[3]});
+		ImGui::Text("At playhead: %.1f, %.1f, %.1f deg",
+		            DirectX::XMConvertToDegrees(euler.x),
+		            DirectX::XMConvertToDegrees(euler.y),
+		            DirectX::XMConvertToDegrees(euler.z));
+	} else if (track.IsTransform())
+		ImGui::Text("At playhead: %.3f, %.3f, %.3f", sample[0], sample[1], sample[2]);
+	else
+		ImGui::Text("At playhead: %.1f, %.1f", sample[0], sample[1]);
+}
+
+} // namespace
+
 /// <summary>
 /// タイムラインの時刻、対象、キーフレームを一時データ上で編集する
 /// </summary>
@@ -46,125 +206,12 @@ void AnimationClipEditor::DrawKeys(AnimationClipComponent &timeline,
 			ImGui::EndPopup();
 		}
 		if (trackOpen) {
-			int slot = static_cast<int>(track.target);
-			if (ImGui::DragInt("Binding Slot", &slot, 1, 1,
-			                   static_cast<int>(AnimationClipComponent::kMaximumTracks),
-			                   "%d", ImGuiSliderFlags_AlwaysClamp))
-				track.target = static_cast<SceneObjectId>(slot);
+			DrawTrackSettings(track);
 
-			int property = static_cast<int>(track.property);
-			if (ImGui::Combo("Property", &property,
-			                 "UI Position\0UI Opacity\0Translation\0Rotation\0Scale\0UI Size Delta\0UI Rotation\0")) {
-				track.property = static_cast<AnimationClipTrack::Property>(property);
-				if (track.property != AnimationClipTrack::Property::POSITION &&
-				    track.interpolation == AnimationClipTrack::Interpolation::EASE_OUT_BACK)
-					track.interpolation = AnimationClipTrack::Interpolation::LINEAR;
-				for (auto &key : track.keys) {
-					if (track.property == AnimationClipTrack::Property::OPACITY)
-						key.value = {std::clamp(key.value[0], 0.f, 1.f), 0};
-					else if (track.property == AnimationClipTrack::Property::ROTATION)
-						key.value = {0, 0, 0, 1};
-					else if (track.property == AnimationClipTrack::Property::SCALE)
-						key.value = {1, 1, 1, 0};
-					else if (track.property == AnimationClipTrack::Property::UI_ROTATION)
-						key.value = {};
-				}
-			}
-			const bool opacity = track.property == AnimationClipTrack::Property::OPACITY;
-			const bool rotation = track.property == AnimationClipTrack::Property::ROTATION;
-			const bool uiRotation = track.property == AnimationClipTrack::Property::UI_ROTATION;
-			int interpolation = static_cast<int>(track.interpolation);
-			const char *interpolations = track.property == AnimationClipTrack::Property::POSITION
-			    ? "Linear\0Smooth\0Step\0Ease Out Cubic\0Ease Out Back\0"
-			    : "Linear\0Smooth\0Step\0Ease Out Cubic\0";
-			if (ImGui::Combo("Interpolation", &interpolation, interpolations))
-				track.interpolation = static_cast<AnimationClipTrack::Interpolation>(interpolation);
+			DrawKeyStrip(track, timeline.duration, playhead);
 
-			// キーの印をクリックすると、その時刻へプレイヘッドを移す。
-			const auto origin = ImGui::GetCursorScreenPos();
-			const float width = (std::max)(ImGui::GetContentRegionAvail().x, 1.f);
-			ImGui::InvisibleButton("Key Strip", {width, 19});
-			if (ImGui::IsItemClicked()) {
-				const float fraction = (ImGui::GetMousePos().x - origin.x) / width;
-				const float time = std::clamp(fraction, 0.f, 1.f) * timeline.duration;
-				const auto closest = std::ranges::min_element(track.keys, {},
-				    [&](const auto &key) { return std::abs(key.seconds - time); });
-				playhead = closest != track.keys.end() &&
-				                   !pastEnd(*closest) &&
-				                   std::abs(closest->seconds - time) <= 7 * timeline.duration / width
-				               ? closest->seconds
-				               : time;
-			}
-			auto *draw = ImGui::GetWindowDrawList();
-			draw->AddLine({origin.x, origin.y + 9}, {origin.x + width, origin.y + 9},
-			              ImGui::GetColorU32(ImGuiCol_Border));
-			for (const auto &key : track.keys) {
-				const float x = origin.x + width *
-				    std::clamp(key.seconds / timeline.duration, 0.f, 1.f);
-				draw->AddCircleFilled({x, origin.y + 9}, 4,
-				                      ImGui::GetColorU32(ImGuiCol_SliderGrab));
-			}
-			const float x = origin.x + width * playhead / timeline.duration;
-			draw->AddLine({x, origin.y}, {x, origin.y + 18},
-			              ImGui::GetColorU32(ImGuiCol_Text));
+			DrawTrackKeys(track, timeline.duration);
 
-			std::optional<std::size_t> removedKey;
-			for (std::size_t k = 0; k < track.keys.size(); ++k) {
-				auto &key = track.keys[k];
-				ImGui::PushID(static_cast<int>(k));
-				ImGui::SetNextItemWidth(105);
-				ImGui::DragFloat("Time", &key.seconds, .02f, 0.f, timeline.duration,
-				                 "%.3f", ImGuiSliderFlags_AlwaysClamp);
-				if (pastEnd(key)) {
-					ImGui::SetItemTooltip("This key is past the clip end (%.3f s).", timeline.duration);
-				} else if ((k > 0 && track.keys[k - 1].seconds == key.seconds) ||
-				           (k + 1 < track.keys.size() && track.keys[k + 1].seconds == key.seconds)) {
-					ImGui::SetItemTooltip("Another key on this track has the same time (%.3f s).", key.seconds);
-				}
-				ImGui::SameLine();
-				ImGui::SetNextItemWidth(160);
-				if (opacity)
-					ImGui::SliderFloat("Alpha", &key.value[0], 0.f, 1.f,
-					                   "%.2f", ImGuiSliderFlags_AlwaysClamp);
-				else if (uiRotation)
-					ImGui::DragFloat("Angle (deg)", &key.value[0], .5f, -36000, 36000,
-					                 "%.2f", ImGuiSliderFlags_AlwaysClamp);
-				else if (rotation) {
-					auto radians = TransformUtils::RotationToEuler(
-					    {key.value[0], key.value[1], key.value[2], key.value[3]});
-					float degrees[]{DirectX::XMConvertToDegrees(radians.x),
-					                DirectX::XMConvertToDegrees(radians.y),
-					                DirectX::XMConvertToDegrees(radians.z)};
-					if (ImGui::DragFloat3("Rotation (deg)", degrees, .5f)) {
-						const auto q = TransformUtils::RotationFromEuler(
-						    {DirectX::XMConvertToRadians(degrees[0]),
-						     DirectX::XMConvertToRadians(degrees[1]),
-						     DirectX::XMConvertToRadians(degrees[2])});
-						key.value = {q.x, q.y, q.z, q.w};
-					}
-				} else if (track.IsTransform()) {
-					const float limit = track.property == AnimationClipTrack::Property::SCALE
-					                        ? 1000.f : 100000.f;
-					ImGui::DragFloat3("XYZ", key.value.data(), .05f, -limit, limit,
-					                  "%.3f", ImGuiSliderFlags_AlwaysClamp);
-				} else
-					ImGui::DragFloat2(track.property == AnimationClipTrack::Property::SIZE_DELTA
-					                      ? "Width / Height" : "XY",
-					                  key.value.data(), 1.f, -100000, 100000,
-					                  "%.1f", ImGuiSliderFlags_AlwaysClamp);
-				if (track.keys.size() > 1) {
-					ImGui::SetItemTooltip("Right-click to remove this key.");
-					if (ImGui::BeginPopupContextItem("KeyActions")) {
-						if (ImGui::MenuItem("Remove Key"))
-							removedKey = k;
-						ImGui::EndPopup();
-					}
-				}
-				ImGui::PopID();
-			}
-			if (removedKey)
-				track.keys.erase(track.keys.begin() + static_cast<std::ptrdiff_t>(*removedKey));
-			std::ranges::sort(track.keys, {}, &AnimationClipKey::seconds);
 			const bool hasKey = std::ranges::any_of(track.keys, [&](const auto &key) {
 				return std::abs(key.seconds - playhead) < .0001f;
 			});
@@ -173,22 +220,8 @@ void AnimationClipEditor::DrawKeys(AnimationClipComponent &timeline,
 				track.keys.push_back({playhead, track.Sample(playhead)});
 				std::ranges::sort(track.keys, {}, &AnimationClipKey::seconds);
 			}
-			const auto sample = track.Sample(playhead);
-			if (opacity)
-				ImGui::Text("At playhead: %.2f", sample[0]);
-			else if (uiRotation)
-				ImGui::Text("At playhead: %.2f deg", sample[0]);
-			else if (rotation) {
-				const auto euler = TransformUtils::RotationToEuler(
-				    {sample[0], sample[1], sample[2], sample[3]});
-				ImGui::Text("At playhead: %.1f, %.1f, %.1f deg",
-				            DirectX::XMConvertToDegrees(euler.x),
-				            DirectX::XMConvertToDegrees(euler.y),
-				            DirectX::XMConvertToDegrees(euler.z));
-			} else if (track.IsTransform())
-				ImGui::Text("At playhead: %.3f, %.3f, %.3f", sample[0], sample[1], sample[2]);
-			else
-				ImGui::Text("At playhead: %.1f, %.1f", sample[0], sample[1]);
+			DrawPlayheadSample(track, playhead);
+
 			ImGui::TreePop();
 		}
 		ImGui::PopID();
