@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <iterator>
 #include <json.hpp>
 #include <objbase.h>
 #include <stdexcept>
@@ -16,6 +17,24 @@
 
 namespace {
 using Json = nlohmann::json;
+
+void ValidateRecoverySource(const std::filesystem::path &sourceFile,
+                            const std::filesystem::path &recoveryFile) {
+	if (!sourceFile.empty() &&
+	    (!sourceFile.is_absolute() ||
+	     sourceFile.native().find(L'\0') != std::wstring::npos)) {
+		throw std::runtime_error("Invalid original scene path.");
+	}
+
+	const auto temporary = FileUtils::AtomicWriteTemporaryPath(recoveryFile);
+
+	if (!sourceFile.empty() &&
+	    (PathUtils::IsSameFile(sourceFile, recoveryFile) ||
+	     PathUtils::IsSameFile(sourceFile, temporary))) {
+		throw std::runtime_error(
+		    "The scene conflicts with recovery storage.");
+	}
+}
 
 struct Lock {
 	HANDLE value = INVALID_HANDLE_VALUE;
@@ -208,20 +227,7 @@ bool SceneRecovery::Record(const Scene &scene,
 			throw std::runtime_error("Recovery is not initialized.");
 		}
 
-		if (!sourceFile.empty() &&
-		    (!sourceFile.is_absolute() ||
-		     sourceFile.native().find(L'\0') != std::wstring::npos)) {
-			throw std::runtime_error("Invalid original scene path.");
-		}
-
-		const auto temporary = FileUtils::AtomicWriteTemporaryPath(impl_->path);
-
-		if (!sourceFile.empty() &&
-		    (PathUtils::IsSameFile(sourceFile, impl_->path) ||
-		     PathUtils::IsSameFile(sourceFile, temporary))) {
-			throw std::runtime_error(
-			    "The scene conflicts with recovery storage.");
-		}
+		ValidateRecoverySource(sourceFile, impl_->path);
 
 		if (std::filesystem::exists(impl_->path) &&
 		    (!impl_->recorded ||
@@ -241,9 +247,8 @@ bool SceneRecovery::Record(const Scene &scene,
 
 		Json directories = Json::array();
 
-		for (const auto &path : assets.GetDirectories()) {
-			directories.push_back(PathUtils::ToUtf8(path));
-		}
+		std::ranges::transform(assets.GetDirectories(), std::back_inserter(directories),
+		                       [](const auto &path) { return Json(PathUtils::ToUtf8(path)); });
 
 		Json data{{"format", "EditorRecovery"},
 		          {"version", 1},

@@ -283,12 +283,8 @@ struct OutputDirectory::Impl {
 			throw std::invalid_argument("Use a relative output file path.");
 		}
 
-		for (const auto &part : normalized) {
-			if (!PathUtils::IsValidFileName(part)) {
-				throw std::invalid_argument(
-				    "Output paths must stay inside the new folder.");
-			}
-		}
+		if (!std::all_of(normalized.begin(), normalized.end(), PathUtils::IsValidFileName))
+			throw std::invalid_argument("Output paths must stay inside the new folder.");
 
 		return root_ / normalized;
 	}
