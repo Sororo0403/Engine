@@ -6,6 +6,36 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+
+struct GridBounds {
+	double minX, maxX, minZ, maxZ;
+};
+
+GridBounds GetGridBounds(const DirectX::XMFLOAT4X4 &view,
+                         const DirectX::XMFLOAT4X4 &projection,
+                         const DirectX::XMFLOAT3 &cameraPosition, float farClip) {
+	// Bound the view frustum by its camera origin and far-plane corners.
+	const double halfWidth = static_cast<double>(farClip) / projection._11;
+	const double halfHeight = static_cast<double>(farClip) / projection._22;
+	const double farX = static_cast<double>(farClip) * view._13;
+	const double farZ = static_cast<double>(farClip) * view._33;
+	const double spanX = halfWidth * std::abs(view._11) + halfHeight * std::abs(view._12);
+	const double spanZ = halfWidth * std::abs(view._31) + halfHeight * std::abs(view._32);
+	const double minX = cameraPosition.x + std::min(0.0, farX - spanX);
+	const double maxX = cameraPosition.x + std::max(0.0, farX + spanX);
+	const double minZ = cameraPosition.z + std::min(0.0, farZ - spanZ);
+	const double maxZ = cameraPosition.z + std::max(0.0, farZ + spanZ);
+	return {minX, maxX, minZ, maxZ};
+}
+
+bool DrawAxisIfVisible(SceneRenderer &renderer, double minimum, double maximum,
+                       const DebugLine &axis) {
+	return minimum > 0.0 || maximum < 0.0 || renderer.AddDebugLine(axis);
+}
+
+} // namespace
+
 bool SceneGrid::Settings::IsValid() const {
 	return std::isfinite(height) && std::abs(height) <= kMaximumHeight &&
 	       std::isfinite(spacing) && spacing > 0.0f && spacing <= kMaximumSpacing;
@@ -31,17 +61,8 @@ bool SceneGrid::Update(SceneRenderer &renderer,
 		return false;
 	}
 
-	// Bound the view frustum by its camera origin and far-plane corners.
-	const double halfWidth = static_cast<double>(farClip) / projection._11;
-	const double halfHeight = static_cast<double>(farClip) / projection._22;
-	const double farX = static_cast<double>(farClip) * view._13;
-	const double farZ = static_cast<double>(farClip) * view._33;
-	const double spanX = halfWidth * std::abs(view._11) + halfHeight * std::abs(view._12);
-	const double spanZ = halfWidth * std::abs(view._31) + halfHeight * std::abs(view._32);
-	const double minX = cameraPosition.x + std::min(0.0, farX - spanX);
-	const double maxX = cameraPosition.x + std::max(0.0, farX + spanX);
-	const double minZ = cameraPosition.z + std::min(0.0, farZ - spanZ);
-	const double maxZ = cameraPosition.z + std::max(0.0, farZ + spanZ);
+	const auto [minX, maxX, minZ, maxZ] =
+	    GetGridBounds(view, projection, cameraPosition, farClip);
 
 	// Increase spacing in major-line steps when the view covers too many cells.
 	double spacing = settings_.spacing;
@@ -79,6 +100,6 @@ bool SceneGrid::Update(SceneRenderer &renderer,
 	const DebugLine zAxis{{0.0f, settings_.height, static_cast<float>(minZ)},
 	                      {0.0f, settings_.height, static_cast<float>(maxZ)}, zAxisColor_};
 	return drawLines(minZ, maxZ, true) && drawLines(minX, maxX, false) &&
-	       (minZ > 0.0 || maxZ < 0.0 || renderer.AddDebugLine(xAxis)) &&
-	       (minX > 0.0 || maxX < 0.0 || renderer.AddDebugLine(zAxis));
+	       DrawAxisIfVisible(renderer, minZ, maxZ, xAxis) &&
+	       DrawAxisIfVisible(renderer, minX, maxX, zAxis);
 }
