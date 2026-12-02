@@ -737,6 +737,19 @@ Json WriteParticleEmitter(const ParticleEmitterComponent &p) {
 	    {"colorEnd", p.colorEnd}};
 }
 
+std::array<float, 4> ReadParticleColor(const Json &color) {
+	if (!color.is_array() || color.size() != 4)
+		throw std::runtime_error("Particle colors need four channels.");
+
+	std::array<float, 4> channels;
+	for (std::size_t c = 0; c < channels.size(); ++c) {
+		if (!color[c].is_number())
+			throw std::runtime_error("Particle colors must use numbers.");
+		channels[c] = color[c].get<float>();
+	}
+	return channels;
+}
+
 ParticleEmitterComponent ReadParticleEmitter(const Json &v) {
 	ParticleEmitterComponent p;
 	for (auto field :
@@ -785,20 +798,8 @@ ParticleEmitterComponent ReadParticleEmitter(const Json &v) {
 	p.sizeStart = size[0];
 	p.sizeEnd = size[1];
 
-	for (auto field : {"colorStart", "colorEnd"}) {
-		const auto &color = v.at(field);
-		if (!color.is_array() || color.size() != 4)
-			throw std::runtime_error(
-			    "Particle colors need four channels.");
-		for (std::size_t c = 0; c < 4; ++c) {
-			if (!color[c].is_number())
-				throw std::runtime_error(
-				    "Particle colors must use numbers.");
-			(std::string_view(field) == "colorStart"
-			     ? p.colorStart
-			     : p.colorEnd)[c] = color[c].get<float>();
-		}
-	}
+	p.colorStart = ReadParticleColor(v.at("colorStart"));
+	p.colorEnd = ReadParticleColor(v.at("colorEnd"));
 
 	return p;
 }
