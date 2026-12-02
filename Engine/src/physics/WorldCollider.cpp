@@ -15,6 +15,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 
 namespace {
@@ -98,13 +99,15 @@ bool WorldCollider::Create(const Collider &collider,
 			}
 
 			// ごく小さい箱も凸包の初期面積の判定で潰れないよう、構築時だけ単位付近へ正規化する。
-			float extent = 0;
-			for (const auto &point : points)
-				extent = (std::max)(extent, point.Abs().ReduceMax());
+			const float extent = std::accumulate(points.begin(), points.end(), 0.f,
+			                                    [](float maximum, const auto &point) {
+			                                    return (std::max)(maximum, point.Abs().ReduceMax());
+			                                    });
 			if (!std::isfinite(extent) || extent <= 0)
 				throw std::runtime_error("Box Collider extent is invalid.");
-			for (auto &point : points)
-				point /= extent;
+			std::ranges::transform(points, points.begin(), [extent](const auto &point) {
+				return point / extent;
+			});
 			next->scale = JPH::Vec3::sReplicate(extent);
 			JPH::ConvexHullShapeSettings hull(points.data(), 8, 0);
 			hull.mHullTolerance = .000001f;

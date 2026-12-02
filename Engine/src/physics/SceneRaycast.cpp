@@ -190,8 +190,9 @@ bool Normalize(const Ray &ray, Vector &direction) {
 	const double length = std::hypot(direction[0], direction[1], direction[2]);
 	if (length == 0)
 		return false;
-	for (auto &component : direction)
-		component /= length;
+	std::ranges::transform(direction, direction.begin(), [length](double component) {
+		return component / length;
+	});
 	return true;
 }
 } // namespace

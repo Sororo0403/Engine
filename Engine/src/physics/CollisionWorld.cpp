@@ -13,6 +13,13 @@
 #include <limits>
 
 namespace {
+bool BuildObstacleGeometry(const Collider &collider, const DirectX::XMFLOAT4X4 &matrix,
+                           AxisAlignedBox &bounds, WorldCollider &geometry) {
+	std::string error;
+	return ColliderUtils::GetWorldBounds(collider, matrix, bounds) &&
+	       (collider.isTrigger || WorldCollider::Create(collider, matrix, geometry, error));
+}
+
 /// <summary>
 /// 有限で正の体積を持つ問い合わせ範囲か確認する
 /// </summary>
@@ -117,8 +124,9 @@ std::optional<ColliderCastHit> SweepBox(const AxisAlignedBox &body,
 		const double length = std::hypot(axis[0], axis[1], axis[2]);
 		if (length <= std::numeric_limits<double>::epsilon())
 			continue;
-		for (auto &v : axis)
-			v /= length;
+		std::ranges::transform(axis, axis.begin(), [length](double component) {
+			return component / length;
+		});
 		const double radius =
 		    half[0] * std::abs(axis[0]) + half[1] * std::abs(axis[1]) +
 		    half[2] * std::abs(axis[2]) + std::abs(Dot(axis, edges[0])) +
@@ -256,8 +264,9 @@ bool CollisionWorld::Rebuild(
 		}
 
 		AxisAlignedBox bounds;
+		WorldCollider geometry;
 
-		if (!ColliderUtils::GetWorldBounds(*object.collider, matrix, bounds)) {
+		if (!BuildObstacleGeometry(*object.collider, matrix, bounds, geometry)) {
 			if (invalidObject) {
 				*invalidObject = id;
 			}
@@ -266,13 +275,6 @@ bool CollisionWorld::Rebuild(
 		}
 
 		if (!object.collider->isTrigger) {
-			WorldCollider geometry;
-			std::string error;
-			if (!WorldCollider::Create(*object.collider, matrix, geometry, error)) {
-				if (invalidObject)
-					*invalidObject = id;
-				return false;
-			}
 			candidate.push_back({id, bounds, object.collider->filter,
 			                     std::move(geometry), *object.collider, matrix});
 		}
