@@ -143,6 +143,34 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, const char *text,
 	}
 }
 
+int NumericArgumentCount(Op op) {
+	switch (op) {
+	case Op::SET_IMAGE_FILL:
+		return 1;
+	case Op::SET_POSITION:
+	case Op::SET_SIZE:
+		return 2;
+	case Op::SET_TEXT_COLOR:
+	case Op::SET_IMAGE_COLOR:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
+bool ReadNumericArguments(lua_State *state, Op op, float (&numbers)[4]) {
+	const int count = NumericArgumentCount(op);
+	for (int i = 0; i < count; ++i) {
+		luaL_checktype(state, i + 2, LUA_TNUMBER);
+		const double value = lua_tonumber(state, i + 2);
+		if (!std::isfinite(value) ||
+		    std::abs(value) > (std::numeric_limits<float>::max)())
+			return false;
+		numbers[i] = static_cast<float>(value);
+	}
+	return true;
+}
+
 /// <summary>
 /// 所有値を持たないフレームから、Luaの引数と結果をUI APIへ接続する
 /// </summary>
@@ -167,21 +195,8 @@ int Dispatch(lua_State *state) {
 		text = lua_tolstring(state, 2, &length);
 	}
 
-	if (op == Op::SET_POSITION || op == Op::SET_SIZE ||
-	    op == Op::SET_TEXT_COLOR || op == Op::SET_IMAGE_COLOR ||
-	    op == Op::SET_IMAGE_FILL) {
-		const int count = op == Op::SET_IMAGE_FILL                         ? 1
-		                  : (op == Op::SET_POSITION || op == Op::SET_SIZE) ? 2
-		                                                                   : 4;
-		for (int i = 0; i < count; ++i) {
-			luaL_checktype(state, i + 2, LUA_TNUMBER);
-			const double value = lua_tonumber(state, i + 2);
-			if (!std::isfinite(value) ||
-			    std::abs(value) > (std::numeric_limits<float>::max)())
-				return luaL_error(state, "UI values must be finite floats.");
-			numbers[i] = static_cast<float>(value);
-		}
-	}
+	if (!ReadNumericArguments(state, op, numbers))
+		return luaL_error(state, "UI values must be finite floats.");
 	if (!Perform(call, op, id, text, length, numbers)) {
 		lua_pushlstring(state, call.error.data(), call.error.size());
 		return lua_error(state);
