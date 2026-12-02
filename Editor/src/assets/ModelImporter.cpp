@@ -5,6 +5,7 @@
 #include "graphics/model/ModelManager.h"
 #include "platform/windows/PathUtils.h"
 #include <Windows.h>
+#include <algorithm>
 #include <map>
 #include <stdexcept>
 
@@ -44,14 +45,27 @@ fs::path RelativeFile(const fs::path &root, const fs::path &input) {
 	}
 	PathUtils::RelativeInside(root, fs::canonical(normal));
 
-	for (const auto &part : relative) {
-		if (!PathUtils::IsValidFileName(part)) {
-			throw std::invalid_argument(
-			    "A model dependency has an invalid local file name.");
-		}
+	if (std::any_of(relative.begin(), relative.end(), [](const auto &part) {
+		    return !PathUtils::IsValidFileName(part);
+		    })) {
+		throw std::invalid_argument("A model dependency has an invalid local file name.");
 	}
 
 	return relative;
+}
+
+void ValidateImportOptions(const ModelImportOptions &options) {
+	if (!PathUtils::IsModelFile(options.source) ||
+	    options.source.native().find(L'\0') != std::wstring::npos ||
+	    !PathUtils::IsValidFileName(options.folderName)) {
+		throw std::invalid_argument(
+		    "Choose a GLB, glTF or OBJ model and a valid new folder name.");
+	}
+
+	if (options.sourceRoot.native().find(L'\0') != std::wstring::npos) {
+		throw std::invalid_argument(
+		    "The source folder contains a null character.");
+	}
 }
 } // namespace
 
@@ -62,17 +76,7 @@ bool ModelImporter::Import(const ModelImportOptions &options,
 	OutputDirectory output;
 
 	try {
-		if (!PathUtils::IsModelFile(options.source) ||
-		    options.source.native().find(L'\0') != std::wstring::npos ||
-		    !PathUtils::IsValidFileName(options.folderName)) {
-			throw std::invalid_argument(
-			    "Choose a GLB, glTF or OBJ model and a valid new folder name.");
-		}
-
-		if (options.sourceRoot.native().find(L'\0') != std::wstring::npos) {
-			throw std::invalid_argument(
-			    "The source folder contains a null character.");
-		}
+		ValidateImportOptions(options);
 
 		const auto source = std::filesystem::canonical(
 		    PathUtils::ResolveFromExecutable(options.source));

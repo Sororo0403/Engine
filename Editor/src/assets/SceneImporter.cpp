@@ -15,6 +15,7 @@
 #include "scene/SceneSerializer.h"
 #include "scripting/LuaScript.h"
 #include <Windows.h>
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <json.hpp>
@@ -59,11 +60,10 @@ fs::path PackageFile(const fs::path &root, const fs::path &input) {
 		    "A scene asset must be a file inside the game package.");
 	}
 
-	for (const auto &part : relative) {
-		if (!PathUtils::IsValidFileName(part)) {
-			throw std::runtime_error(
-			    "A scene asset has an invalid local file name.");
-		}
+	if (std::any_of(relative.begin(), relative.end(), [](const auto &part) {
+		    return !PathUtils::IsValidFileName(part);
+		    })) {
+		throw std::runtime_error("A scene asset has an invalid local file name.");
 	}
 
 	for (auto part = normal; part.has_filename(); part = part.parent_path()) {

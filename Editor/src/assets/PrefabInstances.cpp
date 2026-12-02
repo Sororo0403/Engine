@@ -149,7 +149,7 @@ std::optional<Json> MergePrefabOverrides(const Json *base, const Json *current,
 
 	std::set<std::string> keys;
 
-	for (const auto *value : {&*base, &*current, &*latest}) {
+	for (const auto *value : {base, current, latest}) {
 		for (auto it = value->begin(); it != value->end(); ++it) {
 			keys.insert(it.key());
 		}
@@ -497,8 +497,6 @@ std::vector<SceneObjectId>
 PrefabInstances::Instantiate(const std::filesystem::path &asset,
                              const Scene &placed, EditorHistory &history,
                              std::string &error) {
-	std::vector<SceneObjectId> ids;
-
 	try {
 		error.clear();
 
@@ -516,6 +514,7 @@ PrefabInstances::Instantiate(const std::filesystem::path &asset,
 		}
 
 		const auto baseline = Document(placed).dump(2);
+		std::vector<SceneObjectId> ids;
 		ids.reserve(placed.GetObjects().size());
 		const bool applied = history.ApplySceneChanges(
 		    [&](Scene &candidate) {

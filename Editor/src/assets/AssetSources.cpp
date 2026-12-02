@@ -25,10 +25,11 @@ std::filesystem::path Normalize(std::filesystem::path directory) {
 		directory = directory.parent_path();
 	}
 
-	for (const auto &part : directory.relative_path()) {
-		if (!PathUtils::IsValidFileName(part)) {
-			throw std::invalid_argument("An Assets folder name is invalid.");
-		}
+	const auto relative = directory.relative_path();
+	if (std::any_of(relative.begin(), relative.end(), [](const auto &part) {
+		    return !PathUtils::IsValidFileName(part);
+		    })) {
+		throw std::invalid_argument("An Assets folder name is invalid.");
 	}
 
 	return directory;
