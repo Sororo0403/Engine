@@ -69,6 +69,7 @@ class SceneAnimations {
 	/// <param name="transform">成功時だけ更新する姿勢</param>
 	/// <returns>true:成功 false:補間・合成が無効</returns>
 	static bool Apply(State &state, Transform &transform);
+	static void Seek(State &state, Transform &transform, double seconds);
 	/// <summary>
 	/// スクリプトなどによる外部変更を、新しい開始姿勢へ反映する
 	/// </summary>

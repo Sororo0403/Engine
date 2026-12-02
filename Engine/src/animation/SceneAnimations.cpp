@@ -160,6 +160,20 @@ bool SceneAnimations::Advance(Scene &scene, float seconds, std::string &error) {
 	}
 }
 
+void SceneAnimations::Seek(State &state, Transform &transform, double seconds) {
+	if (!std::isfinite(seconds) || seconds < 0 ||
+	    seconds > state.settings.GetDuration())
+		throw std::runtime_error(
+		    "Animation seek must be within the clip duration.");
+	state.cursor = seconds;
+	if (state.settings.mode ==
+	        TransformAnimationComponent::Mode::ONCE &&
+	    seconds == state.settings.GetDuration())
+		state.playing = false;
+	if (!Apply(state, transform))
+		throw std::runtime_error("Animation seek pose is invalid.");
+}
+
 bool SceneAnimations::Control(Scene &scene, SceneObjectId id,
                               Operation operation, double seconds, bool restart,
                               std::string &error) {
@@ -192,17 +206,7 @@ bool SceneAnimations::Control(Scene &scene, SceneObjectId id,
 			transform = state.last = state.base;
 			state.applied = false;
 		} else if (operation == Operation::SEEK) {
-			if (!std::isfinite(seconds) || seconds < 0 ||
-			    seconds > state.settings.GetDuration())
-				throw std::runtime_error(
-				    "Animation seek must be within the clip duration.");
-			state.cursor = seconds;
-			if (state.settings.mode ==
-			        TransformAnimationComponent::Mode::ONCE &&
-			    seconds == state.settings.GetDuration())
-				state.playing = false;
-			if (!Apply(state, transform))
-				throw std::runtime_error("Animation seek pose is invalid.");
+			Seek(state, transform, seconds);
 		} else
 			throw std::runtime_error("Animation operation is invalid.");
 		found->second = std::move(state);
