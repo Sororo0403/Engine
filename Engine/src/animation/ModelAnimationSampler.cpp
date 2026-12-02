@@ -84,6 +84,17 @@ float BlendScale(float a, float b, float weight) {
 	const float magnitude = std::lerp(std::abs(a), std::abs(b), weight);
 	return std::copysign(magnitude, weight < .5f ? a : b);
 }
+void StoreDeformedVertex(Vertex &vertex, DirectX::FXMVECTOR position,
+                         DirectX::FXMVECTOR normal) {
+	using namespace DirectX;
+	XMStoreFloat3(&vertex.position, position);
+	const float length = XMVectorGetX(XMVector3LengthSq(normal));
+	if (!std::isfinite(length) || length <= 0)
+		throw std::runtime_error("Model skin normal became invalid.");
+	XMStoreFloat3(&vertex.normal, XMVector3Normalize(normal));
+	if (!MathUtils::IsFinite(vertex.position) || !MathUtils::IsFinite(vertex.normal))
+		throw std::runtime_error("Model skin vertex became non-finite.");
+}
 } // namespace
 
 bool ModelAnimationSampler::Initialize(
@@ -255,15 +266,7 @@ bool ModelAnimationSampler::Deform(std::size_t meshIndex,
 				    XMLoadFloat4x4(&normalMatrices.back()));
 			}
 
-			XMStoreFloat3(&v.position, position);
-			const float length = XMVectorGetX(XMVector3LengthSq(direction));
-			if (!std::isfinite(length) || length <= 0)
-				throw std::runtime_error("Model skin normal became invalid.");
-			XMStoreFloat3(&v.normal, XMVector3Normalize(direction));
-			if (!MathUtils::IsFinite(v.position) ||
-			    !MathUtils::IsFinite(v.normal))
-				throw std::runtime_error(
-				    "Model skin vertex became non-finite.");
+			StoreDeformedVertex(v, position, direction);
 		}
 
 		mesh = std::move(result);
