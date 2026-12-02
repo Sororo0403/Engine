@@ -53,7 +53,7 @@ MaterialManager::ReloadTexture(const std::filesystem::path &path) {
 MaterialHandle
 MaterialManager::LoadTextureFile(const std::filesystem::path &path,
                                  bool reload) {
-	Impl::Entry *previous = nullptr;
+	const Impl::Entry *previous = nullptr;
 
 	try {
 		if ((reload && path.empty()) ||

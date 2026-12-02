@@ -150,7 +150,7 @@ SceneAssetValidation::Inspect(const Scene &scene) {
 		if (object.particleEmitter && !object.particleEmitter->texture.empty())
 			add("Particle Image",
 			    inspect(object.particleEmitter->texture, uiTextures, collectUiTexture));
-		if (object.script)
+		if (object.script) {
 			for (const auto &[name, path] : object.script->scenes) {
 				if (path.empty())
 					continue;
@@ -164,7 +164,6 @@ SceneAssetValidation::Inspect(const Scene &scene) {
 					        PathUtils::ResolveFromExecutable(file)};
 				    }));
 			}
-		if (object.script)
 			for (const auto &[name, path] : object.script->prefabs) {
 				if (path.empty())
 					continue;
@@ -178,6 +177,7 @@ SceneAssetValidation::Inspect(const Scene &scene) {
 					        PathUtils::ResolveFromExecutable(file)};
 				    }));
 			}
+		}
 		if (object.script && !object.script->asset.empty()) {
 			add("Lua Script",
 			    inspect(object.script->asset, scripts, [](const auto &path) {

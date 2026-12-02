@@ -18,7 +18,7 @@ using Json = nlohmann::json;
 template <std::size_t N> std::array<float, N> ReadArray(const Json &value) {
 	if (!value.is_array() || value.size() != N)
 		throw std::runtime_error("UI array dimensions are invalid.");
-	std::array<float, N> result;
+	std::array<float, N> result{};
 
 	for (std::size_t i = 0; i < N; ++i) {
 		if (!value.at(i).is_number())

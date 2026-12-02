@@ -3,6 +3,7 @@
 #include "gameplay/GameInputBindings.h"
 #include "input/GamepadButton.h"
 #include "input/MouseButton.h"
+#include <algorithm>
 #include <optional>
 #include <span>
 #include <string>
@@ -82,9 +83,10 @@ struct GameActionBinding {
 	/// <param name="key">割り当てたキー</param>
 	/// <returns>保存用の名前。未対応のキーは空</returns>
 	static constexpr std::string_view GetKeyName(Key key) {
-		for (const auto &option : kAdditionalKeyboardOptions)
-			if (key == option.key)
-				return option.name;
+		const auto option = std::ranges::find(kAdditionalKeyboardOptions, key,
+		                                      &GameInputBindings::Option::key);
+		if (option != kAdditionalKeyboardOptions.end())
+			return option->name;
 		return GameInputBindings::GetName(key);
 	}
 
@@ -94,9 +96,10 @@ struct GameActionBinding {
 	/// <param name="name">設定に保存されたキー名</param>
 	/// <returns>対応するキー。未対応の名前はnullopt</returns>
 	static constexpr std::optional<Key> FromKeyName(std::string_view name) {
-		for (const auto &option : kAdditionalKeyboardOptions)
-			if (name == option.name)
-				return option.key;
+		const auto option = std::ranges::find(kAdditionalKeyboardOptions, name,
+		                                      &GameInputBindings::Option::name);
+		if (option != kAdditionalKeyboardOptions.end())
+			return option->key;
 		return GameInputBindings::FromName(name);
 	}
 

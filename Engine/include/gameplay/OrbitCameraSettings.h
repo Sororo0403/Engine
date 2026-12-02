@@ -1,7 +1,5 @@
 #pragma once
 
-#include <cmath>
-
 /// <summary>
 /// Follow Cameraの回転入力と距離変更を設定する。角度は度、距離はワールド単位
 /// </summary>
@@ -20,15 +18,11 @@ struct OrbitCameraSettings {
 	/// </summary>
 	/// <returns>true:有効 false:範囲外または大小関係が無効</returns>
 	bool IsValid() const {
-		return std::isfinite(mouseSensitivity) && mouseSensitivity > 0 &&
-		       mouseSensitivity <= 10 && std::isfinite(stickSpeed) &&
+		return mouseSensitivity > 0 && mouseSensitivity <= 10 &&
 		       stickSpeed > 0 && stickSpeed <= 720 &&
-		       std::isfinite(zoomSensitivity) && zoomSensitivity > 0 &&
-		       zoomSensitivity <= 5 && std::isfinite(minimumPitch) &&
-		       std::isfinite(maximumPitch) && minimumPitch >= -89 &&
+		       zoomSensitivity > 0 && zoomSensitivity <= 5 && minimumPitch >= -89 &&
 		       maximumPitch <= 89 && minimumPitch <= maximumPitch &&
-		       std::isfinite(minimumDistance) &&
-		       std::isfinite(maximumDistance) && minimumDistance >= 0.01f &&
+		       minimumDistance >= 0.01f &&
 		       maximumDistance <= 10000 && minimumDistance <= maximumDistance;
 	}
 

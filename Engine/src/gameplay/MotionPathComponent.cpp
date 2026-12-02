@@ -22,13 +22,11 @@ bool MotionPathComponent::IsValid() const {
 	    waypointWaitSeconds > kMaximumWaypointWaitSeconds ||
 	    (mode != Mode::ONCE && mode != Mode::LOOP && mode != Mode::PING_PONG))
 		return false;
-	for (const auto &point : points)
-		for (float coordinate : point) {
-			if (!std::isfinite(coordinate) ||
-			    std::abs(coordinate) > kMaximumOffset)
-				return false;
-		}
-	return true;
+	return std::ranges::all_of(points, [](const auto &point) {
+		return std::ranges::all_of(point, [](float coordinate) {
+			return std::abs(coordinate) <= kMaximumOffset;
+		});
+	});
 }
 
 double MotionPathComponent::GetDuration() const {

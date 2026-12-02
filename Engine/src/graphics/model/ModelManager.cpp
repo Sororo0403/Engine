@@ -34,7 +34,7 @@ void DestroyModel(Model *model) {
 
 struct FileStamp {
 	std::filesystem::file_time_type modified;
-	std::uintmax_t size;
+	std::uintmax_t size{};
 	bool operator==(const FileStamp &) const = default;
 };
 
@@ -81,7 +81,7 @@ struct ModelManager::Impl {
 	struct Entry {
 		std::shared_ptr<const Model> model;
 		std::filesystem::file_time_type modified;
-		std::uintmax_t size;
+		std::uintmax_t size{};
 		std::vector<std::pair<std::filesystem::path, std::optional<FileStamp>>> dependencies;
 
 		void ReportMissingDependency(std::filesystem::path *failedPath,

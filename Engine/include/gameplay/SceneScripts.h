@@ -158,7 +158,7 @@ class SceneScripts {
 	};
 
 	struct PendingLog {
-		SceneObjectId objectId;
+		SceneObjectId objectId{};
 		std::filesystem::path sourcePath;
 		std::string message;
 	};

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "graphics/lighting/PointLightData.h"
+#include <algorithm>
 #include <array>
-#include <cmath>
 
 /// <summary>
 /// 物体のワールド位置から全方向を照らす光源。範囲は親や自身の拡縮によらないワールド距離
@@ -19,14 +19,10 @@ struct PointLightComponent {
 	/// </summary>
 	/// <returns>true:有効 false:非有限または範囲外</returns>
 	bool IsValid() const {
-		for (const auto value : color) {
-			if (!std::isfinite(value) || value < 0 || value > 1) {
-				return false;
-			}
-		}
-
-		return std::isfinite(intensity) && intensity >= 0 &&
-		       intensity <= kMaxIntensity && std::isfinite(range) &&
+		return std::ranges::all_of(color, [](float value) {
+			       return value >= 0 && value <= 1;
+		       }) &&
+		       intensity >= 0 && intensity <= kMaxIntensity &&
 		       range > 0 && range <= kMaxRange;
 	}
 

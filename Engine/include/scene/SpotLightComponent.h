@@ -1,8 +1,8 @@
 #pragma once
 
 #include "graphics/lighting/SpotLightData.h"
+#include <algorithm>
 #include <array>
-#include <cmath>
 
 /// <summary>
 /// 物体のローカル+Zを向く光源。範囲と円錐の全角は親や自身の拡縮によらない
@@ -23,16 +23,11 @@ struct SpotLightComponent {
 	/// </summary>
 	/// <returns>true:有効 false:非有限・範囲外・逆転した内外角</returns>
 	bool IsValid() const {
-		for (const auto value : color) {
-			if (!std::isfinite(value) || value < 0 || value > 1) {
-				return false;
-			}
-		}
-
-		return std::isfinite(intensity) && intensity >= 0 &&
-		       intensity <= kMaxIntensity && std::isfinite(range) &&
-		       range > 0 && range <= kMaxRange && std::isfinite(innerAngle) &&
-		       std::isfinite(outerAngle) && innerAngle >= 0 &&
+		return std::ranges::all_of(color, [](float value) {
+			       return value >= 0 && value <= 1;
+		       }) &&
+		       intensity >= 0 && intensity <= kMaxIntensity &&
+		       range > 0 && range <= kMaxRange && innerAngle >= 0 &&
 		       outerAngle >= kMinOuterAngle && outerAngle <= kMaxOuterAngle &&
 		       innerAngle <= outerAngle;
 	}

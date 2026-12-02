@@ -9,36 +9,49 @@ bool TransformAnimationKey::operator==(
 	       TransformUtils::AreEqual(offset, other.offset);
 }
 
+namespace {
+bool IsSupportedInterpolation(TransformAnimationComponent::Interpolation interpolation) {
+	using Interpolation = TransformAnimationComponent::Interpolation;
+	return interpolation == Interpolation::LINEAR ||
+	       interpolation == Interpolation::SMOOTH ||
+	       interpolation == Interpolation::STEP;
+}
+
+bool HasValidOffset(const Transform &offset, const DirectX::XMFLOAT3 &firstScale) {
+	using Component = TransformAnimationComponent;
+	const auto &translation = offset.translation;
+	const auto &scale = offset.scale;
+	const auto translations = {translation.x, translation.y, translation.z};
+	const auto scales = {scale.x, scale.y, scale.z};
+	return TransformUtils::IsValid(offset) &&
+	       std::ranges::all_of(translations, [](float value) {
+		       return std::abs(value) <= Component::kMaximumOffset;
+	       }) &&
+	       std::ranges::all_of(scales, [](float value) {
+		       const float magnitude = std::abs(value);
+		       return magnitude >= Component::kMinimumScale &&
+		              magnitude <= Component::kMaximumScale;
+	       }) &&
+	       scale.x * firstScale.x > 0 && scale.y * firstScale.y > 0 &&
+	       scale.z * firstScale.z > 0;
+}
+} // namespace
+
 bool TransformAnimationComponent::IsValid() const {
 	if (keys.size() < 2 || keys.size() > kMaximumKeys ||
-	    keys.front().seconds != 0 || !std::isfinite(speed) || speed <= 0 ||
-	    speed > kMaximumSpeed ||
+	    keys.front().seconds != 0 || !(speed > 0 && speed <= kMaximumSpeed) ||
 	    (mode != Mode::ONCE && mode != Mode::LOOP && mode != Mode::PING_PONG) ||
-	    (interpolation != Interpolation::LINEAR &&
-	     interpolation != Interpolation::SMOOTH &&
-	     interpolation != Interpolation::STEP))
+	    !IsSupportedInterpolation(interpolation))
 		return false;
-	float previous = -1;
 
+	float previous = -1;
+	const auto &firstScale = keys.front().offset.scale;
 	for (const auto &key : keys) {
-		if (!std::isfinite(key.seconds) || key.seconds <= previous ||
-		    key.seconds > kMaximumSeconds ||
-		    !TransformUtils::IsValid(key.offset))
-			return false;
-		for (float value : {key.offset.translation.x, key.offset.translation.y,
-		                    key.offset.translation.z})
-			if (std::abs(value) > kMaximumOffset)
-				return false;
-		const auto &a = key.offset.scale, &b = keys.front().offset.scale;
-		for (float value : {a.x, a.y, a.z})
-			if (std::abs(value) < kMinimumScale ||
-			    std::abs(value) > kMaximumScale)
-				return false;
-		if (a.x * b.x <= 0 || a.y * b.y <= 0 || a.z * b.z <= 0)
+		if (!(key.seconds > previous && key.seconds <= kMaximumSeconds &&
+		      HasValidOffset(key.offset, firstScale)))
 			return false;
 		previous = key.seconds;
 	}
-
 	return GetDuration() >= .001;
 }
 

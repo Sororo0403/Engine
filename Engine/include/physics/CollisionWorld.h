@@ -152,7 +152,7 @@ class CollisionWorld {
 	/// 衝突形状と、それを持つ物体の対応
 	/// </summary>
 	struct Obstacle {
-		SceneObjectId objectId;
+		SceneObjectId objectId{};
 		AxisAlignedBox bounds;
 		CollisionFilter filter;
 		WorldCollider geometry;

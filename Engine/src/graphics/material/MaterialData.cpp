@@ -1,17 +1,14 @@
 #include "graphics/material/MaterialData.h"
 #include "math/MathUtils.h"
-#include <cmath>
+#include <algorithm>
 #include <initializer_list>
 
 bool MaterialData::IsValid() const {
-	for (const float value :
-	     {baseColor.x, baseColor.y, baseColor.z, baseColor.w}) {
-		if (!std::isfinite(value) || value < 0.0f || value > 1.0f) {
-			return false;
-		}
-	}
-
-	return MathUtils::IsFinite(uvScale) && MathUtils::IsFinite(uvOffset) &&
+	const auto channels = {baseColor.x, baseColor.y, baseColor.z, baseColor.w};
+	return std::ranges::all_of(channels, [](float value) {
+		       return value >= 0.0f && value <= 1.0f;
+	       }) &&
+	       MathUtils::IsFinite(uvScale) && MathUtils::IsFinite(uvOffset) &&
 	       (shadingMode == ShadingMode::LIT ||
 	        shadingMode == ShadingMode::UNLIT);
 }

@@ -221,7 +221,7 @@ struct OutputDirectory::Impl {
 	fs::path root_;
 	std::vector<Entry> entries_;
 
-	void Identify(HANDLE handle, Entry &entry) {
+	static void Identify(HANDLE handle, Entry &entry) {
 		BY_HANDLE_FILE_INFORMATION info{};
 
 		if (!GetFileInformationByHandle(handle, &info)) {

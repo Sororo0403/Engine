@@ -46,7 +46,7 @@ bool CanvasLayout::Collect(const Scene &scene, int width, int height,
 
 		struct Entry {
 			UIElement element;
-			int sort;
+			int sort{};
 		};
 
 		std::map<SceneObjectId, Context> contexts;

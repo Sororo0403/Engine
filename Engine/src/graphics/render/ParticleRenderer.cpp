@@ -37,10 +37,10 @@ void Require(HRESULT result) {
 struct ParticleRenderer::Impl {
 	struct Vertex {
 		DirectX::XMFLOAT3 position;
-		float size;
+		float size{};
 		DirectX::XMFLOAT4 color;
-		float rotation;
-		std::uint32_t circle;
+		float rotation{};
+		std::uint32_t circle{};
 		float padding[2]{};
 	};
 
@@ -61,7 +61,7 @@ struct ParticleRenderer::Impl {
 
 	struct Run {
 		std::shared_ptr<const MaterialResource> image;
-		bool additive;
+		bool additive{};
 		UINT first, count;
 	};
 

@@ -145,7 +145,7 @@ struct RenderWorld::Impl {
 		return *slots_[handle.index_].object_;
 	}
 
-	void ReleaseSlot(Slot &slot) {
+	static void ReleaseSlot(Slot &slot) {
 		if (!slot.object_) {
 			return;
 		}
@@ -287,9 +287,7 @@ bool RenderWorld::Initialize() {
 		return false;
 	}
 
-	auto *device = impl_->graphics_.GetDevice();
-
-	if (!device) {
+	if (!impl_->graphics_.GetDevice()) {
 		Logger::Error("RenderWorld::Initialize: 描画基盤が未初期化です。");
 		return false;
 	}

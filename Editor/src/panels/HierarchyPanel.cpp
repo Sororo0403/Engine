@@ -98,7 +98,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		using Component = HierarchyFilter::Component;
 		struct ComponentOption {
 			Component component;
-			const char *label;
+			const char *label{};
 		};
 		constexpr ComponentOption options[] = {
 		    {Component::ALL, "All objects"},

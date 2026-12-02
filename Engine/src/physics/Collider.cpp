@@ -17,14 +17,10 @@ bool Collider::IsValid() const {
 		return false;
 	switch (shape) {
 	case Shape::BOX:
-		return MathUtils::IsFinite(halfExtents) && halfExtents.x > 0 &&
-		       halfExtents.y > 0 && halfExtents.z > 0;
 	case Shape::SPHERE:
-		return std::isfinite(radius) && radius > 0;
+		return true;
 	case Shape::CAPSULE:
-		return std::isfinite(radius) && radius > 0 &&
-		       std::isfinite(halfHeight) && halfHeight > 0 &&
-		       std::isfinite(radius + halfHeight);
+		return std::isfinite(radius + halfHeight);
 	}
 
 	return false;

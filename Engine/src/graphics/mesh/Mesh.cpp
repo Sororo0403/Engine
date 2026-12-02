@@ -3,6 +3,7 @@
 
 #include <directxtk12/BufferHelpers.h>
 
+#include <algorithm>
 #include <climits>
 #include <format>
 #include <utility>
@@ -27,11 +28,11 @@ bool Mesh::Initialize(ID3D12Device *device, std::span<const Vertex> vertices,
 	}
 
 	// 存在しない頂点を参照していないか確認する
-	for (const auto index : indices) {
-		if (index >= vertices.size()) {
-			Logger::Error("Mesh::Initialize: 頂点番号が範囲外です。");
-			return false;
-		}
+	if (std::ranges::any_of(indices, [count = vertices.size()](auto index) {
+		    return index >= count;
+	    })) {
+		Logger::Error("Mesh::Initialize: 頂点番号が範囲外です。");
+		return false;
 	}
 
 	// 両方の作成が成功してからメンバに反映する

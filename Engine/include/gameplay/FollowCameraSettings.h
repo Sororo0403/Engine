@@ -31,13 +31,12 @@ struct FollowCameraSettings {
 	bool IsValid() const {
 		const double dx = double(offset.x) - lookOffset.x,
 		             dz = double(offset.z) - lookOffset.z;
-		return MathUtils::IsFinite(offset) && MathUtils::IsFinite(lookOffset) &&
-		       std::abs(offset.x) <= kMaximumOffset &&
-		       std::abs(offset.y) <= kMaximumOffset &&
-		       std::abs(offset.z) <= kMaximumOffset &&
-		       std::abs(lookOffset.x) <= kMaximumOffset &&
-		       std::abs(lookOffset.y) <= kMaximumOffset &&
-		       std::abs(lookOffset.z) <= kMaximumOffset &&
+		const auto withinOffsetLimit = [](const DirectX::XMFLOAT3 &value) {
+			return std::abs(value.x) <= kMaximumOffset &&
+			       std::abs(value.y) <= kMaximumOffset &&
+			       std::abs(value.z) <= kMaximumOffset;
+		};
+		return withinOffsetLimit(offset) && withinOffsetLimit(lookOffset) &&
 		       dx * dx + dz * dz > kMinimumHorizontalDistanceSquared &&
 		       std::isfinite(smoothing) && smoothing >= 0 && smoothing <= 100 &&
 		       std::isfinite(clearance) && clearance >= kMinimumClearance &&

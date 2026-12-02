@@ -17,10 +17,10 @@ class ShadowMap;
 /// </summary>
 struct MeshFogData {
 	DirectX::XMFLOAT3 cameraPosition;
-	float start;
+	float start{};
 	DirectX::XMFLOAT3 color;
-	float end;
-	float strength;
+	float end{};
+	float strength{};
 };
 
 class MeshRenderer {

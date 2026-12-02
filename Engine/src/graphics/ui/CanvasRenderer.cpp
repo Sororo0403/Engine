@@ -54,7 +54,7 @@ struct CanvasRenderer::Impl {
 		UITransform transform;
 		std::array<float, 4> color;
 		std::array<float, 4> uv{0, 0, 1, 1};
-		bool background;
+		bool background{};
 	};
 
 	struct TextEntry {

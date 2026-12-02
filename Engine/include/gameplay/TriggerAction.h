@@ -6,7 +6,6 @@
 #include "scene/ObjectTag.h"
 #include "scene/SceneObjectId.h"
 #include "scripting/ScriptMessage.h"
-#include <cmath>
 #include <filesystem>
 #include <string>
 
@@ -106,53 +105,67 @@ struct TriggerAction {
 	/// </summary>
 	/// <returns>true:有効 false:未対応のイベントまたは操作</returns>
 	bool IsValid() const {
-		return std::isfinite(clipTime) && clipTime >= 0 && clipTime <= 3600 &&
+		return HasValidTiming() && HasValidEvent() && HasValidContact() &&
+		       HasValidOperation() && HasValidNames() &&
+		       (scenePath.empty() ||
+		        (scenePath.native().find(L'\0') == std::wstring::npos &&
+		         (!scenePath.has_root_path() || scenePath.is_absolute()) &&
+		         PathUtils::HasTypedJsonExtension(scenePath, ".scene")));
+	}
+
+private:
+	bool HasValidTiming() const {
+		return clipTime >= 0 && clipTime <= 3600 &&
 		       (clipTime == 0 || event == Event::ANIMATION_CLIP_MARKER) &&
-		       std::isfinite(launchSpeed) && launchSpeed > 0 &&
+		       launchSpeed > 0 &&
 		       launchSpeed <= CharacterSettings::kMaximumSpeed &&
-		       std::isfinite(delaySeconds) && delaySeconds >= 0 &&
+		       delaySeconds >= 0 &&
 		       delaySeconds <= kMaximumDelaySeconds &&
-		       std::isfinite(cameraBlendSeconds) && cameraBlendSeconds >= 0 &&
+		       cameraBlendSeconds >= 0 &&
 		       cameraBlendSeconds <= kMaximumCameraBlendSeconds &&
 		       (cameraBlendSeconds == 0 ||
-		        operation == Operation::SET_CAMERA) &&
-		       ObjectTag::IsValid(contactTag) &&
-		       (arrivalTag.empty() || (operation == Operation::LOAD_SCENE &&
+		        operation == Operation::SET_CAMERA);
+	}
+
+	bool HasValidNames() const {
+		return (arrivalTag.empty() || (operation == Operation::LOAD_SCENE &&
 		                               ObjectTag::IsValid(arrivalTag))) &&
 		       (messageName.empty() ||
 		        (operation == Operation::SEND_SCRIPT_MESSAGE &&
 		         ScriptMessage::IsValidName(messageName))) &&
 		       (inputAction.empty() ||
 		        ((event == Event::INTERACT || event == Event::INPUT_PRESSED) &&
-		         GameActionBinding::IsValidName(inputAction))) &&
-		       (scenePath.empty() ||
-		        (scenePath.native().find(L'\0') == std::wstring::npos &&
-		         (!scenePath.has_root_path() || scenePath.is_absolute()) &&
-		         PathUtils::HasTypedJsonExtension(scenePath, ".scene"))) &&
-		       (contact == Contact::ANY || contact == Contact::CHARACTER ||
-		        contact == Contact::DYNAMIC_BODY) &&
-		       (event == Event::ENTER || event == Event::EXIT ||
-		        event == Event::INTERACT || event == Event::FIRST_ENTER ||
-		        event == Event::LAST_EXIT || UsesButton() ||
-		        event == Event::INPUT_PRESSED || IsAnimationClipEvent(event)) &&
-		       (UsesContact() ||
-		        (contact == Contact::ANY && contactTag.empty())) &&
-		       (contact != Contact::DYNAMIC_BODY || AllowsDynamicContact()) &&
-		       (operation == Operation::ENABLE ||
-		        operation == Operation::DISABLE ||
-		        operation == Operation::TOGGLE || IsAudioOperation() ||
-		        UsesDestination() || operation == Operation::SET_CAMERA ||
-		        IsMotionPathOperation() || IsTransformAnimationOperation() ||
-		        IsAnimatorOperation() ||
-		        operation == Operation::EMIT_PARTICLES ||
-		        operation == Operation::SEND_SCRIPT_MESSAGE ||
-		        operation == Operation::LOAD_SCENE ||
-		        operation == Operation::QUIT_GAME || IsAnimationClipOperation() ||
-		        operation == Operation::RESTART_SCENE || IsPauseOperation() ||
-		        operation == Operation::LAUNCH_CHARACTER ||
-		        operation == Operation::RESPAWN_CHARACTER);
+		         GameActionBinding::IsValidName(inputAction)));
 	}
 
+	bool HasValidContact() const {
+		return ObjectTag::IsValid(contactTag) &&
+		       (contact == Contact::ANY || contact == Contact::CHARACTER ||
+		        contact == Contact::DYNAMIC_BODY) &&
+		       (UsesContact() ||
+		        (contact == Contact::ANY && contactTag.empty())) &&
+		       (contact != Contact::DYNAMIC_BODY || AllowsDynamicContact());
+	}
+
+	bool HasValidEvent() const {
+		return event == Event::ENTER || event == Event::EXIT ||
+		       event == Event::INTERACT || UsesOccupancy() || UsesButton() ||
+		       event == Event::INPUT_PRESSED || IsAnimationClipEvent(event);
+	}
+
+	bool HasValidOperation() const {
+		return operation == Operation::ENABLE ||
+		       operation == Operation::DISABLE ||
+		       operation == Operation::TOGGLE || IsAudioOperation() ||
+		       UsesDestination() || operation == Operation::SET_CAMERA ||
+		       IsMotionPathOperation() || IsTransformAnimationOperation() ||
+		       IsAnimatorOperation() || IsAnimationClipOperation() ||
+		       operation == Operation::EMIT_PARTICLES ||
+		       operation == Operation::SEND_SCRIPT_MESSAGE ||
+		       !UsesTarget() || TargetsContactCharacter();
+	}
+
+public:
 	/// <summary>
 	/// 接触相手ごとの通過でなく、該当する物体がいる状態の変化で発火するか確認する
 	/// </summary>

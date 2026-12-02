@@ -61,7 +61,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 	};
 	struct Dependency {
 		std::reference_wrapper<const std::filesystem::path> resolvedPath;
-		SceneObjectId referringObject;
+		SceneObjectId referringObject{};
 	};
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {

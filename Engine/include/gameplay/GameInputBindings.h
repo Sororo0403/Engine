@@ -75,7 +75,7 @@ struct GameInputBindings {
 	/// 設定ファイルで使用するキー名と共通キーの対応
 	/// </summary>
 	struct Option {
-		Key key;
+		Key key = Key::UNKNOWN;
 		std::string_view name;
 	};
 
@@ -124,13 +124,8 @@ struct GameInputBindings {
 	/// <param name="key">共通キー</param>
 	/// <returns>対応する名前。割り当て不可のキーは空</returns>
 	static constexpr std::string_view GetName(Key key) {
-		for (const auto &option : kOptions) {
-			if (option.key == key) {
-				return option.name;
-			}
-		}
-
-		return {};
+		const auto option = std::ranges::find(kOptions, key, &Option::key);
+		return option != kOptions.end() ? option->name : std::string_view{};
 	}
 
 	/// <summary>
@@ -139,13 +134,8 @@ struct GameInputBindings {
 	/// <param name="name">大文字・小文字を含めて一致させるキー名</param>
 	/// <returns>対応するキー。未対応はnullopt</returns>
 	static constexpr std::optional<Key> FromName(std::string_view name) {
-		for (const auto &option : kOptions) {
-			if (option.name == name) {
-				return option.key;
-			}
-		}
-
-		return std::nullopt;
+		const auto option = std::ranges::find(kOptions, name, &Option::name);
+		return option != kOptions.end() ? std::optional{option->key} : std::nullopt;
 	}
 
 	/// <summary>
@@ -158,45 +148,60 @@ struct GameInputBindings {
 	}
 
 	constexpr bool IsValid() const {
-		if (!(leftStickDeadZone >= 0 && leftStickDeadZone < 1 &&
-		      rightStickDeadZone >= 0 && rightStickDeadZone < 1 &&
-		      HasValidAxisThresholds()))
-			return false;
+		return leftStickDeadZone >= 0 && leftStickDeadZone < 1 &&
+		       rightStickDeadZone >= 0 && rightStickDeadZone < 1 &&
+		       HasValidAxisThresholds() && HasValidDeviceBindings() &&
+		       HasValidActionKeys();
+	}
+
+private:
+	static constexpr bool IsValidPadButton(std::optional<GamepadButton> button) {
+		return !button || *button < GamepadButton::COUNT;
+	}
+
+	static constexpr bool IsValidMouseButton(std::optional<MouseButton> button) {
+		return !button || *button < MouseButton::COUNT;
+	}
+
+	constexpr bool HasValidDeviceBindings() const {
 		const auto validStick = [](MoveStick stick) {
 			return stick == MoveStick::NONE || stick == MoveStick::LEFT || stick == MoveStick::RIGHT;
 		};
+		return validStick(moveStick) && IsValidPadButton(gamepadJump) &&
+		       IsValidPadButton(gamepadInteract) && validStick(camera.stick) &&
+		       IsValidMouseButton(camera.rotate) && IsValidMouseButton(camera.mouseReset) &&
+		       IsValidPadButton(camera.padReset) && HasValidUiBindings();
+	}
+
+	constexpr bool HasValidUiBindings() const {
 		const auto validKey = [](auto key) {
 			return !key || !GetName(*key).empty() || *key == Key::ENTER ||
 			       *key == Key::ESCAPE || *key == Key::TAB;
 		};
-		const auto validPad = [](auto button) { return !button || *button < GamepadButton::COUNT; };
-		const auto validMouse = [](auto button) { return !button || *button < MouseButton::COUNT; };
-		if (!validStick(moveStick) || !validPad(gamepadJump) || !validPad(gamepadInteract) ||
-		    !validStick(camera.stick) || !validMouse(camera.rotate) ||
-		    !validMouse(camera.mouseReset) || !validPad(camera.padReset) ||
-		    !validMouse(ui.pointer) || !validKey(ui.next) || !validKey(ui.alternateSubmit) ||
+		if (!IsValidMouseButton(ui.pointer) || !validKey(ui.next) || !validKey(ui.alternateSubmit) ||
 		    static_cast<std::size_t>(ui.reverseModifier) >= UI::kReverseNames.size())
 			return false;
 		for (std::size_t index = 0; index < UI::COUNT; ++index)
-			if (!validKey(ui.keys[index]) || !validPad(ui.buttons[index]))
+			if (!validKey(ui.keys[index]) || !IsValidPadButton(ui.buttons[index]))
 				return false;
+		return true;
+	}
+
+	constexpr bool HasValidActionKeys() const {
 		for (std::size_t i = 0; i < kActions.size(); ++i) {
 			const auto key = this->*kActions[i].member;
-
-			if (GetName(key).empty()) {
+			const auto priorActions = kActions.begin() + i;
+			if (GetName(key).empty() ||
+			    std::ranges::any_of(kActions.begin(), priorActions, [&](const Action &action) {
+				    return key == this->*action.member;
+			    }))
 				return false;
-			}
-
-			for (std::size_t j = 0; j < i; ++j) {
-				if (key == this->*kActions[j].member) {
-					return false;
-				}
-			}
 		}
 
 		return true;
 	}
 
+public:
 	/// <summary>
 	/// 全操作の割り当てが一致するか確認する
 	/// </summary>

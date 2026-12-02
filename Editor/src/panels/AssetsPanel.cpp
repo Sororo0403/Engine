@@ -521,7 +521,7 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 	struct AssetGroup {
 		AssetType type;
-		const char *label;
+		const char *label{};
 		const std::vector<std::filesystem::path> &paths;
 	};
 	const AssetGroup filesByType[]{

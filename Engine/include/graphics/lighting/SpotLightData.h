@@ -1,5 +1,6 @@
 #pragma once
 
+#include "math/MathUtils.h"
 #include <DirectXMath.h>
 #include <array>
 #include <cmath>
@@ -27,15 +28,14 @@ struct SpotLightData {
 	/// <returns>true:有効 false:非有限・範囲外・非単位方向・逆転した円錐</returns>
 	bool IsValid() const {
 		const auto unit = [](float value) {
-			return std::isfinite(value) && value >= 0 && value <= 1;
+			return value >= 0 && value <= 1;
 		};
 		const double lengthSquared = double(direction.x) * direction.x +
 		                             double(direction.y) * direction.y +
 		                             double(direction.z) * direction.z;
-		return std::isfinite(position.x) && std::isfinite(position.y) &&
-		       std::isfinite(position.z) && std::isfinite(lengthSquared) &&
-		       std::abs(lengthSquared - 1) <= .001 && std::isfinite(range) &&
-		       range > 0 && range <= kMaxRange && std::isfinite(intensity) &&
+		return MathUtils::IsFinite(position) &&
+		       std::abs(lengthSquared - 1) <= .001 &&
+		       range > 0 && range <= kMaxRange &&
 		       intensity >= 0 && intensity <= kMaxIntensity && unit(color.x) &&
 		       unit(color.y) && unit(color.z) && unit(cosInner) &&
 		       unit(cosOuter) && cosOuter > 0 && cosInner >= cosOuter;

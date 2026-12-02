@@ -161,9 +161,9 @@ bool SceneMotion::Advance(Scene &scene, float seconds,
 	if (!SceneHierarchy::GetEvaluationOrder(scene, order))
 		return false;
 	struct MovingPath {
-		SceneObjectId id;
+		SceneObjectId id{};
 		State &state;
-		double duration;
+		double duration{};
 	};
 	std::vector<MovingPath> movingPaths;
 	for (const auto id : order) {

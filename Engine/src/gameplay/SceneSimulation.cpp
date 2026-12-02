@@ -41,7 +41,7 @@ struct FrameRespawns {
 
 struct FollowTargetPose {
 	CameraPose pose;
-	bool orbiting;
+	bool orbiting = false;
 };
 
 FollowTargetPose MakeFollowTargetPose(

@@ -2,23 +2,27 @@
 #include "platform/windows/StringConversion.h"
 #include "platform/windows/PathUtils.h"
 #include <algorithm>
-#include <cmath>
+
+namespace {
+bool IsValidFont(const std::filesystem::path &asset, const std::string &family) {
+	if (!asset.empty())
+		return PathUtils::IsFontFile(asset) &&
+		       asset.native().find(L'\0') == std::wstring::npos;
+	return !family.empty() && family.size() <= 256 &&
+	       family.find('\0') == std::string::npos &&
+	       !StringConversion::Utf8ToWide(family).empty();
+}
+} // namespace
 
 bool TextComponent::IsValid() const {
 	return text.size() <= kMaximumTextBytes &&
 	       text.find('\0') == std::string::npos &&
 	       (text.empty() || !StringConversion::Utf8ToWide(text).empty()) &&
-	       (fontAsset.empty()
-	            ? (!fontFamily.empty() && fontFamily.size() <= 256 &&
-	               fontFamily.find('\0') == std::string::npos &&
-	               !StringConversion::Utf8ToWide(fontFamily).empty())
-	            : (PathUtils::IsFontFile(fontAsset) &&
-	               fontAsset.native().find(L'\0') == std::wstring::npos)) &&
-	       std::isfinite(fontSize) && fontSize >= 1 && fontSize <= 512 &&
+	       IsValidFont(fontAsset, fontFamily) && fontSize >= 1 && fontSize <= 512 &&
 	       alignment >= Alignment::LEFT && alignment <= Alignment::RIGHT &&
 	       verticalAlignment >= VerticalAlignment::TOP &&
 	       verticalAlignment <= VerticalAlignment::BOTTOM &&
 	       std::ranges::all_of(color, [](float value) {
-		       return std::isfinite(value) && value >= 0 && value <= 1;
+		       return value >= 0 && value <= 1;
 	       });
 }

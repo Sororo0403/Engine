@@ -19,7 +19,7 @@ constexpr bool kEnableDebugLines = false;
 
 struct LaunchOptions {
 	std::optional<GameScriptSaveLocation> saveLocation;
-	bool showErrorDialog;
+	bool showErrorDialog{};
 };
 
 LaunchOptions ReadLaunchOptions(std::wstring_view arguments) {

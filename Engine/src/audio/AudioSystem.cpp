@@ -77,7 +77,7 @@ struct AudioSystem::Impl {
 		                                             : nullptr;
 	}
 
-	void Release(Slot &slot) {
+	static void Release(Slot &slot) {
 		if (!slot.voice)
 			return;
 		slot.voice.reset();

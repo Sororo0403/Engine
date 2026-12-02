@@ -66,7 +66,7 @@ constexpr std::array kComponents{
     &DirectX::XMFLOAT3::x, &DirectX::XMFLOAT3::y, &DirectX::XMFLOAT3::z};
 
 struct SurfaceIntersection {
-	double distance;
+	double distance{};
 	DirectX::XMFLOAT3 normal;
 };
 
@@ -83,7 +83,7 @@ std::optional<SurfaceIntersection> IntersectSurface(const Ray &ray, const AxisAl
 	const std::array<double, 3> high{box.maximum.x, box.maximum.y,
 	                                 box.maximum.z};
 	struct Boundary {
-		double distance;
+		double distance{};
 		std::array<float, 3> normal{};
 	};
 	Boundary entry{-std::numeric_limits<double>::infinity()};

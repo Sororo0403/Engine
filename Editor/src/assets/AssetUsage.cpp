@@ -505,7 +505,7 @@ void CopyAsset(const fs::path &source, const fs::path &destination,
 
 struct MoveEntry {
 	fs::path from, to;
-	bool folder;
+	bool folder{};
 };
 /// <summary>
 /// モデル内部の相対参照が、移動先または複製先で有効か確認する
@@ -648,7 +648,7 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 		const auto root = fs::canonical(assetRoot);
 		struct Original {
 			fs::path path;
-			bool folder;
+			bool folder{};
 		};
 		std::vector<Original> originals;
 		Paths copies;

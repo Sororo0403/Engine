@@ -141,7 +141,7 @@ bool ValidateRigidBodies(const Scene &scene, const SceneActivity::States &active
 }
 
 struct ColliderHierarchy {
-	bool drivenByMotion;
+	bool drivenByMotion{};
 	bool belowCharacter = false;
 	bool belowRigidBody = false;
 };

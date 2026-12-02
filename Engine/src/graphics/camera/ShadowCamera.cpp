@@ -1,4 +1,5 @@
 #include "graphics/camera/ShadowCamera.h"
+#include "math/MathUtils.h"
 #include "math/TransformUtils.h"
 #include <algorithm>
 #include <cmath>
@@ -12,9 +13,7 @@ bool ShadowCamera::Build(const DirectX::XMFLOAT4X4 &view,
 	    (std::max)({std::abs(direction.x), std::abs(direction.y),
 	                std::abs(direction.z)});
 	XMFLOAT4X4 inverse;
-	if (!settings.IsValid() || !std::isfinite(direction.x) ||
-	    !std::isfinite(direction.y) || !std::isfinite(direction.z) ||
-	    !std::isfinite(scale) || scale <= 0 ||
+	if (!settings.IsValid() || !MathUtils::IsFinite(direction) || scale <= 0 ||
 	    !TransformUtils::TryInverseWorldMatrix(view, inverse))
 		return false;
 	const auto light = XMVector3Normalize(XMVectorSet(
@@ -45,10 +44,8 @@ bool ShadowCamera::Build(const DirectX::XMFLOAT4X4 &view,
 	                    XMMatrixOrthographicLH(settings.extent * 2,
 	                                           settings.extent * 2, .01f,
 	                                           settings.extent * 4));
-	for (const auto &row : candidate.m)
-		for (float value : row)
-			if (!std::isfinite(value))
-				return false;
+	if (!MathUtils::IsFinite(candidate))
+		return false;
 	matrix = candidate;
 	return true;
 }

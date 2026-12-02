@@ -17,7 +17,7 @@ struct SceneWorldTransform;
 /// Camera物体と、視点切り替え中に描画へ渡す補間姿勢
 /// </summary>
 struct CameraTransitionView {
-	SceneObjectId camera;
+	SceneObjectId camera = 0;
 	CameraPose pose;
 };
 
