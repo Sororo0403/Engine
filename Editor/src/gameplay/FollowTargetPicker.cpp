@@ -25,6 +25,39 @@ bool Matches(std::string_view label, std::string_view query) {
 		                   return lower(a) == lower(b);
 	                   }) != label.end();
 }
+
+std::optional<SceneObjectId> DrawTargetOptions(const Scene &scene, SceneObjectId owner,
+                                               SceneObjectId current, std::string_view search) {
+	std::optional<SceneObjectId> chosen;
+	if (current != 0 && ImGui::Selectable("None###NoFollowTarget")) {
+		chosen = 0;
+	}
+
+	bool found = false;
+
+	for (const auto &[id, object] : scene.GetObjects()) {
+		const auto display =
+		    (object.name.empty() ? std::string{"Object"} : object.name) +
+		    " (ID " + std::to_string(id) + ")";
+
+		if (!Matches(display, search) ||
+		    !SceneCameraUtils::CanSetFollowTarget(scene, owner, id)) {
+			continue;
+		}
+
+		found = true;
+		const auto label = display + "###" + std::to_string(id);
+
+		if (ImGui::Selectable(label.c_str(), current == id)) {
+			chosen = id;
+		}
+	}
+
+	if (!found) {
+		ImGui::TextDisabled("No matching follow targets.");
+	}
+	return chosen;
+}
 } // namespace
 
 std::optional<SceneObjectId> FollowTargetPicker::Draw(const ImGuiSystem &ui,
@@ -59,34 +92,7 @@ std::optional<SceneObjectId> FollowTargetPicker::Draw(const ImGuiSystem &ui,
 
 		ui.InputText("Search", search_);
 
-		if (current != 0 && ImGui::Selectable("None###NoFollowTarget")) {
-			chosen = 0;
-		}
-
-		bool found = false;
-
-		for (const auto &[id, object] : scene.GetObjects()) {
-			const auto display =
-			    (object.name.empty() ? std::string{"Object"} : object.name) +
-			    " (ID " + std::to_string(id) + ")";
-
-			if (!Matches(display, search_) ||
-			    !SceneCameraUtils::CanSetFollowTarget(scene, owner, id)) {
-				continue;
-			}
-
-			found = true;
-			const auto label = display + "###" + std::to_string(id);
-
-			if (ImGui::Selectable(label.c_str(), current == id)) {
-				chosen = id;
-			}
-
-		}
-
-		if (!found) {
-			ImGui::TextDisabled("No matching follow targets.");
-		}
+		chosen = DrawTargetOptions(scene, owner, current, search_);
 
 		ImGui::EndCombo();
 	}
