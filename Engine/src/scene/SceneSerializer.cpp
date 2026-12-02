@@ -1071,6 +1071,57 @@ Collider ReadCollider(const Json &collider) {
 	return result;
 }
 
+void WriteDirectionalAndSpotLightsAndTint(Json &encoded, const SceneObject &object) {
+	if (object.directionalLight) {
+		const auto &light = *object.directionalLight;
+		encoded["directionalLight"] = {
+		    {"color", light.color},
+		    {"intensity", light.intensity},
+		    {"shadows", WriteShadows(light.shadows)}};
+	}
+
+	if (object.spotLight) {
+		const auto &light = *object.spotLight;
+		encoded["spotLight"] = {
+		    {"color", light.color},
+		    {"intensity", light.intensity},
+		    {"range", light.range},
+		    {"innerAngle", light.innerAngle},
+		    {"outerAngle", light.outerAngle}};
+	}
+
+	if (object.colorTint) {
+		encoded["colorTint"] = {
+		    {"color", ToJson(object.colorTint->color)}};
+	}
+}
+
+void WriteInteractiveComponents(Json &encoded, const SceneObject &object) {
+	if (object.collider) {
+		encoded["collider"] = WriteCollider(*object.collider);
+	}
+
+	if (object.camera) {
+		encoded["camera"] = WriteCamera(*object.camera);
+	}
+
+	if (object.character) {
+		encoded["character"] = WriteCharacter(*object.character);
+	}
+
+	if (object.followCamera) {
+		encoded["followCamera"] = WriteFollowCamera(*object.followCamera);
+	}
+
+	if (object.triggerActions) {
+		encoded["triggerActions"] = SceneTriggerActionsSerializer::Write(*object.triggerActions);
+	}
+
+	if (object.respawn) {
+		encoded["respawn"] = WriteRespawn(*object.respawn);
+	}
+}
+
 Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 	Json encoded{
 	    {"id", id},
@@ -1137,52 +1188,8 @@ Json WriteSceneObject(SceneObjectId id, const SceneObject &object) {
 		encoded["motionPath"] = WriteMotionPath(*object.motionPath);
 	}
 
-	if (object.directionalLight) {
-		const auto &light = *object.directionalLight;
-		encoded["directionalLight"] = {
-		    {"color", light.color},
-		    {"intensity", light.intensity},
-		    {"shadows", WriteShadows(light.shadows)}};
-	}
-
-	if (object.spotLight) {
-		const auto &light = *object.spotLight;
-		encoded["spotLight"] = {
-		    {"color", light.color},
-		    {"intensity", light.intensity},
-		    {"range", light.range},
-		    {"innerAngle", light.innerAngle},
-		    {"outerAngle", light.outerAngle}};
-	}
-
-	if (object.colorTint) {
-		encoded["colorTint"] = {
-		    {"color", ToJson(object.colorTint->color)}};
-	}
-
-	if (object.collider) {
-		encoded["collider"] = WriteCollider(*object.collider);
-	}
-
-	if (object.camera) {
-		encoded["camera"] = WriteCamera(*object.camera);
-	}
-
-	if (object.character) {
-		encoded["character"] = WriteCharacter(*object.character);
-	}
-
-	if (object.followCamera) {
-		encoded["followCamera"] = WriteFollowCamera(*object.followCamera);
-	}
-
-	if (object.triggerActions) {
-		encoded["triggerActions"] = SceneTriggerActionsSerializer::Write(*object.triggerActions);
-	}
-
-	if (object.respawn) {
-		encoded["respawn"] = WriteRespawn(*object.respawn);
-	}
+	WriteDirectionalAndSpotLightsAndTint(encoded, object);
+	WriteInteractiveComponents(encoded, object);
 	return encoded;
 }
 
