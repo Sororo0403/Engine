@@ -85,10 +85,11 @@ bool ModelAnimationData::IsValid(std::string &error) const {
 				RequireMatrix(bone.inverseBind);
 			}
 
-			for (auto index : part.mesh.indices)
-				if (index >= part.mesh.vertices.size())
-					throw std::runtime_error(
-					    "Animated mesh index is out of range.");
+			if (std::ranges::any_of(part.mesh.indices,
+			                        [count = part.mesh.vertices.size()](auto index) {
+				                        return index >= count;
+			                        }))
+				throw std::runtime_error("Animated mesh index is out of range.");
 			for (std::size_t i = 0; i < part.mesh.vertices.size(); ++i) {
 				const auto &v = part.mesh.vertices[i];
 				if (!MathUtils::IsFinite(v.position) ||

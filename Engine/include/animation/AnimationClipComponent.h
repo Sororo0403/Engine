@@ -107,20 +107,8 @@ struct AnimationClipComponent {
 	std::vector<std::pair<SceneObjectId, SceneObjectId>> bindings;
 
 	bool IsValid() const {
-		if (usesAsset) {
-			if (!tracks.empty() || bindings.size() > kMaximumTracks ||
-			    asset.native().find(L'\0') != std::wstring::npos)
-				return false;
-
-			std::array<bool, kMaximumTracks + 1> used{};
-			for (const auto &[slot, target] : bindings) {
-				(void)target;
-				if (slot == 0 || slot > kMaximumTracks || used[slot])
-					return false;
-				used[slot] = true;
-			}
-			return true;
-		}
+		if (usesAsset)
+			return HasValidAssetBindings();
 
 		if (!std::isfinite(duration) || duration <= 0 ||
 		    duration > kMaximumSeconds || tracks.size() > kMaximumTracks)
@@ -128,24 +116,16 @@ struct AnimationClipComponent {
 
 		for (std::size_t i = 0; i < tracks.size(); ++i) {
 			const auto &track = tracks[i];
-			if ((track.property != AnimationClipTrack::Property::POSITION &&
-			     track.property != AnimationClipTrack::Property::OPACITY &&
-			     track.property != AnimationClipTrack::Property::SIZE_DELTA &&
-			     track.property != AnimationClipTrack::Property::UI_ROTATION &&
-			     !track.IsTransform()) ||
-			    (track.interpolation != AnimationClipTrack::Interpolation::LINEAR &&
-			     track.interpolation != AnimationClipTrack::Interpolation::SMOOTH &&
-			     track.interpolation != AnimationClipTrack::Interpolation::STEP &&
-			     track.interpolation != AnimationClipTrack::Interpolation::EASE_OUT_CUBIC &&
-			     !(track.interpolation == AnimationClipTrack::Interpolation::EASE_OUT_BACK &&
-			       track.property == AnimationClipTrack::Property::POSITION)) ||
-			    track.keys.empty() || track.keys.size() > kMaximumKeys)
+			if (!HasValidTrackSettings(track))
 				return false;
 
-			for (std::size_t j = 0; j < i; ++j)
-				if (track.target != 0 && tracks[j].target == track.target &&
-				    tracks[j].property == track.property)
-					return false;
+			if (track.target != 0 &&
+			    std::ranges::any_of(tracks.begin(), tracks.begin() + i,
+			                        [&](const auto &earlier) {
+				                        return earlier.target == track.target &&
+				                               earlier.property == track.property;
+			                        }))
+				return false;
 
 			if (!HasValidKeys(track, duration))
 				return false;
@@ -157,14 +137,46 @@ struct AnimationClipComponent {
 	bool operator==(const AnimationClipComponent &) const = default;
 
 private:
+	bool HasValidAssetBindings() const {
+		if (!tracks.empty() || bindings.size() > kMaximumTracks ||
+		    asset.native().find(L'\0') != std::wstring::npos)
+			return false;
+
+		std::array<bool, kMaximumTracks + 1> used{};
+		for (const auto &[slot, target] : bindings) {
+			(void)target;
+			if (slot == 0 || slot > kMaximumTracks || used[slot])
+				return false;
+			used[slot] = true;
+		}
+		return true;
+	}
+
+	static bool HasValidTrackSettings(const AnimationClipTrack &track) {
+		using Property = AnimationClipTrack::Property;
+		using Interpolation = AnimationClipTrack::Interpolation;
+		const auto property = track.property;
+		const auto interpolation = track.interpolation;
+		const bool validProperty = track.IsTransform() || property == Property::POSITION ||
+		                           property == Property::OPACITY || property == Property::SIZE_DELTA ||
+		                           property == Property::UI_ROTATION;
+		const bool validInterpolation = interpolation == Interpolation::LINEAR ||
+		                                interpolation == Interpolation::SMOOTH ||
+		                                interpolation == Interpolation::STEP ||
+		                                interpolation == Interpolation::EASE_OUT_CUBIC ||
+		                                (interpolation == Interpolation::EASE_OUT_BACK &&
+		                                 property == Property::POSITION);
+		return validProperty && validInterpolation && !track.keys.empty() &&
+		       track.keys.size() <= kMaximumKeys;
+	}
+
 	static bool HasValidKeys(const AnimationClipTrack &track, float duration) {
 		float previous = -1;
 		const AnimationClipKey *previousKey = nullptr;
 		for (const auto &key : track.keys) {
-			if (!std::isfinite(key.seconds) || key.seconds < 0 ||
-			    key.seconds > duration || key.seconds <= previous ||
+			if (!(key.seconds >= 0 && key.seconds <= duration && key.seconds > previous) ||
 			    !std::ranges::all_of(key.value, [](float value) {
-				    return std::isfinite(value) && std::abs(value) <= 100000;
+				    return std::abs(value) <= 100000;
 			    }) ||
 			    (track.property == AnimationClipTrack::Property::OPACITY &&
 			     (key.value[0] < 0 || key.value[0] > 1)) ||
@@ -178,18 +190,25 @@ private:
 				if (std::abs(squared - 1) > .001f)
 					return false;
 			}
-			if (track.property == AnimationClipTrack::Property::SCALE) {
-				for (std::size_t axis = 0; axis < 3; ++axis) {
-					const auto value = key.value[axis];
-					if (std::abs(value) < .001f || std::abs(value) > 1000 ||
-					    (previousKey &&
-					     track.interpolation != AnimationClipTrack::Interpolation::STEP &&
-					     std::signbit(value) != std::signbit(previousKey->value[axis])))
-						return false;
-				}
-			}
+			if (track.property == AnimationClipTrack::Property::SCALE &&
+			    !HasValidScale(track.interpolation, key, previousKey))
+				return false;
 			previous = key.seconds;
 			previousKey = &key;
+		}
+		return true;
+	}
+
+	static bool HasValidScale(AnimationClipTrack::Interpolation interpolation,
+	                          const AnimationClipKey &key,
+	                          const AnimationClipKey *previousKey) {
+		for (std::size_t axis = 0; axis < 3; ++axis) {
+			const auto value = key.value[axis];
+			if (std::abs(value) < .001f || std::abs(value) > 1000 ||
+			    (previousKey &&
+			     interpolation != AnimationClipTrack::Interpolation::STEP &&
+			     std::signbit(value) != std::signbit(previousKey->value[axis])))
+				return false;
 		}
 		return true;
 	}

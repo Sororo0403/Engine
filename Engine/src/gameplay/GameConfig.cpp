@@ -35,10 +35,11 @@ std::optional<decltype(Option::button)> ReadButton(
     const char *error) {
 	if (value.is_null())
 		return std::nullopt;
-	for (const auto &option : options) {
-		if (value == option.name)
-			return option.button;
-	}
+	const auto option = std::ranges::find_if(options, [&](const auto &candidate) {
+		return value == candidate.name;
+	});
+	if (option != options.end())
+		return option->button;
 	throw std::runtime_error(error);
 }
 
@@ -98,11 +99,10 @@ DirectX::XMFLOAT3 ReadVector(const nlohmann::json &value) {
 		throw std::runtime_error("Camera vectors need three numbers.");
 	}
 
-	for (const auto &v : value) {
-		if (!v.is_number()) {
-			throw std::runtime_error("Camera values must be numbers.");
-		}
-	}
+	if (!std::ranges::all_of(value, [](const auto &component) {
+		    return component.is_number();
+	    }))
+		throw std::runtime_error("Camera values must be numbers.");
 
 	return {value[0].get<float>(), value[1].get<float>(),
 	        value[2].get<float>()};
