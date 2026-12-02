@@ -59,6 +59,12 @@ struct Hit {
 	SceneObjectId button = 0;
 };
 
+bool BlocksPointer(const SceneObject &object) {
+	return (object.image && object.image->enabled && object.image->raycastTarget) ||
+	       (object.text && object.text->enabled && object.text->raycastTarget) ||
+	       (object.button && object.button->enabled);
+}
+
 /// <summary>
 /// 最前面の対象を探し、子の文字や画像への操作を最も近い祖先Buttonへ渡す
 /// </summary>
@@ -78,12 +84,7 @@ Hit PointerHit(const Scene &scene, std::span<const UIElement> elements,
 		if (px < r.x || py < r.y || px >= r.x + r.width || py >= r.y + r.height)
 			continue;
 		const auto *object = scene.FindObject(i->object);
-		const bool target = (object->image && object->image->enabled &&
-		                     object->image->raycastTarget) ||
-		                    (object->text && object->text->enabled &&
-		                     object->text->raycastTarget) ||
-		                    (object->button && object->button->enabled);
-		if (!target)
+		if (!BlocksPointer(*object))
 			continue;
 		auto id = i->object;
 
@@ -164,8 +165,7 @@ void SceneUI::UpdateVisuals(const Scene &scene, std::span<const UIElement> eleme
 		          keyboardMode_ && selected_ == element.object &&
 		          std::ranges::find(clicks_, element.object) != clicks_.end()))
 			state = UIButtonVisual::State::PRESSED;
-		else if ((keyboardMode_ && selected_ == element.object) ||
-		         (!keyboardMode_ && hovered_ == element.object))
+		else if ((keyboardMode_ ? selected_ : hovered_) == element.object)
 			state = UIButtonVisual::State::HIGHLIGHTED;
 		visuals_.push_back({element.object, state});
 	}
