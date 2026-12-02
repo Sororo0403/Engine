@@ -3,6 +3,28 @@
 #include "scripting/LuaScript.h"
 #include <set>
 
+namespace {
+bool RegisterBindingName(const std::string &name, std::set<std::string> &names) {
+	return !name.empty() && name.size() <= ScriptComponent::kMaximumReferenceNameBytes &&
+	       name.find('\0') == std::string::npos && names.insert(name).second;
+}
+
+bool HasValidAssetBindings(const decltype(ScriptComponent::prefabs) &bindings,
+                           std::string_view extension) {
+	std::set<std::string> names;
+	for (const auto &[name, path] : bindings) {
+		if (!RegisterBindingName(name, names))
+			return false;
+		if (!path.empty() &&
+		    (!PathUtils::HasTypedJsonExtension(path, extension) ||
+		     path.native().find(L'\0') != std::wstring::npos ||
+		     (path.has_root_path() && !path.is_absolute())))
+			return false;
+	}
+	return true;
+}
+} // namespace
+
 bool ScriptComponent::IsValid() const {
 	if ((!asset.empty() && (!PathUtils::HasExtension(asset, ".lua") ||
 	                        asset.native().find(L'\0') != std::wstring::npos ||
@@ -17,25 +39,10 @@ bool ScriptComponent::IsValid() const {
 
 	for (const auto &[name, id] : references) {
 		(void)id;
-		if (name.empty() || name.size() > kMaximumReferenceNameBytes ||
-		    name.find('\0') != std::string::npos || !names.insert(name).second)
+		if (!RegisterBindingName(name, names))
 			return false;
 	}
 
-	const auto validAssets = [&](const auto &assets, std::string_view extension) {
-		names.clear();
-		for (const auto &[name, path] : assets) {
-			if (name.empty() || name.size() > kMaximumReferenceNameBytes ||
-			    name.find('\0') != std::string::npos || !names.insert(name).second)
-				return false;
-			if (!path.empty() &&
-			    (!PathUtils::HasTypedJsonExtension(path, extension) ||
-			     path.native().find(L'\0') != std::wstring::npos ||
-			     (path.has_root_path() && !path.is_absolute())))
-				return false;
-		}
-		return true;
-	};
-
-	return validAssets(prefabs, ".prefab") && validAssets(scenes, ".scene");
+	return HasValidAssetBindings(prefabs, ".prefab") &&
+	       HasValidAssetBindings(scenes, ".scene");
 }
