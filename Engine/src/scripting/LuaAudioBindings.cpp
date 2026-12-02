@@ -10,6 +10,28 @@
 namespace {
 enum class Op { PLAY, STOP, VOLUME, SET_VOLUME };
 
+void ConsumeAudioOperation(LuaInternal::Call &call, Op op) {
+	if (op != Op::VOLUME && !call.executing)
+		throw std::runtime_error(
+		    "Change audio inside callbacks, not at module scope.");
+	if (++call.audioOperations > LuaScript::kMaximumAudioOperations ||
+	    (call.remainingAudioOperations &&
+	     *call.remainingAudioOperations <= 0))
+		throw std::runtime_error("Script audio API call limit exceeded.");
+	if (call.remainingAudioOperations)
+		--*call.remainingAudioOperations;
+}
+
+auto &RequireAudioSource(LuaInternal::Call &call, SceneObjectId id) {
+	auto *object = call.scene ? call.scene->FindObject(id) : nullptr;
+	if (!object || !object->audioSource)
+		throw std::runtime_error("This object requires an Audio Source.");
+	auto &source = *object->audioSource;
+	if (!source.IsValid())
+		throw std::runtime_error("Audio Source settings are invalid.");
+	return source;
+}
+
 /// <summary>
 /// Lua APIを呼ばずに音声要求を候補へ追加し、音量の問い合わせ・変更を行う
 /// </summary>
@@ -22,21 +44,8 @@ enum class Op { PLAY, STOP, VOLUME, SET_VOLUME };
 bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, float &volume,
              bool &queued) noexcept {
 	try {
-		if (op != Op::VOLUME && !call.executing)
-			throw std::runtime_error(
-			    "Change audio inside callbacks, not at module scope.");
-		if (++call.audioOperations > LuaScript::kMaximumAudioOperations ||
-		    (call.remainingAudioOperations &&
-		     *call.remainingAudioOperations <= 0))
-			throw std::runtime_error("Script audio API call limit exceeded.");
-		if (call.remainingAudioOperations)
-			--*call.remainingAudioOperations;
-		auto *object = call.scene ? call.scene->FindObject(id) : nullptr;
-		if (!object || !object->audioSource)
-			throw std::runtime_error("This object requires an Audio Source.");
-		auto &source = *object->audioSource;
-		if (!source.IsValid())
-			throw std::runtime_error("Audio Source settings are invalid.");
+		ConsumeAudioOperation(call, op);
+		auto &source = RequireAudioSource(call, id);
 		if (op == Op::VOLUME) {
 			volume = source.volume;
 			return true;
