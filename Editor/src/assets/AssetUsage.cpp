@@ -560,6 +560,37 @@ void CheckModelRelocation(const fs::path &model, const PathMapping &map,
 	}
 }
 
+std::vector<AssetUsage::Reference> OrderForRemoval(
+    const std::vector<MoveEntry> &items,
+    const std::vector<std::set<std::size_t>> &edges,
+    AssetUsage::Paths &ordered) {
+	std::vector<std::size_t> incoming(items.size());
+	for (const auto &targetsOfItem : edges) {
+		for (const auto target : targetsOfItem) {
+			++incoming[target];
+		}
+	}
+
+	// 途中で停止しても、残った項目が先に移動した素材を参照しない順にする。
+	while (ordered.size() < items.size()) {
+		const auto next = std::ranges::find(incoming, std::size_t{0});
+		if (next == incoming.end()) {
+			ordered.clear();
+			return {{"The selected items reference each other in a cycle. "
+			         "Clear the references before moving them to the Recycle Bin."}};
+		}
+
+		const auto index = static_cast<std::size_t>(next - incoming.begin());
+		ordered.push_back(items[index].from);
+		*next = items.size();
+		for (const auto target : edges[index]) {
+			--incoming[target];
+		}
+	}
+
+	return {};
+}
+
 } // namespace
 
 std::vector<AssetUsage::Reference> AssetUsage::Find(
@@ -614,31 +645,7 @@ std::vector<AssetUsage::Reference> AssetUsage::Find(
 		return issues;
 	}
 
-	std::vector<std::size_t> incoming(items.size());
-	for (const auto &targetsOfItem : edges) {
-		for (const auto target : targetsOfItem) {
-			++incoming[target];
-		}
-	}
-
-	// 途中で停止しても、残った項目が先に移動した素材を参照しない順にする。
-	while (ordered->size() < items.size()) {
-		const auto next = std::ranges::find(incoming, std::size_t{0});
-		if (next == incoming.end()) {
-			ordered->clear();
-			return {{"The selected items reference each other in a cycle. "
-			         "Clear the references before moving them to the Recycle Bin."}};
-		}
-
-		const auto index = static_cast<std::size_t>(next - incoming.begin());
-		ordered->push_back(items[index].from);
-		*next = items.size();
-		for (const auto target : edges[index]) {
-			--incoming[target];
-		}
-	}
-
-	return {};
+	return OrderForRemoval(items, edges, *ordered);
 }
 
 AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
