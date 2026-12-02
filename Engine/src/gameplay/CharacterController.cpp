@@ -213,9 +213,8 @@ bool CharacterController::TryStepUp(const CollisionWorld &world,
 	return true;
 }
 
-bool CharacterController::Step(const CharacterInput &input,
-                               const CollisionWorld &world) {
-	const auto up = settings_.GetUp();
+bool CharacterController::PrepareJump(const CollisionWorld &world,
+                                      const DirectX::XMFLOAT3 &up) {
 	bool grounded = movementState_ != MovementState::RISING &&
 	                verticalVelocity_ <= 0.0f &&
 	                ProbeGround(world, collider_, worldMatrix_, up).value_or(false);
@@ -236,6 +235,56 @@ bool CharacterController::Step(const CharacterInput &input,
 		BeginJump(settings_.jumpSpeed);
 		grounded = false;
 	}
+	return grounded;
+}
+
+bool CharacterController::SnapToGround(const CollisionWorld &world,
+                                       const DirectX::XMFLOAT3 &up,
+                                       DirectX::XMFLOAT4X4 &matrix,
+                                       CollisionMoveResult &movement) const {
+	// 直前まで床にいた場合だけ、移動後の位置から下方向の最初の面へ寄せる。
+	// Sweepで停止位置を得るため、斜面の横方向へは滑らせない。
+	const auto distance =
+	    (std::max)(settings_.groundSnapDistance, kGroundProbeDistance);
+	CollisionSweepResult floor;
+	if (!world.Sweep(collider_, matrix, Scale(up, -distance), floor))
+		return false;
+	movement.grounded = floor.objectId != 0 && Dot(floor.normal, up) > .5f;
+
+	if (movement.grounded) {
+		const auto drop =
+		    (std::min)(double(settings_.groundSnapDistance),
+		               (std::max)(0.0, distance * floor.fraction -
+		                                   kGroundClearance));
+		const auto offset = Scale(up, -static_cast<float>(drop));
+		Translate(matrix, offset);
+	}
+	return true;
+}
+
+void CharacterController::UpdateMovementState(const CollisionMoveResult &movement) {
+	if (movement.grounded || movement.hitCeiling) {
+		verticalVelocity_ = 0.0f;
+	}
+
+	if (movement.grounded) {
+		coyoteRemaining_ = settings_.coyoteTime;
+		movementState_ = MovementState::GROUNDED;
+		// 着地時に予約入力を消費し、次の固定更新で上昇する。
+		if (jumpBufferRemaining_ > 0.0)
+			BeginJump(settings_.jumpSpeed);
+	} else if (movementState_ != MovementState::RISING || verticalVelocity_ <= 0.0f) {
+		movementState_ = MovementState::FALLING;
+	}
+
+	jumpBufferRemaining_ =
+	    (std::max)(0.0, jumpBufferRemaining_ - kFixedStepSeconds);
+}
+
+bool CharacterController::Step(const CharacterInput &input,
+                               const CollisionWorld &world) {
+	const auto up = settings_.GetUp();
+	const bool grounded = PrepareJump(world, up);
 
 	const bool canSnap =
 	    grounded && settings_.groundSnapDistance > 0;
@@ -263,25 +312,8 @@ bool CharacterController::Step(const CharacterInput &input,
 	auto matrix = worldMatrix_;
 	Translate(matrix, movement.displacement);
 
-	// 直前まで床にいた場合だけ、移動後の位置から下方向の最初の面へ寄せる。
-	// Sweepで停止位置を得るため、斜面の横方向へは滑らせない。
-	if (canSnap && !stepped) {
-		const auto distance =
-		    (std::max)(settings_.groundSnapDistance, kGroundProbeDistance);
-		CollisionSweepResult floor;
-		if (!world.Sweep(collider_, matrix, Scale(up, -distance), floor))
-			return false;
-		movement.grounded = floor.objectId != 0 && Dot(floor.normal, up) > .5f;
-
-		if (movement.grounded) {
-			const auto drop =
-			    (std::min)(double(settings_.groundSnapDistance),
-			               (std::max)(0.0, distance * floor.fraction -
-			                                   kGroundClearance));
-			const auto offset = Scale(up, -static_cast<float>(drop));
-			Translate(matrix, offset);
-		}
-	}
+	if (canSnap && !stepped && !SnapToGround(world, up, matrix, movement))
+		return false;
 
 	if (!world.CanPlace(collider_, matrix)) {
 		return false;
@@ -289,22 +321,7 @@ bool CharacterController::Step(const CharacterInput &input,
 
 	worldMatrix_ = matrix;
 
-	if (movement.grounded || movement.hitCeiling) {
-		verticalVelocity_ = 0.0f;
-	}
-
-	if (movement.grounded) {
-		coyoteRemaining_ = settings_.coyoteTime;
-		movementState_ = MovementState::GROUNDED;
-		// 着地時に予約入力を消費し、次の固定更新で上昇する。
-		if (jumpBufferRemaining_ > 0.0)
-			BeginJump(settings_.jumpSpeed);
-	} else if (movementState_ != MovementState::RISING || verticalVelocity_ <= 0.0f) {
-		movementState_ = MovementState::FALLING;
-	}
-
-	jumpBufferRemaining_ =
-	    (std::max)(0.0, jumpBufferRemaining_ - kFixedStepSeconds);
+	UpdateMovementState(movement);
 
 	return true;
 }

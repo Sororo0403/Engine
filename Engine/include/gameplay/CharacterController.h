@@ -117,6 +117,10 @@ class CharacterController {
 	/// <param name="world">静的な衝突ワールド</param>
 	/// <returns>true:成功 false:移動不能な状態</returns>
 	bool Step(const CharacterInput &input, const CollisionWorld &world);
+	bool PrepareJump(const CollisionWorld &world, const DirectX::XMFLOAT3 &up);
+	bool SnapToGround(const CollisionWorld &world, const DirectX::XMFLOAT3 &up,
+	                  DirectX::XMFLOAT4X4 &matrix, CollisionMoveResult &movement) const;
+	void UpdateMovementState(const CollisionMoveResult &movement);
 
 	DirectX::XMFLOAT4X4 worldMatrix_{1, 0, 0, 0, 0, 1, 0, 0,
 	                                 0, 0, 1, 0, 0, 0, 0, 1};
