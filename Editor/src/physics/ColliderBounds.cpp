@@ -11,6 +11,22 @@
 
 #include <array>
 
+namespace {
+
+void EmitBoxEdges(const DirectX::XMFLOAT3 &halfExtents, const auto &line) {
+	std::array<DirectX::XMFLOAT3, 8> corners;
+	for (unsigned i = 0; i < 8; ++i)
+		corners[i] = {(i & 1) ? halfExtents.x : -halfExtents.x,
+		              (i & 2) ? halfExtents.y : -halfExtents.y,
+		              (i & 4) ? halfExtents.z : -halfExtents.z};
+	for (unsigned i = 0; i < 8; ++i)
+		for (unsigned axis : {1u, 2u, 4u})
+			if (!(i & axis))
+				line(corners[i], corners[i | axis]);
+}
+
+} // namespace
+
 bool ColliderBounds::Update(SceneRenderer &renderer, const Scene &scene,
                             std::span<const SceneObjectId> selected) const {
 	for (const auto id : selected) {
@@ -65,15 +81,7 @@ bool ColliderBounds::BuildLines(const Collider &collider,
 	};
 
 	if (collider.shape == Collider::Shape::BOX) {
-		std::array<DirectX::XMFLOAT3, 8> corners;
-		const auto &h = collider.halfExtents;
-		for (unsigned i = 0; i < 8; ++i)
-			corners[i] = {(i & 1) ? h.x : -h.x, (i & 2) ? h.y : -h.y,
-			              (i & 4) ? h.z : -h.z};
-		for (unsigned i = 0; i < 8; ++i)
-			for (unsigned axis : {1u, 2u, 4u})
-				if (!(i & axis))
-					line(corners[i], corners[i | axis]);
+		EmitBoxEdges(collider.halfExtents, line);
 	} else {
 		const float radius = collider.radius;
 		const auto circle = [&](int plane, float y, float start, float end,
