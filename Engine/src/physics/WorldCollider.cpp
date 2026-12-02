@@ -59,6 +59,77 @@ bool BoundsCanMeet(const AxisAlignedBox &a, const AxisAlignedBox &b,
 	       overlaps(a.minimum.z, a.maximum.z, b.minimum.z, b.maximum.z,
 	                displacement.z);
 }
+using ColliderBasis = std::array<JPH::Vec3, 3>;
+
+JPH::ShapeSettings::ShapeResult CreateBoxShape(
+    const Collider &collider, const ColliderBasis &basis, JPH::Vec3 &scale) {
+	const auto &h = collider.halfExtents;
+	std::array<JPH::Vec3, 8> points;
+
+	for (unsigned i = 0; i < 8; ++i) {
+		points[i] = basis[0] * ((i & 1) ? h.x : -h.x) +
+		            basis[1] * ((i & 2) ? h.y : -h.y) +
+		            basis[2] * ((i & 4) ? h.z : -h.z);
+		if (!Bounded(Vector(points[i]), WorldCollider::kMaximumCoordinate))
+			throw std::runtime_error(
+			    "Collider extent is outside the supported range.");
+	}
+
+	// ごく小さい箱も凸包の初期面積の判定で潰れないよう、構築時だけ単位付近へ正規化する。
+	const float extent = std::accumulate(points.begin(), points.end(), 0.f,
+	                                    [](float maximum, const auto &point) {
+	                                    return (std::max)(maximum, point.Abs().ReduceMax());
+	                                    });
+	if (!std::isfinite(extent) || extent <= 0)
+		throw std::runtime_error("Box Collider extent is invalid.");
+	std::ranges::transform(points, points.begin(), [extent](const auto &point) {
+		return point / extent;
+	});
+	scale = JPH::Vec3::sReplicate(extent);
+	JPH::ConvexHullShapeSettings hull(points.data(), 8, 0);
+	hull.mHullTolerance = .000001f;
+	return hull.Create();
+}
+
+void ValidateRoundScale(const ColliderBasis &basis, const std::array<float, 3> &lengths) {
+	const float scale = lengths[0];
+	if (!std::isfinite(scale) || scale <= 0)
+		throw std::runtime_error("Collider scale is invalid.");
+	for (int i = 0; i < 3; ++i) {
+		if (!std::isfinite(lengths[i]) ||
+		    std::abs(lengths[i] - scale) > scale * WorldCollider::kGeometryTolerance)
+			throw std::runtime_error(
+			    "Sphere and Capsule require uniform scale.");
+		for (int j = 0; j < i; ++j)
+			if (std::abs(basis[i].Dot(basis[j])) >
+			    lengths[i] * lengths[j] * WorldCollider::kGeometryTolerance)
+				throw std::runtime_error(
+				    "Sphere and Capsule do not support shear.");
+	}
+}
+
+JPH::ShapeSettings::ShapeResult CreateRoundShape(
+    const Collider &collider, const ColliderBasis &basis, JPH::Quat &rotation) {
+	const std::array<float, 3> lengths{
+	    basis[0].Length(), basis[1].Length(), basis[2].Length()};
+	ValidateRoundScale(basis, lengths);
+	const float scale = lengths[0];
+	const float radius = collider.radius * scale;
+	const float height = collider.halfHeight * scale;
+	if (!std::isfinite(radius) || radius < WorldCollider::kMinimumExtent ||
+	    radius > WorldCollider::kMaximumCoordinate ||
+	    (collider.shape == Collider::Shape::CAPSULE &&
+	     (!std::isfinite(height) || height < WorldCollider::kMinimumExtent ||
+	      height + radius > WorldCollider::kMaximumCoordinate)))
+		throw std::runtime_error("Round Collider dimensions are "
+		                         "outside the supported range.");
+	if (collider.shape == Collider::Shape::SPHERE)
+		return JPH::SphereShapeSettings(radius).Create();
+	auto created = JPH::CapsuleShapeSettings(height, radius).Create();
+	rotation = JPH::Quat::sFromTo(JPH::Vec3::sAxisY(), basis[1] / lengths[1]);
+	return created;
+}
+
 } // namespace
 
 bool WorldCollider::Create(const Collider &collider,
@@ -79,74 +150,13 @@ bool WorldCollider::Create(const Collider &collider,
 		if (!Bounded(center, kMaximumCoordinate))
 			throw std::runtime_error(
 			    "Collider world center is outside the supported range.");
-		const std::array<JPH::Vec3, 3> basis{
+		const ColliderBasis basis{
 		    JPH::Vec3{world._11, world._12, world._13},
 		    JPH::Vec3{world._21, world._22, world._23},
 		    JPH::Vec3{world._31, world._32, world._33}};
-		JPH::ShapeSettings::ShapeResult created;
-
-		if (collider.shape == Collider::Shape::BOX) {
-			const auto &h = collider.halfExtents;
-			std::array<JPH::Vec3, 8> points;
-
-			for (unsigned i = 0; i < 8; ++i) {
-				points[i] = basis[0] * ((i & 1) ? h.x : -h.x) +
-				            basis[1] * ((i & 2) ? h.y : -h.y) +
-				            basis[2] * ((i & 4) ? h.z : -h.z);
-				if (!Bounded(Vector(points[i]), kMaximumCoordinate))
-					throw std::runtime_error(
-					    "Collider extent is outside the supported range.");
-			}
-
-			// ごく小さい箱も凸包の初期面積の判定で潰れないよう、構築時だけ単位付近へ正規化する。
-			const float extent = std::accumulate(points.begin(), points.end(), 0.f,
-			                                    [](float maximum, const auto &point) {
-			                                    return (std::max)(maximum, point.Abs().ReduceMax());
-			                                    });
-			if (!std::isfinite(extent) || extent <= 0)
-				throw std::runtime_error("Box Collider extent is invalid.");
-			std::ranges::transform(points, points.begin(), [extent](const auto &point) {
-				return point / extent;
-			});
-			next->scale = JPH::Vec3::sReplicate(extent);
-			JPH::ConvexHullShapeSettings hull(points.data(), 8, 0);
-			hull.mHullTolerance = .000001f;
-			created = hull.Create();
-		} else {
-			const std::array<float, 3> lengths{
-			    basis[0].Length(), basis[1].Length(), basis[2].Length()};
-			const float scale = lengths[0];
-			if (!std::isfinite(scale) || scale <= 0)
-				throw std::runtime_error("Collider scale is invalid.");
-			for (int i = 0; i < 3; ++i) {
-				if (!std::isfinite(lengths[i]) ||
-				    std::abs(lengths[i] - scale) > scale * kGeometryTolerance)
-					throw std::runtime_error(
-					    "Sphere and Capsule require uniform scale.");
-				for (int j = 0; j < i; ++j)
-					if (std::abs(basis[i].Dot(basis[j])) >
-					    lengths[i] * lengths[j] * kGeometryTolerance)
-						throw std::runtime_error(
-						    "Sphere and Capsule do not support shear.");
-			}
-
-			const float radius = collider.radius * scale;
-			const float height = collider.halfHeight * scale;
-			if (!std::isfinite(radius) || radius < kMinimumExtent ||
-			    radius > kMaximumCoordinate ||
-			    (collider.shape == Collider::Shape::CAPSULE &&
-			     (!std::isfinite(height) || height < kMinimumExtent ||
-			      height + radius > kMaximumCoordinate)))
-				throw std::runtime_error("Round Collider dimensions are "
-				                         "outside the supported range.");
-			if (collider.shape == Collider::Shape::SPHERE)
-				created = JPH::SphereShapeSettings(radius).Create();
-			else {
-				created = JPH::CapsuleShapeSettings(height, radius).Create();
-				next->rotation = JPH::Quat::sFromTo(JPH::Vec3::sAxisY(),
-				                                    basis[1] / lengths[1]);
-			}
-		}
+		const auto created = collider.shape == Collider::Shape::BOX
+		                         ? CreateBoxShape(collider, basis, next->scale)
+		                         : CreateRoundShape(collider, basis, next->rotation);
 
 		if (created.HasError())
 			throw std::runtime_error(created.GetError().c_str());
