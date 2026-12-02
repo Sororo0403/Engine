@@ -583,6 +583,18 @@ bool EditorHistory::SetActive(std::span<const SceneObjectId> objectIds,
 	return ApplyCommandGroup(std::move(commands), active ? "Enable Objects" : "Disable Objects");
 }
 
+namespace {
+bool MatchFollowCameraView(const Scene &scene, const SceneObject &camera,
+                           FollowCameraSettings &follow, CameraPose &pose) {
+	SceneWorldTransform target;
+	if (camera.character || !SceneHierarchy::GetWorldTransform(scene, follow.target, target) ||
+	    !SceneCameraUtils::MatchFollowPose(pose, target.GetPosition(), follow))
+		return false;
+	pose = SceneCameraUtils::MakeFollowPose(target.GetPosition(), follow);
+	return true;
+}
+} // namespace
+
 bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
 	CommitEdit();
 	const auto *object = scene_.FindObject(id);
@@ -614,19 +626,8 @@ bool EditorHistory::AlignCameraView(SceneObjectId id, const CameraPose &pose) {
 	if (!TransformUtils::AreEqual(currentView, desiredView)) {
 		auto desiredPose = pose;
 
-		if (follow) {
-			SceneWorldTransform target;
-			if (object->character ||
-			    !SceneHierarchy::GetWorldTransform(working, follow->target,
-			                                       target) ||
-			    !SceneCameraUtils::MatchFollowPose(pose, target.GetPosition(),
-			                                       *follow)) {
-				return false;
-			}
-
-			desiredPose =
-			    SceneCameraUtils::MakeFollowPose(target.GetPosition(), *follow);
-		}
+		if (follow && !MatchFollowCameraView(working, *object, *follow, desiredPose))
+			return false;
 
 		if (!SceneCameraUtils::ApplyWorldPose(working, id, desiredPose)) {
 			return false;
