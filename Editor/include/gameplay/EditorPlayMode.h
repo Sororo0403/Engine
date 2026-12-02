@@ -182,6 +182,12 @@ class EditorPlayMode {
 	}
 
   private:
+	Action DrawRunningControls(const ImGuiSystem &ui,
+	                           const std::filesystem::path &runningScene);
+	Action DrawStartControls(const ImGuiSystem &ui, bool canStart, const GameConfig &config,
+	                         const std::filesystem::path &editingScenePath,
+	                         const std::filesystem::path &startupScenePath);
+
 	struct FrameInput;
 	FrameInput ReadFrameInput(const InputSystem &input, bool inputSuppressed);
 	bool AdvancePlaySession(float seconds, const InputSystem &input,

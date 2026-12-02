@@ -44,6 +44,97 @@ bool EditorPlayMode::Initialize() {
 	return true;
 }
 
+namespace {
+
+void ShowPlaySceneTooltip(const std::filesystem::path &path, bool hasOptions) {
+	if (ImGui::BeginItemTooltip()) {
+		if (path.empty())
+			ImGui::TextUnformatted("Untitled Scene");
+		else
+			ImGui::TextUnformatted(PathUtils::ToUtf8(path).c_str());
+		if (hasOptions)
+			ImGui::TextUnformatted("Right-click for play options.");
+		ImGui::EndTooltip();
+	}
+}
+
+} // namespace
+
+EditorPlayMode::Action EditorPlayMode::DrawRunningControls(
+    const ImGuiSystem &ui, const std::filesystem::path &runningScene) {
+	Action action = Action::NONE;
+	if (ui.Button("Stop"))
+		action = Action::STOP;
+	ShowPlaySceneTooltip(runningScene, false);
+	ImGui::SameLine();
+	if (ui.Button(session_.IsPaused() ? "Resume" : "Pause"))
+		action = Action::TOGGLE_PAUSE;
+	if (session_.IsPaused()) {
+		ImGui::SetItemTooltip("Right-click or press F7 to step one frame.");
+		ImGui::OpenPopupOnItemClick("PausedGameOptions");
+	}
+	if (ImGui::BeginPopup("PausedGameOptions")) {
+		if (!session_.IsPaused())
+			ImGui::CloseCurrentPopup();
+		else if (ui.MenuItem("Step", "F7"))
+			action = Action::STEP;
+		ImGui::EndPopup();
+	}
+	ImGui::SameLine();
+	if (ui.Button("Restart"))
+		action = Action::RESTART;
+	return action;
+}
+
+EditorPlayMode::Action EditorPlayMode::DrawStartControls(
+    const ImGuiSystem &ui, bool canStart, const GameConfig &config,
+    const std::filesystem::path &editingScenePath,
+    const std::filesystem::path &startupScenePath) {
+	Action action = Action::NONE;
+	ui.BeginDisabled(!canStart);
+
+	if (ui.Button("Play")) {
+		action = Action::PLAY;
+	}
+	const bool canLoadTestSave = config.HasPersistentScriptSettings();
+	const bool hasSeparateStartupScene = !startupScenePath.empty() &&
+	    (editingScenePath.empty() ||
+	     !PathUtils::IsSameFile(startupScenePath, editingScenePath));
+	const bool hasPlayOptions = canLoadTestSave || hasSeparateStartupScene;
+	ShowPlaySceneTooltip(editingScenePath, hasPlayOptions);
+	if (hasPlayOptions && canStart)
+		ImGui::OpenPopupOnItemClick("GameOptions");
+	if (ImGui::BeginPopup("GameOptions")) {
+		if (canLoadTestSave) {
+			ui.Checkbox("Load Test Save", loadTestSave_);
+			ImGui::SetItemTooltip("Read the exported game's Editor test save at Play. Changes stay in memory.");
+		}
+
+		if (hasSeparateStartupScene) {
+			std::error_code status;
+			const bool available =
+			    std::filesystem::is_regular_file(
+			        PathUtils::ResolveFromExecutable(startupScenePath), status);
+			if (ui.MenuItem("Play Startup Scene", nullptr, available)) {
+				action = Action::PLAY_STARTUP;
+			}
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip |
+			                         ImGuiHoveredFlags_AllowWhenDisabled)) {
+				ImGui::SetTooltip(available ? "Start a new play session in %s."
+				                            : "Scene file is unavailable.\n%s",
+				                  PathUtils::ToUtf8(startupScenePath).c_str());
+			}
+		}
+		if (!hasPlayOptions) {
+			ImGui::CloseCurrentPopup();
+		}
+
+		ImGui::EndPopup();
+	}
+	ui.EndDisabled();
+	return action;
+}
+
 EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
                                               bool canStart,
                                               const GameConfig &config,
@@ -79,84 +170,10 @@ EditorPlayMode::Action EditorPlayMode::DrawUI(const ImGuiSystem &ui,
 		return Action::NONE;
 	}
 
-	Action action = Action::NONE;
-	const auto showSceneTooltip = [](const std::filesystem::path &path, bool hasOptions) {
-		if (ImGui::BeginItemTooltip()) {
-			if (path.empty())
-				ImGui::TextUnformatted("Untitled Scene");
-			else
-				ImGui::TextUnformatted(PathUtils::ToUtf8(path).c_str());
-			if (hasOptions)
-				ImGui::TextUnformatted("Right-click for play options.");
-			ImGui::EndTooltip();
-		}
-	};
-
-	if (IsPlaying()) {
-		const auto &runningScene = playSourcePath.empty() ? editingScenePath : playSourcePath;
-		if (ui.Button("Stop"))
-			action = Action::STOP;
-		showSceneTooltip(runningScene, false);
-		ImGui::SameLine();
-		if (ui.Button(session_.IsPaused() ? "Resume" : "Pause"))
-			action = Action::TOGGLE_PAUSE;
-		if (session_.IsPaused()) {
-			ImGui::SetItemTooltip("Right-click or press F7 to step one frame.");
-			ImGui::OpenPopupOnItemClick("PausedGameOptions");
-		}
-		if (ImGui::BeginPopup("PausedGameOptions")) {
-			if (!session_.IsPaused())
-				ImGui::CloseCurrentPopup();
-			else if (ui.MenuItem("Step", "F7"))
-				action = Action::STEP;
-			ImGui::EndPopup();
-		}
-		ImGui::SameLine();
-		if (ui.Button("Restart"))
-			action = Action::RESTART;
-	} else {
-		ui.BeginDisabled(!canStart);
-
-		if (ui.Button("Play")) {
-			action = Action::PLAY;
-		}
-		const bool canLoadTestSave = config.HasPersistentScriptSettings();
-		const bool hasSeparateStartupScene = !startupScenePath.empty() &&
-		    (editingScenePath.empty() ||
-		     !PathUtils::IsSameFile(startupScenePath, editingScenePath));
-		const bool hasPlayOptions = canLoadTestSave || hasSeparateStartupScene;
-		showSceneTooltip(editingScenePath, hasPlayOptions);
-		if (hasPlayOptions && canStart)
-			ImGui::OpenPopupOnItemClick("GameOptions");
-		if (ImGui::BeginPopup("GameOptions")) {
-			if (canLoadTestSave) {
-				ui.Checkbox("Load Test Save", loadTestSave_);
-				ImGui::SetItemTooltip("Read the exported game's Editor test save at Play. Changes stay in memory.");
-			}
-
-			if (hasSeparateStartupScene) {
-				std::error_code status;
-				const bool available =
-				    std::filesystem::is_regular_file(
-				        PathUtils::ResolveFromExecutable(startupScenePath), status);
-				if (ui.MenuItem("Play Startup Scene", nullptr, available)) {
-					action = Action::PLAY_STARTUP;
-				}
-				if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip |
-				                         ImGuiHoveredFlags_AllowWhenDisabled)) {
-					ImGui::SetTooltip(available ? "Start a new play session in %s."
-					                            : "Scene file is unavailable.\n%s",
-					                  PathUtils::ToUtf8(startupScenePath).c_str());
-				}
-			}
-			if (!hasPlayOptions) {
-				ImGui::CloseCurrentPopup();
-			}
-
-			ImGui::EndPopup();
-		}
-		ui.EndDisabled();
-	}
+	const auto &runningScene = playSourcePath.empty() ? editingScenePath : playSourcePath;
+	auto action = IsPlaying()
+	                  ? DrawRunningControls(ui, runningScene)
+	                  : DrawStartControls(ui, canStart, config, editingScenePath, startupScenePath);
 
 	if (!DrawGameViewImage(ui)) {
 		action = Action::RENDER_ERROR;
