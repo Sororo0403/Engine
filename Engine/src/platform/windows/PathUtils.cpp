@@ -151,22 +151,25 @@ bool PathUtils::HasTypedJsonExtension(const std::filesystem::path &path,
 	return HasExtension(path, ".json") && HasExtension(path.stem(), typeExtension);
 }
 
+namespace {
+int HexDigit(char value) {
+	if (value >= '0' && value <= '9') {
+		return value - '0';
+	}
+
+	if (value >= 'a' && value <= 'f') {
+		return value - 'a' + 10;
+	}
+
+	if (value >= 'A' && value <= 'F') {
+		return value - 'A' + 10;
+	}
+
+	return -1;
+}
+} // namespace
+
 std::filesystem::path PathUtils::DecodeRelativeUri(std::string_view uri) {
-	const auto hex = [](char value) -> int {
-		if (value >= '0' && value <= '9') {
-			return value - '0';
-		}
-
-		if (value >= 'a' && value <= 'f') {
-			return value - 'a' + 10;
-		}
-
-		if (value >= 'A' && value <= 'F') {
-			return value - 'A' + 10;
-		}
-
-		return -1;
-	};
 	std::string decoded;
 	decoded.reserve(uri.size());
 
@@ -176,11 +179,11 @@ std::filesystem::path PathUtils::DecodeRelativeUri(std::string_view uri) {
 			continue;
 		}
 
-		if (i + 2 >= uri.size() || hex(uri[i + 1]) < 0 || hex(uri[i + 2]) < 0) {
+		if (i + 2 >= uri.size() || HexDigit(uri[i + 1]) < 0 || HexDigit(uri[i + 2]) < 0) {
 			throw std::invalid_argument("相対URIのパーセント表記が無効です。");
 		}
 
-		decoded += static_cast<char>(hex(uri[i + 1]) * 16 + hex(uri[i + 2]));
+		decoded += static_cast<char>(HexDigit(uri[i + 1]) * 16 + HexDigit(uri[i + 2]));
 		i += 2;
 	}
 

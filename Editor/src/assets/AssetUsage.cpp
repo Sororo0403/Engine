@@ -19,6 +19,7 @@
 #include <iterator>
 #include <json.hpp>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <span>
@@ -995,10 +996,13 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 		    }, checkModel, {}, nullptr, &failurePath);
 
 		if (!issues.empty()) {
-			error = "Could not move or rename the asset.";
-			for (const auto &issue : issues) {
-				error += "\n" + issue.message;
-			}
+			error = std::accumulate(issues.begin(), issues.end(),
+			                        std::string{"Could not move or rename the asset."},
+			                        [](std::string message, const auto &issue) {
+			                        message += '\n';
+			                        message += issue.message;
+			                        return message;
+			                        });
 			return false;
 		}
 
