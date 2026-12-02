@@ -114,9 +114,9 @@ void AssetsPanel::RelocatePaths(
     std::span<const std::pair<std::filesystem::path, std::filesystem::path>> moves,
     const std::filesystem::path &root) {
 	const auto relocateList = [&](auto &paths) {
-		for (auto &path : paths) {
-			path = PathUtils::AfterMove(path, moves);
-		}
+		std::ranges::transform(paths, paths.begin(), [&](const auto &path) {
+			return PathUtils::AfterMove(path, moves);
+		});
 	};
 	relocateList(clipboardItems_);
 	relocateList(resultPaths_);
@@ -520,8 +520,12 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	}
 
 	struct AssetGroup {
+		AssetGroup(AssetType type, const char *label,
+		           const std::vector<std::filesystem::path> &paths)
+		    : type(type), label(label), paths(paths) {}
+
 		AssetType type;
-		const char *label{};
+		const char *label;
 		const std::vector<std::filesystem::path> &paths;
 	};
 	const AssetGroup filesByType[]{

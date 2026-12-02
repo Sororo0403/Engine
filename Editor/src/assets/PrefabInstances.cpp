@@ -12,6 +12,7 @@
 #include "scene/SceneSerializer.h"
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <json.hpp>
 #include <limits>
 #include <map>
@@ -381,9 +382,9 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 	documentObjects = Json::array();
 
-	for (auto &object : objects | std::views::values) {
-		documentObjects.push_back(std::move(object));
-	}
+	std::ranges::transform(objects | std::views::values,
+	                       std::back_inserter(documentObjects),
+	                       [](Json &object) { return std::move(object); });
 
 	Scene result;
 
