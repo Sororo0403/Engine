@@ -25,6 +25,10 @@ class ModelLoader {
 	                 std::vector<std::filesystem::path> *dependencies = nullptr);
 
   private:
+	static bool ReadMaterials(const aiScene &scene,
+	                          const std::filesystem::path &filePath,
+	                          ModelData &result);
+
 	/// <summary>
 	/// 材質が参照する基本色テクスチャの情報を読み込む
 	/// </summary>
