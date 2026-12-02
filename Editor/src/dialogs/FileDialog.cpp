@@ -58,11 +58,7 @@ std::filesystem::path RequireExistingDirectory(const std::filesystem::path &dire
 	return resolved;
 }
 
-} // namespace
-
-void FileDialog::Show(FileDialogMode mode,
-                      const std::filesystem::path &initialPath,
-                      FileDialogFilter filter, std::string title) {
+void ValidateModeForFilter(FileDialogMode mode, FileDialogFilter filter) {
 	if (((filter == FileDialogFilter::IMAGE ||
 	      filter == FileDialogFilter::MODEL ||
 	      filter == FileDialogFilter::AUDIO ||
@@ -75,6 +71,19 @@ void FileDialog::Show(FileDialogMode mode,
 		throw std::invalid_argument(
 		    "This file type does not support the requested operation.");
 	}
+}
+
+bool IsJsonFileSelection(FileDialogMode mode, FileDialogFilter filter) {
+	return mode != FileDialogMode::SELECT_DIRECTORY &&
+	       (filter == FileDialogFilter::SCENE || filter == FileDialogFilter::GAME_CONFIG);
+}
+
+} // namespace
+
+void FileDialog::Show(FileDialogMode mode,
+                      const std::filesystem::path &initialPath,
+                      FileDialogFilter filter, std::string title) {
+	ValidateModeForFilter(mode, filter);
 
 	filter_ = filter;
 	title_ = std::move(title);
@@ -466,10 +475,23 @@ std::filesystem::path FileDialog::ReadFilePath(const std::filesystem::path &inpu
 	return folder / name;
 }
 
+void FileDialog::HandleExistingSaveDestination(
+    const std::filesystem::path &input) {
+	if (input.is_absolute()) {
+		ChangeDirectory(selectedPath_.parent_path());
+		fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
+	}
+	if (mode_ == FileDialogMode::SAVE) {
+		destinationExists_ = true;
+	} else {
+		error_ = "Choose a new filename. This file already exists:\n" +
+		         PathUtils::ToUtf8(selectedPath_);
+	}
+}
+
 bool FileDialog::AcceptSelection() {
 	overwriteConfirmed_ = false;
-	const bool choosingJson = mode_ != FileDialogMode::SELECT_DIRECTORY &&
-	                          (filter_ == FileDialogFilter::SCENE || filter_ == FileDialogFilter::GAME_CONFIG);
+	const bool choosingJson = IsJsonFileSelection(mode_, filter_);
 	if (choosingJson) {
 		failedProject_.clear();
 	}
@@ -515,16 +537,7 @@ bool FileDialog::AcceptSelection() {
 		}
 
 		if (IsSaveMode(mode_) && exists) {
-			if (input.is_absolute()) {
-				ChangeDirectory(selectedPath_.parent_path());
-				fileName_ = PathUtils::ToUtf8(selectedPath_.filename());
-			}
-			if (mode_ == FileDialogMode::SAVE) {
-				destinationExists_ = true;
-			} else {
-				error_ = "Choose a new filename. This file already exists:\n" +
-				         PathUtils::ToUtf8(selectedPath_);
-			}
+			HandleExistingSaveDestination(input);
 			return false;
 		}
 

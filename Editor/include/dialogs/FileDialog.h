@@ -109,6 +109,7 @@ class FileDialog {
 	/// </summary>
 	/// <returns>true:確定 false:入力エラー、または上書き確認が必要</returns>
 	bool AcceptSelection();
+	void HandleExistingSaveDestination(const std::filesystem::path &input);
 	FileDialogResult BrowseWindows(const char *title);
 
 	/// <summary>
