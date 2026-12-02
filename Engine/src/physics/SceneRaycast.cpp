@@ -201,6 +201,45 @@ bool Normalize(const Ray &ray, Vector &direction) {
 	});
 	return true;
 }
+bool SkipRaycastObject(const SceneObject &object, const SceneActivity::States &active,
+                       SceneObjectId id, const RaycastOptions &options) {
+	return !object.collider || !active.at(id) ||
+	       std::ranges::find(options.ignored, id) != options.ignored.end() ||
+	       (!options.includeTriggers && object.collider->isTrigger);
+}
+
+bool ValidateRaycastCollider(const Collider &collider,
+                             const SceneHierarchy::WorldTransforms &transforms,
+                             SceneObjectId id) {
+	if (!ColliderUtils::IsValid(collider))
+		return false;
+	if (collider.shape == Collider::Shape::BOX)
+		return true;
+	AxisAlignedBox bounds;
+	return ColliderUtils::GetWorldBounds(collider, transforms.at(id).matrix, bounds);
+}
+
+bool TransformHitNormal(Vector &normal, const Vector &direction,
+                        const DirectX::XMFLOAT4X4 &inverse) {
+	if (normal == Vector{}) {
+		for (int axis = 0; axis < 3; ++axis)
+			normal[axis] = -direction[axis];
+	} else {
+		Vector world{};
+		for (int axis = 0; axis < 3; ++axis)
+			world[axis] = normal[0] * inverse.m[axis][0] +
+			              normal[1] * inverse.m[axis][1] +
+			              normal[2] * inverse.m[axis][2];
+		const double magnitude =
+		    std::hypot(world[0], world[1], world[2]);
+		if (!std::isfinite(magnitude) || magnitude == 0)
+			return false;
+		for (int axis = 0; axis < 3; ++axis)
+			normal[axis] = world[axis] / magnitude;
+	}
+	return true;
+}
+
 } // namespace
 
 bool SceneRaycast::Cast(const Scene &scene, const Ray &ray, RaycastHit &hit,
@@ -232,20 +271,11 @@ bool SceneRaycast::Prepared::Cast(const Ray &ray, RaycastHit &hit,
 		const auto origin = Value(ray.origin);
 
 		for (const auto &[id, object] : scene_->GetObjects()) {
-			if (!object.collider || !active_.at(id) ||
-			    std::ranges::find(options.ignored, id) !=
-			        options.ignored.end() ||
-			    (!options.includeTriggers && object.collider->isTrigger))
+			if (SkipRaycastObject(object, active_, id, options))
 				continue;
 			const auto &box = *object.collider;
-			if (!ColliderUtils::IsValid(box))
+			if (!ValidateRaycastCollider(box, transforms_, id))
 				return false;
-			if (box.shape != Collider::Shape::BOX) {
-				AxisAlignedBox bounds;
-				if (!ColliderUtils::GetWorldBounds(
-				        box, transforms_.at(id).matrix, bounds))
-					return false;
-			}
 
 			if (!(options.layerMask & (std::uint32_t{1} << box.filter.layer)))
 				continue;
@@ -262,22 +292,8 @@ bool SceneRaycast::Prepared::Cast(const Ray &ray, RaycastHit &hit,
 			               normal) ||
 			    (next.objectId && distance == closest && id > next.objectId))
 				continue;
-			if (normal == Vector{}) {
-				for (int axis = 0; axis < 3; ++axis)
-					normal[axis] = -direction[axis];
-			} else {
-				Vector world{};
-				for (int axis = 0; axis < 3; ++axis)
-					world[axis] = normal[0] * inverse.m[axis][0] +
-					              normal[1] * inverse.m[axis][1] +
-					              normal[2] * inverse.m[axis][2];
-				const double magnitude =
-				    std::hypot(world[0], world[1], world[2]);
-				if (!std::isfinite(magnitude) || magnitude == 0)
-					return false;
-				for (int axis = 0; axis < 3; ++axis)
-					normal[axis] = world[axis] / magnitude;
-			}
+			if (!TransformHitNormal(normal, direction, inverse))
+				return false;
 
 			next.objectId = id;
 			next.distance = static_cast<float>(distance);
