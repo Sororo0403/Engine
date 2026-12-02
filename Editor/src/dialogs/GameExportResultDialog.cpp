@@ -447,6 +447,47 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	return run.showLog;
 }
 
+void GameExportResultDialog::ReadCrashLocation(GameRun &run) {
+	auto diagnostic = LeadingLogError(log_);
+	// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
+	const auto heading = diagnostic.substr(0, diagnostic.find_first_of("\r\n"));
+	const auto startupPrefix = heading.starts_with(kStartupPrepareError)
+	                               ? kStartupPrepareError : kStartupLoadError;
+	if (!run.startupScenePath.empty() && heading.starts_with(startupPrefix)) {
+		const auto startup = PathUtils::ToUtf8(run.startupScenePath);
+		if (heading.substr(startupPrefix.size()) == startup) {
+			run.launchFailurePath = ResolveLogScene(directory_, startup);
+		}
+	}
+	// 診断の末尾にはシーンのパスと、その後に物体IDが付くことがある。
+	const auto lastDetail = TakeLastDiagnosticDetail(diagnostic);
+	const auto pathDetail = lastDetail.starts_with(kSourceObjectPrefix)
+	                            ? TakeLastDiagnosticDetail(diagnostic) : lastDetail;
+
+	constexpr std::string_view destinationPrefix = SceneRunDiagnostics::Destination;
+	constexpr std::string_view runningPrefix = SceneRunDiagnostics::Running;
+	if (heading.starts_with(kDestinationLoadError)) {
+		run.destinationFailurePath =
+		    ResolveLogScene(directory_, heading.substr(kDestinationLoadError.size()));
+	} else if (pathDetail.starts_with(destinationPrefix)) {
+		run.destinationFailurePath =
+		    ResolveLogScene(directory_, pathDetail.substr(destinationPrefix.size()));
+	}
+	if (run.launchFailurePath.empty() && run.destinationFailurePath.empty() &&
+	    pathDetail.starts_with(runningPrefix)) {
+		run.runningSceneFailurePath =
+		    ResolveLogScene(directory_, pathDetail.substr(runningPrefix.size()));
+	}
+
+	const bool hasObjectDetails =
+	    run.destinationFailurePath.empty() && run.runningSceneFailurePath.empty()
+	        ? heading.starts_with(kStartupPrepareError)
+	        : !heading.starts_with(kDestinationLoadError);
+	if (hasObjectDetails) {
+		run.failedSourceObject = ReadSourceObjectId(lastDetail);
+	}
+}
+
 bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
                                                bool &jumpToLatest) {
 	auto &run = runs_.at(directory_);
@@ -473,44 +514,7 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 	run.status = std::format("Game exited with code 0x{:08X}.", *exitCode);
 	run.showLog = true;
 	if (run.logStart && OpenLogAtCrashCause()) {
-		auto diagnostic = LeadingLogError(log_);
-		// ログの先頭行が起動時に記録したシーンと一致する場合だけ、その場所を案内する。
-		const auto heading = diagnostic.substr(0, diagnostic.find_first_of("\r\n"));
-		const auto startupPrefix = heading.starts_with(kStartupPrepareError)
-		                               ? kStartupPrepareError : kStartupLoadError;
-		if (!run.startupScenePath.empty() && heading.starts_with(startupPrefix)) {
-			const auto startup = PathUtils::ToUtf8(run.startupScenePath);
-			if (heading.substr(startupPrefix.size()) == startup) {
-				run.launchFailurePath = ResolveLogScene(directory_, startup);
-			}
-		}
-		// 診断の末尾にはシーンのパスと、その後に物体IDが付くことがある。
-		const auto lastDetail = TakeLastDiagnosticDetail(diagnostic);
-		const auto pathDetail = lastDetail.starts_with(kSourceObjectPrefix)
-		                            ? TakeLastDiagnosticDetail(diagnostic) : lastDetail;
-
-		constexpr std::string_view destinationPrefix = SceneRunDiagnostics::Destination;
-		constexpr std::string_view runningPrefix = SceneRunDiagnostics::Running;
-		if (heading.starts_with(kDestinationLoadError)) {
-			run.destinationFailurePath =
-			    ResolveLogScene(directory_, heading.substr(kDestinationLoadError.size()));
-		} else if (pathDetail.starts_with(destinationPrefix)) {
-			run.destinationFailurePath =
-			    ResolveLogScene(directory_, pathDetail.substr(destinationPrefix.size()));
-		}
-		if (run.launchFailurePath.empty() && run.destinationFailurePath.empty() &&
-		    pathDetail.starts_with(runningPrefix)) {
-			run.runningSceneFailurePath =
-			    ResolveLogScene(directory_, pathDetail.substr(runningPrefix.size()));
-		}
-
-		const bool hasObjectDetails =
-		    run.destinationFailurePath.empty() && run.runningSceneFailurePath.empty()
-		        ? heading.starts_with(kStartupPrepareError)
-		        : !heading.starts_with(kDestinationLoadError);
-		if (hasObjectDetails) {
-			run.failedSourceObject = ReadSourceObjectId(lastDetail);
-		}
+		ReadCrashLocation(run);
 		jumpToBeginning = true;
 		return true;
 	}

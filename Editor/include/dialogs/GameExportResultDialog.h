@@ -116,6 +116,7 @@ class GameExportResultDialog {
 	/// <summary>
 	/// 起動したゲームの終了を確認する。異常終了した場合はログを開く
 	/// </summary>
+	void ReadCrashLocation(GameRun &run);
 	bool UpdateGameProcess(bool &jumpToBeginning, bool &jumpToLatest);
 
 	std::filesystem::path directory_;
