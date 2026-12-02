@@ -25,6 +25,34 @@ std::string DescribeDependencyError(const std::filesystem::path &source,
 	    source.empty() ? "Startup scene" : PathUtils::ToUtf8(source),
 	    object.name, id, PathUtils::ToUtf8(target), error.what());
 }
+
+struct Dependency {
+	std::reference_wrapper<const std::filesystem::path> resolvedPath;
+	SceneObjectId referringObject{};
+};
+
+std::vector<Dependency> RewriteDependencies(SceneDependencyGraph::Entry &entry,
+                                            const auto &resolveCached,
+                                            const auto &report) {
+	std::vector<Dependency> dependencies;
+	// 先に参照を書き換え、entries への追加で走査中の要素が無効になるのを防ぐ。
+	for (auto &[id, object] : entry.objects) {
+		SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
+			try {
+				const auto &resolved = resolveCached(path);
+				dependencies.push_back({std::cref(resolved), id});
+				return resolved;
+			} catch (const std::bad_alloc &) {
+				throw;
+			} catch (const std::exception &error) {
+				report(id, path, error);
+				return path;
+			}
+		});
+	}
+	return dependencies;
+}
+
 } // namespace
 
 void SceneDependencyGraph::Entry::RestoreScene(Scene &scene) const & {
@@ -58,13 +86,8 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			return cached->second;
 		return resolvedPaths.emplace(path, resolve(path)).first->second;
 	};
-	struct Dependency {
-		std::reference_wrapper<const std::filesystem::path> resolvedPath;
-		SceneObjectId referringObject{};
-	};
 
 	for (std::size_t i = 0; i < entries.size(); ++i) {
-		std::vector<Dependency> dependencies;
 		const auto report = [&](SceneObjectId id, const auto &path,
 		                        const std::exception &error) {
 			const auto &source = entries[i];
@@ -76,21 +99,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			reportIssue(std::move(message), source, id, path);
 		};
 
-		// 先に参照を書き換え、entries への追加で走査中の要素が無効になるのを防ぐ。
-		for (auto &[id, object] : entries[i].objects) {
-			SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
-				try {
-					const auto &resolved = resolveCached(path);
-					dependencies.push_back({std::cref(resolved), id});
-					return resolved;
-				} catch (const std::bad_alloc &) {
-					throw;
-				} catch (const std::exception &error) {
-					report(id, path, error);
-					return path;
-				}
-			});
-		}
+		const auto dependencies = RewriteDependencies(entries[i], resolveCached, report);
 
 		for (const auto &dependency : dependencies) {
 			const auto &path = dependency.resolvedPath.get();
