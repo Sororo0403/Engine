@@ -104,6 +104,54 @@ void ReadFormat(std::span<const std::uint8_t> format, WaveData &data) {
 		                         "alignment or byte rate is invalid.");
 	}
 }
+
+struct WaveChunks {
+	std::span<const std::uint8_t> format;
+	std::span<const std::uint8_t> samples;
+};
+
+WaveChunks ReadChunks(std::span<const std::uint8_t> bytes) {
+	WaveChunks chunks;
+	bool foundFormat = false, foundData = false;
+
+	for (std::size_t offset = 12; offset < bytes.size();) {
+		if (bytes.size() - offset < 8) {
+			throw std::runtime_error("The WAV chunk header is truncated.");
+		}
+
+		const auto length = Read32(bytes, offset + 4);
+		const std::uint64_t padded = std::uint64_t(length) + (length & 1u);
+
+		if (padded > bytes.size() - offset - 8) {
+			throw std::runtime_error(
+			    "The WAV chunk or its alignment byte exceeds RIFF.");
+		}
+
+		const auto chunk = bytes.subspan(offset + 8, length);
+
+		if (HasId(bytes, offset, "fmt ")) {
+			if (foundFormat)
+				throw std::runtime_error(
+				    "The WAV has duplicate fmt chunks.");
+			chunks.format = chunk;
+			foundFormat = true;
+		} else if (HasId(bytes, offset, "data")) {
+			if (foundData)
+				throw std::runtime_error(
+				    "The WAV has duplicate data chunks.");
+			chunks.samples = chunk;
+			foundData = true;
+		}
+
+		offset += 8 + static_cast<std::size_t>(padded);
+	}
+
+	if (!foundFormat || !foundData || chunks.samples.empty()) {
+		throw std::runtime_error(
+		    "The WAV needs one fmt chunk and nonempty data.");
+	}
+	return chunks;
+}
 } // namespace
 
 bool WaveReader::Decode(std::span<const std::uint8_t> bytes, WaveData &data,
@@ -124,45 +172,7 @@ bool WaveReader::Decode(std::span<const std::uint8_t> bytes, WaveData &data,
 		}
 
 		bytes = bytes.first(static_cast<std::size_t>(declared));
-		std::span<const std::uint8_t> format, samples;
-		bool foundFormat = false, foundData = false;
-
-		for (std::size_t offset = 12; offset < bytes.size();) {
-			if (bytes.size() - offset < 8) {
-				throw std::runtime_error("The WAV chunk header is truncated.");
-			}
-
-			const auto length = Read32(bytes, offset + 4);
-			const std::uint64_t padded = std::uint64_t(length) + (length & 1u);
-
-			if (padded > bytes.size() - offset - 8) {
-				throw std::runtime_error(
-				    "The WAV chunk or its alignment byte exceeds RIFF.");
-			}
-
-			const auto chunk = bytes.subspan(offset + 8, length);
-
-			if (HasId(bytes, offset, "fmt ")) {
-				if (foundFormat)
-					throw std::runtime_error(
-					    "The WAV has duplicate fmt chunks.");
-				format = chunk;
-				foundFormat = true;
-			} else if (HasId(bytes, offset, "data")) {
-				if (foundData)
-					throw std::runtime_error(
-					    "The WAV has duplicate data chunks.");
-				samples = chunk;
-				foundData = true;
-			}
-
-			offset += 8 + static_cast<std::size_t>(padded);
-		}
-
-		if (!foundFormat || !foundData || samples.empty()) {
-			throw std::runtime_error(
-			    "The WAV needs one fmt chunk and nonempty data.");
-		}
+		const auto [format, samples] = ReadChunks(bytes);
 
 		WaveData next;
 		ReadFormat(format, next);
