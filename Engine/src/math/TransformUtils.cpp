@@ -182,13 +182,12 @@ bool TransformUtils::AreEqual(const Transform &left, const Transform &right) {
 	}
 
 	// qと-qは同じ回転を表すため、両方の符号で比較する
-	const auto close = [](float x, float y) {
-		return std::abs(x - y) <= 0.000001f;
-	};
-	const bool same = close(a.x, b.x) && close(a.y, b.y) && close(a.z, b.z) &&
-	                  close(a.w, b.w);
-	const bool opposite = close(a.x, -b.x) && close(a.y, -b.y) &&
-	                      close(a.z, -b.z) && close(a.w, -b.w);
+	using namespace DirectX;
+	const auto first = XMLoadFloat4(&a);
+	const auto second = XMLoadFloat4(&b);
+	const auto tolerance = XMVectorReplicate(0.000001f);
+	const bool same = XMVector4NearEqual(first, second, tolerance);
+	const bool opposite = XMVector4NearEqual(first, XMVectorNegate(second), tolerance);
 
 	return equal(left.translation, right.translation) &&
 	       equal(left.scale, right.scale) && (same || opposite);

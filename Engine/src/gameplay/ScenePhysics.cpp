@@ -205,6 +205,11 @@ RigidBodyDescription DescribeCollider(SceneObjectId id, const SceneObject &o,
 }
 
 /// 有効な剛体と同じワールドで衝突する固体を集め、姿勢を外部から受け取る物体を記録する。
+bool IsSceneDriven(bool character, bool drivenByMotion,
+                   const std::optional<RigidBodySettings> &body) {
+	return character || (drivenByMotion && (!body || !body->enabled || body->isKinematic));
+}
+
 SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &active,
                                const SceneHierarchy::WorldTransforms &transforms,
                                SceneObjectId &invalid) {
@@ -228,9 +233,7 @@ SceneBodies CollectSceneBodies(const Scene &scene, const SceneActivity::States &
 			    "A solid Collider below a Rigid Body needs its own Rigid Body; "
 			    "compound colliders are not supported yet.");
 		auto d = DescribeCollider(id, o, transforms.at(id).matrix);
-		if (character || (hierarchy.drivenByMotion &&
-		                  (!d.rigidBody || !d.rigidBody->enabled ||
-		                   d.rigidBody->isKinematic))) {
+		if (IsSceneDriven(character, hierarchy.drivenByMotion, d.rigidBody)) {
 			if (!d.rigidBody)
 				d.rigidBody = RigidBodySettings{};
 			d.rigidBody->enabled = true;
@@ -314,12 +317,13 @@ bool ScenePhysics::Configure(const Scene &scene, bool preserve,
 		if (same) {
 			next.world_ = world_;
 
-			for (const auto &d : descriptions) {
-				if (!SynchronizeBodyPose(*next.world_, d, error)) {
-					if (invalidObject)
-						*invalidObject = d.object;
-					return false;
-				}
+			const auto failed = std::ranges::find_if(descriptions, [&](const auto &body) {
+				return !SynchronizeBodyPose(*next.world_, body, error);
+			});
+			if (failed != descriptions.end()) {
+				if (invalidObject)
+					*invalidObject = failed->object;
+				return false;
 			}
 		} else {
 			if (preserve && world_)
