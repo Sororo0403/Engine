@@ -5,6 +5,27 @@
 #include <imgui.h>
 #include <string>
 
+namespace {
+
+bool DrawCameraActions(const ImGuiSystem &ui, SceneObjectId id,
+                       const SceneObject &object, CameraInspector::Request &request) {
+	if (!ImGui::BeginPopupContextItem("CameraActions"))
+		return false;
+
+	using Action = CameraInspector::Action;
+	if (ui.MenuItem("Align to Scene View")) {
+		request = {Action::ALIGN_VIEW, id};
+	}
+	if (object.camera->IsValid() && ui.MenuItem("Play From This Camera")) {
+		request = {Action::PLAY_FROM_CAMERA, id};
+	}
+	const bool remove = ui.MenuItem("Remove Camera");
+	ImGui::EndPopup();
+	return remove;
+}
+
+} // namespace
+
 bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
                            SceneObject &object, EditorHistory &history,
                            Request &request) const {
@@ -19,18 +40,7 @@ bool CameraInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 
 	const bool open = ui.CollapsingHeader("Camera");
 	ImGui::SetItemTooltip("Right-click for camera actions.");
-	bool remove = false;
-	if (ImGui::BeginPopupContextItem("CameraActions")) {
-		if (ui.MenuItem("Align to Scene View")) {
-			request = {Action::ALIGN_VIEW, id};
-		}
-		if (object.camera->IsValid() && ui.MenuItem("Play From This Camera")) {
-			request = {Action::PLAY_FROM_CAMERA, id};
-		}
-		remove = ui.MenuItem("Remove Camera");
-		ImGui::EndPopup();
-	}
-	if (remove) {
+	if (DrawCameraActions(ui, id, object, request)) {
 		changed = history.SetCamera(id, std::nullopt);
 	} else if (open) {
 		auto edited = *object.camera;
