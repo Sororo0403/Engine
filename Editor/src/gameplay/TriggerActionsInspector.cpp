@@ -676,6 +676,27 @@ bool TriggerActionsInspector::Draw(
 	return changed && history.SetTriggerActions(id, std::move(edited));
 }
 
+namespace {
+
+void DrawActionSummary(const ImGuiSystem &ui, const Scene &scene,
+                       const TriggerAction &action, std::size_t index) {
+	auto summary = std::format("Action {}: {}", index + 1, EventLabel(action.event));
+	if (action.UsesTarget())
+		summary += " / " + TargetLabel(scene, action.target);
+	summary += std::format(" / {}{}", OperationLabel(action.operation),
+	                       action.once ? " / Once" : "");
+	ui.Text(summary);
+	if (action.UsesContact()) {
+		if (action.contactTag.empty())
+			ui.Text(std::format("Contact: {}", ContactLabel(action.contact)));
+		else
+			ui.Text(std::format("Contact: {} / Tag: {}",
+			                    ContactLabel(action.contact), action.contactTag));
+	}
+}
+
+} // namespace
+
 void TriggerActionsInspector::DrawReadOnly(const ImGuiSystem &ui,
                                            const Scene &scene,
                                            const SceneObject &object) const {
@@ -685,19 +706,7 @@ void TriggerActionsInspector::DrawReadOnly(const ImGuiSystem &ui,
 
 	for (std::size_t i = 0; i < object.triggerActions->actions.size(); ++i) {
 		const auto &action = object.triggerActions->actions[i];
-		auto summary = std::format("Action {}: {}", i + 1, EventLabel(action.event));
-		if (action.UsesTarget())
-			summary += " / " + TargetLabel(scene, action.target);
-		summary += std::format(" / {}{}", OperationLabel(action.operation),
-		                       action.once ? " / Once" : "");
-		ui.Text(summary);
-		if (action.UsesContact()) {
-			if (action.contactTag.empty())
-				ui.Text(std::format("Contact: {}", ContactLabel(action.contact)));
-			else
-				ui.Text(std::format("Contact: {} / Tag: {}",
-				                    ContactLabel(action.contact), action.contactTag));
-		}
+		DrawActionSummary(ui, scene, action, i);
 		if (action.cameraBlendSeconds > 0)
 			ui.Text(std::format("Blend: {:.3f} s", action.cameraBlendSeconds));
 		if (action.delaySeconds > 0)
