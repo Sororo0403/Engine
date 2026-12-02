@@ -5608,11 +5608,10 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 		return false;
 	}
 
-	for (const auto id : playSelection_.GetIds()) {
-		if (!selectionBounds_.Update(playSceneRenderer_, id)) {
-			return false;
-		}
-	}
+	if (!std::ranges::all_of(playSelection_.GetIds(), [&](SceneObjectId id) {
+	        return selectionBounds_.Update(playSceneRenderer_, id);
+	    }))
+		return false;
 
 	playSceneReady_ = playSceneRenderer_.UpdateDebugLines();
 	return playSceneReady_;
@@ -5754,13 +5753,9 @@ bool EditorScene::HasSelection() const {
 
 	const Scene &scene = document_.GetScene();
 
-	for (const SceneObjectId id : selection_.GetIds()) {
-		if (!scene.Contains(id)) {
-			return false;
-		}
-	}
-
-	return true;
+	return std::ranges::all_of(selection_.GetIds(), [&](SceneObjectId id) {
+		return scene.Contains(id);
+	});
 }
 
 bool EditorScene::HasSingleSelection() const {
