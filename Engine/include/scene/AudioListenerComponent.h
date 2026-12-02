@@ -10,7 +10,7 @@ struct AudioListenerComponent {
 	/// 受信位置はTransformから取得する
 	/// </summary>
 	/// <returns>常にtrue。ワールド姿勢は収集時に検証する</returns>
-	bool IsValid() const {
+	static bool IsValid() {
 		return true;
 	}
 

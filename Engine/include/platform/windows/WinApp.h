@@ -20,7 +20,7 @@ class WinApp {
 	/// Windowsメッセージを処理する
 	/// </summary>
 	/// <returns>true:継続 false:終了要求あり</returns>
-	bool ProcessMessages();
+	static bool ProcessMessages();
 
 	/// <summary>
 	/// ウィンドウを閉じる要求を取得し、要求をクリアする
