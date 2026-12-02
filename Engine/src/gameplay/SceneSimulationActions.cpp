@@ -8,6 +8,7 @@
 #include <array>
 #include <cstring>
 #include <format>
+#include <iterator>
 #include <utility>
 
 namespace {
@@ -304,8 +305,10 @@ bool SceneSimulation::ApplyTriggerActions(
 	std::set<std::pair<SceneObjectId, std::size_t>> occupied;
 	if (!pausedAtFrameStart)
 		QueueOccupancySignals(signals, occupied);
-	for (const auto button : ui_.GetClicks())
-		signals.push_back({button, TriggerAction::Event::BUTTON_CLICK});
+	std::ranges::transform(ui_.GetClicks(), std::back_inserter(signals),
+	                       [](SceneObjectId button) {
+	                       return ActionSignal{button, TriggerAction::Event::BUTTON_CLICK};
+	                       });
 	if (const auto button = ui_.GetFocusEntered())
 		signals.push_back({button, TriggerAction::Event::BUTTON_FOCUS});
 	QueueNamedInputSignals(pressedActions, signals);
@@ -596,11 +599,8 @@ bool SceneSimulation::ApplyTriggerActions(
 		}
 
 		// 操作が生成した検知は観察用に残し、操作の実行だけを次の正の時間の更新へ送る。
-		for (const auto &event : frameEvents_) {
-			if (event.IsContactChange()) {
-				events.push_back(event);
-			}
-		}
+		std::ranges::copy_if(frameEvents_, std::back_inserter(events),
+		                     &TriggerEvent::IsContactChange);
 
 		frameEvents_.swap(events);
 	}
@@ -758,15 +758,15 @@ bool SceneSimulation::ApplyTriggerActions(
 		}
 	}
 
-	for (const auto &message : scriptMessages) {
-		if (!scripts_.QueueTriggerMessage(scene_, message.receiver,
-		                                  message.sender, message.name,
-		                                  error)) {
-			error = "Send Script Message failed: " + error;
-			if (invalidObject)
-				*invalidObject = message.sender;
-			return false;
-		}
+	const auto failedMessage = std::ranges::find_if(scriptMessages, [&](const auto &message) {
+		return !scripts_.QueueTriggerMessage(scene_, message.receiver, message.sender,
+		                                     message.name, error);
+	});
+	if (failedMessage != scriptMessages.end()) {
+		error = "Send Script Message failed: " + error;
+		if (invalidObject)
+			*invalidObject = failedMessage->sender;
+		return false;
 	}
 
 	for (const auto &[id, speed] : launches) {
