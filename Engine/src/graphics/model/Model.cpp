@@ -42,27 +42,7 @@ bool Model::Initialize(ID3D12Device *device, ID3D12CommandQueue *commandQueue,
 			}
 		}
 
-		// 既定材質も独立した共有リソースとして作成し、モデルは参照だけを持つ。
-		defaultMaterials_.reserve(data.materials.size());
-		materialNames_.reserve(data.materials.size());
-		usedMaterials_.assign(data.materials.size(), false);
-
-		for (const auto &source : data.materials) {
-			materialNames_.push_back(source.name);
-			MaterialData material;
-			material.baseColor = source.baseColor;
-			auto resource = std::make_shared<MaterialResource>();
-
-			if (!resource->Initialize(device, commandQueue, material,
-			                          source.baseColorTexture)) {
-				Finalize();
-				return false;
-			}
-
-			defaultMaterials_.push_back(std::move(resource));
-		}
-
-		if (!CreateMeshes(device, data)) {
+		if (!CreateMaterials(device, commandQueue, data) || !CreateMeshes(device, data)) {
 			Finalize();
 			return false;
 		}
@@ -87,6 +67,29 @@ bool Model::Initialize(ID3D12Device *device, ID3D12CommandQueue *commandQueue,
 		return false;
 	}
 
+	return true;
+}
+
+bool Model::CreateMaterials(ID3D12Device *device, ID3D12CommandQueue *commandQueue,
+                            const ModelData &data) {
+	// 既定材質も独立した共有リソースとして作成し、モデルは参照だけを持つ。
+	defaultMaterials_.reserve(data.materials.size());
+	materialNames_.reserve(data.materials.size());
+	usedMaterials_.assign(data.materials.size(), false);
+
+	for (const auto &source : data.materials) {
+		materialNames_.push_back(source.name);
+		MaterialData material;
+		material.baseColor = source.baseColor;
+		auto resource = std::make_shared<MaterialResource>();
+
+		if (!resource->Initialize(device, commandQueue, material,
+		                          source.baseColorTexture)) {
+			return false;
+		}
+
+		defaultMaterials_.push_back(std::move(resource));
+	}
 	return true;
 }
 

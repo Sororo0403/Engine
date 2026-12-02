@@ -171,6 +171,8 @@ class Model {
 	/// <param name="data">読み込み済みのモデルデータ</param>
 	/// <returns>true:成功 false:材質番号が無効、または作成失敗</returns>
 	bool CreateMeshes(ID3D12Device *device, const ModelData &data);
+	bool CreateMaterials(ID3D12Device *device, ID3D12CommandQueue *commandQueue,
+	                     const ModelData &data);
 
   private:
 	// 全メッシュを囲む、モデルのローカル座標のボックス

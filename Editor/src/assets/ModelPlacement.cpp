@@ -209,11 +209,10 @@ bool ModelPlacement::GetSurfaceTranslation(
 		return false;
 	}
 
-	for (const auto &point : bounds) {
-		if (!MathUtils::IsFinite(point)) {
-			return false;
-		}
-	}
+	if (!std::ranges::all_of(bounds, [](const auto &point) {
+	        return MathUtils::IsFinite(point);
+	    }))
+		return false;
 
 	if (!surface.onSurface) {
 		translation = surface.position;
