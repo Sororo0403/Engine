@@ -583,10 +583,9 @@ bool HierarchyPanel::SelectAllVisible(const Scene &scene,
 	return changed;
 }
 
-bool HierarchyPanel::NavigateSelection(
-    std::span<const SceneObjectId> visibleIds, EditorSelection &selection,
-    SceneObjectId &focusId) {
-	focusId = 0;
+namespace {
+
+bool CanNavigateHierarchy() {
 	const auto &io = ImGui::GetIO();
 
 	if (io.AppFocusLost || io.WantTextInput || io.KeyAlt ||
@@ -605,6 +604,39 @@ bool HierarchyPanel::NavigateSelection(
 	    })) {
 		return false;
 	}
+	return true;
+}
+
+std::size_t GetNavigationIndex(std::span<const SceneObjectId> visibleIds,
+                               SceneObjectId activeId, ImGuiKey pressed) {
+	const auto active = std::find(visibleIds.begin(), visibleIds.end(),
+	                              activeId);
+	std::size_t index = 0;
+
+	if (pressed == ImGuiKey_End ||
+	    (active == visibleIds.end() && pressed == ImGuiKey_UpArrow)) {
+		index = visibleIds.size() - 1;
+	} else if (pressed != ImGuiKey_Home && active != visibleIds.end()) {
+		index = static_cast<std::size_t>(active - visibleIds.begin());
+
+		if (pressed == ImGuiKey_UpArrow && index > 0) {
+			--index;
+		} else if (pressed == ImGuiKey_DownArrow &&
+		           index + 1 < visibleIds.size()) {
+			++index;
+		}
+	}
+	return index;
+}
+
+} // namespace
+
+bool HierarchyPanel::NavigateSelection(
+    std::span<const SceneObjectId> visibleIds, EditorSelection &selection,
+    SceneObjectId &focusId) {
+	focusId = 0;
+	if (!CanNavigateHierarchy())
+		return false;
 
 	ImGuiKey pressed = ImGuiKey_None;
 	bool control = false;
@@ -631,23 +663,7 @@ bool HierarchyPanel::NavigateSelection(
 		return false;
 	}
 
-	const auto active = std::find(visibleIds.begin(), visibleIds.end(),
-	                              selection.GetActiveId());
-	std::size_t index = 0;
-
-	if (pressed == ImGuiKey_End ||
-	    (active == visibleIds.end() && pressed == ImGuiKey_UpArrow)) {
-		index = visibleIds.size() - 1;
-	} else if (pressed != ImGuiKey_Home && active != visibleIds.end()) {
-		index = static_cast<std::size_t>(active - visibleIds.begin());
-
-		if (pressed == ImGuiKey_UpArrow && index > 0) {
-			--index;
-		} else if (pressed == ImGuiKey_DownArrow &&
-		           index + 1 < visibleIds.size()) {
-			++index;
-		}
-	}
+	const auto index = GetNavigationIndex(visibleIds, selection.GetActiveId(), pressed);
 
 	focusId = visibleIds[index];
 	scrollToId_ = focusId;
