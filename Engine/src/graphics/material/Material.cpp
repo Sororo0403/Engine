@@ -19,7 +19,6 @@ bool Material::Initialize(ConstantBufferPool &pool,
 	static_assert(offsetof(MaterialData, uvScale) == 16);
 	static_assert(offsetof(MaterialData, uvOffset) == 24);
 	static_assert(offsetof(MaterialData, shadingMode) == 32);
-	static_assert(offsetof(MaterialData, receiveFog) == 36);
 
 	if (!constantBuffer_.Initialize(pool)) {
 		return false;

@@ -106,7 +106,6 @@ std::map<SceneObjectId, SceneObject> Scene::TakeObjects() && {
 void Scene::Clear() {
 	objects_.clear();
 	lighting_.reset();
-	fog_ = {};
 }
 
 void Scene::ReplaceObjects(std::map<SceneObjectId, SceneObject> objects) {
@@ -182,7 +181,6 @@ void Scene::CopyFrom(const Scene &source) {
 
 void Scene::CopySettingsAndIssuedIdsFrom(const Scene &source) {
 	lighting_ = source.lighting_;
-	fog_ = source.fog_;
 	// 削除済み物体のIDも復元できるよう、発行済み番号を引き継ぐ。
 	IncludeIssuedIdsFrom(source);
 }
@@ -196,19 +194,9 @@ bool Scene::SetLighting(std::optional<LightingSettings> lighting) {
 	return true;
 }
 
-bool Scene::SetFog(const FogSettings &fog) {
-	if (!fog.IsValid()) {
-		return false;
-	}
-
-	fog_ = fog;
-	return true;
-}
-
 void Scene::Swap(Scene &other) noexcept {
 	objects_.swap(other.objects_);
 	lighting_.swap(other.lighting_);
-	std::swap(fog_, other.fog_);
 	std::swap(nextObjectId_, other.nextObjectId_);
 }
 

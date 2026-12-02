@@ -1258,7 +1258,7 @@ bool EditorHistory::SetTriggerActions(
 }
 
 bool EditorHistory::SceneLightingCommand::Settings::ApplyTo(Scene &scene) const {
-	return scene.SetLighting(lighting) && scene.SetFog(fog);
+	return scene.SetLighting(lighting);
 }
 
 bool EditorHistory::SceneLightingCommand::Undo(Scene &scene) const {
@@ -1269,17 +1269,16 @@ bool EditorHistory::SceneLightingCommand::Redo(Scene &scene) const {
 	return after.ApplyTo(scene);
 }
 
-bool EditorHistory::SetSceneLighting(std::optional<LightingSettings> lighting,
-                                     const FogSettings &fog) {
-	if ((lighting && !lighting->IsValid()) || !fog.IsValid()) {
+bool EditorHistory::SetSceneLighting(std::optional<LightingSettings> lighting) {
+	if (lighting && !lighting->IsValid()) {
 		return false;
 	}
 
 	CommitEdit();
 
 	SceneLightingCommand command{
-	    .before = {scene_.GetLighting(), scene_.GetFog()},
-	    .after = {lighting, fog},
+	    .before = {scene_.GetLighting()},
+	    .after = {lighting},
 	};
 	if (command.before == command.after) {
 		return true;

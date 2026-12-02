@@ -255,7 +255,6 @@ bool SceneRenderer::Update(int width, int height) {
 
 		if (!SynchronizeObjects())
 			return false;
-		world_->SetFog(scene_.GetFog());
 		const bool updated = width == 0 && height == 0
 		                         ? render_.Update(*world_)
 		                         : render_.Update(*world_, width, height);
@@ -419,7 +418,6 @@ bool SceneRenderer::SynchronizeObjects() {
 			data.uvScale = {meshRenderer.uvScale[0] * scale.x, meshRenderer.uvScale[1] * scale.y};
 			data.uvOffset = {meshRenderer.uvOffset[0] * scale.x + offset.x,
 			                 meshRenderer.uvOffset[1] * scale.y + offset.y};
-			data.receiveFog = meshRenderer.receiveFog ? 1 : 0;
 		}
 		return true;
 	};

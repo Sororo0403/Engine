@@ -17,7 +17,6 @@ struct MeshRendererComponent {
 	static constexpr std::array<float, 2> kDefaultUvOffset{0.0f, 0.0f};
 	std::array<float, 2> uvScale = kDefaultUvScale;
 	std::array<float, 2> uvOffset = kDefaultUvOffset;
-	bool receiveFog = true;
 	MaterialSlotBindings materials;
 
 	bool HasUvTransform() const {

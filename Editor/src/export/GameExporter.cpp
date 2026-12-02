@@ -892,8 +892,7 @@ bool ProcessExport(const Scene &scene, const GameExportOptions &options,
 		auto graph = SceneDependencyGraph::Read(
 		    {.source = options.startupScenePath,
 		     .objects = scene.GetObjects(),
-		     .lighting = scene.GetLighting(),
-		     .fog = scene.GetFog()},
+		     .lighting = scene.GetLighting()},
 		    [&](const auto &path) {
 			    const auto absolute = resolveReference(path);
 			    auto resolved = ResourceFile(fs::canonical(absolute.parent_path()),

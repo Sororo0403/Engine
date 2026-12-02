@@ -258,8 +258,7 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 		auto graph = SceneDependencyGraph::Read(
 		    {.source = sceneFile,
 		     .objects = std::move(candidate).TakeObjects(),
-		     .lighting = candidate.GetLighting(),
-		     .fog = candidate.GetFog()},
+		     .lighting = candidate.GetLighting()},
 		    [&](const auto &path) { return PackageFile(sourceRoot, path); },
 		    [&](const auto &path, Scene &loaded) {
 			    loadScene(path, loaded, "Could not read an imported destination scene.");

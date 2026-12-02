@@ -809,7 +809,6 @@ class EditorScene final : public IScene {
 	bool exportCheckInterrupted_ = false;
 	GameSettingsDialog gameSettingsDialog_;
 	float sceneAmbientDraft_ = 0.0f;
-	FogSettings sceneFogDraft_;
 	bool sceneAmbientOverride_ = false;
 	bool sceneSettingsOpenRequested_ = false;
 	GameConfig exportConfig_;

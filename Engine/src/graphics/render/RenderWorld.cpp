@@ -1,7 +1,6 @@
 #include "graphics/render/RenderWorld.h"
 #include "core/Logger.h"
 #include "graphics/lighting/DirectionalLight.h"
-#include "graphics/lighting/FogSettings.h"
 #include "graphics/lighting/PointLights.h"
 #include "graphics/lighting/SpotLights.h"
 #include "graphics/camera/Camera.h"
@@ -176,7 +175,6 @@ struct RenderWorld::Impl {
 	std::vector<PointLightData> pointLightData_;
 	std::vector<SpotLightData> spotLightData_;
 	DirectionalLightsData lightData_{};
-	FogSettings fog_;
 	ShadowSettings shadowSettings_;
 	ShadowMap shadows_;
 
@@ -408,12 +406,6 @@ void RenderWorld::SetDirectionalLights(const DirectionalLightsData &lights) {
 	impl_->prepared_ = false;
 }
 
-void RenderWorld::SetFog(const FogSettings &fog) {
-	if (fog.IsValid()) {
-		impl_->fog_ = fog;
-	}
-}
-
 bool RenderWorld::SetCameraPose(const CameraPose &pose) {
 	if (!impl_->camera_.SetPose(pose)) {
 		return false;
@@ -515,11 +507,6 @@ void RenderWorld::Draw(MeshRenderer &renderer,
 		return;
 	}
 
-	const auto &settings = impl_->fog_;
-	const MeshFogData fog = settings.enabled && settings.strength > 0.0f
-	    ? MeshFogData{impl_->camera_.GetViewOrigin(), settings.start,
-	                  settings.color, settings.end, settings.strength}
-	    : MeshFogData{};
 	for (const auto &slot : impl_->slots_) {
 		if (!slot.object_ || !slot.object_->visibleInCamera_) {
 			continue;
@@ -527,7 +514,7 @@ void RenderWorld::Draw(MeshRenderer &renderer,
 
 		slot.object_->instance_.Draw(commandList, renderer, impl_->light_,
 		                             impl_->pointLights_, impl_->spotLights_,
-		                             impl_->shadows_, fog);
+		                             impl_->shadows_);
 	}
 
 	// モデルの深度を使い、登録された線をまとめて描画する

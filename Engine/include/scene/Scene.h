@@ -1,6 +1,5 @@
 #pragma once
 
-#include "graphics/lighting/FogSettings.h"
 #include "graphics/lighting/LightingSettings.h"
 #include "scene/SceneObject.h"
 #include "scene/SceneObjectId.h"
@@ -137,23 +136,12 @@ class Scene {
 	/// </summary>
 	bool SetLighting(std::optional<LightingSettings> lighting);
 
-	/// <summary>
-	/// シーンの距離霧を取得する
-	/// </summary>
-	const FogSettings &GetFog() const { return fog_; }
-
-	/// <summary>
-	/// 有効な距離霧の設定を保存する
-	/// </summary>
-	bool SetFog(const FogSettings &fog);
-
   private:
 	/// 両方のシーンの発行済みIDを再利用しないよう、次の発行番号を更新する。
 	void IncludeIssuedIdsFrom(const Scene &source) noexcept;
 	void CopySettingsAndIssuedIdsFrom(const Scene &source);
 
 	std::optional<LightingSettings> lighting_;
-	FogSettings fog_;
 	std::map<SceneObjectId, SceneObject> objects_;
 	SceneObjectId nextObjectId_ = 1;
 };

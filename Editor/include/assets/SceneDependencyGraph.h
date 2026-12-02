@@ -1,6 +1,5 @@
 #pragma once
 
-#include "graphics/lighting/FogSettings.h"
 #include "graphics/lighting/LightingSettings.h"
 #include "scene/SceneObject.h"
 #include <filesystem>
@@ -22,9 +21,8 @@ class SceneDependencyGraph {
 		bool prefab = false;
 		SceneObjectId nextSourceId = 0;
 		std::optional<LightingSettings> lighting;
-		FogSettings fog;
 
-		/// 書き出し用シーンへ物体、照明、霧を反映する。右辺値では物体を移す。
+		/// 書き出し用シーンへ物体、照明を反映する。右辺値では物体を移す。
 		void RestoreScene(Scene &scene) const &;
 		void RestoreScene(Scene &scene) &&;
 

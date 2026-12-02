@@ -98,16 +98,7 @@ cbuffer MaterialBuffer : register(b2) {
 	float2 uvScale;
 	float2 uvOffset;
 	uint shadingMode;
-	uint receiveFog;
-	uint2 materialPadding;
-};
-
-cbuffer FogBuffer : register(b7) {
-	float3 fogCameraPosition;
-	float fogStart;
-	float3 fogColor;
-	float fogEnd;
-	float fogStrength;
+	uint3 materialPadding;
 };
 
 float4 PSMain(VertexOutput input) : SV_Target0 {
@@ -169,11 +160,6 @@ float4 PSMain(VertexOutput input) : SV_Target0 {
 
 	float3 color =
 	    textureColor.rgb * input.color.rgb * baseColor.rgb * lighting;
-	if (receiveFog != 0 && fogStrength > 0.0f) {
-		float distanceToCamera = length(input.worldPosition - fogCameraPosition);
-		float fogAmount = smoothstep(fogStart, fogEnd, distanceToCamera) * fogStrength;
-		color = lerp(color, fogColor, fogAmount);
-	}
 	float alpha = textureColor.a * input.color.a * baseColor.a;
 
 	return float4(color, alpha);

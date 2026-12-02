@@ -39,7 +39,6 @@ void SceneDependencyGraph::Entry::RestoreScene(Scene &scene) && {
 
 void SceneDependencyGraph::Entry::ApplyEnvironment(Scene &scene) const {
 	scene.SetLighting(lighting);
-	scene.SetFog(fog);
 }
 
 std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
@@ -129,8 +128,7 @@ std::vector<SceneDependencyGraph::Entry> SceneDependencyGraph::Read(
 			                   .objects = std::move(target).TakeObjects(),
 			                   .prefab = prefab,
 			                   .nextSourceId = counter,
-			                   .lighting = target.GetLighting(),
-			                   .fog = target.GetFog()});
+			                   .lighting = target.GetLighting()});
 		}
 	}
 

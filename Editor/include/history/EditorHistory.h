@@ -667,14 +667,12 @@ class EditorHistory {
 	/// <summary>
 	/// シーン固有の照明設定を変更し、履歴に登録する
 	/// </summary>
-	bool SetSceneLighting(std::optional<LightingSettings> lighting,
-	                      const FogSettings &fog);
+	bool SetSceneLighting(std::optional<LightingSettings> lighting);
 
   private:
 	struct SceneLightingCommand {
 		struct Settings {
 			std::optional<LightingSettings> lighting;
-			FogSettings fog;
 
 			bool operator==(const Settings &) const = default;
 			bool ApplyTo(Scene &scene) const;

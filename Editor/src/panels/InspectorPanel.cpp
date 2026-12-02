@@ -527,11 +527,6 @@ bool InspectorPanel::Draw(
 		rendererOpen = ui.CollapsingHeader("Mesh Renderer");
 		ImGui::SetItemTooltip("Right-click for renderer actions.");
 		if (ImGui::BeginPopupContextItem("MeshRendererActions")) {
-			if (ImGui::MenuItem("Receive Fog", nullptr, object->meshRenderer->receiveFog)) {
-				auto renderer = *object->meshRenderer;
-				renderer.receiveFog = !renderer.receiveFog;
-				changed |= history.SetMeshRenderer(inspectedObjectId, std::move(renderer));
-			}
 			if (ui.MenuItem("Remove Mesh Renderer", nullptr, true))
 				objectRequest_ = {ObjectAction::REMOVE_MESH_RENDERER, inspectedObjectId};
 			ImGui::EndPopup();
@@ -1037,13 +1032,11 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 	if (object->meshRenderer) {
 		const auto &renderer = *object->meshRenderer;
 		const bool hasUvTransform = renderer.HasUvTransform();
-		if (!hasUvTransform && renderer.receiveFog && renderer.materials.slots.empty() &&
+		if (!hasUvTransform && renderer.materials.slots.empty() &&
 		    renderer.textures.slots.empty()) {
 			ui.Text(renderer.visible ? "Mesh Renderer (visible)" : "Mesh Renderer (hidden)");
 		} else if (ui.CollapsingHeader("Mesh Renderer")) {
 			ui.Text(renderer.visible ? "Visible: Yes" : "Visible: No");
-			if (!renderer.receiveFog)
-				ui.Text("Receive Fog: No");
 			if (hasUvTransform) {
 				ui.Text(std::format("UV Tiling: {:.3f}, {:.3f}",
 				                    renderer.uvScale[0], renderer.uvScale[1]));

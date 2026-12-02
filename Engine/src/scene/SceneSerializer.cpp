@@ -959,8 +959,6 @@ Json WriteMeshRenderer(const MeshRendererComponent &renderer) {
 	    {"uvOffset", renderer.uvOffset}};
 	if (!renderer.materials.slots.empty())
 		result["materials"] = WriteBindings(renderer.materials);
-	if (!renderer.receiveFog)
-		result["receiveFog"] = false;
 	return result;
 }
 
@@ -971,7 +969,6 @@ MeshRendererComponent ReadMeshRenderer(const Json &value) {
 		renderer.materials = ReadBindings(value.at("materials"));
 	renderer.uvScale = ReadFloat2(value.at("uvScale"));
 	renderer.uvOffset = ReadFloat2(value.at("uvOffset"));
-	renderer.receiveFog = value.value("receiveFog", true);
 	return renderer;
 }
 
@@ -1201,29 +1198,10 @@ LightingSettings ReadLighting(const Json &value) {
 	return LightingSettings{value.at("ambient").get<float>()};
 }
 
-Json WriteFog(const FogSettings &fog) {
-	return {{"enabled", fog.enabled}, {"color", ToJson(fog.color)},
-	        {"start", fog.start}, {"end", fog.end}, {"strength", fog.strength}};
-}
-
-FogSettings ReadFog(const Json &value) {
-	FogSettings fog;
-	fog.enabled = value.at("enabled").get<bool>();
-	fog.color = ReadFloat3(value.at("color"));
-	fog.start = value.at("start").get<float>();
-	fog.end = value.at("end").get<float>();
-	fog.strength = value.at("strength").get<float>();
-	return fog;
-}
-
 void ApplySceneEnvironment(const Json &document, Scene &candidate) {
 	if (const auto lighting = document.find("lighting");
 	    lighting != document.end() && !candidate.SetLighting(ReadLighting(*lighting))) {
 		throw std::runtime_error("シーンの照明設定が無効です。");
-	}
-	if (const auto fog = document.find("fog");
-	    fog != document.end() && !candidate.SetFog(ReadFog(*fog))) {
-		throw std::runtime_error("シーンの霧の設定が無効です。");
 	}
 }
 
@@ -1288,9 +1266,6 @@ Json BuildSceneDocument(const Scene &scene) {
 		document["lighting"] = WriteLighting(*lighting);
 	}
 
-	if (const auto &fog = scene.GetFog(); fog != FogSettings{}) {
-		document["fog"] = WriteFog(fog);
-	}
 	return document;
 }
 
@@ -1371,7 +1346,6 @@ bool SceneSerializer::ReplaceObjectsIfSerializable(
 	Scene candidate;
 	candidate.ReplaceObjects(std::move(objects));
 	if (!candidate.SetLighting(scene.GetLighting()) ||
-	    !candidate.SetFog(scene.GetFog()) ||
 	    !Validate(candidate))
 		return false;
 	scene.AdoptValidatedObjects(candidate);

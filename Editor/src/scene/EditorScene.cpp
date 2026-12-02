@@ -1929,7 +1929,6 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		const auto &lighting = document_.GetScene().GetLighting();
 		sceneAmbientOverride_ = lighting.has_value();
 		sceneAmbientDraft_ = lighting ? lighting->ambient : exportConfig_.lighting.ambient;
-		sceneFogDraft_ = document_.GetScene().GetFog();
 		sceneSettingsOpenRequested_ = true;
 		stage_ = DialogStage::SCENE_SETTINGS;
 		return;
@@ -4049,28 +4048,12 @@ void EditorScene::UpdateDialogs() {
 				                      exportConfig_.lighting.ambient);
 			}
 
-			ImGui::Separator();
-			ImGui::Checkbox("Distance Fog", &sceneFogDraft_.enabled);
-			if (sceneFogDraft_.enabled || !sceneFogDraft_.IsValid()) {
-				ImGui::ColorEdit3("Fog Color", &sceneFogDraft_.color.x);
-				ImGui::InputFloat("Fog Start", &sceneFogDraft_.start);
-				ImGui::InputFloat("Fog End", &sceneFogDraft_.end);
-				ImGui::SliderFloat("Fog Strength", &sceneFogDraft_.strength, 0.0f,
-				                   1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-			}
-
-			const bool validFog = sceneFogDraft_.IsValid();
-			if (!validFog) {
-				ImGui::TextWrapped("Use finite fog distances with 0 <= Start < End. "
-				                   "Fog color channels and strength must be between 0 and 1.");
-			}
 			bool applied = false;
 			const auto &scene = document_.GetScene();
 			const auto &currentLighting = scene.GetLighting();
 			const bool settingsChanged = sceneAmbientOverride_ != currentLighting.has_value() ||
-			    (sceneAmbientOverride_ && currentLighting && sceneAmbientDraft_ != currentLighting->ambient) ||
-			    sceneFogDraft_ != scene.GetFog();
-			if (settingsChanged && validFog) {
+			    (sceneAmbientOverride_ && currentLighting && sceneAmbientDraft_ != currentLighting->ambient);
+			if (settingsChanged) {
 				if (ui_.Button("Apply")) {
 					auto lighting = currentLighting;
 					if (sceneAmbientOverride_) {
@@ -4080,7 +4063,7 @@ void EditorScene::UpdateDialogs() {
 					} else {
 						lighting.reset();
 					}
-					applied = document_.GetHistory().SetSceneLighting(lighting, sceneFogDraft_);
+					applied = document_.GetHistory().SetSceneLighting(lighting);
 				}
 				ui_.SameLine();
 			}

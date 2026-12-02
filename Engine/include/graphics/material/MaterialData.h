@@ -26,9 +26,8 @@ struct MaterialData {
 	DirectX::XMFLOAT2 uvOffset{0.0f, 0.0f};
 
 	ShadingMode shadingMode = ShadingMode::LIT;
-	std::uint32_t receiveFog = 1;
 	// HLSLの定数バッファを16バイト境界へ合わせる予約領域
-	std::uint32_t padding[2]{};
+	std::uint32_t padding[3]{};
 
 	/// <summary>
 	/// 色・UV・照明方式が有効か確認する
