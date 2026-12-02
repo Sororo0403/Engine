@@ -130,6 +130,32 @@ std::optional<SurfaceIntersection> IntersectSurface(const Ray &ray, const AxisAl
 
 	return SurfaceIntersection{hit.distance, {hit.normal[0], hit.normal[1], hit.normal[2]}};
 }
+
+struct SurfaceHit {
+	SurfaceIntersection intersection;
+	AxisAlignedBox box;
+};
+
+std::optional<SurfaceHit> FindClosestSurface(const Ray &ray, const Scene &scene) {
+	std::optional<SurfaceHit> closest;
+
+	for (const auto &[id, object] : scene.GetObjects()) {
+		AxisAlignedBox box;
+
+		if (!object.collider || !SceneActivity::IsActive(scene, id) ||
+		    !ColliderUtils::GetWorldBounds(*object.collider, scene, id, box)) {
+			continue;
+		}
+
+		const auto hit = IntersectSurface(ray, box);
+		if (!hit || (closest && hit->distance >= closest->intersection.distance)) {
+			continue;
+		}
+
+		closest = SurfaceHit{*hit, box};
+	}
+	return closest;
+}
 } // namespace
 
 bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
@@ -156,27 +182,7 @@ bool ModelPlacement::GetSurface(const Ray &ray, const Scene &scene,
 		return false;
 	}
 
-	struct SurfaceHit {
-		SurfaceIntersection intersection;
-		AxisAlignedBox box;
-	};
-	std::optional<SurfaceHit> closest;
-
-	for (const auto &[id, object] : scene.GetObjects()) {
-		AxisAlignedBox box;
-
-		if (!object.collider || !SceneActivity::IsActive(scene, id) ||
-		    !ColliderUtils::GetWorldBounds(*object.collider, scene, id, box)) {
-			continue;
-		}
-
-		const auto hit = IntersectSurface(ray, box);
-		if (!hit || (closest && hit->distance >= closest->intersection.distance)) {
-			continue;
-		}
-
-		closest = SurfaceHit{*hit, box};
-	}
+	const auto closest = FindClosestSurface(ray, scene);
 
 	if (closest) {
 		const auto &[intersection, box] = *closest;
