@@ -82,6 +82,29 @@ bool IntersectBox(const Collider &box, const Vector &origin,
 	return true;
 }
 
+void IntersectCylinderSide(const Vector &o, const Vector &direction,
+                           double radius, double halfHeight,
+                           const auto &accept) {
+	const double a =
+	    direction[0] * direction[0] + direction[2] * direction[2];
+	if (a > 0) {
+		const double b = o[0] * direction[0] + o[2] * direction[2];
+		const double cross = o[0] * direction[2] - o[2] * direction[0];
+		const double discriminant = a * radius * radius - cross * cross;
+
+		if (discriminant >= 0) {
+			const double root = std::sqrt(discriminant);
+
+			for (const double t : {(-b - root) / a, (-b + root) / a}) {
+				const double localY = o[1] + t * direction[1];
+				if (localY >= -halfHeight && localY <= halfHeight)
+					accept(t, {o[0] + t * direction[0], 0,
+					           o[2] + t * direction[2]});
+			}
+		}
+	}
+}
+
 /// <summary>
 /// 球・Y軸カプセルの実表面と交差する最も近いレイ位置を、ローカル座標で調べる
 /// </summary>
@@ -139,24 +162,7 @@ bool IntersectRound(const Collider &shape, const Vector &origin,
 	if (halfHeight == 0)
 		sphere(0, 0);
 	else {
-		const double a =
-		    direction[0] * direction[0] + direction[2] * direction[2];
-		if (a > 0) {
-			const double b = o[0] * direction[0] + o[2] * direction[2];
-			const double cross = o[0] * direction[2] - o[2] * direction[0];
-			const double discriminant = a * radius * radius - cross * cross;
-
-			if (discriminant >= 0) {
-				const double root = std::sqrt(discriminant);
-
-				for (const double t : {(-b - root) / a, (-b + root) / a}) {
-					const double localY = o[1] + t * direction[1];
-					if (localY >= -halfHeight && localY <= halfHeight)
-						accept(t, {o[0] + t * direction[0], 0,
-						           o[2] + t * direction[2]});
-				}
-			}
-		}
+		IntersectCylinderSide(o, direction, radius, halfHeight, accept);
 
 		sphere(halfHeight, 1);
 		sphere(-halfHeight, -1);
