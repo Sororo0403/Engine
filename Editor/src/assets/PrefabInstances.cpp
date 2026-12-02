@@ -130,6 +130,23 @@ Json Mapped(SceneObject source, SceneObjectId id, const IdMap &map) {
 	return object;
 }
 
+std::set<std::string> CollectOverrideKeys(const Json &base, const Json &current,
+                                          const Json &latest) {
+	std::set<std::string> keys;
+
+	for (const auto *value : {&base, &current, &latest}) {
+		for (auto it = value->begin(); it != value->end(); ++it) {
+			keys.insert(it.key());
+		}
+	}
+	return keys;
+}
+
+const Json *FindOverrideField(const Json &value, const std::string &key) {
+	const auto found = value.find(key);
+	return found == value.end() ? nullptr : &*found;
+}
+
 /// <summary>
 /// 個別に変えた値を残し、基準から変えていない項目だけを最新値へ更新する
 /// </summary>
@@ -148,23 +165,12 @@ std::optional<Json> MergePrefabOverrides(const Json *base, const Json *current,
 		return current ? std::optional{*current} : std::nullopt;
 	}
 
-	std::set<std::string> keys;
-
-	for (const auto *value : {base, current, latest}) {
-		for (auto it = value->begin(); it != value->end(); ++it) {
-			keys.insert(it.key());
-		}
-	}
-
 	Json result = Json::object();
-	const auto field = [](const Json &value, const std::string &key) -> const Json * {
-		const auto found = value.find(key);
-		return found == value.end() ? nullptr : &*found;
-	};
 
-	for (const auto &key : keys) {
-		if (auto value = MergePrefabOverrides(field(*base, key), field(*current, key),
-		                                      field(*latest, key))) {
+	for (const auto &key : CollectOverrideKeys(*base, *current, *latest)) {
+		if (auto value = MergePrefabOverrides(
+		        FindOverrideField(*base, key), FindOverrideField(*current, key),
+		        FindOverrideField(*latest, key))) {
 			result[key] = std::move(*value);
 		}
 	}
