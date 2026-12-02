@@ -58,11 +58,11 @@ bool ObjectFrameBounds::Get(const SceneObject &object,
 	}
 
 	Corners result;
+	const DirectX::XMFLOAT3 endpoints[]{bounds.minimum, bounds.maximum};
 
 	for (std::size_t i = 0; i < result.size(); ++i) {
-		result[i] = {(i & 1) ? bounds.maximum.x : bounds.minimum.x,
-		             (i & 2) ? bounds.maximum.y : bounds.minimum.y,
-		             (i & 4) ? bounds.maximum.z : bounds.minimum.z};
+		result[i] = {endpoints[i & 1].x, endpoints[(i >> 1) & 1].y,
+		             endpoints[(i >> 2) & 1].z};
 	}
 
 	corners = result;
