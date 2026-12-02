@@ -69,7 +69,7 @@ struct AudioSystem::Impl {
 	AudioListenerPose listener{};
 	bool suspended = false;
 
-	Voice *Find(AudioPlaybackHandle handle) const {
+	Voice *Find(const AudioPlaybackHandle &handle) const {
 		if (handle.system_ != id || handle.index_ >= slots.size())
 			return nullptr;
 		const auto &slot = slots[handle.index_];
@@ -113,6 +113,39 @@ struct AudioSystem::Impl {
 		                               std::span(matrix).first(channels)) &&
 		       SUCCEEDED(voice.source->SetOutputMatrix(
 		           engine->GetMasterVoice(), 1, channels, matrix.data()));
+	}
+
+	void StartVoice(Voice &voice) const {
+		WAVEFORMATEX format{};
+		format.wFormatTag = voice.data->format == WaveSampleFormat::FLOAT32
+		                        ? WAVE_FORMAT_IEEE_FLOAT
+		                        : WAVE_FORMAT_PCM;
+		format.nChannels = voice.data->channels;
+		format.nSamplesPerSec = voice.data->sampleRate;
+		format.wBitsPerSample =
+		    static_cast<WORD>(voice.data->GetBytesPerSample() * 8);
+		format.nBlockAlign = static_cast<WORD>(
+		    format.nChannels * voice.data->GetBytesPerSample());
+		format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
+		if (FAILED(engine->GetInterface()->CreateSourceVoice(
+		        &voice.source, &format)) ||
+		    FAILED(voice.source->SetVolume(voice.settings.volume)) ||
+		    !ApplySpatial(voice)) {
+			throw std::runtime_error(
+			    "The native audio source could not be created or configured.");
+		}
+
+		XAUDIO2_BUFFER buffer{};
+		buffer.Flags = XAUDIO2_END_OF_STREAM;
+		buffer.AudioBytes = static_cast<UINT32>(voice.data->samples.size());
+		buffer.pAudioData = voice.data->samples.data();
+		buffer.LoopCount = voice.settings.loop ? XAUDIO2_LOOP_INFINITE : 0;
+
+		if (FAILED(voice.source->SubmitSourceBuffer(&buffer)) ||
+		    (!voice.settings.startPaused && FAILED(voice.source->Start()))) {
+			throw std::runtime_error(
+			    "The native audio source could not start playback.");
+		}
 	}
 };
 
@@ -205,36 +238,7 @@ AudioPlaybackHandle AudioSystem::Play(const AudioClipHandle &clip,
 		voice->data = clip.data_;
 		voice->settings = settings;
 		voice->paused = settings.startPaused;
-		WAVEFORMATEX format{};
-		format.wFormatTag = voice->data->format == WaveSampleFormat::FLOAT32
-		                        ? WAVE_FORMAT_IEEE_FLOAT
-		                        : WAVE_FORMAT_PCM;
-		format.nChannels = voice->data->channels;
-		format.nSamplesPerSec = voice->data->sampleRate;
-		format.wBitsPerSample =
-		    static_cast<WORD>(voice->data->GetBytesPerSample() * 8);
-		format.nBlockAlign = static_cast<WORD>(
-		    format.nChannels * voice->data->GetBytesPerSample());
-		format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
-		if (FAILED(impl_->engine->GetInterface()->CreateSourceVoice(
-		        &voice->source, &format)) ||
-		    FAILED(voice->source->SetVolume(settings.volume)) ||
-		    !impl_->ApplySpatial(*voice)) {
-			throw std::runtime_error(
-			    "The native audio source could not be created or configured.");
-		}
-
-		XAUDIO2_BUFFER buffer{};
-		buffer.Flags = XAUDIO2_END_OF_STREAM;
-		buffer.AudioBytes = static_cast<UINT32>(voice->data->samples.size());
-		buffer.pAudioData = voice->data->samples.data();
-		buffer.LoopCount = settings.loop ? XAUDIO2_LOOP_INFINITE : 0;
-
-		if (FAILED(voice->source->SubmitSourceBuffer(&buffer)) ||
-		    (!settings.startPaused && FAILED(voice->source->Start()))) {
-			throw std::runtime_error(
-			    "The native audio source could not start playback.");
-		}
+		impl_->StartVoice(*voice);
 
 		if (index == impl_->slots.size())
 			impl_->slots.emplace_back();
@@ -251,7 +255,7 @@ AudioPlaybackHandle AudioSystem::Play(const AudioClipHandle &clip,
 	}
 }
 
-AudioPlaybackState AudioSystem::GetState(AudioPlaybackHandle handle) const {
+AudioPlaybackState AudioSystem::GetState(const AudioPlaybackHandle &handle) const {
 	const auto *voice = impl_->Find(handle);
 	if (!voice)
 		return AudioPlaybackState::STOPPED;
@@ -262,7 +266,7 @@ AudioPlaybackState AudioSystem::GetState(AudioPlaybackHandle handle) const {
 	                                : AudioPlaybackState::PLAYING;
 }
 
-bool AudioSystem::Pause(AudioPlaybackHandle handle) {
+bool AudioSystem::Pause(const AudioPlaybackHandle &handle) {
 	auto *voice = impl_->Find(handle);
 	if (!voice || GetState(handle) == AudioPlaybackState::STOPPED)
 		return false;
@@ -274,7 +278,7 @@ bool AudioSystem::Pause(AudioPlaybackHandle handle) {
 	return true;
 }
 
-bool AudioSystem::Resume(AudioPlaybackHandle handle) {
+bool AudioSystem::Resume(const AudioPlaybackHandle &handle) {
 	auto *voice = impl_->Find(handle);
 	if (!voice || GetState(handle) == AudioPlaybackState::STOPPED)
 		return false;
@@ -286,12 +290,12 @@ bool AudioSystem::Resume(AudioPlaybackHandle handle) {
 	return true;
 }
 
-void AudioSystem::Stop(AudioPlaybackHandle handle) {
+void AudioSystem::Stop(const AudioPlaybackHandle &handle) {
 	if (impl_->Find(handle))
 		impl_->Release(impl_->slots[handle.index_]);
 }
 
-bool AudioSystem::SetVolume(AudioPlaybackHandle handle, float volume) {
+bool AudioSystem::SetVolume(const AudioPlaybackHandle &handle, float volume) {
 	auto *voice = impl_->Find(handle);
 	if (!voice || !ValidVolume(volume) ||
 	    GetState(handle) == AudioPlaybackState::STOPPED)

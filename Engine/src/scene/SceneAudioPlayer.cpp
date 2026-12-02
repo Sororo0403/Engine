@@ -62,7 +62,7 @@ bool SceneAudioPlayer::LoadEntry(const SceneAudioSource &source, Entry &entry,
 	return true;
 }
 
-bool SceneAudioPlayer::UpdatePlayback(AudioPlaybackHandle handle, float volume,
+bool SceneAudioPlayer::UpdatePlayback(const AudioPlaybackHandle &handle, float volume,
                                       bool paused, std::string &error) {
 	if (!handle)
 		return true;

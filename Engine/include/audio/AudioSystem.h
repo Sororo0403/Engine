@@ -62,28 +62,28 @@ class AudioSystem {
 	/// </summary>
 	/// <param name="handle">確認する再生</param>
 	/// <returns>現在の状態</returns>
-	AudioPlaybackState GetState(AudioPlaybackHandle handle) const;
+	AudioPlaybackState GetState(const AudioPlaybackHandle &handle) const;
 
 	/// <summary>
 	/// 再生位置とバッファを保持して一時停止する
 	/// </summary>
 	/// <param name="handle">この基盤の有効な再生</param>
 	/// <returns>true:一時停止済み false:停止・無効・ネイティブ処理失敗</returns>
-	bool Pause(AudioPlaybackHandle handle);
+	bool Pause(const AudioPlaybackHandle &handle);
 
 	/// <summary>
 	/// 一時停止位置から再開する
 	/// </summary>
 	/// <param name="handle">この基盤の有効な再生</param>
 	/// <returns>true:再生中 false:停止・無効・ネイティブ処理失敗</returns>
-	bool Resume(AudioPlaybackHandle handle);
+	bool Resume(const AudioPlaybackHandle &handle);
 
 	/// <summary>
 	/// 1回の再生を破棄する。同じ音声のほかの再生には影響しない
 	/// </summary>
 	/// <param name="handle">停止する再生</param>
 	/// <remarks>無効なハンドルと破棄済みの再生は無視する</remarks>
-	void Stop(AudioPlaybackHandle handle);
+	void Stop(const AudioPlaybackHandle &handle);
 
 	/// <summary>
 	/// 1回の再生の音量を変更する
@@ -91,7 +91,7 @@ class AudioSystem {
 	/// <param name="handle">この基盤の有効な再生</param>
 	/// <param name="volume">0から4の有限値</param>
 	/// <returns>true:成功 false:対象・音量が無効、または処理失敗</returns>
-	bool SetVolume(AudioPlaybackHandle handle, float volume);
+	bool SetVolume(const AudioPlaybackHandle &handle, float volume);
 
 	/// <summary>
 	/// 受信姿勢と複数の音源位置を一括設定する。大きく移動しても途中の位置関係を検証に使わない
