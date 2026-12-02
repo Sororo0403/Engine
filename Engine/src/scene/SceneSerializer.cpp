@@ -1415,6 +1415,72 @@ SceneObjectId ReadObjectId(const Json &object, std::string_view key,
 	return value->get<SceneObjectId>();
 }
 
+void ReadDirectionalAndSpotLightsAndTint(const Json &item, SceneObject &object) {
+	if (item.contains("directionalLight")) {
+		const auto &light = item.at("directionalLight");
+		const auto color = ReadFloat3(light.at("color"));
+		object.directionalLight = DirectionalLightComponent{
+		    {color.x, color.y, color.z},
+		    light.at("intensity").get<float>(),
+		    ReadShadows(light.at("shadows"))};
+	}
+
+	if (item.contains("spotLight")) {
+		const auto &light = item.at("spotLight");
+
+		for (const auto *field :
+		     {"intensity", "range", "innerAngle", "outerAngle"}) {
+			if (!light.at(field).is_number()) {
+				throw std::runtime_error(
+				    "Spot Lightの強さ・範囲・角度には数値が必要です。");
+			}
+		}
+
+		const auto color = ReadFloat3(light.at("color"));
+		object.spotLight =
+		    SpotLightComponent{{color.x, color.y, color.z},
+		                       light.at("intensity").get<float>(),
+		                       light.at("range").get<float>(),
+		                       light.at("innerAngle").get<float>(),
+		                       light.at("outerAngle").get<float>()};
+	}
+
+	if (item.contains("colorTint")) {
+		object.colorTint =
+		    ColorTint{ReadFloat3(item.at("colorTint").at("color"))};
+	}
+}
+
+void ReadInteractiveComponents(const Json &item, SceneObject &object) {
+	if (item.contains("collider")) {
+		object.collider = ReadCollider(item.at("collider"));
+	}
+
+	if (item.contains("camera")) {
+		object.camera = ReadCamera(item.at("camera"));
+	}
+
+	if (item.contains("character")) {
+		object.character = ReadCharacter(item.at("character"));
+	}
+
+	if (item.contains("followCamera")) {
+		object.followCamera = ReadFollowCamera(item.at("followCamera"));
+	}
+
+	if (item.contains("prefabLink")) {
+		object.prefabLink = ReadPrefabLink(item.at("prefabLink"));
+	}
+
+	if (item.contains("triggerActions")) {
+		object.triggerActions = SceneTriggerActionsSerializer::Read(item.at("triggerActions"));
+	}
+
+	if (item.contains("respawn")) {
+		object.respawn = ReadRespawn(item.at("respawn"));
+	}
+}
+
 SceneObject ReadSceneObject(const Json &item, SceneObjectId id) {
 	SceneObject object;
 	object.active = item.at("active").get<bool>();
@@ -1488,67 +1554,8 @@ SceneObject ReadSceneObject(const Json &item, SceneObjectId id) {
 		object.motionPath = ReadMotionPath(item.at("motionPath"));
 	}
 
-	if (item.contains("directionalLight")) {
-		const auto &light = item.at("directionalLight");
-		const auto color = ReadFloat3(light.at("color"));
-		object.directionalLight = DirectionalLightComponent{
-		    {color.x, color.y, color.z},
-		    light.at("intensity").get<float>(),
-		    ReadShadows(light.at("shadows"))};
-	}
-
-	if (item.contains("spotLight")) {
-		const auto &light = item.at("spotLight");
-
-		for (const auto *field :
-		     {"intensity", "range", "innerAngle", "outerAngle"}) {
-			if (!light.at(field).is_number()) {
-				throw std::runtime_error(
-				    "Spot Lightの強さ・範囲・角度には数値が必要です。");
-			}
-		}
-
-		const auto color = ReadFloat3(light.at("color"));
-		object.spotLight =
-		    SpotLightComponent{{color.x, color.y, color.z},
-		                       light.at("intensity").get<float>(),
-		                       light.at("range").get<float>(),
-		                       light.at("innerAngle").get<float>(),
-		                       light.at("outerAngle").get<float>()};
-	}
-
-	if (item.contains("colorTint")) {
-		object.colorTint =
-		    ColorTint{ReadFloat3(item.at("colorTint").at("color"))};
-	}
-
-	if (item.contains("collider")) {
-		object.collider = ReadCollider(item.at("collider"));
-	}
-
-	if (item.contains("camera")) {
-		object.camera = ReadCamera(item.at("camera"));
-	}
-
-	if (item.contains("character")) {
-		object.character = ReadCharacter(item.at("character"));
-	}
-
-	if (item.contains("followCamera")) {
-		object.followCamera = ReadFollowCamera(item.at("followCamera"));
-	}
-
-	if (item.contains("prefabLink")) {
-		object.prefabLink = ReadPrefabLink(item.at("prefabLink"));
-	}
-
-	if (item.contains("triggerActions")) {
-		object.triggerActions = SceneTriggerActionsSerializer::Read(item.at("triggerActions"));
-	}
-
-	if (item.contains("respawn")) {
-		object.respawn = ReadRespawn(item.at("respawn"));
-	}
+	ReadDirectionalAndSpotLightsAndTint(item, object);
+	ReadInteractiveComponents(item, object);
 
 	object.transform = ReadTransform(item.at("transform"));
 	ValidateObjectSettings(object, id);
