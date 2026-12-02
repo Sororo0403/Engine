@@ -2,7 +2,22 @@
 #include "platform/windows/PathUtils.h"
 #include <charconv>
 #include <limits>
+#include <optional>
 #include <stdexcept>
+#include <string_view>
+
+namespace {
+std::optional<std::size_t> ParseNumberedSuffix(std::wstring_view suffix) {
+	const auto text = PathUtils::ToUtf8(std::filesystem::path(suffix));
+	std::size_t number = 0;
+	const auto end = text.data() + text.size();
+	const auto parsed = std::from_chars(text.data(), end, number);
+	if (parsed.ec != std::errc{} || parsed.ptr != end || number < 2 ||
+	    text.front() == '0' || number == (std::numeric_limits<std::size_t>::max)())
+		return std::nullopt;
+	return number;
+}
+} // namespace
 
 std::filesystem::path AssetFolders::SuggestAvailableName(
     const std::filesystem::path &directory, std::wstring stem,
@@ -23,18 +38,12 @@ std::filesystem::path AssetFolders::SuggestAvailableName(
 	std::size_t index = 2;
 	const auto separator = stem.rfind(L'-');
 	if (separator != std::wstring::npos && separator != 0) {
-		const auto suffix = PathUtils::ToUtf8(stem.substr(separator + 1));
-		std::size_t number = 0;
-		const auto end = suffix.data() + suffix.size();
-		const auto parsed = std::from_chars(suffix.data(), end, number);
+		const auto number = ParseNumberedSuffix(std::wstring_view(stem).substr(separator + 1));
 		const std::filesystem::path base = stem.substr(0, separator) + extension;
 		// 元の名前も使用中なら、提案済みの連番として次の番号へ進める。
-		if (parsed.ec == std::errc{} && parsed.ptr == end && number >= 2 &&
-		    suffix.front() != '0' &&
-		    number < (std::numeric_limits<std::size_t>::max)() &&
-		    PathUtils::IsValidFileName(base) && occupied(base)) {
+		if (number && PathUtils::IsValidFileName(base) && occupied(base)) {
 			stem.resize(separator);
-			index = number + 1;
+			index = *number + 1;
 		}
 	}
 
