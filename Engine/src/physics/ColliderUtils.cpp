@@ -84,6 +84,61 @@ bool ColliderUtils::GetWorldBounds(const Collider &collider, const Scene &scene,
 	       GetWorldBounds(collider, world.matrix, bounds);
 }
 
+namespace {
+
+bool GetRoundWorldBounds(const Collider &collider,
+                         const DirectX::XMFLOAT4X4 &matrix,
+                         const DirectX::XMMATRIX &world, AxisAlignedBox &bounds) {
+	std::array<DirectX::XMFLOAT3, 3> axes{
+	    {{matrix._11, matrix._12, matrix._13},
+	     {matrix._21, matrix._22, matrix._23},
+	     {matrix._31, matrix._32, matrix._33}}};
+	std::array<double, 3> lengths;
+	for (int i = 0; i < 3; ++i)
+		lengths[i] = std::hypot(double(axes[i].x), double(axes[i].y),
+		                        double(axes[i].z));
+	const auto scale = lengths[0];
+
+	for (int i = 0; i < 3; ++i) {
+		if (!std::isfinite(lengths[i]) ||
+		    std::abs(lengths[i] - scale) > scale * .00001)
+			return false;
+		for (int j = 0; j < i; ++j) {
+			const double dot = double(axes[i].x) * axes[j].x +
+			                   double(axes[i].y) * axes[j].y +
+			                   double(axes[i].z) * axes[j].z;
+			if (std::abs(dot) > lengths[i] * lengths[j] * .00001)
+				return false;
+		}
+	}
+
+	DirectX::XMFLOAT3 center;
+	DirectX::XMStoreFloat3(
+	    &center, DirectX::XMVector3TransformCoord(
+	                 DirectX::XMLoadFloat3(&collider.center), world));
+	const double radius = collider.radius * scale;
+	const double height = collider.shape == Collider::Shape::CAPSULE
+	                          ? collider.halfHeight
+	                          : 0;
+	const DirectX::XMFLOAT3 extent{
+	    static_cast<float>(radius + std::abs(matrix._21) * height),
+	    static_cast<float>(radius + std::abs(matrix._22) * height),
+	    static_cast<float>(radius + std::abs(matrix._23) * height)};
+	AxisAlignedBox next{
+	    {center.x - extent.x, center.y - extent.y, center.z - extent.z},
+	    {center.x + extent.x, center.y + extent.y, center.z + extent.z}};
+	if (!MathUtils::IsFinite(next.minimum) ||
+	    !MathUtils::IsFinite(next.maximum) ||
+	    next.minimum.x >= next.maximum.x ||
+	    next.minimum.y >= next.maximum.y ||
+	    next.minimum.z >= next.maximum.z)
+		return false;
+	bounds = next;
+	return true;
+}
+
+} // namespace
+
 bool ColliderUtils::GetWorldBounds(const Collider &collider,
                                    const DirectX::XMFLOAT4X4 &matrix,
                                    AxisAlignedBox &bounds) {
@@ -96,54 +151,8 @@ bool ColliderUtils::GetWorldBounds(const Collider &collider,
 
 	const auto world = DirectX::XMLoadFloat4x4(&matrix);
 
-	if (collider.shape != Collider::Shape::BOX) {
-		std::array<DirectX::XMFLOAT3, 3> axes{
-		    {{matrix._11, matrix._12, matrix._13},
-		     {matrix._21, matrix._22, matrix._23},
-		     {matrix._31, matrix._32, matrix._33}}};
-		std::array<double, 3> lengths;
-		for (int i = 0; i < 3; ++i)
-			lengths[i] = std::hypot(double(axes[i].x), double(axes[i].y),
-			                        double(axes[i].z));
-		const auto scale = lengths[0];
-
-		for (int i = 0; i < 3; ++i) {
-			if (!std::isfinite(lengths[i]) ||
-			    std::abs(lengths[i] - scale) > scale * .00001)
-				return false;
-			for (int j = 0; j < i; ++j) {
-				const double dot = double(axes[i].x) * axes[j].x +
-				                   double(axes[i].y) * axes[j].y +
-				                   double(axes[i].z) * axes[j].z;
-				if (std::abs(dot) > lengths[i] * lengths[j] * .00001)
-					return false;
-			}
-		}
-
-		DirectX::XMFLOAT3 center;
-		DirectX::XMStoreFloat3(
-		    &center, DirectX::XMVector3TransformCoord(
-		                 DirectX::XMLoadFloat3(&collider.center), world));
-		const double radius = collider.radius * scale;
-		const double height = collider.shape == Collider::Shape::CAPSULE
-		                          ? collider.halfHeight
-		                          : 0;
-		const DirectX::XMFLOAT3 extent{
-		    static_cast<float>(radius + std::abs(matrix._21) * height),
-		    static_cast<float>(radius + std::abs(matrix._22) * height),
-		    static_cast<float>(radius + std::abs(matrix._23) * height)};
-		AxisAlignedBox next{
-		    {center.x - extent.x, center.y - extent.y, center.z - extent.z},
-		    {center.x + extent.x, center.y + extent.y, center.z + extent.z}};
-		if (!MathUtils::IsFinite(next.minimum) ||
-		    !MathUtils::IsFinite(next.maximum) ||
-		    next.minimum.x >= next.maximum.x ||
-		    next.minimum.y >= next.maximum.y ||
-		    next.minimum.z >= next.maximum.z)
-			return false;
-		bounds = next;
-		return true;
-	}
+	if (collider.shape != Collider::Shape::BOX)
+		return GetRoundWorldBounds(collider, matrix, world, bounds);
 
 	AxisAlignedBox candidate;
 
