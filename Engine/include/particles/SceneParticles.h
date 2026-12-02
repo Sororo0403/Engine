@@ -90,6 +90,9 @@ class SceneParticles {
 	static void AdvanceEmitter(State &state, const DirectX::XMFLOAT4X4 &matrix,
 	                           const DirectX::XMFLOAT3 &origin, double duration,
 	                           std::size_t &total);
+	static void PlayEmitter(State &state, const DirectX::XMFLOAT4X4 &matrix,
+	                        const DirectX::XMFLOAT3 &origin, bool restart,
+	                        std::size_t &total);
 
 	/// <summary>
 	/// 上限内の粒子を作り、指定した残り時間だけ積分する

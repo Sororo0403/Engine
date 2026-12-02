@@ -268,13 +268,26 @@ bool SceneParticles::Advance(const Scene &scene, float seconds,
 	}
 }
 
+void SceneParticles::PlayEmitter(State &state, const DirectX::XMFLOAT4X4 &matrix,
+                                 const DirectX::XMFLOAT3 &origin, bool restart,
+                                 std::size_t &total) {
+	if (restart) {
+		total -= state.particles.size();
+		state.particles.clear();
+		state.elapsed = state.fraction = 0;
+		state.random = state.settings.seed ? state.settings.seed : 1;
+		Emit(state, matrix, origin, state.settings.burst, 0, total);
+	}
+	state.emitting = state.settings.loop || state.elapsed < state.settings.duration;
+}
+
 bool SceneParticles::Control(const Scene &scene, SceneObjectId id,
                              Operation operation, int count, bool restart,
                              std::string &error) {
 	try {
 		auto found = states_.find(id);
-		if (found == states_.end() || !scene.FindObject(id) ||
-		    !scene.FindObject(id)->particleEmitter)
+		const auto *object = scene.FindObject(id);
+		if (found == states_.end() || !object || !object->particleEmitter)
 			throw std::runtime_error("This object requires Particle Emitter.");
 		if (count < 0 || count > ParticleEmitterComponent::kMaximumParticles)
 			throw std::runtime_error("Emit count must be between 0 and 4096.");
@@ -294,17 +307,7 @@ bool SceneParticles::Control(const Scene &scene, SceneObjectId id,
 			if (!SceneActivity::IsActive(scene, id))
 				throw std::runtime_error(
 				    "Activate the object before playing particles.");
-			if (restart) {
-				total -= state.particles.size();
-				state.particles.clear();
-				state.elapsed = state.fraction = 0;
-				state.random = state.settings.seed ? state.settings.seed : 1;
-				Emit(state, world.matrix, world.GetPosition(),
-				     state.settings.burst, 0, total);
-			}
-
-			state.emitting =
-			    state.settings.loop || state.elapsed < state.settings.duration;
+			PlayEmitter(state, world.matrix, world.GetPosition(), restart, total);
 		} else if (operation == Operation::STOP)
 			state.emitting = false;
 		else if (operation == Operation::CLEAR) {
