@@ -404,6 +404,7 @@ class EditorScene final : public IScene {
 	/// 素材の名前変更と参照更新のダイアログを描画する
 	/// </summary>
 	void DrawAssetRename();
+	void DrawAssetRenameErrors();
 
 	/// <summary>
 	/// 素材のパス変更を実行し、成功時に一覧とプレビューを更新する
@@ -474,6 +475,7 @@ class EditorScene final : public IScene {
 	/// <param name="path">読み込むシーンまたはPrefabファイル</param>
 	/// <param name="ray">配置先の面を探す正規化済みレイ</param>
 	/// <returns>true:追加成功 false:実行不可、読み込み・形状取得・配置・追加失敗</returns>
+	bool CanInsertAssetObjects() const;
 	bool PlaceDroppedObjects(const std::filesystem::path &path, const Ray &ray);
 
 	/// <summary>

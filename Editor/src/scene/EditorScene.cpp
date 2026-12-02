@@ -3002,9 +3002,13 @@ void EditorScene::ReloadScene(const std::filesystem::path &copy) {
 	pendingAction_ = action;
 }
 
+bool EditorScene::CanInsertAssetObjects() const {
+	return !(playMode_.IsPlaying() || IsBusy() || gizmo_.IsUsing() ||
+	         gizmoEditActive_ || sceneViewPanel_.IsSelecting());
+}
+
 void EditorScene::AppendPrefab(const std::filesystem::path &path) {
-	if (playMode_.IsPlaying() || IsBusy() || gizmo_.IsUsing() ||
-	    gizmoEditActive_ || sceneViewPanel_.IsSelecting()) {
+	if (!CanInsertAssetObjects()) {
 		return;
 	}
 
@@ -3046,8 +3050,7 @@ void EditorScene::AppendPrefab(const std::filesystem::path &path) {
 
 bool EditorScene::PlaceDroppedObjects(const std::filesystem::path &path,
                                       const Ray &ray) {
-	if (playMode_.IsPlaying() || IsBusy() || gizmo_.IsUsing() ||
-	    gizmoEditActive_ || sceneViewPanel_.IsSelecting()) {
+	if (!CanInsertAssetObjects()) {
 		return false;
 	}
 
@@ -3555,6 +3558,23 @@ bool EditorScene::RelocateAssets(const AssetUsage::Moves &moves,
 	return true;
 }
 
+void EditorScene::DrawAssetRenameErrors() {
+	if (!assetRenameError_.empty() &&
+	    ui_.BeginChild("AssetRenameErrors", 500.0f, 140.0f)) {
+		ImGui::TextWrapped("%s", assetRenameError_.c_str());
+	}
+
+	if (!assetRenameError_.empty()) {
+		ui_.EndChild();
+	}
+	if (!assetRenameFailurePath_.empty()) {
+		const auto path = PathUtils::ToUtf8(assetRenameFailurePath_);
+		if (assetRenameError_.find(path) == std::string::npos) {
+			ImGui::TextWrapped("Failed path: %s", path.c_str());
+		}
+	}
+}
+
 void EditorScene::DrawAssetRename() {
 	constexpr const char *kTitle = "Rename Asset";
 
@@ -3572,20 +3592,7 @@ void EditorScene::DrawAssetRename() {
 	                  : "File Name",
 	              assetRenameName_);
 
-	if (!assetRenameError_.empty() &&
-	    ui_.BeginChild("AssetRenameErrors", 500.0f, 140.0f)) {
-		ImGui::TextWrapped("%s", assetRenameError_.c_str());
-	}
-
-	if (!assetRenameError_.empty()) {
-		ui_.EndChild();
-	}
-	if (!assetRenameFailurePath_.empty()) {
-		const auto path = PathUtils::ToUtf8(assetRenameFailurePath_);
-		if (assetRenameError_.find(path) == std::string::npos) {
-			ImGui::TextWrapped("Failed path: %s", path.c_str());
-		}
-	}
+	DrawAssetRenameErrors();
 
 	bool close = false;
 
