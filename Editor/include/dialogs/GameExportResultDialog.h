@@ -96,6 +96,9 @@ class GameExportResultDialog {
 	/// <summary>
 	/// ゲームを起動し、今回のログの開始位置を記録する。ログを更新した場合はtrue
 	/// </summary>
+	static void SetLaunchLogOffset(GameRun &run, std::uintmax_t size,
+	                               const std::error_code &status);
+	bool CheckTestSaveAvailable(const std::filesystem::path &testSavePath);
 	bool StartGame(bool freshStart = false);
 
 	/// <summary>

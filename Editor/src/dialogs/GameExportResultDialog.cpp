@@ -366,6 +366,37 @@ bool GameExportResultDialog::OpenLogAtCrashCause() {
 	return true;
 }
 
+bool GameExportResultDialog::CheckTestSaveAvailable(
+    const std::filesystem::path &testSavePath) {
+	for (const auto &[directory, other] : runs_) {
+		if (directory == directory_ || !other.process.IsTracking() || other.testSavePath.empty()) {
+			continue;
+		}
+		if (CompareStringOrdinal(testSavePath.c_str(), -1,
+		                         other.testSavePath.c_str(), -1, TRUE) != CSTR_EQUAL) {
+			continue;
+		}
+		std::optional<std::uint32_t> exitCode;
+		std::string processError;
+		if (!other.process.Poll(exitCode, processError) || !exitCode) {
+			error_ = "Another export is using this test save. Close it, or right-click Run Game and choose Run Without Save Data.\n" +
+			         PathUtils::ToUtf8(directory);
+			return false;
+		}
+	}
+	return true;
+}
+
+void GameExportResultDialog::SetLaunchLogOffset(
+    GameRun &run, std::uintmax_t size, const std::error_code &status) {
+	run.logStart.reset();
+	if (!status)
+		run.logStart = size;
+	else if (status == std::errc::no_such_file_or_directory)
+		run.logStart = 0;
+	run.logErrorOffset.reset();
+}
+
 bool GameExportResultDialog::StartGame(bool freshStart) {
 	auto &run = runs_.at(directory_);
 	auto package = GameExporter::ReadPackageMetadata(directory_);
@@ -380,22 +411,8 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	                        : std::filesystem::path{};
 	if (!testSavePath.empty()) {
 		testSavePath.make_preferred();
-		for (const auto &[directory, other] : runs_) {
-			if (directory == directory_ || !other.process.IsTracking() || other.testSavePath.empty()) {
-				continue;
-			}
-			if (CompareStringOrdinal(testSavePath.c_str(), -1,
-			                         other.testSavePath.c_str(), -1, TRUE) != CSTR_EQUAL) {
-				continue;
-			}
-			std::optional<std::uint32_t> exitCode;
-			std::string processError;
-			if (!other.process.Poll(exitCode, processError) || !exitCode) {
-				error_ = "Another export is using this test save. Close it, or right-click Run Game and choose Run Without Save Data.\n" +
-				         PathUtils::ToUtf8(directory);
-				return false;
-			}
-		}
+		if (!CheckTestSaveAvailable(testSavePath))
+			return false;
 	}
 	run.launchedPackageId = std::move(package.id);
 	auto launchError = packageSettingsError_;
@@ -436,12 +453,7 @@ bool GameExportResultDialog::StartGame(bool freshStart) {
 	run.status.clear();
 	// game.jsonが後から変わっても、実際に使用した保存先で競合を判定する。
 	run.testSavePath = std::move(testSavePath);
-	run.logStart.reset();
-	if (!status)
-		run.logStart = size;
-	else if (status == std::errc::no_such_file_or_directory)
-		run.logStart = 0;
-	run.logErrorOffset.reset();
+	SetLaunchLogOffset(run, size, status);
 	if (run.showLog)
 		RefreshLog();
 	return run.showLog;
