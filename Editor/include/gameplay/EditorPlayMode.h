@@ -182,6 +182,14 @@ class EditorPlayMode {
 	}
 
   private:
+	struct FrameInput;
+	FrameInput ReadFrameInput(const InputSystem &input, bool inputSuppressed);
+	bool AdvancePlaySession(float seconds, const InputSystem &input,
+	                        const FrameInput &frameInput, SceneObjectId *invalidObject,
+	                        bool suspended);
+	bool FinishPlayFrame(std::uint64_t revision, SceneObjectId *invalidObject,
+	                     bool suspended);
+
 	bool LoadPlayModels(const Scene &scene, std::string &error,
 	                    SceneObjectId *invalidObject, std::filesystem::path *failedModelFile);
 

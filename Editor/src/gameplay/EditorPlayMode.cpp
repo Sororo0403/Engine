@@ -15,6 +15,7 @@
 #include <imgui.h>
 #include <initializer_list>
 #include <set>
+#include <utility>
 
 using ScenePresentation::AudioUpdate;
 
@@ -406,20 +407,17 @@ void EditorPlayMode::Stop() {
 	focusRequested_ = false;
 }
 
-bool EditorPlayMode::Update(float seconds, const InputSystem &input,
-                            bool inputBlocked, bool sceneVisible,
-                            SceneObjectId *invalidObject, bool suspended) {
-	if (invalidObject) {
-		*invalidObject = 0;
-	}
+struct EditorPlayMode::FrameInput {
+	const Mouse *mouse;
+	std::optional<Gamepad> gamepad;
+	std::span<const GameActionState> actions;
+	bool gameplayAllowed;
+	bool uiAllowed;
+};
 
-	if (!IsPlaying()) {
-		return true;
-	}
-
-	lastUpdateError_.clear();
+EditorPlayMode::FrameInput EditorPlayMode::ReadFrameInput(const InputSystem &input,
+                                                          bool inputSuppressed) {
 	const auto &io = ImGui::GetIO();
-	const bool inputSuppressed = inputBlocked || suspended;
 	const bool editorAllowsGameInput =
 	    !inputSuppressed && viewport_.applicationFocused &&
 	    !viewport_.widgetActive && !io.WantTextInput;
@@ -430,47 +428,41 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 	const auto &keyboard = input.GetKeyboard();
 	const auto *gameViewMouse = viewport_.imageHovered ? &input.GetMouse() : nullptr;
 	const bool gamepadAllowed = !inputSuppressed && gamepadEnabled_;
-	const auto tunedGamepad = inputBindings_.ReadGamepad(input.GetGamepad(), gamepadAllowed);
+	auto tunedGamepad = inputBindings_.ReadGamepad(input.GetGamepad(), gamepadAllowed);
 	const auto *gamepad = tunedGamepad ? &*tunedGamepad : nullptr;
 	const auto actions = actionReader_.Read(
 	    actionBindings_, keyboard, gameViewMouse, gamepad, namedActionsAllowed, inputBindings_);
-	if (gameplayInputAllowed && keyboard.IsPressed(Key::ESCAPE) &&
-	    !GameActionBinding::UsesKey(actionBindings_, Key::ESCAPE)) {
-		Stop();
+	return {gameViewMouse, std::move(tunedGamepad), actions, gameplayInputAllowed, uiInputAllowed};
+}
+
+bool EditorPlayMode::AdvancePlaySession(float seconds, const InputSystem &input,
+                                        const FrameInput &frameInput,
+                                        SceneObjectId *invalidObject, bool suspended) {
+	if (suspended) {
+		session_.CancelUIInput();
 		return true;
 	}
 
-	// Sceneだけが表示されている間も再生し、アプリ全体のフォーカス喪失時は止める。
-	const bool pauseOutsideViews =
-	    io.AppFocusLost || (!sceneVisible && (!visible_ || !viewport_.applicationFocused));
-	if (pauseOutsideViews) {
-		session_.CancelUIInput();
-		return UpdateAudio(true, lastUpdateError_, invalidObject);
-	}
+	const auto &keyboard = input.GetKeyboard();
+	const auto *gamepad = frameInput.gamepad ? &*frameInput.gamepad : nullptr;
+	const auto controls =
+	    frameInput.gameplayAllowed
+	        ? SceneControls::Read(keyboard, frameInput.mouse,
+	                              gamepad, inputBindings_, session_.GetCameraPose(),
+	                              cameraRelativeMovement_, session_.GetInputCharacterSettings())
+	        : SceneControls{};
+	const auto uiInput = ReadGameViewUIInput(input, gamepad, frameInput.uiAllowed);
 
-	if (!std::isfinite(seconds) || seconds < 0) {
+	if (!session_.Update(seconds, controls, uiInput, frameInput.actions, invalidObject,
+	                     actionBindings_, frameTimeLimit_)) {
+		lastUpdateError_ = session_.GetLastUpdateError();
 		return false;
 	}
+	return true;
+}
 
-	const auto revision = session_.GetSceneRevision();
-	if (suspended) {
-		session_.CancelUIInput();
-	} else {
-		const auto controls =
-		    gameplayInputAllowed
-		        ? SceneControls::Read(keyboard, gameViewMouse,
-		                              gamepad, inputBindings_, session_.GetCameraPose(),
-		                              cameraRelativeMovement_, session_.GetInputCharacterSettings())
-		        : SceneControls{};
-		const auto uiInput = ReadGameViewUIInput(input, gamepad, uiInputAllowed);
-
-		if (!session_.Update(seconds, controls, uiInput, actions, invalidObject,
-		                     actionBindings_, frameTimeLimit_)) {
-			lastUpdateError_ = session_.GetLastUpdateError();
-			return false;
-		}
-	}
-
+bool EditorPlayMode::FinishPlayFrame(std::uint64_t revision,
+                                     SceneObjectId *invalidObject, bool suspended) {
 	if (session_.IsQuitRequested()) {
 		Stop();
 		return true;
@@ -493,6 +485,44 @@ bool EditorPlayMode::Update(float seconds, const InputSystem &input,
 
 	preparedFrame_ = PreparedFrame::PLAY;
 	return true;
+}
+
+bool EditorPlayMode::Update(float seconds, const InputSystem &input,
+                            bool inputBlocked, bool sceneVisible,
+                            SceneObjectId *invalidObject, bool suspended) {
+	if (invalidObject) {
+		*invalidObject = 0;
+	}
+
+	if (!IsPlaying()) {
+		return true;
+	}
+
+	lastUpdateError_.clear();
+	const auto &io = ImGui::GetIO();
+	const auto frameInput = ReadFrameInput(input, inputBlocked || suspended);
+	const auto &keyboard = input.GetKeyboard();
+	if (frameInput.gameplayAllowed && keyboard.IsPressed(Key::ESCAPE) &&
+	    !GameActionBinding::UsesKey(actionBindings_, Key::ESCAPE)) {
+		Stop();
+		return true;
+	}
+
+	// Sceneだけが表示されている間も再生し、アプリ全体のフォーカス喪失時は止める。
+	const bool pauseOutsideViews =
+	    io.AppFocusLost || (!sceneVisible && (!visible_ || !viewport_.applicationFocused));
+	if (pauseOutsideViews) {
+		session_.CancelUIInput();
+		return UpdateAudio(true, lastUpdateError_, invalidObject);
+	}
+
+	if (!std::isfinite(seconds) || seconds < 0) {
+		return false;
+	}
+
+	const auto revision = session_.GetSceneRevision();
+	return AdvancePlaySession(seconds, input, frameInput, invalidObject, suspended) &&
+	       FinishPlayFrame(revision, invalidObject, suspended);
 }
 
 bool EditorPlayMode::ReloadCanvasImage(const std::filesystem::path &path,
