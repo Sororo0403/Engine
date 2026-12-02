@@ -84,22 +84,24 @@ bool ObjectMarkers::BuildLines(const SceneObject &object, bool selected,
 	return true;
 }
 
+namespace {
+bool IsValidPickRay(const Ray &ray, float modelDistance, double directionTolerance) {
+	const double length = std::hypot(static_cast<double>(ray.direction.x),
+	                                 static_cast<double>(ray.direction.y),
+	                                 static_cast<double>(ray.direction.z));
+	return MathUtils::IsFinite(ray.origin) && MathUtils::IsFinite(ray.direction) &&
+	       std::isfinite(ray.maxDistance) && ray.maxDistance > 0 &&
+	       std::isfinite(modelDistance) && modelDistance >= 0 &&
+	       std::isfinite(length) && std::abs(length - 1.0) <= directionTolerance;
+}
+} // namespace
+
 SceneObjectId ObjectMarkers::Pick(const Scene &scene, const Ray &ray,
                                   float modelDistance,
                                   const SceneRenderer *renderer,
                                   std::span<const SceneObjectId> excluded) {
-	const double length = std::hypot(static_cast<double>(ray.direction.x),
-	                                 static_cast<double>(ray.direction.y),
-	                                 static_cast<double>(ray.direction.z));
-
-	if (!MathUtils::IsFinite(ray.origin) ||
-	    !MathUtils::IsFinite(ray.direction) ||
-	    !std::isfinite(ray.maxDistance) || ray.maxDistance <= 0 ||
-	    !std::isfinite(modelDistance) || modelDistance < 0 ||
-	    !std::isfinite(length) ||
-	    std::abs(length - 1.0) > kDirectionTolerance) {
+	if (!IsValidPickRay(ray, modelDistance, kDirectionTolerance))
 		return 0;
-	}
 
 	const auto direction =
 	    DirectX::XMVector3Normalize(DirectX::XMLoadFloat3(&ray.direction));
