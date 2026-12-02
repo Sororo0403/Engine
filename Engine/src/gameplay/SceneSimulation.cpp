@@ -15,6 +15,7 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <set>
@@ -332,12 +333,13 @@ bool SceneSimulation::PlayStartupClips(std::string &error, SceneObjectId *invali
 			autoplay.push_back(id);
 	}
 
-	for (const auto id : autoplay) {
-		if (!PlayAnimationClip(id, error)) {
-			if (invalidObject)
-				*invalidObject = id;
-			return false;
-		}
+	const auto failed = std::ranges::find_if(autoplay, [&](SceneObjectId id) {
+		return !PlayAnimationClip(id, error);
+	});
+	if (failed != autoplay.end()) {
+		if (invalidObject)
+			*invalidObject = *failed;
+		return false;
 	}
 
 	return true;
@@ -897,8 +899,10 @@ bool SceneSimulation::RunFrameInPlace(
 	if (uiCapturedGameplay) {
 		// Lua には操作名を残し、押下・解放・入力値だけを無効にする。
 		maskedActions.reserve(rawActions.size());
-		for (const auto &action : rawActions)
-			maskedActions.push_back(GameActionState{.name = action.name});
+		std::ranges::transform(rawActions, std::back_inserter(maskedActions),
+		                       [](const GameActionState &action) {
+		                       return GameActionState{.name = action.name};
+		                       });
 		scriptActions = maskedActions;
 	}
 
@@ -1260,8 +1264,9 @@ void SceneSimulation::QueueClipMarkers(const SceneObject &object, SceneObjectId 
 	std::ranges::stable_sort(markers, {}, [&](std::size_t index) {
 		return actions[index].clipTime;
 	});
-	for (const auto index : markers)
-		signals.push_back({id, TriggerAction::Event::ANIMATION_CLIP_MARKER, 0, index});
+	std::ranges::transform(markers, std::back_inserter(signals), [id](std::size_t index) {
+		return ActionSignal{id, TriggerAction::Event::ANIMATION_CLIP_MARKER, 0, index};
+	});
 }
 
 void SceneSimulation::ApplyClipPauses(const std::map<SceneObjectId, bool> &pauses) {

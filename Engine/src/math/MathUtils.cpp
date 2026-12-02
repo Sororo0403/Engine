@@ -1,5 +1,6 @@
 #include "math/MathUtils.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -44,13 +45,9 @@ bool MathUtils::IsFinite(const DirectX::XMFLOAT4 &value) {
 }
 
 bool MathUtils::IsFinite(const DirectX::XMFLOAT4X4 &value) {
-	for (const auto &row : value.m) {
-		for (const auto component : row) {
-			if (!std::isfinite(component)) {
-				return false;
-			}
-		}
-	}
-
-	return true;
+	return std::ranges::all_of(value.m, [](const auto &row) {
+		return std::ranges::all_of(row, [](float component) {
+			return std::isfinite(component);
+		});
+	});
 }
