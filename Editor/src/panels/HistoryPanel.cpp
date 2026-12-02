@@ -53,48 +53,7 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 	    "HistoryStates", {0.0f, 0.0f}, ImGuiChildFlags_Borders);
 
 	if (drawStates) {
-		for (std::size_t i = 0; i < stateCount; ++i) {
-			const auto state = history.GetState(i);
-
-			if (!state) {
-				continue;
-			}
-
-			if (state->afterCurrent) {
-				ImGui::PushStyleColor(
-				    ImGuiCol_Text,
-				    ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-			}
-
-			const auto label =
-			    std::format("{}{}###HistoryState{}", state->description,
-			                state->saved ? " [Saved]" : "", i);
-
-			if (ui.Selectable(label.c_str(), state->current) &&
-			    !state->current) {
-				requested = i;
-			}
-
-			if (state->current) {
-				if (lastCurrent_ != i) {
-					followCurrent_ = true;
-				}
-
-				lastCurrent_ = i;
-
-				if (followCurrent_ && !ImGui::IsAnyItemActive() &&
-				    !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
-				    !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
-				    !ImGui::IsMouseDown(ImGuiMouseButton_Middle)) {
-					ImGui::SetScrollHereY(0.5f);
-					followCurrent_ = false;
-				}
-			}
-
-			if (state->afterCurrent) {
-				ImGui::PopStyleColor();
-			}
-		}
+		requested = DrawStates(ui, history, stateCount);
 	}
 
 	ImGui::EndChild();
@@ -102,4 +61,56 @@ std::optional<std::size_t> HistoryPanel::Draw(const ImGuiSystem &ui,
 
 	ImGui::End();
 	return requested;
+}
+
+std::optional<std::size_t> HistoryPanel::DrawStates(
+    const ImGuiSystem &ui, const EditorHistory &history, std::size_t stateCount) {
+	std::optional<std::size_t> requested;
+	for (std::size_t i = 0; i < stateCount; ++i) {
+		const auto state = history.GetState(i);
+
+		if (!state) {
+			continue;
+		}
+
+		if (state->afterCurrent) {
+			ImGui::PushStyleColor(
+			    ImGuiCol_Text,
+			    ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+		}
+
+		const auto label =
+		    std::format("{}{}###HistoryState{}", state->description,
+		                state->saved ? " [Saved]" : "", i);
+
+		if (ui.Selectable(label.c_str(), state->current) &&
+		    !state->current) {
+			requested = i;
+		}
+
+		if (state->current) {
+			FollowCurrentState(i);
+		}
+
+		if (state->afterCurrent) {
+			ImGui::PopStyleColor();
+		}
+	}
+	return requested;
+}
+
+void HistoryPanel::FollowCurrentState(std::size_t index) {
+	if (lastCurrent_ != index) {
+		followCurrent_ = true;
+	}
+
+	lastCurrent_ = index;
+
+	if (followCurrent_ && !ImGui::IsAnyItemActive() &&
+	    !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
+	    !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
+	    !ImGui::IsMouseDown(ImGuiMouseButton_Middle)) {
+		ImGui::SetScrollHereY(0.5f);
+		followCurrent_ = false;
+	}
 }

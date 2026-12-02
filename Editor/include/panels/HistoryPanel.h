@@ -28,6 +28,11 @@ class HistoryPanel {
 	                                bool enabled = true);
 
   private:
+	std::optional<std::size_t> DrawStates(const ImGuiSystem &ui,
+	                                     const EditorHistory &history,
+	                                     std::size_t stateCount);
+	void FollowCurrentState(std::size_t index);
+
 	bool open_ = false;
 	bool focusRequested_ = false;
 	bool followCurrent_ = true;
