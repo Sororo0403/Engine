@@ -84,10 +84,10 @@ fs::path ResourceFile(const fs::path &root, const fs::path &input) {
 		throw std::runtime_error("A resource is not a regular file.");
 	}
 
-	for (const auto &part : relative) {
-		if (part.native().find(L':') != std::wstring::npos) {
-			throw std::runtime_error("Resource paths cannot contain streams.");
-		}
+	if (std::any_of(relative.begin(), relative.end(), [](const auto &part) {
+	        return part.native().find(L':') != std::wstring::npos;
+	    })) {
+		throw std::runtime_error("Resource paths cannot contain streams.");
 	}
 
 	return path;
@@ -214,7 +214,7 @@ class Assets {
 	using FileMap = std::map<fs::path, fs::path, PathLess>;
 	struct RegisteredFile {
 		fs::path reference;
-		FileMap::const_iterator entry;
+		FileMap::const_iterator entry{};
 	};
 
   public:
@@ -450,11 +450,11 @@ class Assets {
 		}
 
 		const auto normalized = path.lexically_normal();
-		for (std::size_t i = 0; i < sources_.size(); ++i) {
-			if (IsInside(sources_[i].directory, normalized)) {
-				return i;
-			}
-		}
+		const auto source = std::ranges::find_if(sources_, [&](const auto &candidate) {
+			return IsInside(candidate.directory, normalized);
+		});
+		if (source != sources_.end())
+			return static_cast<std::size_t>(source - sources_.begin());
 
 		throw std::runtime_error(
 		    "An asset is outside the configured resource folders: " +
@@ -613,23 +613,29 @@ class CopyPlan {
 	std::set<fs::path, PathLess> directories_;
 };
 
-/// <summary>
-/// 既存の項目と重ならない出力先を取得する
-/// </summary>
-fs::path ResolveDestination(const fs::path &path, fs::path &existingParent) {
+void ValidateDestinationPath(const fs::path &path) {
 	if (path.empty() || path.native().find(L'\0') != std::wstring::npos ||
 	    (path.has_root_path() && !path.is_absolute())) {
 		throw std::runtime_error("Choose a new output folder.");
 	}
 
 	// Windowsの絶対パス変換で末尾のドットなどが取り除かれる前に検査する。
-	for (const auto &part : path.relative_path()) {
-		if (!part.empty() && part != L"." && part != L".." &&
-		    !PathUtils::IsValidFileName(part)) {
-			throw std::runtime_error("Invalid output folder name: " +
-			                         PathUtils::ToUtf8(part));
-		}
+	const auto relative = path.relative_path();
+	const auto invalid = std::find_if(relative.begin(), relative.end(), [](const auto &part) {
+		return !part.empty() && part != L"." && part != L".." &&
+		       !PathUtils::IsValidFileName(part);
+	});
+	if (invalid != relative.end()) {
+		throw std::runtime_error("Invalid output folder name: " +
+		                         PathUtils::ToUtf8(*invalid));
 	}
+}
+
+/// <summary>
+/// 既存の項目と重ならない出力先を取得する
+/// </summary>
+fs::path ResolveDestination(const fs::path &path, fs::path &existingParent) {
+	ValidateDestinationPath(path);
 	auto absolute = fs::absolute(path);
 	// フォルダのパスを貼り付けたときに末尾の区切りがあっても同じ出力先として扱う。
 	if (!absolute.has_filename() && absolute.has_relative_path()) {
@@ -663,6 +669,23 @@ fs::path ResolveDestination(const fs::path &path, fs::path &existingParent) {
 	throw std::runtime_error("The output folder has no accessible parent folder.");
 }
 
+void ValidateExportedMesh(const SceneObject &object, const fs::path &destination,
+                          Assets &exportedAssets) {
+	if (object.meshRenderer) {
+		for (const auto &[slot, path] : object.meshRenderer->materials.slots)
+			exportedAssets.AddMaterial(destination / path);
+		for (const auto &[slot, path] :
+		     object.meshRenderer->textures.slots) {
+			exportedAssets.AddTexture(destination / path);
+		}
+	}
+
+	if (object.HasMesh()) {
+		exportedAssets.AddModel(destination /
+		                        object.mesh->modelPath);
+	}
+}
+
 void ValidateExportedAssets(const std::vector<SceneDependencyGraph::Entry> &graph,
                             const fs::path &destination) {
 	Assets exportedAssets(fs::canonical(destination / L"resources"));
@@ -687,19 +710,7 @@ void ValidateExportedAssets(const std::vector<SceneDependencyGraph::Entry> &grap
 				exportedAssets.AddAudio(destination /
 				                            object.audioSource->clipPath,
 				                        object.audioSource->spatial);
-			if (object.meshRenderer) {
-				for (const auto &[slot, path] : object.meshRenderer->materials.slots)
-					exportedAssets.AddMaterial(destination / path);
-				for (const auto &[slot, path] :
-				     object.meshRenderer->textures.slots) {
-					exportedAssets.AddTexture(destination / path);
-				}
-			}
-
-			if (object.HasMesh()) {
-				exportedAssets.AddModel(destination /
-				                        object.mesh->modelPath);
-			}
+			ValidateExportedMesh(object, destination, exportedAssets);
 		}
 }
 
