@@ -9,6 +9,39 @@
 #include <stdexcept>
 #include <utility>
 
+namespace {
+
+std::filesystem::path ResolveTexturePath(const std::filesystem::path &path, bool reload) {
+	if ((reload && path.empty()) ||
+	    (!path.empty() &&
+	     (!PathUtils::IsImageFile(path) ||
+	      path.native().find(L'\0') != std::wstring::npos))) {
+		throw std::invalid_argument("Invalid texture path.");
+	}
+
+	return path.empty() ? std::filesystem::path{}
+	                    : std::filesystem::weakly_canonical(
+	                          PathUtils::ResolveFromExecutable(path));
+}
+
+struct TextureFileInfo {
+	std::filesystem::file_time_type modified{};
+	std::uintmax_t size = 0;
+	std::error_code modifiedError;
+	std::error_code sizeError;
+};
+
+TextureFileInfo ReadTextureFileInfo(const std::filesystem::path &path) {
+	TextureFileInfo info;
+	if (!path.empty()) {
+		info.modified = std::filesystem::last_write_time(path, info.modifiedError);
+		info.size = std::filesystem::file_size(path, info.sizeError);
+	}
+	return info;
+}
+
+} // namespace
+
 struct MaterialManager::Impl {
 	/// <summary>
 	/// Windows上で同じ表記になる材質パスを、大文字・小文字を区別せず共有する
@@ -56,27 +89,10 @@ MaterialManager::LoadTextureFile(const std::filesystem::path &path,
 	const Impl::Entry *previous = nullptr;
 
 	try {
-		if ((reload && path.empty()) ||
-		    (!path.empty() &&
-		     (!PathUtils::IsImageFile(path) ||
-		      path.native().find(L'\0') != std::wstring::npos))) {
-			throw std::invalid_argument("Invalid texture path.");
-		}
-
-		const auto absolute = path.empty()
-		                          ? std::filesystem::path{}
-		                          : std::filesystem::weakly_canonical(
-		                                PathUtils::ResolveFromExecutable(path));
+		const auto absolute = ResolveTexturePath(path, reload);
 		auto &entry = impl_->entries[absolute];
 		previous = &entry;
-		std::error_code modifiedError, sizeError;
-		const auto modified =
-		    absolute.empty()
-		        ? std::filesystem::file_time_type{}
-		        : std::filesystem::last_write_time(absolute, modifiedError);
-		const auto size = absolute.empty()
-		                      ? 0
-		                      : std::filesystem::file_size(absolute, sizeError);
+		const auto [modified, size, modifiedError, sizeError] = ReadTextureFileInfo(absolute);
 
 		if (!reload && (entry.handle || entry.failed) &&
 		    entry.modified == modified && entry.size == size) {
