@@ -36,6 +36,10 @@ class SceneImportDialog {
 	const std::filesystem::path &GetCreatedDirectory() const;
 
   private:
+	void DrawSourceControls(const ImGuiSystem &ui);
+	bool ImportScene(Scene &scene);
+	void UpdateSourcePicker(const ImGuiSystem &ui);
+
 	SceneImportOptions options_;
 	FileDialog picker_;
 	std::filesystem::path created_;

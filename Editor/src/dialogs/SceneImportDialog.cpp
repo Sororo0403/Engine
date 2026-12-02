@@ -32,6 +32,45 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 		return SceneImportResult::NONE;
 	}
 
+	DrawSourceControls(ui);
+
+	if (!error_.empty()) {
+		ImGui::TextWrapped("%s", error_.c_str());
+	}
+
+	SceneImportResult result = SceneImportResult::NONE;
+	if (!options_.source.empty()) {
+		ui.BeginDisabled(selecting_);
+
+		if (ui.Button("Import") && ImportScene(scene)) {
+			result = SceneImportResult::ACCEPTED;
+		}
+
+		ui.EndDisabled();
+
+		ui.SameLine();
+	}
+	ui.BeginDisabled(selecting_);
+
+	if (result == SceneImportResult::NONE &&
+	    (ui.Button("Cancel") ||
+	     (!selecting_ && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))) {
+		result = SceneImportResult::CANCELLED;
+	}
+
+	ui.EndDisabled();
+
+	UpdateSourcePicker(ui);
+
+	if (result != SceneImportResult::NONE) {
+		ui.CloseCurrentPopup();
+	}
+
+	ui.EndPopup();
+	return result;
+}
+
+void SceneImportDialog::DrawSourceControls(const ImGuiSystem &ui) {
 	ui.BeginDisabled(selecting_);
 
 	if (ui.Button("Choose Game Configuration")) {
@@ -50,41 +89,19 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 	if (!options_.source.empty())
 		ui.InputText("Scene Folder Name", name_);
 	ui.EndDisabled();
+}
 
-	if (!error_.empty()) {
-		ImGui::TextWrapped("%s", error_.c_str());
+bool SceneImportDialog::ImportScene(Scene &scene) {
+	try {
+		options_.folderName = PathUtils::FromUtf8(name_);
+		return SceneImporter::Import(options_, scene, created_, error_);
+	} catch (const std::exception &exception) {
+		error_ = exception.what();
+		return false;
 	}
+}
 
-	SceneImportResult result = SceneImportResult::NONE;
-	if (!options_.source.empty()) {
-		ui.BeginDisabled(selecting_);
-
-		if (ui.Button("Import")) {
-			try {
-				options_.folderName = PathUtils::FromUtf8(name_);
-
-				if (SceneImporter::Import(options_, scene, created_, error_)) {
-					result = SceneImportResult::ACCEPTED;
-				}
-			} catch (const std::exception &exception) {
-				error_ = exception.what();
-			}
-		}
-
-		ui.EndDisabled();
-
-		ui.SameLine();
-	}
-	ui.BeginDisabled(selecting_);
-
-	if (result == SceneImportResult::NONE &&
-	    (ui.Button("Cancel") ||
-	     (!selecting_ && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))) {
-		result = SceneImportResult::CANCELLED;
-	}
-
-	ui.EndDisabled();
-
+void SceneImportDialog::UpdateSourcePicker(const ImGuiSystem &ui) {
 	if (selecting_) {
 		const auto selected = picker_.Draw(ui);
 
@@ -97,13 +114,6 @@ SceneImportResult SceneImportDialog::Draw(const ImGuiSystem &ui, Scene &scene) {
 			selecting_ = false;
 		}
 	}
-
-	if (result != SceneImportResult::NONE) {
-		ui.CloseCurrentPopup();
-	}
-
-	ui.EndPopup();
-	return result;
 }
 
 const std::filesystem::path &SceneImportDialog::GetCreatedDirectory() const {
