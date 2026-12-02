@@ -5,6 +5,32 @@
 #include <format>
 #include <vector>
 
+namespace {
+using namespace GameInput::v4;
+
+bool IsDeviceUnavailable(HRESULT result) {
+	return result == GAMEINPUT_E_DEVICE_NOT_FOUND ||
+	       result == GAMEINPUT_E_DEVICE_DISCONNECTED;
+}
+
+bool IsReadingUnavailable(HRESULT result) {
+	return result == GAMEINPUT_E_READING_NOT_FOUND || IsDeviceUnavailable(result);
+}
+
+HRESULT ResolveAggregateDevice(IGameInput &input, const APP_LOCAL_DEVICE_ID &id,
+                               Microsoft::WRL::ComPtr<IGameInputDevice> &device) {
+	if (device)
+		return S_OK;
+	const HRESULT result = input.FindDeviceFromId(&id, device.GetAddressOf());
+	// 作成直後など、まだ取得できない場合は次フレームに再試行する。
+	if (IsDeviceUnavailable(result))
+		return S_FALSE;
+	if (FAILED(result))
+		return result;
+	return device ? S_OK : S_FALSE;
+}
+} // namespace
+
 WindowsInputBackend::WindowsInputBackend(HWND hwnd, bool enableGamepad)
     : hwnd_(hwnd), enableGamepad_(enableGamepad) {
 }
@@ -182,36 +208,23 @@ bool WindowsInputBackend::ReadKeyboard(Keyboard::State &states) {
 		return false;
 	}
 
-	if (!keyboardDevice_) {
-		const HRESULT hr = gameInput_->FindDeviceFromId(
-		    &keyboardDeviceId_, keyboardDevice_.GetAddressOf());
-
-		// 作成直後など、まだ取得できない場合は次フレームに再試行する
-		if (hr == GAMEINPUT_E_DEVICE_NOT_FOUND ||
-		    hr == GAMEINPUT_E_DEVICE_DISCONNECTED) {
-			return true;
-		}
-
-		if (FAILED(hr)) {
-			Logger::Error(std::format("集約キーボードの取得に失敗しました。"
-			                          "HRESULT=0x{:08X}",
-			                          static_cast<unsigned long>(hr)));
-			return false;
-		}
-
-		if (!keyboardDevice_) {
-			return true;
-		}
+	const HRESULT deviceResult = ResolveAggregateDevice(
+	    *gameInput_.Get(), keyboardDeviceId_, keyboardDevice_);
+	if (FAILED(deviceResult)) {
+		Logger::Error(std::format("集約キーボードの取得に失敗しました。"
+		                          "HRESULT=0x{:08X}",
+		                          static_cast<unsigned long>(deviceResult)));
+		return false;
 	}
+	if (deviceResult == S_FALSE)
+		return true;
 
 	Microsoft::WRL::ComPtr<IGameInputReading> reading;
 
 	const HRESULT hr = gameInput_->GetCurrentReading(
 	    GameInputKindKeyboard, keyboardDevice_.Get(), reading.GetAddressOf());
 
-	if (hr == GAMEINPUT_E_READING_NOT_FOUND ||
-	    hr == GAMEINPUT_E_DEVICE_NOT_FOUND ||
-	    hr == GAMEINPUT_E_DEVICE_DISCONNECTED) {
+	if (IsReadingUnavailable(hr)) {
 		// 毎フレーム出力せず、取得できていた状態から途切れた時だけ記録する
 		if (keyboardHadReading_) {
 			Logger::Warning(std::format("キーボードの入力取得が途切れました。"
@@ -272,9 +285,7 @@ bool WindowsInputBackend::ReadGamepad(GamepadState &state) {
 	const HRESULT hr = gameInput_->GetCurrentReading(
 	    GameInputKindGamepad, nullptr, reading.GetAddressOf());
 
-	if (hr == GAMEINPUT_E_READING_NOT_FOUND ||
-	    hr == GAMEINPUT_E_DEVICE_NOT_FOUND ||
-	    hr == GAMEINPUT_E_DEVICE_DISCONNECTED) {
+	if (IsReadingUnavailable(hr)) {
 		return true;
 	}
 
@@ -349,36 +360,23 @@ bool WindowsInputBackend::ReadMouse(MouseState &state) {
 		return false;
 	}
 
-	if (!mouseDevice_) {
-		const HRESULT hr = gameInput_->FindDeviceFromId(
-		    &mouseDeviceId_, mouseDevice_.GetAddressOf());
-
-		// 集約デバイスの準備が完了するまで、次フレームに再試行する
-		if (hr == GAMEINPUT_E_DEVICE_NOT_FOUND ||
-		    hr == GAMEINPUT_E_DEVICE_DISCONNECTED) {
-			return true;
-		}
-
-		if (FAILED(hr)) {
-			Logger::Error(std::format("集約マウスの取得に失敗しました。"
-			                          "HRESULT=0x{:08X}",
-			                          static_cast<unsigned long>(hr)));
-			return false;
-		}
-
-		if (!mouseDevice_) {
-			return true;
-		}
+	const HRESULT deviceResult = ResolveAggregateDevice(
+	    *gameInput_.Get(), mouseDeviceId_, mouseDevice_);
+	if (FAILED(deviceResult)) {
+		Logger::Error(std::format("集約マウスの取得に失敗しました。"
+		                          "HRESULT=0x{:08X}",
+		                          static_cast<unsigned long>(deviceResult)));
+		return false;
 	}
+	if (deviceResult == S_FALSE)
+		return true;
 
 	Microsoft::WRL::ComPtr<IGameInputReading> reading;
 
 	const HRESULT hr = gameInput_->GetCurrentReading(
 	    GameInputKindMouse, mouseDevice_.Get(), reading.GetAddressOf());
 
-	if (hr == GAMEINPUT_E_READING_NOT_FOUND ||
-	    hr == GAMEINPUT_E_DEVICE_NOT_FOUND ||
-	    hr == GAMEINPUT_E_DEVICE_DISCONNECTED) {
+	if (IsReadingUnavailable(hr)) {
 		if (mouseHadReading_) {
 			Logger::Warning(std::format("マウスの入力取得が途切れました。"
 			                            "HRESULT=0x{:08X}",
