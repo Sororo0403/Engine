@@ -379,6 +379,26 @@ bool CollisionWorld::FindSphereOverlaps(
 	return true;
 }
 
+namespace {
+bool SweepCurvedShape(const WorldCollider &query, const WorldCollider &obstacle,
+                      const DirectX::XMFLOAT3 &displacement, float tolerance,
+                      std::optional<ColliderCastHit> &hit) {
+	if (!query.Cast(obstacle, displacement, hit))
+		return false;
+	if (!hit)
+		return true;
+	bool volume = false;
+	if (!query.Crosses(obstacle, displacement, tolerance, volume))
+		return false;
+	const double into = double(hit->normal.x) * displacement.x +
+	                    double(hit->normal.y) * displacement.y +
+	                    double(hit->normal.z) * displacement.z;
+	if (!volume && !(hit->fraction >= .999999 && into < -.0000001))
+		hit.reset();
+	return true;
+}
+} // namespace
+
 bool CollisionWorld::Sweep(const AxisAlignedBox &body,
                            const DirectX::XMFLOAT3 &displacement,
                            CollisionSweepResult &result,
@@ -405,25 +425,12 @@ bool CollisionWorld::Sweep(const AxisAlignedBox &body,
 		if (obstacle.collider.shape == Collider::Shape::BOX) {
 			hit = SweepBox(body, obstacle.collider, obstacle.matrix,
 			               displacement, kOverlapTolerance);
-			if (hit)
-				ConsiderSweepHit(obstacle.objectId, *hit, candidate);
-			continue;
+		} else if (!SweepCurvedShape(query, obstacle.geometry, displacement,
+		                            kOverlapTolerance, hit)) {
+			return false;
 		}
-
-		if (!query.Cast(obstacle.geometry, displacement, hit))
-			return false;
-		if (!hit)
-			continue;
-		bool volume = false;
-		if (!query.Crosses(obstacle.geometry, displacement, kOverlapTolerance,
-		                   volume))
-			return false;
-		const double into = double(hit->normal.x) * displacement.x +
-		                    double(hit->normal.y) * displacement.y +
-		                    double(hit->normal.z) * displacement.z;
-		if (!volume && !(hit->fraction >= .999999 && into < -.0000001))
-			continue;
-		ConsiderSweepHit(obstacle.objectId, *hit, candidate);
+		if (hit)
+			ConsiderSweepHit(obstacle.objectId, *hit, candidate);
 	}
 
 	result = candidate;
