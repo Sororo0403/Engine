@@ -336,6 +336,17 @@ struct RigidBodyWorld::Impl {
 		return copy;
 	}
 
+	void ValidateBodyStates() const {
+		for (const auto &[id, body] : bodies) {
+			(void)body;
+			const auto state = State(id);
+			if (!Pose(state.transform) || !Position(state.linearVelocity) ||
+			    !Position(state.angularVelocity))
+				throw std::runtime_error(
+				    "A rigid body moved outside the supported range.");
+		}
+	}
+
 	/// <summary>
 	/// JoltのCollider中心を、登録時と同じ物体の原点へ戻す
 	/// </summary>
@@ -446,14 +457,7 @@ bool RigidBodyWorld::Update(float seconds, std::string &error) {
 			if (next->contacts.overflow)
 				throw std::runtime_error(
 				    "The collision notification limit was reached.");
-			for (const auto &[id, body] : next->bodies) {
-				(void)body;
-				const auto state = next->State(id);
-				if (!Pose(state.transform) || !Position(state.linearVelocity) ||
-				    !Position(state.angularVelocity))
-					throw std::runtime_error(
-					    "A rigid body moved outside the supported range.");
-			}
+			next->ValidateBodyStates();
 		} catch (...) {
 			next->contacts.touched.assign(previousContacts.begin(),
 			                              previousContacts.end());
