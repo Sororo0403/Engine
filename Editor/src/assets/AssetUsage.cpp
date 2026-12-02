@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <json.hpp>
 #include <memory>
@@ -402,12 +403,13 @@ std::vector<AssetUsage::Reference> Scan(
 	return usages;
 }
 
-/// <summary>
-/// 直接参照とPrefabインスタンスの基準データに新しいパスを反映する
-/// </summary>
-bool RewriteObject(SceneObject &object, const PathMapping &map) {
+struct ReferenceRewrite {
+	explicit ReferenceRewrite(const PathMapping &map) : map(map) {}
+
+	const PathMapping &map;
 	bool changed = false;
-	const auto replace = [&](const fs::path &path) {
+
+	fs::path operator()(const fs::path &path) {
 		auto updated = map(path);
 
 		if (updated.empty()) {
@@ -416,8 +418,15 @@ bool RewriteObject(SceneObject &object, const PathMapping &map) {
 
 		changed = true;
 		return updated;
-	};
-	SceneAssetReferences::Rewrite(object, replace);
+	}
+};
+
+/// <summary>
+/// 直接参照とPrefabインスタンスの基準データに新しいパスを反映する
+/// </summary>
+bool RewriteObject(SceneObject &object, const PathMapping &map) {
+	ReferenceRewrite replace{map};
+	SceneAssetReferences::Rewrite(object, std::ref(replace));
 
 	if (object.prefabLink && !object.prefabLink->asset.empty()) {
 		auto &link = *object.prefabLink;
@@ -428,18 +437,17 @@ bool RewriteObject(SceneObject &object, const PathMapping &map) {
 			throw std::runtime_error("Could not read a Prefab baseline.");
 		}
 
-		const bool earlier = changed;
-		changed = false;
-		SceneAssetReferences::Rewrite(baseline, replace);
+		ReferenceRewrite replaceBaseline{map};
+		SceneAssetReferences::Rewrite(baseline, std::ref(replaceBaseline));
 
-		if (changed && !SceneSerializer::Serialize(baseline, link.baseline)) {
+		if (replaceBaseline.changed && !SceneSerializer::Serialize(baseline, link.baseline)) {
 			throw std::runtime_error("Could not update a Prefab baseline.");
 		}
 
-		changed |= earlier;
+		return replace.changed || replaceBaseline.changed;
 	}
 
-	return changed;
+	return replace.changed;
 }
 
 bool Rewrite(Scene &scene, const PathMapping &map) {

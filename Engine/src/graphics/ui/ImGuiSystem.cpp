@@ -42,7 +42,7 @@ struct ImGuiSystem::Impl {
 	static constexpr UINT kDescriptorCount = 128;
 
 	// 現在の構成では、同時に使用するUIコンテキストは1つ
-	inline static Impl *active_ = nullptr;
+	static Impl *active_;
 
 	/// <summary>
 	/// UIフレームの状態を確認し、このコンテキストを選択する
@@ -189,6 +189,8 @@ ImGuiSystem::ImGuiSystem() : impl_(std::make_unique<Impl>()) {
 }
 
 ImGuiSystem::~ImGuiSystem() {
+ImGuiSystem::Impl *ImGuiSystem::Impl::active_ = nullptr;
+
 	// 呼び出し側でGPUの利用完了を保証してから破棄する
 	Finalize();
 }
