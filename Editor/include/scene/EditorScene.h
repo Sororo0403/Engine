@@ -341,6 +341,8 @@ class EditorScene final : public IScene {
 	/// <param name="saveAs">保存先を必ず選択するか</param>
 	void StartSave(bool saveAs);
 	void SaveSceneAsSelected(bool retryingSave);
+	void UpdateReferencesAfterSaveAs(const std::filesystem::path &previousPath,
+	                                 const std::filesystem::path &startup);
 	void RecordSceneSave();
 
 	/// <summary>

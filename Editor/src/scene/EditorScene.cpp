@@ -2640,22 +2640,8 @@ void EditorScene::ExecutePendingAction() {
 	}
 }
 
-void EditorScene::SaveSceneAsSelected(bool retryingSave) {
-	const auto previousPath = document_.GetFilePath();
-	const auto startup = project_.GetStartupScene();
-	SaveEditorSession();
-	if (!document_.SaveAs(fileDialog_.GetSelectedPath(),
-	                     !retryingSave && !previousPath.empty() &&
-	                         fileDialog_.IsOverwriteConfirmed())) {
-		fileDialog_.RetrySelection(
-		    document_.HasSaveConflict()
-		        ? "The scene changed outside the editor. Choose a different "
-		          "file name to preserve both versions."
-		        : document_.GetError(),
-		    fileDialog_.GetSelectedPath());
-		return;
-	}
-
+void EditorScene::UpdateReferencesAfterSaveAs(
+    const std::filesystem::path &previousPath, const std::filesystem::path &startup) {
 	if (!failedRestoredScene_.empty() &&
 	    project_.CanUseAsStartupScene(document_.GetFilePath())) {
 		failedRestoredScene_.clear();
@@ -2686,6 +2672,25 @@ void EditorScene::SaveSceneAsSelected(bool retryingSave) {
 		        ? "To use the newly saved scene, select it under File > Startup Scene > Choose Startup Scene."
 		        : "Save the new scene in the project's scenes folder to use it as startup."));
 	}
+}
+
+void EditorScene::SaveSceneAsSelected(bool retryingSave) {
+	const auto previousPath = document_.GetFilePath();
+	const auto startup = project_.GetStartupScene();
+	SaveEditorSession();
+	if (!document_.SaveAs(fileDialog_.GetSelectedPath(),
+	                     !retryingSave && !previousPath.empty() &&
+	                         fileDialog_.IsOverwriteConfirmed())) {
+		fileDialog_.RetrySelection(
+		    document_.HasSaveConflict()
+		        ? "The scene changed outside the editor. Choose a different "
+		          "file name to preserve both versions."
+		        : document_.GetError(),
+		    fileDialog_.GetSelectedPath());
+		return;
+	}
+
+	UpdateReferencesAfterSaveAs(previousPath, startup);
 	RecordSceneSave();
 	assets_.Refresh();
 	const bool continuingExport =
