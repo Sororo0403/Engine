@@ -138,6 +138,10 @@ void TransformGizmo::DrawToolbar(SelectionMode selectionMode) {
 
 	ImGui::EndDisabled();
 
+	DrawSettingsPopup(multiple);
+}
+
+void TransformGizmo::DrawSettingsPopup(bool multiple) {
 	if (ImGui::BeginPopup("GizmoSettings")) {
 		ImGui::BeginDisabled(using_);
 		if (multiple) {

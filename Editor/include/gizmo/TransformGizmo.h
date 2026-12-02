@@ -162,6 +162,8 @@ class TransformGizmo {
 	void Cancel();
 
   private:
+	void DrawSettingsPopup(bool multiple);
+
 	Operation operation_ = Operation::TRANSLATE;
 	Space space_ = Space::LOCAL;
 	SelectionPivot::Mode pivotMode_ = SelectionPivot::Mode::CENTER;
