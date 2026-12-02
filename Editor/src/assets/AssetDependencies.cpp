@@ -3,6 +3,7 @@
 #include "graphics/model/ModelLoader.h"
 #include "platform/windows/PathUtils.h"
 #include <array>
+#include <charconv>
 #include <fstream>
 #include <iomanip>
 #include <json.hpp>
@@ -22,30 +23,20 @@ namespace fs = std::filesystem;
 /// <returns>復号した相対パス。ネットワークや絶対参照は例外</returns>
 fs::path DecodeUri(const std::string &uri) {
 	std::string text;
-	auto hex = [](char c) -> int {
-		if (c >= '0' && c <= '9') {
-			return c - '0';
-		}
-
-		if (c >= 'a' && c <= 'f') {
-			return c - 'a' + 10;
-		}
-
-		if (c >= 'A' && c <= 'F') {
-			return c - 'A' + 10;
-		}
-
-		return -1;
-	};
+	text.reserve(uri.size());
 
 	for (size_t i = 0; i < uri.size(); ++i) {
 		if (uri[i] == '%') {
-			if (i + 2 >= uri.size() || hex(uri[i + 1]) < 0 ||
-			    hex(uri[i + 2]) < 0) {
+			if (uri.size() - i < 3) {
 				throw std::runtime_error("Invalid resource URI.");
 			}
-
-			text += char(hex(uri[i + 1]) * 16 + hex(uri[i + 2]));
+			const auto first = uri.data() + i + 1;
+			const auto last = first + 2;
+			unsigned int byte = 0;
+			const auto parsed = std::from_chars(first, last, byte, 16);
+			if (parsed.ec != std::errc{} || parsed.ptr != last)
+				throw std::runtime_error("Invalid resource URI.");
+			text += static_cast<char>(byte);
 			i += 2;
 		} else {
 			text += uri[i];
