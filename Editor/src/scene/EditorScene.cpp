@@ -5415,12 +5415,17 @@ bool EditorScene::MakeSelectionTransform(Transform &transform) const {
 	                            gizmo_.GetPivotMode(), transform);
 }
 
+namespace {
+bool CanFrameFromViewport(const ViewportInput &viewport, bool hierarchyFocused) {
+	return viewport.applicationFocused && (viewport.windowFocused || hierarchyFocused) &&
+	       !viewport.widgetActive && !viewport.rightDown && !viewport.middleDown;
+}
+} // namespace
+
 EditorScene::FrameRequest
 EditorScene::ReadFrameShortcut(const ViewportInput &viewport,
                                bool hierarchyFocused) const {
-	if (IsBusy() || !viewport.applicationFocused ||
-	    (!viewport.windowFocused && !hierarchyFocused) ||
-	    viewport.widgetActive || viewport.rightDown || viewport.middleDown ||
+	if (IsBusy() || !CanFrameFromViewport(viewport, hierarchyFocused) ||
 	    ui_.IsTextInputActive() || ImGui::IsAnyItemActive() ||
 	    gizmo_.IsUsing() || sceneViewPanel_.IsSelecting() ||
 	    document_.GetHistory().IsEditing()) {
