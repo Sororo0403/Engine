@@ -240,6 +240,42 @@ bool TransformHitNormal(Vector &normal, const Vector &direction,
 	return true;
 }
 
+bool SphereSweepCanReachBounds(const AxisAlignedBox &bounds, const Vector &origin,
+                               const Vector &displacement, float radius) {
+	const auto lower = Value(bounds.minimum),
+	           upper = Value(bounds.maximum);
+	bool near = true;
+
+	for (int axis = 0; axis < 3; ++axis) {
+		const double from = origin[axis],
+		             to = from + displacement[axis];
+		const double padding = radius + .00001;
+		near &= (std::min)(from, to) - padding <= upper[axis] &&
+		        (std::max)(from, to) + padding >= lower[axis];
+	}
+	return near;
+}
+
+bool IsPreferredSphereHit(const std::optional<ColliderCastHit> &contact,
+                          SceneObjectId id, SceneObjectId closestId, double closest) {
+	return contact && !(contact->fraction > closest ||
+	                    (closestId && contact->fraction == closest && id > closestId));
+}
+
+bool FindSphereSweepContact(const WorldCollider &query, const WorldCollider &target,
+                            const DirectX::XMFLOAT3 &delta,
+                            const DirectX::XMFLOAT3 &backward, bool moving,
+                            std::optional<ColliderCastHit> &contact) {
+	bool overlapping = false;
+	if (!query.Overlaps(target, -.000001f, overlapping))
+		return false;
+	if (overlapping)
+		contact = ColliderCastHit{0, backward};
+	else if (moving && !query.Cast(target, delta, contact))
+		return false;
+	return true;
+}
+
 } // namespace
 
 bool SceneRaycast::Cast(const Scene &scene, const Ray &ray, RaycastHit &hit,
@@ -348,10 +384,7 @@ bool SceneRaycast::CastSphere(const Scene &scene, const Ray &ray, float radius,
 		double closest = 1;
 
 		for (const auto &[id, object] : scene.GetObjects()) {
-			if (!object.collider || !active.at(id) ||
-			    std::ranges::find(options.ignored, id) !=
-			        options.ignored.end() ||
-			    (!options.includeTriggers && object.collider->isTrigger))
+			if (SkipRaycastObject(object, active, id, options))
 				continue;
 			const auto &collider = *object.collider;
 			AxisAlignedBox bounds;
@@ -361,33 +394,15 @@ bool SceneRaycast::CastSphere(const Scene &scene, const Ray &ray, float radius,
 			if (!(options.layerMask &
 			      (std::uint32_t{1} << collider.filter.layer)))
 				continue;
-			const auto lower = Value(bounds.minimum),
-			           upper = Value(bounds.maximum);
-			bool near = true;
-
-			for (int axis = 0; axis < 3; ++axis) {
-				const double from = origin[axis],
-				             to = from + displacement[axis];
-				const double padding = radius + .00001;
-				near &= (std::min)(from, to) - padding <= upper[axis] &&
-				        (std::max)(from, to) + padding >= lower[axis];
-			}
-
-			if (!near)
+			if (!SphereSweepCanReachBounds(bounds, origin, displacement, radius))
 				continue;
-			WorldCollider target;
-			bool overlapping = false;
-			if (!WorldCollider::Create(collider, pose, target, error) ||
-			    !query.Overlaps(target, -.000001f, overlapping))
-				return false;
 			std::optional<ColliderCastHit> contact;
-			if (overlapping)
-				contact = ColliderCastHit{0, backward};
-			else if (ray.maxDistance > 0 && !query.Cast(target, delta, contact))
+			WorldCollider target;
+			if (!WorldCollider::Create(collider, pose, target, error) ||
+			    !FindSphereSweepContact(query, target, delta, backward,
+			                            ray.maxDistance > 0, contact))
 				return false;
-			if (!contact || contact->fraction > closest ||
-			    (next.objectId && contact->fraction == closest &&
-			     id > next.objectId))
+			if (!IsPreferredSphereHit(contact, id, next.objectId, closest))
 				continue;
 			closest = contact->fraction;
 			next = {id,
