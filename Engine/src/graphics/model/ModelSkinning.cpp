@@ -143,6 +143,26 @@ bool Model::GetAnimationBounds(
 	return StorePaddedAnimationBounds(low, high, corners);
 }
 
+namespace {
+float FindNearestTriangle(const MeshData &mesh, const DirectX::XMVECTOR &origin,
+                          const DirectX::XMVECTOR &direction, float nearest) {
+	using namespace DirectX;
+	for (std::size_t j = 0; j < mesh.indices.size(); j += 3) {
+		const auto &a = mesh.vertices[mesh.indices[j]].position;
+		const auto &b = mesh.vertices[mesh.indices[j + 1]].position;
+		const auto &c = mesh.vertices[mesh.indices[j + 2]].position;
+		float t = 0;
+		if (TriangleTests::Intersects(
+		        origin, direction, XMLoadFloat3(&a), XMLoadFloat3(&b),
+		        XMLoadFloat3(&c), t) &&
+		    std::isfinite(t) && t >= 0 && t < nearest) {
+			nearest = t;
+		}
+	}
+	return nearest;
+}
+} // namespace
+
 bool Model::RaycastAnimation(const ModelAnimationPose &pose, const Ray &ray,
                              float &distance) const {
 	try {
@@ -171,30 +191,18 @@ bool Model::RaycastAnimation(const ModelAnimationPose &pose, const Ray &ray,
 		if (!sampler.Initialize(animation_, error))
 			return false;
 		float nearest = ray.maxDistance;
-		bool hit = false;
 
 		for (std::size_t i = 0; i < animation_->meshes.size(); ++i) {
 			MeshData mesh;
 			if (!sampler.Deform(i, pose, mesh, error))
 				return false;
-			for (std::size_t j = 0; j < mesh.indices.size(); j += 3) {
-				const auto &a = mesh.vertices[mesh.indices[j]].position;
-				const auto &b = mesh.vertices[mesh.indices[j + 1]].position;
-				const auto &c = mesh.vertices[mesh.indices[j + 2]].position;
-				float t = 0;
-				if (TriangleTests::Intersects(
-				        origin, direction, XMLoadFloat3(&a), XMLoadFloat3(&b),
-				        XMLoadFloat3(&c), t) &&
-				    std::isfinite(t) && t >= 0 && t < nearest) {
-					nearest = t;
-					hit = true;
-				}
-			}
+			nearest = FindNearestTriangle(mesh, origin, direction, nearest);
 		}
 
-		if (hit)
-			distance = nearest;
-		return hit;
+		if (nearest >= ray.maxDistance)
+			return false;
+		distance = nearest;
+		return true;
 	} catch (const std::exception &e) {
 		Logger::Error(e.what());
 		return false;
