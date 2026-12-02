@@ -112,6 +112,7 @@ class SceneAnimators {
 	/// <param name="state">評価する候補</param>
 	/// <param name="error">失敗理由</param>
 	/// <returns>true:成功 false:補間が無効</returns>
+	static void AdvancePlayback(State &state, double step);
 	static bool Apply(State &state, std::string &error);
 	std::map<SceneObjectId, State> states_;
 	std::map<std::filesystem::path, std::shared_ptr<const Resource>, PathLess>

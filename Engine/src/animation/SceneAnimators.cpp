@@ -189,6 +189,27 @@ bool SceneAnimators::Configure(
 	}
 }
 
+void SceneAnimators::AdvancePlayback(State &state, double step) {
+	state.pendingStart = false;
+	state.applied = true;
+	const double duration =
+	    state.resource->data->clips[state.clip].duration;
+
+	if (state.fadeSource) {
+		state.fadeElapsed += step;
+		if (state.fadeElapsed >= state.fadeDuration)
+			state.fadeSource.reset();
+	}
+
+	state.cursor += step * state.speed;
+	if (state.loop)
+		state.cursor = std::fmod(state.cursor, duration);
+	else if (state.cursor >= duration) {
+		state.cursor = duration;
+		state.playing = bool(state.fadeSource);
+	}
+}
+
 bool SceneAnimators::Advance(const Scene &scene, float seconds,
                              std::string &error) {
 	try {
@@ -208,25 +229,7 @@ bool SceneAnimators::Advance(const Scene &scene, float seconds,
 				throw std::runtime_error("Animator object is missing.");
 			if (!active.at(id) || !state.playing)
 				continue;
-			state.pendingStart = false;
-			state.applied = true;
-			const double duration =
-			    state.resource->data->clips[state.clip].duration;
-			const double step = (std::min)(seconds, .1f);
-
-			if (state.fadeSource) {
-				state.fadeElapsed += step;
-				if (state.fadeElapsed >= state.fadeDuration)
-					state.fadeSource.reset();
-			}
-
-			state.cursor += step * state.speed;
-			if (state.loop)
-				state.cursor = std::fmod(state.cursor, duration);
-			else if (state.cursor >= duration) {
-				state.cursor = duration;
-				state.playing = bool(state.fadeSource);
-			}
+			AdvancePlayback(state, (std::min)(seconds, .1f));
 
 			if (!Apply(state, error))
 				throw std::runtime_error(error);
