@@ -3,6 +3,7 @@
 #include "math/MathUtils.h"
 #include "math/Ray.h"
 
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -126,18 +127,23 @@ bool Camera::SetSettings(const CameraSettings &settings) {
 	return true;
 }
 
+namespace {
+std::array<double, 4> TransformHomogeneous(const std::array<double, 4> &source,
+                                          const DirectX::XMFLOAT4X4 &matrix) {
+	std::array<double, 4> result{};
+	for (std::size_t column = 0; column < result.size(); ++column)
+		for (std::size_t row = 0; row < source.size(); ++row)
+			result[column] += source[row] * matrix.m[row][column];
+	return result;
+}
+} // namespace
+
 std::optional<ViewportPoint>
 Camera::Project(const DirectX::XMFLOAT3 &position) const {
 	if (!MathUtils::IsFinite(position))
 		return std::nullopt;
-	const double source[]{position.x, position.y, position.z, 1};
-	double view[4]{}, clip[4]{};
-	for (int i = 0; i < 4; ++i)
-		for (int j = 0; j < 4; ++j)
-			view[i] += source[j] * viewMatrix_.m[j][i];
-	for (int i = 0; i < 4; ++i)
-		for (int j = 0; j < 4; ++j)
-			clip[i] += view[j] * projectionMatrix_.m[j][i];
+	const auto view = TransformHomogeneous({position.x, position.y, position.z, 1}, viewMatrix_);
+	const auto clip = TransformHomogeneous(view, projectionMatrix_);
 	if (!std::isfinite(clip[3]) || clip[3] <= 0)
 		return std::nullopt;
 	const double x = (clip[0] / clip[3] + 1) * .5;
