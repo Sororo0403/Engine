@@ -6,6 +6,32 @@
 #include <format>
 #include <imgui.h>
 
+namespace {
+
+void DrawSessionDetails(const ImGuiSystem &ui, const EditorPlaySession &session,
+                        const std::filesystem::path &initialScenePath) {
+	const auto *loaded = session.GetLoadedScenePath();
+	const auto &scenePath = loaded ? *loaded : initialScenePath;
+	const auto sceneName = scenePath.empty() ? "Untitled Scene"
+	                                        : PathUtils::ToUtf8(scenePath.filename());
+	const char *status = session.IsPaused()       ? "Editor Paused"
+	                     : session.IsGamePaused() ? "Game Paused"
+	                                              : "Running";
+	ui.Text("Scene: " + sceneName);
+	if (!scenePath.empty()) {
+		ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(scenePath).c_str());
+	}
+	ui.Text(status);
+
+	const auto data = session.GetSharedScriptData();
+	if (!data.empty() && data != "{}" &&
+	    ImGui::CollapsingHeader("Shared Script Data")) {
+		ImGui::TextWrapped("%.*s", static_cast<int>(data.size()), data.data());
+	}
+}
+
+} // namespace
+
 void PlayStatePanel::Show() {
 	open_ = true;
 	focusRequested_ = true;
@@ -35,24 +61,7 @@ SceneObjectId PlayStatePanel::Draw(
 		return {};
 	}
 
-	const auto *loaded = session.GetLoadedScenePath();
-	const auto &scenePath = loaded ? *loaded : initialScenePath;
-	const auto sceneName = scenePath.empty() ? "Untitled Scene"
-	                                        : PathUtils::ToUtf8(scenePath.filename());
-	const char *status = session.IsPaused()       ? "Editor Paused"
-	                     : session.IsGamePaused() ? "Game Paused"
-	                                              : "Running";
-	ui.Text("Scene: " + sceneName);
-	if (!scenePath.empty()) {
-		ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(scenePath).c_str());
-	}
-	ui.Text(status);
-
-	const auto data = session.GetSharedScriptData();
-	if (!data.empty() && data != "{}" &&
-	    ImGui::CollapsingHeader("Shared Script Data")) {
-		ImGui::TextWrapped("%.*s", static_cast<int>(data.size()), data.data());
-	}
+	DrawSessionDetails(ui, session, initialScenePath);
 
 	SceneObjectId requested = 0;
 	const auto select = [&](SceneObjectId id, const std::string &label) {
