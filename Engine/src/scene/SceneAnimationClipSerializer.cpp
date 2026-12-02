@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <iterator>
 #include <utility>
 
 namespace {
@@ -24,8 +25,10 @@ Json WriteClipContent(const AnimationClipComponent &clip) {
 	Json tracks = Json::array();
 	for (const auto &track : clip.tracks) {
 		Json keys = Json::array();
-		for (const auto &key : track.keys)
-			keys.push_back({{"time", key.seconds}, {"value", key.value}});
+		std::ranges::transform(track.keys, std::back_inserter(keys),
+		                       [](const AnimationClipKey &key) -> Json {
+			                       return {{"time", key.seconds}, {"value", key.value}};
+		                       });
 		tracks.push_back({
 		    {"target", track.target},
 		    {"property", kClipProperties[static_cast<std::size_t>(track.property)]},

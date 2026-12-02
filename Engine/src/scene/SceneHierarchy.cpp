@@ -4,6 +4,7 @@
 #include "math/TransformUtils.h"
 #include "scene/Scene.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <set>
@@ -123,11 +124,9 @@ bool ApplyLocalTransform(SceneObject &object, const Transform &local,
 
 bool CollectSelectionIds(const Scene &scene, std::span<const SceneObjectId> ids,
                          std::set<SceneObjectId> &selected) {
-	for (const auto id : ids) {
-		if (!scene.Contains(id) || !selected.insert(id).second)
-			return false;
-	}
-	return true;
+	return std::ranges::all_of(ids, [&](SceneObjectId id) {
+		return scene.Contains(id) && selected.insert(id).second;
+	});
 }
 } // namespace
 
@@ -429,10 +428,7 @@ bool SceneHierarchy::LookAt(Scene &scene, SceneObjectId id,
 	auto local = object->transform;
 	XMStoreFloat4(&local.rotation,
 	              XMQuaternionNormalize(XMQuaternionRotationMatrix(basis)));
-	if (!TryComposeWorldTransform(local, &parent, world))
-		return false;
-	object->transform.rotation = local.rotation;
-	return true;
+	return ApplyLocalTransform(*object, local, parent);
 }
 
 bool SceneHierarchy::SetWorldPose(Scene &scene, SceneObjectId id,

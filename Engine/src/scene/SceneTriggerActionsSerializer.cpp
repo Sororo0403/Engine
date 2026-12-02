@@ -2,7 +2,9 @@
 #include "gameplay/TriggerActionsComponent.h"
 #include "platform/windows/PathUtils.h"
 
+#include <algorithm>
 #include <array>
+#include <iterator>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -91,9 +93,8 @@ std::optional<Enum> ReadTriggerName(
 Json SceneTriggerActionsSerializer::Write(const TriggerActionsComponent &component) {
 	Json actions = Json::array();
 
-	for (const auto &action : component.actions) {
-		actions.push_back(
-		    {{"event", WriteTriggerName(action.event, kTriggerEvents)},
+	const auto writeAction = [](const TriggerAction &action) -> Json {
+		return {{"event", WriteTriggerName(action.event, kTriggerEvents)},
 		     {"target", action.target},
 		     {"operation", WriteTriggerName(action.operation, kTriggerOperations)},
 		     {"once", action.once},
@@ -107,8 +108,9 @@ Json SceneTriggerActionsSerializer::Write(const TriggerActionsComponent &compone
 		     {"cameraBlendSeconds", action.cameraBlendSeconds},
 		     {"arrivalTag", action.arrivalTag},
 		     {"launchSpeed", action.launchSpeed},
-		     {"clipTime", action.clipTime}});
-	}
+		     {"clipTime", action.clipTime}};
+	};
+	std::ranges::transform(component.actions, std::back_inserter(actions), writeAction);
 
 	return {{"actions", std::move(actions)}};
 }

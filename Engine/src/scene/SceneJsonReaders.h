@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <json.hpp>
@@ -43,9 +44,11 @@ template <class Enum, std::size_t N>
 Enum ReadChoice(const Json &value,
                 const std::array<const char *, N> &names) {
 	const auto text = value.get<std::string>();
-	for (std::size_t i = 0; i < names.size(); ++i)
-		if (text == names[i])
-			return static_cast<Enum>(i);
+	const auto found = std::ranges::find_if(names, [&](const char *name) {
+		return text == name;
+	});
+	if (found != names.end())
+		return static_cast<Enum>(found - names.begin());
 	throw std::runtime_error("UI choice is invalid.");
 }
 
