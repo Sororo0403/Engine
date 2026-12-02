@@ -4478,6 +4478,18 @@ const Scene *EditorScene::GetStartupSceneForRun(SceneDocument &startup,
 	return &startup.GetScene();
 }
 
+namespace {
+bool IsPlayCameraAvailable(const Scene &scene, SceneObjectId id) {
+	const auto *object = scene.FindObject(id);
+	return object && object->camera && SceneActivity::IsActive(scene, id);
+}
+
+bool IsSameEditingScene(const std::filesystem::path &editingPath,
+                        const std::filesystem::path &playPath) {
+	return !editingPath.empty() && PathUtils::IsSameFile(editingPath, playPath);
+}
+} // namespace
+
 void EditorScene::StartPlay(const std::filesystem::path &path,
                             SceneObjectId cameraOverride, bool allowCameraFallback,
                             bool skipTestSave) {
@@ -4504,8 +4516,7 @@ void EditorScene::StartPlay(const std::filesystem::path &path,
 
 	const auto *scene = usesEditingScene ? &document_.GetScene() : &startup.GetScene();
 	if (allowCameraFallback && cameraOverride != 0) {
-		const auto *object = scene->FindObject(cameraOverride);
-		if (!object || !object->camera || !SceneActivity::IsActive(*scene, cameraOverride)) {
+		if (!IsPlayCameraAvailable(*scene, cameraOverride)) {
 			Logger::Warning(
 			    "The previous Play camera is unavailable. Using normal camera selection.",
 			    usesEditingScene ? document_.GetFilePath() : startup.GetFilePath());
@@ -4584,8 +4595,7 @@ void EditorScene::ReportPlayUpdateFailure(SceneObjectId invalidObject,
 		auto scriptPath = failed->scriptPath;
 		const auto object = failed->objectId;
 		const auto &current = document_.GetFilePath();
-		const bool isEditingScene =
-		    !current.empty() && PathUtils::IsSameFile(current, path);
+		const bool isEditingScene = IsSameEditingScene(current, path);
 		playMode_.Stop();
 		ShowError(std::move(message), isEditingScene ? object : 0,
 		          std::move(scriptPath));
@@ -4608,8 +4618,7 @@ void EditorScene::ReportPlayUpdateFailure(SceneObjectId invalidObject,
 	if (!scenePath.empty()) {
 		message += "\nPlay scene: " + PathUtils::ToUtf8(scenePath);
 		const auto &current = document_.GetFilePath();
-		isEditingScene =
-		    !current.empty() && PathUtils::IsSameFile(current, scenePath);
+		isEditingScene = IsSameEditingScene(current, scenePath);
 		if (isEditingScene) {
 			scenePath.clear();
 		}
