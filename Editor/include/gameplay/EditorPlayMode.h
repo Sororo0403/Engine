@@ -182,6 +182,9 @@ class EditorPlayMode {
 	}
 
   private:
+	bool LoadPlayModels(const Scene &scene, std::string &error,
+	                    SceneObjectId *invalidObject, std::filesystem::path *failedModelFile);
+
 	bool PrepareStartedSession(std::string &error, SceneObjectId *invalidObject);
 	void ResetPlayFrameState();
 	void ClearPreparedGameView();

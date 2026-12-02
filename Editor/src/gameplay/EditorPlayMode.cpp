@@ -185,24 +185,10 @@ bool EditorPlayMode::DrawGameViewImage(const ImGuiSystem &ui) {
 	return true;
 }
 
-bool EditorPlayMode::Start(const Scene &scene, std::string &error,
-                           const CameraPose &fallbackPose,
-                           const GameConfig &config,
-                           SceneObjectId *invalidObject,
-                           SceneObjectId cameraOverride,
-                           std::optional<std::filesystem::path> *failedTestSave,
-                           std::filesystem::path *failedModelFile,
-                           bool skipTestSave) {
-	if (invalidObject) {
-		*invalidObject = 0;
-	}
-	if (failedTestSave) {
-		failedTestSave->reset();
-	}
-	if (failedModelFile) {
-		failedModelFile->clear();
-	}
+namespace {
 
+bool ValidatePlayConfiguration(const Scene &scene, const GameConfig &config,
+                               std::string &error, SceneObjectId *invalidObject) {
 	if (!GameConfig::IsValidWindowDimension(config.width) ||
 	    !GameConfig::IsValidWindowDimension(config.height)) {
 		error = std::format("Game resolution must be between {} and {} pixels.",
@@ -225,7 +211,14 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 	if (!SceneValidation::ValidateInputs(scene, config.actions, error, invalidObject)) {
 		return false;
 	}
+	return true;
+}
 
+} // namespace
+
+bool EditorPlayMode::LoadPlayModels(const Scene &scene, std::string &error,
+                                    SceneObjectId *invalidObject,
+                                    std::filesystem::path *failedModelFile) {
 	std::set<std::filesystem::path> checkedModels;
 	for (const auto &[id, object] : scene.GetObjects()) {
 		if (!object.HasMesh() || (!object.IsRenderable() && !object.mesh->preload))
@@ -246,6 +239,31 @@ bool EditorPlayMode::Start(const Scene &scene, std::string &error,
 		if (invalidObject) {
 			*invalidObject = id;
 		}
+		return false;
+	}
+	return true;
+}
+
+bool EditorPlayMode::Start(const Scene &scene, std::string &error,
+                           const CameraPose &fallbackPose,
+                           const GameConfig &config,
+                           SceneObjectId *invalidObject,
+                           SceneObjectId cameraOverride,
+                           std::optional<std::filesystem::path> *failedTestSave,
+                           std::filesystem::path *failedModelFile,
+                           bool skipTestSave) {
+	if (invalidObject) {
+		*invalidObject = 0;
+	}
+	if (failedTestSave) {
+		failedTestSave->reset();
+	}
+	if (failedModelFile) {
+		failedModelFile->clear();
+	}
+
+	if (!ValidatePlayConfiguration(scene, config, error, invalidObject) ||
+	    !LoadPlayModels(scene, error, invalidObject, failedModelFile)) {
 		return false;
 	}
 
