@@ -1164,7 +1164,8 @@ bool EditorScene::Update(float deltaTime) {
 	}
 
 	// ギズモによる再更新とクリック選択が終わってから登録する
-	if (showGrid_ && !sceneGrid_.Update(renderer_)) {
+	if (showGrid_ && !sceneGrid_.Update(renderer_, cameraController_.GetPose().position,
+	                                    sceneProjection_.farClip)) {
 		Logger::Error("EditorScene: グリッドを登録できませんでした。");
 		return false;
 	}
@@ -5597,7 +5598,8 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 		return false;
 	}
 
-	if ((showGrid_ && !sceneGrid_.Update(playSceneRenderer_)) ||
+	if ((showGrid_ && !sceneGrid_.Update(playSceneRenderer_, cameraController_.GetPose().position,
+	                                      sceneProjection_.farClip)) ||
 	    (showSelectedColliders_ &&
 	     !colliderBounds_.Update(playSceneRenderer_, runtime, playSelection_.GetIds())) ||
 	    (showObjectMarkers_ &&

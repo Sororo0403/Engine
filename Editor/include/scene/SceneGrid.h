@@ -26,7 +26,7 @@ class SceneGrid {
 		bool operator==(const Settings &other) const = default;
 	};
 
-	static constexpr int kHalfLineCount = 20;
+	static constexpr int kMaximumLinesPerAxis = 256;
 	static constexpr int kMajorLineInterval = 5;
 	static constexpr float kMaximumSpacing = 10000.0f;
 	static constexpr float kMaximumHeight = 100000.0f;
@@ -48,8 +48,11 @@ class SceneGrid {
 	/// 今回の描画へグリッドと座標軸の線を登録する
 	/// </summary>
 	/// <param name="renderer">最後の更新が完了したシーン描画機能</param>
+	/// <param name="cameraPosition">シーンビューのカメラ位置</param>
+	/// <param name="farClip">シーンビューの遠クリップ距離</param>
 	/// <returns>true:成功 false:線の登録失敗</returns>
-	bool Update(SceneRenderer &renderer) const;
+	bool Update(SceneRenderer &renderer, const DirectX::XMFLOAT3 &cameraPosition,
+	            float farClip) const;
 
   private:
 	Settings settings_;
