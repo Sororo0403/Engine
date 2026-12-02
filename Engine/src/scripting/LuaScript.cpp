@@ -97,9 +97,9 @@ int Traceback(lua_State *state) {
 int WriteProgram(lua_State *state, const void *data, std::size_t size,
                  void *context) {
 	(void)state;
-	auto &call = *static_cast<LuaInternal::Call *>(context);
 
 	try {
+		auto &call = *static_cast<LuaInternal::Call *>(context);
 		if (size > LuaScript::kMaximumBytecodeBytes - call.bytecode.size())
 			return 1;
 		call.bytecode.append(static_cast<const char *>(data), size);

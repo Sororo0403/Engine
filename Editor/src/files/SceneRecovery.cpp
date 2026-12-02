@@ -10,6 +10,7 @@
 #include <iterator>
 #include <json.hpp>
 #include <objbase.h>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
@@ -34,6 +35,21 @@ void ValidateRecoverySource(const std::filesystem::path &sourceFile,
 		throw std::runtime_error(
 		    "The scene conflicts with recovery storage.");
 	}
+}
+
+std::optional<EditorCameraController::ViewState> ReadRecoveryView(const Json &data) {
+	const auto view = data.find("view");
+	if (view == data.end() || !view->is_array() || view->size() != 5 ||
+	    !std::ranges::all_of(*view, &Json::is_number))
+		return std::nullopt;
+
+	const EditorCameraController::ViewState state{
+	    {(*view)[0].get<float>(), (*view)[1].get<float>(), (*view)[2].get<float>()},
+	    (*view)[3].get<float>(), (*view)[4].get<float>()};
+	EditorCameraController validator;
+	if (!validator.SetViewState(state))
+		return std::nullopt;
+	return state;
 }
 
 struct Lock {
@@ -374,17 +390,7 @@ bool SceneRecovery::Read(const std::filesystem::path &path, Snapshot &snapshot,
 
 		candidate.assets.Select(
 		    PathUtils::FromUtf8(data.at("assetDirectory").get<std::string>()));
-		if (const auto view = data.find("view");
-		    view != data.end() && view->is_array() && view->size() == 5 &&
-		    std::ranges::all_of(*view, [](const auto &value) { return value.is_number(); })) {
-			const EditorCameraController::ViewState state{
-			    {(*view)[0].get<float>(), (*view)[1].get<float>(), (*view)[2].get<float>()},
-			    (*view)[3].get<float>(), (*view)[4].get<float>()};
-			EditorCameraController validator;
-			if (validator.SetViewState(state)) {
-				candidate.view = state;
-			}
-		}
+		candidate.view = ReadRecoveryView(data);
 		if (const auto selection = data.find("selection");
 		    selection != data.end() && selection->is_array()) {
 			auto &ids = candidate.selection.emplace();
