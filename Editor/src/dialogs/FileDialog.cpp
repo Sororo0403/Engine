@@ -78,6 +78,40 @@ bool IsJsonFileSelection(FileDialogMode mode, FileDialogFilter filter) {
 	       (filter == FileDialogFilter::SCENE || filter == FileDialogFilter::GAME_CONFIG);
 }
 
+void ConfigureWindowsDialog(IFileDialog &dialog, bool pickFolder, bool save,
+                            const char *title, FileDialogFilter filter,
+                            const std::string &fileName) {
+	FILEOPENDIALOGOPTIONS options{};
+	CheckDialogResult(dialog.GetOptions(&options));
+	options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR;
+	if (pickFolder) {
+		options |= FOS_PICKFOLDERS;
+	} else if (save) {
+		// 保存名の補完後に、Editor 側で既存ファイルと上書き可否を確認する。
+		options &= ~FOS_OVERWRITEPROMPT;
+	} else {
+		options |= FOS_FILEMUSTEXIST;
+	}
+	CheckDialogResult(dialog.SetOptions(options));
+	const std::string_view caption(title);
+	CheckDialogResult(dialog.SetTitle(
+	    PathUtils::FromUtf8(std::string(caption.substr(0, caption.find("###")))).c_str()));
+
+	if (!pickFolder) {
+		const COMDLG_FILTERSPEC type =
+		    filter == FileDialogFilter::MODEL ? COMDLG_FILTERSPEC{L"3D models", L"*.glb;*.gltf;*.obj"}
+		    : filter == FileDialogFilter::IMAGE ? COMDLG_FILTERSPEC{L"Images", L"*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.gif"}
+		    : filter == FileDialogFilter::AUDIO ? COMDLG_FILTERSPEC{L"WAV audio", L"*.wav"}
+		    : filter == FileDialogFilter::FONT ? COMDLG_FILTERSPEC{L"Fonts", L"*.ttf;*.otf"}
+		                                         : COMDLG_FILTERSPEC{L"JSON files", L"*.json"};
+		CheckDialogResult(dialog.SetFileTypes(1, &type));
+		if (!fileName.empty()) {
+			const auto name = PathUtils::FromPathInput(fileName).filename();
+			CheckDialogResult(dialog.SetFileName(name.c_str()));
+		}
+	}
+}
+
 } // namespace
 
 void FileDialog::Show(FileDialogMode mode,
@@ -174,35 +208,7 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 		CheckDialogResult(CoCreateInstance(save ? __uuidof(FileSaveDialog) : __uuidof(FileOpenDialog),
 		                                   nullptr, CLSCTX_INPROC_SERVER,
 		                                   IID_PPV_ARGS(dialog.GetAddressOf())));
-		FILEOPENDIALOGOPTIONS options{};
-		CheckDialogResult(dialog->GetOptions(&options));
-		options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR;
-		if (pickFolder) {
-			options |= FOS_PICKFOLDERS;
-		} else if (save) {
-			// 保存名の補完後に、Editor 側で既存ファイルと上書き可否を確認する。
-			options &= ~FOS_OVERWRITEPROMPT;
-		} else {
-			options |= FOS_FILEMUSTEXIST;
-		}
-		CheckDialogResult(dialog->SetOptions(options));
-		const std::string_view caption(title);
-		CheckDialogResult(dialog->SetTitle(
-		    PathUtils::FromUtf8(std::string(caption.substr(0, caption.find("###")))).c_str()));
-
-		if (!pickFolder) {
-			const COMDLG_FILTERSPEC type =
-			    filter_ == FileDialogFilter::MODEL ? COMDLG_FILTERSPEC{L"3D models", L"*.glb;*.gltf;*.obj"}
-			    : filter_ == FileDialogFilter::IMAGE ? COMDLG_FILTERSPEC{L"Images", L"*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.gif"}
-			    : filter_ == FileDialogFilter::AUDIO ? COMDLG_FILTERSPEC{L"WAV audio", L"*.wav"}
-			    : filter_ == FileDialogFilter::FONT ? COMDLG_FILTERSPEC{L"Fonts", L"*.ttf;*.otf"}
-			                                         : COMDLG_FILTERSPEC{L"JSON files", L"*.json"};
-			CheckDialogResult(dialog->SetFileTypes(1, &type));
-			if (!fileName_.empty()) {
-				const auto name = PathUtils::FromPathInput(fileName_).filename();
-				CheckDialogResult(dialog->SetFileName(name.c_str()));
-			}
-		}
+		ConfigureWindowsDialog(*dialog.Get(), pickFolder, save, title, filter_, fileName_);
 
 		auto initialFolder = ReadFolderInput();
 		std::error_code folderError;
