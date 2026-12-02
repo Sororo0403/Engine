@@ -619,8 +619,6 @@ bool PrefabInstances::Unpack(EditorHistory &history, SceneObjectId member,
 
 bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
                                   std::string &error) {
-	bool saved = false;
-
 	try {
 		error.clear();
 		const auto root = GetRoot(history.GetScene(), member);
@@ -743,19 +741,20 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 		    !FileUtils::WriteTextAtomically(link.asset, text, error)) {
 			return false;
 		}
-		saved = true;
-
-		if (!RefreshGroup(history, root, false, true, adopt)) {
-			throw std::runtime_error(
-			    "Could not record the saved Prefab baseline.");
+		try {
+			if (!RefreshGroup(history, root, false, true, adopt)) {
+				throw std::runtime_error(
+				    "Could not record the saved Prefab baseline.");
+			}
+		} catch (const std::exception &exception) {
+			error = std::string("The Prefab file was saved, but instance "
+			                    "synchronization failed: ") + exception.what();
+			return false;
 		}
 
 		return true;
 	} catch (const std::exception &exception) {
-		error = std::string(saved ? "The Prefab file was saved, but instance "
-		                            "synchronization failed: "
-		                          : "") +
-		        exception.what();
+		error = exception.what();
 		return false;
 	}
 }

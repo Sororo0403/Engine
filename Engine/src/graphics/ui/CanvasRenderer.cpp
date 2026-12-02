@@ -52,7 +52,7 @@ struct CanvasRenderer::Impl {
 		std::shared_ptr<Texture> texture;
 		UIRect rect;
 		UITransform transform;
-		std::array<float, 4> color;
+		std::array<float, 4> color{};
 		std::array<float, 4> uv{0, 0, 1, 1};
 		bool background{};
 	};
