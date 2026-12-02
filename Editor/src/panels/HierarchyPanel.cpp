@@ -465,31 +465,13 @@ bool HierarchyPanel::IsScenePickingDisabled(SceneObjectId id) const {
 	return std::ranges::find(scenePickingDisabled_, id) != scenePickingDisabled_.end();
 }
 
-std::vector<SceneObjectId>
-HierarchyPanel::GetVisibleIds(const Scene &scene,
-                              std::set<SceneObjectId> *hasChildren,
-                              std::vector<RowState> *rows) const {
-	if (rows) {
-		rows->clear();
-	}
-	if (hasChildren) {
-		hasChildren->clear();
-	}
-	std::vector<SceneObjectId> ids;
-	ids.reserve(scene.GetObjects().size());
+namespace {
 
-	if (IsFiltered()) {
-		const auto filter = filter_.Prepare();
-		for (const auto &[id, object] : scene.GetObjects()) {
-			if (filter.Matches(id, object)) {
-				ids.push_back(id);
-			}
-		}
-		return ids;
-	}
+using ObjectEntry = std::map<SceneObjectId, SceneObject>::value_type;
+using ChildIndex = std::map<SceneObjectId, std::vector<const ObjectEntry *>>;
 
-	using ObjectEntry = std::map<SceneObjectId, SceneObject>::value_type;
-	std::map<SceneObjectId, std::vector<const ObjectEntry *>> children;
+ChildIndex IndexChildren(const Scene &scene, std::set<SceneObjectId> *hasChildren) {
+	ChildIndex children;
 	for (const auto &objectEntry : scene.GetObjects()) {
 		const auto &object = objectEntry.second;
 		const auto parent = object.GetParentId();
@@ -499,6 +481,15 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 			hasChildren->insert(parent);
 		}
 	}
+	return children;
+}
+
+} // namespace
+
+std::size_t HierarchyPanel::CollectVisibleTreeRows(
+    const Scene &scene, std::set<SceneObjectId> *hasChildren,
+    std::vector<RowState> *rows, std::vector<SceneObjectId> &ids) const {
+	auto children = IndexChildren(scene, hasChildren);
 
 	struct PendingNode {
 		const ObjectEntry *entry;
@@ -532,6 +523,33 @@ HierarchyPanel::GetVisibleIds(const Scene &scene,
 				stack.push_back({*child, childrenVisible, depth + 1, active});
 		}
 	}
+	return visited;
+}
+
+std::vector<SceneObjectId>
+HierarchyPanel::GetVisibleIds(const Scene &scene,
+                              std::set<SceneObjectId> *hasChildren,
+                              std::vector<RowState> *rows) const {
+	if (rows) {
+		rows->clear();
+	}
+	if (hasChildren) {
+		hasChildren->clear();
+	}
+	std::vector<SceneObjectId> ids;
+	ids.reserve(scene.GetObjects().size());
+
+	if (IsFiltered()) {
+		const auto filter = filter_.Prepare();
+		for (const auto &[id, object] : scene.GetObjects()) {
+			if (filter.Matches(id, object)) {
+				ids.push_back(id);
+			}
+		}
+		return ids;
+	}
+
+	const auto visited = CollectVisibleTreeRows(scene, hasChildren, rows, ids);
 
 	// 各物体は親を一つだけ持つため、ルートから届かない項目は親の欠損か循環を示す。
 	if (visited != scene.GetObjects().size()) {

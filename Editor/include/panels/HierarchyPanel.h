@@ -98,6 +98,10 @@ class HierarchyPanel {
 		bool active;
 	};
 
+	std::size_t CollectVisibleTreeRows(
+	    const Scene &scene, std::set<SceneObjectId> *hasChildren,
+	    std::vector<RowState> *rows, std::vector<SceneObjectId> &ids) const;
+
 	/// <summary>
 	/// 絞り込み条件と並び順に沿った表示対象を作る
 	/// </summary>
