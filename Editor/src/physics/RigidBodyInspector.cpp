@@ -6,6 +6,20 @@
 #include <imgui.h>
 #include <string>
 
+namespace {
+bool ApplyRigidBodyDrag(EditorHistory &history, SceneObjectId id, SceneObject &object,
+                        const RigidBodySettings &value, bool edited) {
+	const bool ready = !ImGui::IsItemActivated() || history.BeginRigidBody(id);
+	const bool changed = ready && edited && value.IsValid() && value != *object.rigidBody &&
+	                     (history.IsEditing() || history.BeginRigidBody(id));
+	if (changed)
+		object.rigidBody = value;
+	if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
+		history.CommitEdit();
+	return changed;
+}
+} // namespace
+
 bool RigidBodyInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
                               SceneObject &object,
                               EditorHistory &history) const {
@@ -31,16 +45,7 @@ bool RigidBodyInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			changed |= history.SetRigidBody(id, value);
 	};
 	const auto apply = [&](bool edited) {
-		const bool ready =
-		    !ImGui::IsItemActivated() || history.BeginRigidBody(id);
-		if (ready && edited && value.IsValid() && value != *object.rigidBody &&
-		    (history.IsEditing() || history.BeginRigidBody(id))) {
-			object.rigidBody = value;
-			changed = true;
-		}
-
-		if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
-			history.CommitEdit();
+		changed |= ApplyRigidBodyDrag(history, id, object, value, edited);
 	};
 	flag(ui.Checkbox("Rigid Body Enabled", value.enabled));
 	flag(ui.Checkbox("Is Kinematic", value.isKinematic));
