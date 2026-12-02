@@ -112,6 +112,16 @@ void ConfigureWindowsDialog(IFileDialog &dialog, bool pickFolder, bool save,
 	}
 }
 
+const char *GetSelectionButtonLabel(FileDialogMode mode, FileDialogFilter filter) {
+	if (filter == FileDialogFilter::PROJECT)
+		return "Open Project";
+	if (filter == FileDialogFilter::GAME_EXPORT)
+		return "Open Game Export";
+	if (mode == FileDialogMode::SELECT_DIRECTORY)
+		return "Select Folder";
+	return mode == FileDialogMode::OPEN ? "Open" : "Save";
+}
+
 } // namespace
 
 void FileDialog::Show(FileDialogMode mode,
@@ -261,8 +271,8 @@ FileDialogResult FileDialog::BrowseWindows(const char *title) {
 	}
 }
 
-FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
-	const char *title =
+const char *FileDialog::GetDialogTitle() const {
+	return
 	    !title_.empty() ? title_.c_str()
 	    : mode_ == FileDialogMode::SELECT_DIRECTORY ? "Select Folder###FileDialog"
 	    : filter_ == FileDialogFilter::GAME_CONFIG
@@ -275,6 +285,105 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 	    : filter_ == FileDialogFilter::FONT ? "Open Font###FileDialog"
 	    : mode_ == FileDialogMode::OPEN      ? "Open Scene###FileDialog"
 	                                         : "Save Scene###FileDialog";
+}
+
+FileDialogResult FileDialog::DrawOverwriteConfirmation(const ImGuiSystem &ui) {
+	FileDialogResult result = FileDialogResult::NONE;
+	ui.Text("This file already exists:");
+	ui.Text(PathUtils::ToUtf8(selectedPath_));
+	ui.Text("Overwrite it?");
+	ui.Separator();
+
+	if (ui.Button("Overwrite")) {
+		overwriteConfirmed_ = true;
+		result = FileDialogResult::ACCEPTED;
+	}
+	ui.SameLine();
+
+	if (ui.Button("Back")) {
+		destinationExists_ = false;
+	}
+	if (!error_.empty()) {
+		ImGui::TextWrapped("%s", error_.c_str());
+	}
+	return result;
+}
+
+bool FileDialog::DrawFileNameInput() {
+	bool fileSubmitted = false;
+
+	if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
+		const bool enterSubmits = mode_ != FileDialogMode::SAVE;
+		const bool submittedByEnter = ImGui::InputText(
+		    "File name", &fileName_, enterSubmits ? ImGuiInputTextFlags_EnterReturnsTrue
+		                                         : ImGuiInputTextFlags_None);
+		fileSubmitted = enterSubmits && submittedByEnter;
+		if (ImGui::IsItemEdited()) {
+			error_.clear();
+		}
+		ImGui::SetItemTooltip(enterSubmits
+		                          ? "Enter a file name or paste the full file path, then press Enter."
+		                          : "Enter a file name or paste the full save path.");
+	}
+	return fileSubmitted;
+}
+
+void FileDialog::DrawSelectionFeedback(const ImGuiSystem &ui) {
+	if (!error_.empty()) {
+		ImGui::TextWrapped("%s", error_.c_str());
+	}
+
+	if (!failedProject_.empty()) {
+		const auto failedPath = PathUtils::ToUtf8(failedProject_);
+		if (failedPath != directoryText_ && failedPath != fileName_ &&
+		    error_.find(failedPath) == std::string::npos) {
+			ImGui::TextWrapped("Path: %s", failedPath.c_str());
+		}
+	}
+
+	if (filter_ == FileDialogFilter::PROJECT && offerPreviousProjectSession_) {
+		ui.Checkbox("Restore the previous scene and Assets folder",
+		            restorePreviousProjectSession_);
+	}
+}
+
+bool FileDialog::DrawSelectionForm(const ImGuiSystem &ui, const char *title,
+                                   FileDialogResult &result) {
+	const bool selectingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
+	const bool folderSubmitted = ImGui::InputText(
+	    "Folder", &directoryText_,
+	    selectingFolder ? ImGuiInputTextFlags_EnterReturnsTrue : ImGuiInputTextFlags_None);
+	if (filter_ == FileDialogFilter::PROJECT) {
+		ImGui::SetItemTooltip("Paste the project folder or the full path to project.json.");
+	} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
+		ImGui::SetItemTooltip("Paste the export folder or the full path to Game.exe or game.json.");
+	} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
+		ImGui::SetItemTooltip("Enter the folder containing the file.");
+	}
+
+	if (ui.Button("Browse in Windows...")) {
+		const auto windowsResult = BrowseWindows(title);
+		if (windowsResult == FileDialogResult::ACCEPTED) {
+			result = windowsResult;
+			return true;
+		}
+	}
+	const bool fileSubmitted = DrawFileNameInput();
+
+	DrawSelectionFeedback(ui);
+
+	ui.Separator();
+
+	const bool submitted = ui.Button(GetSelectionButtonLabel(mode_, filter_));
+	if ((submitted || fileSubmitted || (selectingFolder && folderSubmitted)) &&
+	    AcceptSelection()) {
+		result = FileDialogResult::ACCEPTED;
+	}
+	return false;
+}
+
+FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
+	const char *title = GetDialogTitle();
 
 	const auto openRequest = std::exchange(openRequest_, OpenRequest::NONE);
 	if (openRequest != OpenRequest::NONE) {
@@ -294,91 +403,12 @@ FileDialogResult FileDialog::Draw(const ImGuiSystem &ui) {
 	FileDialogResult result = FileDialogResult::NONE;
 
 	if (destinationExists_) {
-		ui.Text("This file already exists:");
-		ui.Text(PathUtils::ToUtf8(selectedPath_));
-		ui.Text("Overwrite it?");
-		ui.Separator();
-
-		if (ui.Button("Overwrite")) {
-			overwriteConfirmed_ = true;
-			result = FileDialogResult::ACCEPTED;
-		}
-		ui.SameLine();
-
-		if (ui.Button("Back")) {
-			destinationExists_ = false;
-		}
-		if (!error_.empty()) {
-			ImGui::TextWrapped("%s", error_.c_str());
-		}
-	} else {
-		const bool selectingFolder = mode_ == FileDialogMode::SELECT_DIRECTORY;
-		const bool folderSubmitted = ImGui::InputText(
-		    "Folder", &directoryText_,
-		    selectingFolder ? ImGuiInputTextFlags_EnterReturnsTrue : ImGuiInputTextFlags_None);
-		if (filter_ == FileDialogFilter::PROJECT) {
-			ImGui::SetItemTooltip("Paste the project folder or the full path to project.json.");
-		} else if (filter_ == FileDialogFilter::GAME_EXPORT) {
-			ImGui::SetItemTooltip("Paste the export folder or the full path to Game.exe or game.json.");
-		} else if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
-			ImGui::SetItemTooltip("Enter the folder containing the file.");
-		}
-
-		if (ui.Button("Browse in Windows...")) {
-			const auto windowsResult = BrowseWindows(title);
-			if (windowsResult == FileDialogResult::ACCEPTED) {
-				ui.CloseCurrentPopup();
-				ui.EndPopup();
-				return windowsResult;
-			}
-		}
-		bool fileSubmitted = false;
-
-		if (mode_ != FileDialogMode::SELECT_DIRECTORY) {
-			const bool enterSubmits = mode_ != FileDialogMode::SAVE;
-			const bool submittedByEnter = ImGui::InputText(
-			    "File name", &fileName_, enterSubmits ? ImGuiInputTextFlags_EnterReturnsTrue
-			                                         : ImGuiInputTextFlags_None);
-			fileSubmitted = enterSubmits && submittedByEnter;
-			if (ImGui::IsItemEdited()) {
-				error_.clear();
-			}
-			ImGui::SetItemTooltip(enterSubmits
-			                          ? "Enter a file name or paste the full file path, then press Enter."
-			                          : "Enter a file name or paste the full save path.");
-		}
-
-		if (!error_.empty()) {
-			ImGui::TextWrapped("%s", error_.c_str());
-		}
-
-		if (!failedProject_.empty()) {
-			const auto failedPath = PathUtils::ToUtf8(failedProject_);
-			if (failedPath != directoryText_ && failedPath != fileName_ &&
-			    error_.find(failedPath) == std::string::npos) {
-				ImGui::TextWrapped("Path: %s", failedPath.c_str());
-			}
-		}
-
-		if (filter_ == FileDialogFilter::PROJECT && offerPreviousProjectSession_) {
-			ui.Checkbox("Restore the previous scene and Assets folder",
-			            restorePreviousProjectSession_);
-		}
-
-		ui.Separator();
-
-		const char *button = filter_ == FileDialogFilter::PROJECT ? "Open Project"
-		                     : filter_ == FileDialogFilter::GAME_EXPORT ? "Open Game Export"
-		                     : mode_ == FileDialogMode::SELECT_DIRECTORY
-		                         ? "Select Folder"
-		                     : mode_ == FileDialogMode::OPEN      ? "Open"
-		                                                          : "Save";
-
-		const bool submitted = ui.Button(button);
-		if ((submitted || fileSubmitted || (selectingFolder && folderSubmitted)) &&
-		    AcceptSelection()) {
-			result = FileDialogResult::ACCEPTED;
-		}
+		result = DrawOverwriteConfirmation(ui);
+	} else if (DrawSelectionForm(ui, title, result)) {
+		// Windows already accepted the selection, so close the fallback popup.
+		ui.CloseCurrentPopup();
+		ui.EndPopup();
+		return result;
 	}
 
 	ui.SameLine();

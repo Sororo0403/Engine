@@ -108,6 +108,12 @@ class FileDialog {
 	/// Folder欄とファイル名を検証し、入力したフォルダを基準に選択を確定する
 	/// </summary>
 	/// <returns>true:確定 false:入力エラー、または上書き確認が必要</returns>
+	const char *GetDialogTitle() const;
+	FileDialogResult DrawOverwriteConfirmation(const ImGuiSystem &ui);
+	bool DrawFileNameInput();
+	void DrawSelectionFeedback(const ImGuiSystem &ui);
+	bool DrawSelectionForm(const ImGuiSystem &ui, const char *title,
+	                       FileDialogResult &result);
 	bool AcceptSelection();
 	void HandleExistingSaveDestination(const std::filesystem::path &input);
 	FileDialogResult BrowseWindows(const char *title);
