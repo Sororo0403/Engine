@@ -26,6 +26,113 @@ enum class Op {
 	SET_IMAGE_FILL
 };
 
+bool IsMutation(Op op) {
+	return op == Op::SET_TEXT || op == Op::SET_POSITION ||
+	                      op == Op::SET_SIZE || op == Op::SET_TEXT_COLOR ||
+	                      op == Op::SET_IMAGE_COLOR ||
+	                      op == Op::SET_INTERACTABLE ||
+	                      op == Op::SET_IMAGE_FILL;
+}
+
+void ApplyButton(const Scene &scene, Op op, SceneObjectId id, SceneObject &object, float *numbers) {
+	if (!object.button)
+		throw std::runtime_error(
+		    "This object needs a UI Button component.");
+	if (op == Op::INTERACTABLE)
+		numbers[0] = object.button->enabled &&
+		                     object.button->interactable &&
+		                     SceneActivity::IsActive(scene, id)
+		                 ? 1.0f
+		                 : 0.0f;
+	else
+		object.button->interactable = numbers[0] != 0;
+}
+
+void ApplyText(LuaInternal::Call &call, Op op, SceneObject &object,
+               const char *text, std::size_t length, float *numbers) {
+	if (!object.text)
+		throw std::runtime_error(
+		    "This object needs a UI Text component.");
+	if (op == Op::TEXT)
+		call.returnText = object.text->text;
+	else if (op == Op::TEXT_COLOR)
+		std::copy(object.text->color.begin(),
+		          object.text->color.end(), numbers);
+	else {
+		auto value = *object.text;
+
+		if (op == Op::SET_TEXT) {
+			if (length > TextComponent::kMaximumTextBytes)
+				throw std::runtime_error(
+				    "UI text exceeds 4096 UTF-8 bytes.");
+			value.text.assign(text, length);
+		} else
+			std::copy(numbers, numbers + 4, value.color.begin());
+		if (!value.IsValid())
+			throw std::runtime_error(
+			    "UI text or RGBA color is invalid.");
+		object.text = std::move(value);
+	}
+}
+
+void ApplyImageFill(Op op, SceneObject &object, float *numbers) {
+	if (!object.image)
+		throw std::runtime_error(
+		    "This object needs a UI Image component.");
+	if (op == Op::IMAGE_FILL)
+		numbers[0] = object.image->fillAmount;
+	else {
+		if (numbers[0] < 0 || numbers[0] > 1)
+			throw std::runtime_error(
+			    "UI image fill must be between 0 and 1.");
+		object.image->fillAmount = numbers[0];
+	}
+}
+
+void ApplyImageColor(Op op, SceneObject &object, float *numbers) {
+	if (!object.image)
+		throw std::runtime_error(
+		    "This object needs a UI Image component.");
+	if (op == Op::IMAGE_COLOR)
+		std::copy(object.image->color.begin(),
+		          object.image->color.end(), numbers);
+	else {
+		auto value = *object.image;
+		std::copy(numbers, numbers + 4, value.color.begin());
+		if (!value.IsValid())
+			throw std::runtime_error("UI image color is invalid.");
+		object.image = std::move(value);
+	}
+}
+
+void ApplyRectTransform(Op op, SceneObject &object, float *numbers) {
+	if (!object.rectTransform)
+		throw std::runtime_error("This object needs Rect Transform.");
+	auto value = *object.rectTransform;
+	auto &field = (op == Op::POSITION || op == Op::SET_POSITION)
+	                  ? value.position
+	                  : value.sizeDelta;
+	if (op == Op::POSITION || op == Op::SIZE)
+		std::copy(field.begin(), field.end(), numbers);
+	else {
+		std::copy(numbers, numbers + 2, field.begin());
+		if (!value.IsValid())
+			throw std::runtime_error(
+			    "UI rectangle values are invalid.");
+		object.rectTransform = value;
+	}
+}
+
+SceneObject &RequireUIObject(LuaInternal::Call &call, Op op, SceneObjectId id) {
+	if (!call.scene || (IsMutation(op) && !call.executing))
+		throw std::runtime_error(
+		    "Change UI values inside callbacks, not at module scope.");
+	auto *object = call.scene->FindObject(id);
+	if (!object)
+		throw std::runtime_error("The UI object no longer exists.");
+	return *object;
+}
+
 /// <summary>
 /// Lua APIを使わず、UIの値を問い合わせ・変更する。所有するC++値はここで破棄する
 /// </summary>
@@ -39,96 +146,18 @@ enum class Op {
 bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, const char *text,
              std::size_t length, float *numbers) noexcept {
 	try {
-		const bool mutation = op == Op::SET_TEXT || op == Op::SET_POSITION ||
-		                      op == Op::SET_SIZE || op == Op::SET_TEXT_COLOR ||
-		                      op == Op::SET_IMAGE_COLOR ||
-		                      op == Op::SET_INTERACTABLE ||
-		                      op == Op::SET_IMAGE_FILL;
-		if (!call.scene || (mutation && !call.executing))
-			throw std::runtime_error(
-			    "Change UI values inside callbacks, not at module scope.");
-		auto *object = call.scene->FindObject(id);
-		if (!object)
-			throw std::runtime_error("The UI object no longer exists.");
+		auto &object = RequireUIObject(call, op, id);
 		if (op == Op::INTERACTABLE || op == Op::SET_INTERACTABLE) {
-			if (!object->button)
-				throw std::runtime_error(
-				    "This object needs a UI Button component.");
-			if (op == Op::INTERACTABLE)
-				numbers[0] = object->button->enabled &&
-				                     object->button->interactable &&
-				                     SceneActivity::IsActive(*call.scene, id)
-				                 ? 1.0f
-				                 : 0.0f;
-			else
-				object->button->interactable = numbers[0] != 0;
+			ApplyButton(*call.scene, op, id, object, numbers);
 		} else if (op == Op::TEXT || op == Op::SET_TEXT ||
 		           op == Op::TEXT_COLOR || op == Op::SET_TEXT_COLOR) {
-			if (!object->text)
-				throw std::runtime_error(
-				    "This object needs a UI Text component.");
-			if (op == Op::TEXT)
-				call.returnText = object->text->text;
-			else if (op == Op::TEXT_COLOR)
-				std::copy(object->text->color.begin(),
-				          object->text->color.end(), numbers);
-			else {
-				auto value = *object->text;
-
-				if (op == Op::SET_TEXT) {
-					if (length > TextComponent::kMaximumTextBytes)
-						throw std::runtime_error(
-						    "UI text exceeds 4096 UTF-8 bytes.");
-					value.text.assign(text, length);
-				} else
-					std::copy(numbers, numbers + 4, value.color.begin());
-				if (!value.IsValid())
-					throw std::runtime_error(
-					    "UI text or RGBA color is invalid.");
-				object->text = std::move(value);
-			}
+			ApplyText(call, op, object, text, length, numbers);
 		} else if (op == Op::IMAGE_FILL || op == Op::SET_IMAGE_FILL) {
-			if (!object->image)
-				throw std::runtime_error(
-				    "This object needs a UI Image component.");
-			if (op == Op::IMAGE_FILL)
-				numbers[0] = object->image->fillAmount;
-			else {
-				if (numbers[0] < 0 || numbers[0] > 1)
-					throw std::runtime_error(
-					    "UI image fill must be between 0 and 1.");
-				object->image->fillAmount = numbers[0];
-			}
+			ApplyImageFill(op, object, numbers);
 		} else if (op == Op::IMAGE_COLOR || op == Op::SET_IMAGE_COLOR) {
-			if (!object->image)
-				throw std::runtime_error(
-				    "This object needs a UI Image component.");
-			if (op == Op::IMAGE_COLOR)
-				std::copy(object->image->color.begin(),
-				          object->image->color.end(), numbers);
-			else {
-				auto value = *object->image;
-				std::copy(numbers, numbers + 4, value.color.begin());
-				if (!value.IsValid())
-					throw std::runtime_error("UI image color is invalid.");
-				object->image = std::move(value);
-			}
+			ApplyImageColor(op, object, numbers);
 		} else {
-			if (!object->rectTransform)
-				throw std::runtime_error("This object needs Rect Transform.");
-			auto value = *object->rectTransform;
-			auto &field = (op == Op::POSITION || op == Op::SET_POSITION)
-			                  ? value.position
-			                  : value.sizeDelta;
-			if (op == Op::POSITION || op == Op::SIZE)
-				std::copy(field.begin(), field.end(), numbers);
-			else {
-				std::copy(numbers, numbers + 2, field.begin());
-				if (!value.IsValid())
-					throw std::runtime_error(
-					    "UI rectangle values are invalid.");
-				object->rectTransform = value;
-			}
+			ApplyRectTransform(op, object, numbers);
 		}
 
 		return true;
