@@ -61,25 +61,29 @@ DirectX::XMFLOAT3 CharacterSettings::GetUp() const {
 	        float(-gravityDirection[2] / length)};
 }
 
+namespace {
+bool IsPositiveWithin(float value, float maximum) {
+	return value > 0 && value <= maximum;
+}
+
+bool IsNonnegativeWithin(float value, float maximum) {
+	return value >= 0 && value <= maximum;
+}
+} // namespace
+
 bool CharacterSettings::IsValid() const {
 	const auto &d = gravityDirection;
 	if (!std::isfinite(d[0]) || !std::isfinite(d[1]) || !std::isfinite(d[2]) ||
 	    (d[0] == 0 && d[1] == 0 && d[2] == 0))
 		return false;
-	return std::isfinite(moveSpeed) && moveSpeed > 0.0f &&
-	       moveSpeed <= kMaximumSpeed && std::isfinite(jumpSpeed) &&
-	       jumpSpeed > 0.0f && jumpSpeed <= kMaximumSpeed &&
-	       std::isfinite(gravity) && gravity > 0.0f &&
-	       gravity <= kMaximumGravity && std::isfinite(terminalSpeed) &&
-	       terminalSpeed > 0.0f && terminalSpeed <= kMaximumSpeed &&
-	       std::isfinite(coyoteTime) && coyoteTime >= 0.0f &&
-	       coyoteTime <= kMaximumJumpGraceSeconds &&
-	       std::isfinite(jumpBufferTime) && jumpBufferTime >= 0.0f &&
-	       jumpBufferTime <= kMaximumJumpGraceSeconds &&
-	       std::isfinite(groundSnapDistance) && groundSnapDistance >= 0.0f &&
-	       groundSnapDistance <= kMaximumGroundSnapDistance &&
-	       std::isfinite(stepHeight) && stepHeight >= 0.0f &&
-	       stepHeight <= kMaximumStepHeight;
+	return IsPositiveWithin(moveSpeed, kMaximumSpeed) &&
+	       IsPositiveWithin(jumpSpeed, kMaximumSpeed) &&
+	       IsPositiveWithin(gravity, kMaximumGravity) &&
+	       IsPositiveWithin(terminalSpeed, kMaximumSpeed) &&
+	       IsNonnegativeWithin(coyoteTime, kMaximumJumpGraceSeconds) &&
+	       IsNonnegativeWithin(jumpBufferTime, kMaximumJumpGraceSeconds) &&
+	       IsNonnegativeWithin(groundSnapDistance, kMaximumGroundSnapDistance) &&
+	       IsNonnegativeWithin(stepHeight, kMaximumStepHeight);
 }
 
 bool CharacterController::IsGrounded() const {
