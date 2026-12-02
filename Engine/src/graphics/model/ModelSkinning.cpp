@@ -69,6 +69,31 @@ Model::GetAnimationWeights(std::size_t index) const {
 	return animationParts_.at(index).weightsView;
 }
 
+namespace {
+bool StorePaddedAnimationBounds(DirectX::XMFLOAT3 low, DirectX::XMFLOAT3 high,
+                                std::array<DirectX::XMFLOAT3, 8> &corners) {
+	using namespace DirectX;
+	// 正規化した重みの許容誤差と、CPU・GPUの浮動小数点の丸めを含める。
+	const auto margin = [](float a, float b) {
+		return .0002f * (std::max)({1.0f, std::abs(a), std::abs(b)});
+	};
+	const XMFLOAT3 padding{margin(low.x, high.x), margin(low.y, high.y),
+	                       margin(low.z, high.z)};
+	low = {low.x - padding.x, low.y - padding.y, low.z - padding.z};
+	high = {high.x + padding.x, high.y + padding.y, high.z + padding.z};
+	if (!MathUtils::IsFinite(low) || !MathUtils::IsFinite(high))
+		return false;
+	const XMFLOAT3 range[2]{low, high};
+	BoundingBox bounds;
+	BoundingBox::CreateFromPoints(bounds, 2, range, sizeof(XMFLOAT3));
+	if (!MathUtils::IsFinite(bounds.Center) ||
+	    !MathUtils::IsFinite(bounds.Extents))
+		return false;
+	bounds.GetCorners(corners.data());
+	return true;
+}
+} // namespace
+
 bool Model::GetAnimationBounds(
     const ModelAnimationPose &pose,
     std::array<DirectX::XMFLOAT3, 8> &corners) const {
@@ -115,24 +140,7 @@ bool Model::GetAnimationBounds(
 
 	if (!found)
 		return false;
-	// 正規化した重みの許容誤差と、CPU・GPUの浮動小数点の丸めを含める。
-	const auto margin = [](float a, float b) {
-		return .0002f * (std::max)({1.0f, std::abs(a), std::abs(b)});
-	};
-	const XMFLOAT3 padding{margin(low.x, high.x), margin(low.y, high.y),
-	                       margin(low.z, high.z)};
-	low = {low.x - padding.x, low.y - padding.y, low.z - padding.z};
-	high = {high.x + padding.x, high.y + padding.y, high.z + padding.z};
-	if (!MathUtils::IsFinite(low) || !MathUtils::IsFinite(high))
-		return false;
-	const XMFLOAT3 range[2]{low, high};
-	BoundingBox bounds;
-	BoundingBox::CreateFromPoints(bounds, 2, range, sizeof(XMFLOAT3));
-	if (!MathUtils::IsFinite(bounds.Center) ||
-	    !MathUtils::IsFinite(bounds.Extents))
-		return false;
-	bounds.GetCorners(corners.data());
-	return true;
+	return StorePaddedAnimationBounds(low, high, corners);
 }
 
 bool Model::RaycastAnimation(const ModelAnimationPose &pose, const Ray &ray,
