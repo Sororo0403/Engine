@@ -408,11 +408,11 @@ void EditorPlayMode::Stop() {
 }
 
 struct EditorPlayMode::FrameInput {
-	const Mouse *mouse;
+	const Mouse *mouse = nullptr;
 	std::optional<Gamepad> gamepad;
 	std::span<const GameActionState> actions;
-	bool gameplayAllowed;
-	bool uiAllowed;
+	bool gameplayAllowed = false;
+	bool uiAllowed = false;
 };
 
 EditorPlayMode::FrameInput EditorPlayMode::ReadFrameInput(const InputSystem &input,
