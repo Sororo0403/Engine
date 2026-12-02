@@ -10,6 +10,25 @@
 #include <stdexcept>
 #include <vector>
 
+namespace {
+
+void RemoveObjectReferences(SceneObject &object,
+                            const std::map<SceneObjectId, SceneObjectId> &removed) {
+	if (object.followCamera && removed.contains(object.followCamera->target))
+		object.followCamera.reset();
+	if (object.triggerActions)
+		std::erase_if(object.triggerActions->actions, [&](const auto &action) {
+			return action.UsesTarget() &&
+			       (removed.contains(action.target) ||
+			        (action.UsesDestination() && removed.contains(action.destination)));
+		});
+	if (object.prefabLink && removed.contains(object.prefabLink->root))
+		object.prefabLink.reset();
+	SceneObjectReferences::Remap(object, removed);
+}
+
+} // namespace
+
 bool SceneDestruction::Apply(Scene &scene, std::span<const SceneObjectId> roots,
                              std::string &error) {
 	try {
@@ -37,17 +56,7 @@ bool SceneDestruction::Apply(Scene &scene, std::span<const SceneObjectId> roots,
 			objects.erase(id);
 
 		for (auto &[id, object] : objects) {
-			if (object.followCamera && removed.contains(object.followCamera->target))
-				object.followCamera.reset();
-			if (object.triggerActions)
-				std::erase_if(object.triggerActions->actions, [&](const auto &action) {
-					return action.UsesTarget() &&
-					       (removed.contains(action.target) ||
-					        (action.UsesDestination() && removed.contains(action.destination)));
-				});
-			if (object.prefabLink && removed.contains(object.prefabLink->root))
-				object.prefabLink.reset();
-			SceneObjectReferences::Remap(object, removed);
+			RemoveObjectReferences(object, removed);
 		}
 
 		if (!SceneSerializer::ReplaceObjectsIfSerializable(scene, std::move(objects)))
