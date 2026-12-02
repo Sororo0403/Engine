@@ -304,6 +304,7 @@ class EditorScene final : public IScene {
 	/// 保留中のNew・Open・Import・Exitに対してシーンの保存を確認し、変更がなければ操作を続ける
 	/// </summary>
 	void ConfirmSceneChanges();
+	void ShowSaveChangesConfirmation(bool exporting);
 
 	// 新規作成・取り込みで無題のシーンへ切り替えた直後に呼ぶ。
 	void OnUntitledSceneCreated();

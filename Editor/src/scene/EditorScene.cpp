@@ -2414,55 +2414,59 @@ void EditorScene::ConfirmSceneChanges() {
 	const bool exporting = pendingAction_ == EditorAction::WRITE_GAME_EXPORT;
 	if (document_.IsModified() &&
 	    (!exporting || !UsesEditingSceneForStartup(project_.GetStartupScene()))) {
-		const auto &sceneFile = recoverySourceFile_ ? *recoverySourceFile_
-		                                           : document_.GetFilePath();
-		auto name = PathUtils::ToUtf8(sceneFile);
-		if (name.empty() && !recoverySourceFile_) {
-			name = "Untitled";
-		}
-		std::string destination;
-		const char *cancelLabel = "Cancel";
-		switch (pendingAction_) {
-		case EditorAction::OPEN:
-			destination = PathUtils::ToUtf8(openSceneDialog_.GetSelectedPath());
-			cancelLabel = "Back to Open Scene";
-			break;
-		case EditorAction::NEW_PROJECT:
-		case EditorAction::OPEN_PROJECT:
-			destination = PathUtils::ToUtf8(projectDialog_.GetSelectedPath());
-			cancelLabel = "Back to Project Selection";
-			break;
-		case EditorAction::RESTORE_RECOVERY:
-			destination = PathUtils::ToUtf8(pendingRecoveryPath_);
-			cancelLabel = "Back to Scene Recovery";
-			break;
-		case EditorAction::OPEN_RECOVERY_PROJECT:
-			destination = PathUtils::ToUtf8(recoveryDialog_.GetRequestedProject());
-			cancelLabel = "Back to Scene Recovery";
-			break;
-		case EditorAction::OPEN_EXPORTED_SOURCE_SCENE:
-			destination = PathUtils::ToUtf8(pendingOpenPath_);
-			cancelLabel = "Back to Export Result";
-			break;
-		case EditorAction::OPEN_SCENE_CHECK_REFERENCE:
-			destination = PathUtils::ToUtf8(pendingOpenPath_);
-			cancelLabel = "Back to Scene Check";
-			break;
-		case EditorAction::OPEN_PATH:
-		case EditorAction::OPEN_PROJECT_PATH:
-		case EditorAction::OPEN_EXPORT_ISSUE:
-			destination = PathUtils::ToUtf8(pendingOpenPath_);
-			break;
-		default:
-			break;
-		}
-		saveChangesDialog_.Show(std::move(name), exporting,
-		                        cancelLabel,
-		                        std::move(destination), recoverySourceFile_.has_value());
-		stage_ = DialogStage::CONFIRM_SAVE;
+		ShowSaveChangesConfirmation(exporting);
 	} else {
 		ExecutePendingAction();
 	}
+}
+
+void EditorScene::ShowSaveChangesConfirmation(bool exporting) {
+	const auto &sceneFile = recoverySourceFile_ ? *recoverySourceFile_
+	                                           : document_.GetFilePath();
+	auto name = PathUtils::ToUtf8(sceneFile);
+	if (name.empty() && !recoverySourceFile_) {
+		name = "Untitled";
+	}
+	std::string destination;
+	const char *cancelLabel = "Cancel";
+	switch (pendingAction_) {
+	case EditorAction::OPEN:
+		destination = PathUtils::ToUtf8(openSceneDialog_.GetSelectedPath());
+		cancelLabel = "Back to Open Scene";
+		break;
+	case EditorAction::NEW_PROJECT:
+	case EditorAction::OPEN_PROJECT:
+		destination = PathUtils::ToUtf8(projectDialog_.GetSelectedPath());
+		cancelLabel = "Back to Project Selection";
+		break;
+	case EditorAction::RESTORE_RECOVERY:
+		destination = PathUtils::ToUtf8(pendingRecoveryPath_);
+		cancelLabel = "Back to Scene Recovery";
+		break;
+	case EditorAction::OPEN_RECOVERY_PROJECT:
+		destination = PathUtils::ToUtf8(recoveryDialog_.GetRequestedProject());
+		cancelLabel = "Back to Scene Recovery";
+		break;
+	case EditorAction::OPEN_EXPORTED_SOURCE_SCENE:
+		destination = PathUtils::ToUtf8(pendingOpenPath_);
+		cancelLabel = "Back to Export Result";
+		break;
+	case EditorAction::OPEN_SCENE_CHECK_REFERENCE:
+		destination = PathUtils::ToUtf8(pendingOpenPath_);
+		cancelLabel = "Back to Scene Check";
+		break;
+	case EditorAction::OPEN_PATH:
+	case EditorAction::OPEN_PROJECT_PATH:
+	case EditorAction::OPEN_EXPORT_ISSUE:
+		destination = PathUtils::ToUtf8(pendingOpenPath_);
+		break;
+	default:
+		break;
+	}
+	saveChangesDialog_.Show(std::move(name), exporting,
+	                        cancelLabel,
+	                        std::move(destination), recoverySourceFile_.has_value());
+	stage_ = DialogStage::CONFIRM_SAVE;
 }
 
 void EditorScene::CancelPendingAction() {
