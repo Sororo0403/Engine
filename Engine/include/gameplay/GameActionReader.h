@@ -54,6 +54,10 @@ class GameActionReader {
 		PressHistory presses{};
 	};
 
+	static void ReadAction(History &history, GameActionState &state,
+	                       const Keyboard &keyboard, const Mouse *mouse,
+	                       const Gamepad *gamepad, const GameInputBindings &input);
+
 	std::vector<History> history_;
 	std::vector<GameActionState> states_;
 };
