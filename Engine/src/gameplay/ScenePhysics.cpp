@@ -94,6 +94,29 @@ struct SceneBodies {
 	std::set<SceneObjectId> driven;
 };
 
+void ValidateRigidBodyWorldScale(
+    const Scene &scene, SceneObjectId id, const SceneObject &object,
+    const SceneHierarchy::WorldTransforms &transforms) {
+	// 非一様な親の下で回転すると、ローカルSRTでは剛体の姿勢を保てない。
+	for (auto parent = object.GetParentId(); parent;
+	     parent = scene.FindObject(parent)->GetParentId()) {
+		const auto &scale = scene.FindObject(parent)->transform.scale;
+		const float largest = (std::max)({scale.x, scale.y, scale.z});
+		if (scale.x <= 0 || scale.y <= 0 || scale.z <= 0 ||
+		    std::abs(scale.x - scale.y) > largest * .00001f ||
+		    std::abs(scale.x - scale.z) > largest * .00001f)
+			throw std::runtime_error(
+			    "Rigid Body requires positive uniform scale on ancestors; "
+			    "use its own Transform for non-uniform dimensions.");
+	}
+	Transform pose;
+	if (!TransformUtils::TryFromWorldMatrix(transforms.at(id).matrix,
+	                                        pose) ||
+	    pose.scale.x <= 0 || pose.scale.y <= 0 || pose.scale.z <= 0)
+		throw std::runtime_error(
+		    "Rigid Body requires a positive world scale without shear.");
+}
+
 bool ValidateRigidBodies(const Scene &scene, const SceneActivity::States &active,
                          const SceneHierarchy::WorldTransforms &transforms,
                          SceneObjectId &invalid) {
@@ -118,24 +141,7 @@ bool ValidateRigidBodies(const Scene &scene, const SceneActivity::States &active
 			    "Rigid Body cannot share an object with Character Controller "
 			    "or Follow Camera; Motion Path and Transform Animation require "
 			    "Is Kinematic.");
-		// 非一様な親の下で回転すると、ローカルSRTでは剛体の姿勢を保てない。
-		for (auto parent = o.GetParentId(); parent;
-		     parent = scene.FindObject(parent)->GetParentId()) {
-			const auto &scale = scene.FindObject(parent)->transform.scale;
-			const float largest = (std::max)({scale.x, scale.y, scale.z});
-			if (scale.x <= 0 || scale.y <= 0 || scale.z <= 0 ||
-			    std::abs(scale.x - scale.y) > largest * .00001f ||
-			    std::abs(scale.x - scale.z) > largest * .00001f)
-				throw std::runtime_error(
-				    "Rigid Body requires positive uniform scale on ancestors; "
-				    "use its own Transform for non-uniform dimensions.");
-		}
-		Transform pose;
-		if (!TransformUtils::TryFromWorldMatrix(transforms.at(id).matrix,
-		                                        pose) ||
-		    pose.scale.x <= 0 || pose.scale.y <= 0 || pose.scale.z <= 0)
-			throw std::runtime_error(
-			    "Rigid Body requires a positive world scale without shear.");
+		ValidateRigidBodyWorldScale(scene, id, o, transforms);
 	}
 	return enabled;
 }
