@@ -251,6 +251,33 @@ bool AnimationClipEditor::ShowEdit(const std::filesystem::path &path,
 	return true;
 }
 
+AnimationClipEditor::Result AnimationClipEditor::SaveClip() {
+	try {
+		auto destination = path_;
+		if (destination.empty()) {
+			auto filename = PathUtils::FromUtf8(name_);
+			if (!PathUtils::IsValidFileName(filename))
+				throw std::runtime_error("Enter a valid clip filename.");
+			if (!AnimationClipAsset::IsPath(filename))
+				filename += L".clip.json";
+			destination = directory_ / filename;
+		} else {
+			AnimationClipComponent current;
+			if (!AnimationClipAsset::Load(destination, current, error_) ||
+			    current != original_)
+				throw std::runtime_error("The clip changed on disk. Reopen it before saving.");
+		}
+
+		if (AnimationClipAsset::Save(destination, clip_, error_, !path_.empty())) {
+			path_ = std::move(destination);
+			return Result::SAVED;
+		}
+	} catch (const std::exception &error) {
+		error_ = error.what();
+	}
+	return Result::NONE;
+}
+
 AnimationClipEditor::Result AnimationClipEditor::Draw(const ImGuiSystem &ui) {
 	constexpr auto title = "Animation Clip Asset";
 	if (openRequested_) {
@@ -287,31 +314,8 @@ AnimationClipEditor::Result AnimationClipEditor::Draw(const ImGuiSystem &ui) {
 	if (!error_.empty())
 		ui.Text(error_);
 	Result result = Result::NONE;
-	if (ui.Button("Save Clip")) {
-		try {
-			auto destination = path_;
-			if (destination.empty()) {
-				auto filename = PathUtils::FromUtf8(name_);
-				if (!PathUtils::IsValidFileName(filename))
-					throw std::runtime_error("Enter a valid clip filename.");
-				if (!AnimationClipAsset::IsPath(filename))
-					filename += L".clip.json";
-				destination = directory_ / filename;
-			} else {
-				AnimationClipComponent current;
-				if (!AnimationClipAsset::Load(destination, current, error_) ||
-				    current != original_)
-					throw std::runtime_error("The clip changed on disk. Reopen it before saving.");
-			}
-
-			if (AnimationClipAsset::Save(destination, clip_, error_, !path_.empty())) {
-				path_ = std::move(destination);
-				result = Result::SAVED;
-			}
-		} catch (const std::exception &error) {
-			error_ = error.what();
-		}
-	}
+	if (ui.Button("Save Clip"))
+		result = SaveClip();
 	ui.SameLine();
 	if (ui.Button("Cancel"))
 		result = Result::CANCELLED;

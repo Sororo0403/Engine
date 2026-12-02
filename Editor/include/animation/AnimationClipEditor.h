@@ -21,6 +21,8 @@ class AnimationClipEditor {
 	const std::filesystem::path &GetSavedPath() const { return path_; }
 
   private:
+	Result SaveClip();
+
 	static void DrawKeys(AnimationClipComponent &clip, float &playhead);
 
 	AnimationClipComponent clip_, original_;
