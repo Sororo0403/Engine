@@ -135,6 +135,10 @@ class SceneViewPanel {
 	void Finalize();
 
   private:
+	bool ShouldCancelSelection(bool enabled) const;
+	void DrawSelectionBox(const ImGuiSystem &ui,
+	                      const DirectX::XMFLOAT2 &minimum,
+	                      const DirectX::XMFLOAT2 &maximum) const;
 	void AcceptAssetDrops(const ImVec2 &minimum, const ImVec2 &maximum);
 
 	bool focusRequested_ = false;

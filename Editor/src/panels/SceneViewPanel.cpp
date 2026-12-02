@@ -158,26 +158,57 @@ const SceneViewPanel::AssetDropRequest &SceneViewPanel::GetModelDrop() const {
 	return modelDrop_;
 }
 
+bool SceneViewPanel::ShouldCancelSelection(bool enabled) const {
+	const auto &io = ImGui::GetIO();
+	if (!enabled || !visible_ ||
+	    !input_.applicationFocused || !input_.windowFocused ||
+	    input_.widgetActive || input_.rightDown || input_.middleDown ||
+	    io.KeyAlt || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+	    !ImGui::IsMousePosValid()) {
+		return true;
+	}
+
+	// レイアウト変更前後の画像座標を混在させない。
+	return selecting_ && (imageMinimum_.x != selectionImageMinimum_.x ||
+	                      imageMinimum_.y != selectionImageMinimum_.y ||
+	                      imageSize_.x != selectionImageSize_.x ||
+	                      imageSize_.y != selectionImageSize_.y);
+}
+
+void SceneViewPanel::DrawSelectionBox(const ImGuiSystem &ui,
+                                      const DirectX::XMFLOAT2 &minimum,
+                                      const DirectX::XMFLOAT2 &maximum) const {
+	if (ui.BeginWindow("Scene")) {
+		auto *drawList = ImGui::GetWindowDrawList();
+		const ImVec2 imageMaximum{
+		    imageMinimum_.x + imageSize_.x,
+		    imageMinimum_.y + imageSize_.y,
+		};
+		const ImVec2 start{
+		    imageMinimum_.x + minimum.x * imageSize_.x,
+		    imageMinimum_.y + minimum.y * imageSize_.y,
+		};
+		const ImVec2 end{
+		    imageMinimum_.x + maximum.x * imageSize_.x,
+		    imageMinimum_.y + maximum.y * imageSize_.y,
+		};
+		drawList->PushClipRect({imageMinimum_.x, imageMinimum_.y},
+		                       imageMaximum, true);
+		drawList->AddRectFilled(start, end, IM_COL32(70, 150, 255, 40));
+		drawList->AddRect(start, end, IM_COL32(90, 170, 255, 230));
+		drawList->PopClipRect();
+	}
+
+	ui.EndWindow();
+}
+
 SceneViewPanel::SelectionRequest
 SceneViewPanel::UpdateSelection(const ImGuiSystem &ui, bool enabled,
                                 bool gizmoBlocksSelection) {
 	SelectionRequest request;
 	const auto &io = ImGui::GetIO();
 
-	if (!enabled || !visible_ ||
-	    !input_.applicationFocused || !input_.windowFocused ||
-	    input_.widgetActive || input_.rightDown || input_.middleDown ||
-	    io.KeyAlt || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-	    !ImGui::IsMousePosValid()) {
-		CancelSelection();
-		return request;
-	}
-
-	if (selecting_ && (imageMinimum_.x != selectionImageMinimum_.x ||
-	                   imageMinimum_.y != selectionImageMinimum_.y ||
-	                   imageSize_.x != selectionImageSize_.x ||
-	                   imageSize_.y != selectionImageSize_.y)) {
-		// レイアウトが変わった場合は、異なる画像範囲の座標を混在させない
+	if (ShouldCancelSelection(enabled)) {
 		CancelSelection();
 		return request;
 	}
@@ -243,28 +274,7 @@ SceneViewPanel::UpdateSelection(const ImGuiSystem &ui, bool enabled,
 	}
 
 	if (selectionDragging_) {
-		if (ui.BeginWindow("Scene")) {
-			auto *drawList = ImGui::GetWindowDrawList();
-			const ImVec2 imageMaximum{
-			    imageMinimum_.x + imageSize_.x,
-			    imageMinimum_.y + imageSize_.y,
-			};
-			const ImVec2 start{
-			    imageMinimum_.x + minimum.x * imageSize_.x,
-			    imageMinimum_.y + minimum.y * imageSize_.y,
-			};
-			const ImVec2 end{
-			    imageMinimum_.x + maximum.x * imageSize_.x,
-			    imageMinimum_.y + maximum.y * imageSize_.y,
-			};
-			drawList->PushClipRect({imageMinimum_.x, imageMinimum_.y},
-			                       imageMaximum, true);
-			drawList->AddRectFilled(start, end, IM_COL32(70, 150, 255, 40));
-			drawList->AddRect(start, end, IM_COL32(90, 170, 255, 230));
-			drawList->PopClipRect();
-		}
-
-		ui.EndWindow();
+		DrawSelectionBox(ui, minimum, maximum);
 	}
 
 	return request;
