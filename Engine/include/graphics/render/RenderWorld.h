@@ -48,7 +48,7 @@ class RenderWorld {
 	/// </summary>
 	/// <param name="handle">確認するハンドル</param>
 	/// <returns>true:物体あり false:未設定、削除済み、または別ワールド</returns>
-	bool Contains(RenderObjectHandle handle) const;
+	bool Contains(const RenderObjectHandle &handle) const;
 
 	/// <summary>
 	/// 描画物体だけの骨・ノード姿勢を設定し、次のUpdateで色・影・選択へ反映する
@@ -56,7 +56,7 @@ class RenderWorld {
 	/// <param name="handle">このワールドの描画物体</param>
 	/// <param name="pose">同じ共有モデルの評価結果。nullptrは静止描画へ戻す</param>
 	/// <returns>true:成功 false:対象・姿勢・GPU準備が無効。成功後はUpdateが必要</returns>
-	bool SetAnimationPose(RenderObjectHandle handle,
+	bool SetAnimationPose(const RenderObjectHandle &handle,
 	                      const ModelAnimationPose *pose);
 
 	/// <summary>
@@ -64,7 +64,7 @@ class RenderWorld {
 	/// </summary>
 	/// <param name="handle">削除する物体のハンドル</param>
 	/// <returns>true:削除成功 false:ハンドルが無効</returns>
-	bool DestroyObject(RenderObjectHandle handle);
+	bool DestroyObject(const RenderObjectHandle &handle);
 
 	/// <summary>
 	/// せん断を含むワールド行列を、そのまま描画と選択判定へ設定する
@@ -72,7 +72,7 @@ class RenderWorld {
 	/// <param name="handle">このワールドの物体</param>
 	/// <param name="matrix">有限な可逆アフィン行列</param>
 	/// <returns>true:成功 false:物体または行列が無効。失敗時は現在値を保持する</returns>
-	bool SetWorldMatrix(RenderObjectHandle handle,
+	bool SetWorldMatrix(const RenderObjectHandle &handle,
 	                    const DirectX::XMFLOAT4X4 &matrix);
 
 	/// <summary>
@@ -82,7 +82,7 @@ class RenderWorld {
 	/// <param name="slot">モデル内の材質スロット番号</param>
 	/// <param name="material">同じデバイスの共有材質。未設定はモデルの既定材質へ戻す</param>
 	/// <returns>成功時は編集用材質データ。失敗時はnullptr</returns>
-	MaterialData *SetMaterial(RenderObjectHandle handle, std::size_t slot,
+	MaterialData *SetMaterial(const RenderObjectHandle &handle, std::size_t slot,
 	                          const MaterialHandle &material);
 
 	/// <summary>
@@ -91,7 +91,7 @@ class RenderWorld {
 	/// <param name="handle">このワールドの描画物体</param>
 	/// <param name="tint">RGBが0から1の範囲にある有効な設定</param>
 	/// <returns>true:設定成功 false:物体や設定が無効。失敗時は現在の設定を保持する</returns>
-	bool SetColorTint(RenderObjectHandle handle, const ColorTint &tint);
+	bool SetColorTint(const RenderObjectHandle &handle, const ColorTint &tint);
 
 	/// <summary>
 	/// 平行光と環境光を一括設定する
@@ -164,7 +164,7 @@ class RenderWorld {
 	/// <param name="handle">対象物体のハンドル</param>
 	/// <param name="corners">成功した場合に設定する8頂点</param>
 	/// <returns>true:成功 false:物体、モデル、または変形情報が無効</returns>
-	bool GetObjectBounds(RenderObjectHandle handle,
+	bool GetObjectBounds(const RenderObjectHandle &handle,
 	                     std::array<DirectX::XMFLOAT3, 8> &corners) const;
 
 	/// <summary>
@@ -219,7 +219,7 @@ class RenderWorld {
 	/// </summary>
 	/// <param name="renderer">初期化済みのメッシュ描画クラス</param>
 	/// <param name="debugRenderer">初期化済みの線描画クラス</param>
-	void Draw(MeshRenderer &renderer, DebugLineRenderer &debugRenderer) const;
+	void Draw(MeshRenderer &renderer, const DebugLineRenderer &debugRenderer) const;
 
 	/// <summary>
 	/// 指定した描画基盤を使用しているか取得する

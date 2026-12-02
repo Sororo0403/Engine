@@ -117,7 +117,7 @@ struct RenderWorld::Impl {
 	    : graphics_(graphics), worldId_(AllocateWorldId()) {
 	}
 
-	bool Contains(RenderObjectHandle handle) const {
+	bool Contains(const RenderObjectHandle &handle) const {
 		if (handle.worldId_ != worldId_ || handle.index_ >= slots_.size()) {
 			return false;
 		}
@@ -128,7 +128,7 @@ struct RenderWorld::Impl {
 		       slot.generation_ == handle.generation_;
 	}
 
-	Object &GetObject(RenderObjectHandle handle) {
+	Object &GetObject(const RenderObjectHandle &handle) {
 		if (!Contains(handle)) {
 			throw std::out_of_range("RenderWorld: 物体のハンドルが無効です。");
 		}
@@ -136,7 +136,7 @@ struct RenderWorld::Impl {
 		return *slots_[handle.index_].object_;
 	}
 
-	const Object &GetObject(RenderObjectHandle handle) const {
+	const Object &GetObject(const RenderObjectHandle &handle) const {
 		if (!Contains(handle)) {
 			throw std::out_of_range("RenderWorld: 物体のハンドルが無効です。");
 		}
@@ -195,7 +195,7 @@ bool RenderWorld::GetCameraMatrices(DirectX::XMFLOAT4X4 &view,
 }
 
 bool RenderWorld::GetObjectBounds(
-    RenderObjectHandle handle,
+    const RenderObjectHandle &handle,
     std::array<DirectX::XMFLOAT3, 8> &corners) const {
 	if (!impl_->initialized_ || !impl_->Contains(handle)) {
 		return false;
@@ -360,11 +360,11 @@ RenderObjectHandle RenderWorld::CreateObject(const ModelHandle &model) {
 	}
 }
 
-bool RenderWorld::Contains(RenderObjectHandle handle) const {
+bool RenderWorld::Contains(const RenderObjectHandle &handle) const {
 	return impl_->Contains(handle);
 }
 
-bool RenderWorld::DestroyObject(RenderObjectHandle handle) {
+bool RenderWorld::DestroyObject(const RenderObjectHandle &handle) {
 	if (!Contains(handle)) {
 		return false;
 	}
@@ -375,7 +375,7 @@ bool RenderWorld::DestroyObject(RenderObjectHandle handle) {
 	return true;
 }
 
-bool RenderWorld::SetWorldMatrix(RenderObjectHandle handle,
+bool RenderWorld::SetWorldMatrix(const RenderObjectHandle &handle,
                                  const DirectX::XMFLOAT4X4 &matrix) {
 	DirectX::XMFLOAT4X4 inverse;
 
@@ -390,7 +390,7 @@ bool RenderWorld::SetWorldMatrix(RenderObjectHandle handle,
 	return true;
 }
 
-bool RenderWorld::SetColorTint(RenderObjectHandle handle,
+bool RenderWorld::SetColorTint(const RenderObjectHandle &handle,
                                const ColorTint &tint) {
 	if (!impl_->Contains(handle) || !tint.IsValid()) {
 		return false;
@@ -490,7 +490,7 @@ bool RenderWorld::Update(int width, int height) {
 }
 
 void RenderWorld::Draw(MeshRenderer &renderer,
-                       DebugLineRenderer &debugRenderer) const {
+                       const DebugLineRenderer &debugRenderer) const {
 	if (!impl_->prepared_ || !impl_->debugLinesUpdated_) {
 		Logger::Error(
 		    "RenderWorld::Draw: 物体または線の更新が完了していません。");
@@ -634,7 +634,7 @@ bool RenderWorld::SetCameraSettings(const CameraSettings &settings) {
 	return true;
 }
 
-MaterialData *RenderWorld::SetMaterial(RenderObjectHandle handle, std::size_t slot,
+MaterialData *RenderWorld::SetMaterial(const RenderObjectHandle &handle, std::size_t slot,
                                        const MaterialHandle &material) {
 	if (!impl_->Contains(handle) ||
 	    (material && material.device_ != impl_->graphics_.GetDevice())) {
@@ -696,7 +696,7 @@ void RenderWorld::DrawShadows(MeshRenderer &renderer) const {
 	impl_->shadows_.End(*commands);
 }
 
-bool RenderWorld::SetAnimationPose(RenderObjectHandle handle,
+bool RenderWorld::SetAnimationPose(const RenderObjectHandle &handle,
                                    const ModelAnimationPose *pose) {
 	if (!impl_->initialized_ || !impl_->Contains(handle))
 		return false;
