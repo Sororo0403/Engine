@@ -21,6 +21,16 @@ void ReadPointer(UIInput &result, const Mouse &mouse, std::optional<MouseButton>
 	result.pointerDown = button && mouse.IsDown(*button);
 }
 
+int ReadFocusStep(const Keyboard &keyboard, const GameInputBindings::UI &bindings) {
+	if (!bindings.next || !keyboard.IsPressed(*bindings.next))
+		return 0;
+	constexpr std::array reverseKeys{Key::UNKNOWN, Key::SHIFT, Key::CTRL, Key::ALT};
+	const auto modifier = static_cast<std::size_t>(bindings.reverseModifier);
+	const bool reverse = modifier > 0 && modifier < reverseKeys.size() &&
+	                     keyboard.IsDown(reverseKeys[modifier]);
+	return reverse ? -1 : 1;
+}
+
 void ReadNavigation(UIInput &result, const Keyboard &keyboard,
                     const Gamepad *gamepad, const GameInputBindings::UI &bindings) {
 	using UI = GameInputBindings::UI;
@@ -30,13 +40,7 @@ void ReadNavigation(UIInput &result, const Keyboard &keyboard,
 		return (key && keyboard.IsPressed(*key)) ||
 		       (gamepad && button && gamepad->IsPressed(*button));
 	};
-	if (bindings.next && keyboard.IsPressed(*bindings.next)) {
-		constexpr std::array reverseKeys{Key::UNKNOWN, Key::SHIFT, Key::CTRL, Key::ALT};
-		const auto modifier = static_cast<std::size_t>(bindings.reverseModifier);
-		const bool reverse = modifier > 0 && modifier < reverseKeys.size() &&
-		                     keyboard.IsDown(reverseKeys[modifier]);
-		result.focusStep = reverse ? -1 : 1;
-	}
+	result.focusStep = ReadFocusStep(keyboard, bindings);
 	result.horizontal = int(pressed(UI::RIGHT)) - int(pressed(UI::LEFT));
 	result.vertical = int(pressed(UI::DOWN)) - int(pressed(UI::UP));
 	const auto primary = bindings.keys[UI::SUBMIT];
