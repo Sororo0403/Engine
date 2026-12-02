@@ -9,6 +9,14 @@
 #include <utility>
 
 namespace {
+bool UsesSimulationTransform(const SceneObject &object) {
+	return object.collider || object.rigidBody || object.character ||
+	       object.camera || object.motionPath || object.transformAnimation ||
+	       object.animator || object.particleEmitter || object.audioSource ||
+	       object.audioListener || object.directionalLight || object.pointLight ||
+	       object.spotLight;
+}
+
 std::set<SceneObjectId> CollectSimulationTransformIds(const Scene &scene) {
 	std::set<SceneObjectId> required;
 	// 実行状態がワールド姿勢を参照する物体と、その祖先を記録する。
@@ -19,11 +27,7 @@ std::set<SceneObjectId> CollectSimulationTransformIds(const Scene &scene) {
 		}
 	};
 	for (const auto &[id, object] : scene.GetObjects()) {
-		if (object.collider || object.rigidBody || object.character ||
-		    object.camera || object.motionPath || object.transformAnimation ||
-		    object.animator || object.particleEmitter || object.audioSource ||
-		    object.audioListener || object.directionalLight ||
-		    object.pointLight || object.spotLight) {
+		if (UsesSimulationTransform(object)) {
 			includeAncestors(id);
 		}
 		if (object.followCamera)
@@ -45,6 +49,15 @@ bool IsStandaloneCamera(const Scene &scene, SceneObjectId id,
 		return object.GetParentId() == id ||
 		       (object.followCamera && object.followCamera->target == id);
 	});
+}
+
+bool MatchesSimulationExceptTransformAndVolume(const SceneObject &before,
+                                               const SceneObject &after) {
+	auto compared = after;
+	compared.transform = before.transform;
+	if (compared.audioSource && before.audioSource)
+		compared.audioSource->volume = before.audioSource->volume;
+	return before.HasSameSimulationSettings(compared);
 }
 } // namespace
 
@@ -166,11 +179,7 @@ bool SceneSimulation::CanApplyScriptChangesWithoutSync(
 			    return false;
 
 		    // 同期不要と判定した姿勢と音量を除いて、残りの設定を比較する。
-		    auto compared = newObject;
-		    compared.transform = oldObject.transform;
-		    if (compared.audioSource && oldObject.audioSource)
-			    compared.audioSource->volume = oldObject.audioSource->volume;
-		    if (!oldObject.HasSameSimulationSettings(compared))
+		    if (!MatchesSimulationExceptTransformAndVolume(oldObject, newObject))
 			    return false;
 		    if (standaloneCamera) {
 			    CameraPose pose;
