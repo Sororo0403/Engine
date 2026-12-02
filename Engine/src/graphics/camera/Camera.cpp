@@ -76,8 +76,8 @@ bool Camera::IsValidPose(const CameraPose &pose) {
 }
 
 bool Camera::CreatePickingRay(float imageX, float imageY, Ray &ray) const {
-	if (!std::isfinite(imageX) || !std::isfinite(imageY) || imageX < 0.0f ||
-	    imageX > 1.0f || imageY < 0.0f || imageY > 1.0f) {
+	if (!(imageX >= 0.0f && imageX <= 1.0f &&
+	      imageY >= 0.0f && imageY <= 1.0f)) {
 		return false;
 	}
 
@@ -98,15 +98,14 @@ bool Camera::CreatePickingRay(float imageX, float imageY, Ray &ray) const {
 	const double distance = length * (double(projectedSettings_.farClip) -
 	                                  projectedSettings_.nearClip);
 	constexpr double limit = (std::numeric_limits<float>::max)();
-	if (!std::isfinite(distance) || distance <= 0 || distance > limit)
+	if (!(distance > 0 && distance <= limit))
 		return false;
 
 	const double near = projectedSettings_.nearClip;
 	const double ox = double(viewOrigin_.x) + dx * near;
 	const double oy = double(viewOrigin_.y) + dy * near;
 	const double oz = double(viewOrigin_.z) + dz * near;
-	if (!std::isfinite(ox) || !std::isfinite(oy) || !std::isfinite(oz) ||
-	    std::abs(ox) > limit || std::abs(oy) > limit || std::abs(oz) > limit)
+	if (!(std::abs(ox) <= limit && std::abs(oy) <= limit && std::abs(oz) <= limit))
 		return false;
 
 	const Ray result{
