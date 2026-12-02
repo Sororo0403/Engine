@@ -46,6 +46,33 @@ AudioListenerPose FromCamera(const CameraPose &camera) {
 	return result;
 }
 
+void CollectSource(SceneObjectId id, const SceneObject &object,
+                   const SceneHierarchy::WorldTransforms &transforms,
+                   SceneAudioFrame &frame) {
+	if (!object.audioSource)
+		return;
+	const auto &source = *object.audioSource;
+	if (!source.IsValid())
+		throw std::runtime_error(
+		    "Audio Source settings or WAV reference are invalid.");
+	if (source.clipPath.empty())
+		return;
+	SceneAudioSource item{
+	    .id = id,
+	    .clipPath = source.clipPath,
+	    .playback = {.volume = source.volume, .loop = source.loop, .spatial = source.spatial},
+	    .playOnStart = source.playOnStart,
+	};
+	if (source.spatial) {
+		item.playback.emitter = {
+		    .position = transforms.at(id).GetPosition(),
+		    .minDistance = source.minDistance,
+		    .maxDistance = source.maxDistance,
+		};
+	}
+	frame.sources.push_back(std::move(item));
+}
+
 void ValidateCollectedAudio(const SceneAudioFrame &frame, SceneObjectId &current) {
 	if (!frame.listener.IsValid())
 		throw std::runtime_error("Audio Listener world pose is invalid.");
@@ -118,28 +145,7 @@ bool SceneAudio::Collect(const Scene &scene, const CameraPose &camera,
 				hasPreferredListener = listener->preferred;
 			}
 
-			if (!object.audioSource)
-				continue;
-			const auto &source = *object.audioSource;
-			if (!source.IsValid())
-				throw std::runtime_error(
-				    "Audio Source settings or WAV reference are invalid.");
-			if (source.clipPath.empty())
-				continue;
-			SceneAudioSource item{
-			    .id = id,
-			    .clipPath = source.clipPath,
-			    .playback = {.volume = source.volume, .loop = source.loop, .spatial = source.spatial},
-			    .playOnStart = source.playOnStart,
-			};
-			if (source.spatial) {
-				item.playback.emitter = {
-				    .position = transforms.at(id).GetPosition(),
-				    .minDistance = source.minDistance,
-				    .maxDistance = source.maxDistance,
-				};
-			}
-			next.sources.push_back(std::move(item));
+			CollectSource(id, object, transforms, next);
 		}
 
 		current = listenerObject;
