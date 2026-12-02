@@ -108,12 +108,8 @@ DirectX::XMFLOAT3 ReadFloat3(const Json &value) {
 		throw std::runtime_error("Transformの値には要素数3の配列が必要です。");
 	}
 
-	for (const auto &component : value) {
-		if (!component.is_number()) {
-			throw std::runtime_error(
-			    "Transformの配列に数値以外が含まれています。");
-		}
-	}
+	if (!std::ranges::all_of(value, &Json::is_number))
+		throw std::runtime_error("Transformの配列に数値以外が含まれています。");
 
 	const DirectX::XMFLOAT3 result{
 	    value.at(0).get<float>(),
@@ -139,11 +135,8 @@ DirectX::XMFLOAT4 ReadRotation(const Json &value) {
 		throw std::runtime_error("回転には要素数4の配列が必要です。");
 	}
 
-	for (const auto &component : value) {
-		if (!component.is_number()) {
-			throw std::runtime_error("回転の配列に数値以外が含まれています。");
-		}
-	}
+	if (!std::ranges::all_of(value, &Json::is_number))
+		throw std::runtime_error("回転の配列に数値以外が含まれています。");
 
 	const DirectX::XMFLOAT4 rotation{
 	    value.at(0).get<float>(),
@@ -1013,7 +1006,7 @@ AudioSourceComponent ReadAudioSource(const Json &v) {
 }
 
 constexpr struct ColliderShapeName {
-	Collider::Shape shape;
+	Collider::Shape shape = Collider::Shape::BOX;
 	std::string_view name;
 } kColliderShapes[]{
     {Collider::Shape::BOX, "Box"},

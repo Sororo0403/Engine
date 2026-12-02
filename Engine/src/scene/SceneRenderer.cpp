@@ -96,7 +96,14 @@ void PreparePrefabMaterials(const MeshRendererComponent &renderer,
 			throw std::runtime_error("Could not prepare Prefab material.");
 	}
 }
+
+bool HasBackgroundCanvas(const Scene &scene) {
+	return std::ranges::any_of(scene.GetObjects(), [](const auto &entry) {
+		const auto &canvas = entry.second.canvas;
+		return canvas && canvas->enabled && canvas->background;
+	});
 }
+} // namespace
 
 SceneRenderer::SceneRenderer(const Scene &scene, ModelManager &models,
                              RenderSystem &render, ModelLoadFailure failure)
@@ -265,10 +272,7 @@ bool SceneRenderer::Update(int width, int height) {
 			return false;
 		}
 
-		drawCanvas_ = screenUIEnabled_ || std::ranges::any_of(scene_.GetObjects(), [](const auto &entry) {
-			const auto &canvas = entry.second.canvas;
-			return canvas && canvas->enabled && canvas->background;
-		});
+		drawCanvas_ = screenUIEnabled_ || HasBackgroundCanvas(scene_);
 		if (drawCanvas_ && !render_.UpdateCanvas(*canvas_, scene_, width, height,
 		                                         buttonVisuals_, screenUIEnabled_))
 			return false;

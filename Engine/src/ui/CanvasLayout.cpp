@@ -6,6 +6,7 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <map>
 #include <numbers>
 #include <stdexcept>
@@ -179,8 +180,8 @@ bool CanvasLayout::Collect(const Scene &scene, int width, int height,
 		});
 		std::vector<UIElement> candidate;
 		candidate.reserve(result.size());
-		for (const auto &entry : result)
-			candidate.push_back(entry.element);
+		std::ranges::transform(result, std::back_inserter(candidate),
+		                       &Entry::element);
 		elements.swap(candidate);
 		error.clear();
 		return true;
