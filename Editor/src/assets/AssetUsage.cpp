@@ -21,6 +21,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <type_traits>
@@ -116,14 +117,12 @@ fs::path DuplicateDestination(const fs::path &source, bool folder,
 	auto stem = folder ? source.filename() : source.stem();
 	auto suffix = folder ? fs::path{} : source.extension();
 
-	if (!folder && PathUtils::HasExtension(source, ".json")) {
-		for (const auto kind : kAssetTypeSuffixes) {
-			if (PathUtils::HasExtension(stem, kind)) {
-				suffix = stem.extension().native() + suffix.native();
-				stem = stem.stem();
-				break;
-			}
-		}
+	if (!folder && PathUtils::HasExtension(source, ".json") &&
+	    std::ranges::any_of(kAssetTypeSuffixes, [&](std::string_view kind) {
+	        return PathUtils::HasExtension(stem, kind);
+	    })) {
+		suffix = stem.extension().native() + suffix.native();
+		stem = stem.stem();
 	}
 
 	for (std::size_t index = 1;; ++index) {
@@ -721,7 +720,7 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 				          } else if (PrefabSerializer::IsPrefabPath(file)) {
 					          Scene prefab;
 					          SceneObjectId nextId = 0;
-					          std::string text, issue;
+					          std::string issue;
 					          if (!PrefabSerializer::Load(file, prefab, issue, &nextId)) {
 						          if (!rebase) {
 							          output.Copy(file, relative);
@@ -730,6 +729,7 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 						          throw std::runtime_error("Could not copy Prefab: " + issue);
 					          }
 					          if (Rewrite(prefab, map) || rebase) {
+						          std::string text;
 						          if (!PrefabSerializer::Serialize(prefab, std::nullopt,
 						                                           copiedFile, text, issue, nextId)) {
 							          throw std::runtime_error("Could not copy Prefab: " + issue);
@@ -740,7 +740,6 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 				          } else if (PathUtils::HasExtension(file, ".json") && IsSceneFile(file)) {
 					          Scene scene;
 					          fs::path savedRoot;
-					          std::string text;
 					          if (!SceneSerializer::Deserialize(scene, ReadText(file), file, &savedRoot)) {
 						          if (!rebase) {
 							          output.Copy(file, relative);
@@ -749,6 +748,7 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 						          throw std::runtime_error("Could not copy scene: " + PathUtils::ToUtf8(file));
 					          }
 					          if (Rewrite(scene, map) || rebase) {
+						          std::string text;
 						          if (!SceneSerializer::SerializeForFile(
 					                  scene, text, copiedFile,
 					                  savedRoot.empty() ? projectRoot : savedRoot)) {
@@ -1061,8 +1061,9 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 	}
 
 	bool rollbackFailed = false;
-	while (applied != 0) {
-		const auto &edit = edits[--applied];
+	const auto appliedEdits = std::span{edits}.first(applied);
+	for (auto it = appliedEdits.rbegin(); it != appliedEdits.rend(); ++it) {
+		const auto &edit = *it;
 		try {
 			std::string issue;
 			if (ReadText(edit.path) != edit.after) {
