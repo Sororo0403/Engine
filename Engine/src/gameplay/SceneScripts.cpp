@@ -55,6 +55,30 @@ void PreparePrefabPrograms(const ScenePrefabs &prefabs, std::size_t firstNewPref
 		}
 }
 
+struct ContactCallbacks {
+	const char *enter;
+	const char *stay;
+	const char *exit;
+};
+
+void DispatchScriptContact(const Scene &scene, const auto &event,
+                           const ContactCallbacks &callbacks, const auto &canReceive,
+                           const auto &invoke) {
+	using Type = decltype(event.type);
+	const auto [first, second] = event.contact;
+	if (event.type != Type::EXIT &&
+	    (!scene.Contains(first) || !scene.Contains(second)))
+		return;
+
+	const char *callback = event.type == Type::ENTER ? callbacks.enter
+	                       : event.type == Type::EXIT ? callbacks.exit
+	                                                   : callbacks.stay;
+	for (const auto id : std::array{first, second}) {
+		if (canReceive(id))
+			invoke(id, callback, id == first ? second : first);
+	}
+}
+
 } // namespace
 
 std::filesystem::path SceneScripts::FindFailedScript(const Scene &scene,
@@ -222,21 +246,8 @@ bool SceneScripts::Run(
 		}
 
 		if (advanceGameplay) {
-			const auto dispatchContact = [&](const auto &event, const char *enter,
-			                                 const char *stay, const char *exit) {
-				using Type = decltype(event.type);
-				const auto [first, second] = event.contact;
-				if (event.type != Type::EXIT &&
-				    (!scene.Contains(first) || !scene.Contains(second)))
-					return;
-
-				const char *callback = event.type == Type::ENTER ? enter
-				                       : event.type == Type::EXIT ? exit
-				                                                   : stay;
-				for (const auto id : std::array{first, second}) {
-					if (instances_.contains(id) && active(id))
-						invoke(id, callback, id == first ? second : first);
-				}
+			const auto canReceiveContact = [&](SceneObjectId id) {
+				return instances_.contains(id) && active(id);
 			};
 
 			auto queued = std::move(pending_);
@@ -244,9 +255,11 @@ bool SceneScripts::Run(
 			queued.insert(queued.end(), events.begin(), events.end());
 
 			for (const auto &event : queued)
-				dispatchContact(event, "trigger_enter", "trigger_stay", "trigger_exit");
+				DispatchScriptContact(scene, event, {"trigger_enter", "trigger_stay", "trigger_exit"},
+				                      canReceiveContact, invoke);
 			for (const auto &event : collisions)
-				dispatchContact(event, "collision_enter", "collision_stay", "collision_exit");
+				DispatchScriptContact(scene, event, {"collision_enter", "collision_stay", "collision_exit"},
+				                      canReceiveContact, invoke);
 		}
 
 		if (!startOnly) {
