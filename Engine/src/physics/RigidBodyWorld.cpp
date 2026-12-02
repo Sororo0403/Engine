@@ -683,6 +683,12 @@ bool ResolveInitialContact(JPH::Vec3Arg center, JPH::Vec3Arg half,
 	return true;
 }
 
+bool IsCloserSweepHit(const CollisionSweepResult &closest, SceneObjectId id,
+                      double fraction) {
+	return !closest.objectId || fraction < closest.fraction ||
+	       (fraction == closest.fraction && id < closest.objectId);
+}
+
 } // namespace
 
 struct RigidBodyWorld::ShapeQuery {
@@ -691,7 +697,32 @@ struct RigidBodyWorld::ShapeQuery {
 	JPH::Quat rotation;
 	JPH::Vec3 center;
 	std::optional<JPH::Vec3> axisAlignedHalfExtent;
+
+	bool AdjustInitialNormal(const JPH::ShapeCastResult &hit,
+	                         const RigidBodyDescription &source, const JPH::Body &body,
+	                         JPH::Vec3Arg displacement, JPH::Vec3 &normal) const;
 };
+
+bool RigidBodyWorld::ShapeQuery::AdjustInitialNormal(
+    const JPH::ShapeCastResult &hit, const RigidBodyDescription &source,
+    const JPH::Body &body, JPH::Vec3Arg displacement, JPH::Vec3 &normal) const {
+	const auto &h = source.collider.halfExtents,
+	           &s = source.transform.scale;
+	if (axisAlignedHalfExtent &&
+	    source.collider.shape == Collider::Shape::BOX &&
+	    !ResolveInitialContact(
+	        center, *axisAlignedHalfExtent,
+	        displacement, body,
+	        JPH::Vec3{h.x * s.x, h.y * s.y, h.z * s.z}, normal))
+		return false;
+	if (!axisAlignedHalfExtent &&
+	    hit.mPenetrationDepth <= 0.00001f) {
+		// 開始時の浅い接触では移動方向ではなく、相手の表面から法線を求める。
+		normal = body.GetWorldSpaceSurfaceNormal(
+		    hit.mSubShapeID2, center + hit.mContactPointOn2);
+	}
+	return true;
+}
 
 bool RigidBodyWorld::CanPlace(
     const AxisAlignedBox &box, std::span<const SceneObjectId> ignored,
@@ -801,21 +832,9 @@ bool RigidBodyWorld::Sweep(const ShapeQuery &query,
 				const auto id = locked.GetBody().GetUserData();
 				const auto &source =
 				    impl_->descriptions[impl_->bodies.at(id).second];
-				const auto &h = source.collider.halfExtents,
-				           &s = source.transform.scale;
-				if (query.axisAlignedHalfExtent &&
-				    source.collider.shape == Collider::Shape::BOX &&
-				    !ResolveInitialContact(
-				        query.center, *query.axisAlignedHalfExtent,
-				        Vector(displacement), locked.GetBody(),
-				        JPH::Vec3{h.x * s.x, h.y * s.y, h.z * s.z}, normal))
+				if (!query.AdjustInitialNormal(hit, source, locked.GetBody(),
+				                               Vector(displacement), normal))
 					continue;
-				if (!query.axisAlignedHalfExtent &&
-				    hit.mPenetrationDepth <= 0.00001f) {
-					// 開始時の浅い接触では移動方向ではなく、相手の表面から法線を求める。
-					normal = locked.GetBody().GetWorldSpaceSurfaceNormal(
-					    hit.mSubShapeID2, query.center + hit.mContactPointOn2);
-				}
 			}
 
 			if (hit.mPenetrationDepth <= 0.00001f &&
@@ -825,8 +844,7 @@ bool RigidBodyWorld::Sweep(const ShapeQuery &query,
 			    impl_->system.GetBodyInterface().GetUserData(hit.mBodyID2);
 			const double fraction =
 			    (std::max)(0.0, static_cast<double>(hit.mFraction));
-			if (!next.objectId || fraction < next.fraction ||
-			    (fraction == next.fraction && id < next.objectId))
+			if (IsCloserSweepHit(next, id, fraction))
 				next = {id, fraction, Vector(normal)};
 		}
 
