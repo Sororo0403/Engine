@@ -119,6 +119,60 @@ class ModelIOSystem final : public Assimp::IOSystem {
 	bool decodeUri_;
 	std::set<std::filesystem::path> *dependencies_;
 };
+bool ReadEmbeddedTexture(const aiTexture &embedded, TextureData &result) {
+	if (!embedded.pcData || embedded.mWidth == 0) {
+		Logger::Error("埋め込み画像のデータが無効です。");
+		return false;
+	}
+
+	if (embedded.mHeight == 0) {
+		// mHeightが0の場合、mWidthは画像データのバイト数
+		result.source = TextureSource::ENCODED;
+
+		const auto *begin =
+		    reinterpret_cast<const std::uint8_t *>(embedded.pcData);
+
+		result.bytes.assign(begin, begin + embedded.mWidth);
+	} else {
+		// 非圧縮画像はRGBA8へ変換する
+		result.source = TextureSource::RGBA8;
+		result.width = embedded.mWidth;
+		result.height = embedded.mHeight;
+
+		const std::size_t pixelCount =
+		    static_cast<std::size_t>(result.width) * result.height;
+
+		if (pixelCount > result.bytes.max_size() / 4) {
+			Logger::Error("埋め込み画像が大きすぎます。");
+			return false;
+		}
+
+		const std::string_view format = embedded.achFormatHint;
+
+		if (format == "rgba8888") {
+			const auto *begin =
+			    reinterpret_cast<const std::uint8_t *>(embedded.pcData);
+
+			result.bytes.assign(begin, begin + pixelCount * 4);
+		} else if (format.empty() || format == "bgra8888") {
+			result.bytes.resize(pixelCount * 4);
+
+			for (std::size_t i = 0; i < pixelCount; ++i) {
+				const aiTexel &pixel = embedded.pcData[i];
+
+				result.bytes[i * 4 + 0] = pixel.r;
+				result.bytes[i * 4 + 1] = pixel.g;
+				result.bytes[i * 4 + 2] = pixel.b;
+				result.bytes[i * 4 + 3] = pixel.a;
+			}
+		} else {
+			Logger::Error("埋め込み画像の非圧縮形式が未対応です。");
+			return false;
+		}
+	}
+	return true;
+}
+
 } // namespace
 
 bool ModelLoader::Load(const std::filesystem::path &filePath,
@@ -360,55 +414,8 @@ bool ModelLoader::LoadBaseColorTexture(const aiScene &scene,
 	const aiTexture *embedded = scene.GetEmbeddedTexture(texturePath.C_Str());
 
 	if (embedded) {
-		if (!embedded->pcData || embedded->mWidth == 0) {
-			Logger::Error("埋め込み画像のデータが無効です。");
+		if (!ReadEmbeddedTexture(*embedded, result)) {
 			return false;
-		}
-
-		if (embedded->mHeight == 0) {
-			// mHeightが0の場合、mWidthは画像データのバイト数
-			result.source = TextureSource::ENCODED;
-
-			const auto *begin =
-			    reinterpret_cast<const std::uint8_t *>(embedded->pcData);
-
-			result.bytes.assign(begin, begin + embedded->mWidth);
-		} else {
-			// 非圧縮画像はRGBA8へ変換する
-			result.source = TextureSource::RGBA8;
-			result.width = embedded->mWidth;
-			result.height = embedded->mHeight;
-
-			const std::size_t pixelCount =
-			    static_cast<std::size_t>(result.width) * result.height;
-
-			if (pixelCount > result.bytes.max_size() / 4) {
-				Logger::Error("埋め込み画像が大きすぎます。");
-				return false;
-			}
-
-			const std::string_view format = embedded->achFormatHint;
-
-			if (format == "rgba8888") {
-				const auto *begin =
-				    reinterpret_cast<const std::uint8_t *>(embedded->pcData);
-
-				result.bytes.assign(begin, begin + pixelCount * 4);
-			} else if (format.empty() || format == "bgra8888") {
-				result.bytes.resize(pixelCount * 4);
-
-				for (std::size_t i = 0; i < pixelCount; ++i) {
-					const aiTexel &pixel = embedded->pcData[i];
-
-					result.bytes[i * 4 + 0] = pixel.r;
-					result.bytes[i * 4 + 1] = pixel.g;
-					result.bytes[i * 4 + 2] = pixel.b;
-					result.bytes[i * 4 + 3] = pixel.a;
-				}
-			} else {
-				Logger::Error("埋め込み画像の非圧縮形式が未対応です。");
-				return false;
-			}
 		}
 	} else {
 		const std::string name = texturePath.C_Str();
