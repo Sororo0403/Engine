@@ -25,6 +25,7 @@
 #include <exception>
 #include <format>
 #include <limits>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -478,8 +479,10 @@ bool RenderWorld::Update(int width, int height) {
 		if (!object.instance_.Update(impl_->camera_, worldMatrix, object.tint_))
 			return false;
 		if (object.visibleInCamera_)
-			for (const auto &mesh : object.instance_.GetMeshes())
-				materials.push_back(mesh.GetMaterial()->GetResource().get());
+			std::ranges::transform(object.instance_.GetMeshes(), std::back_inserter(materials),
+			                       [](const auto &mesh) {
+			                       return mesh.GetMaterial()->GetResource().get();
+			                       });
 	}
 
 	if (!impl_->shadows_.Update(lightViewProjection, impl_->shadowSettings_,

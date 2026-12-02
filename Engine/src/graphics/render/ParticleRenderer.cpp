@@ -43,6 +43,7 @@ struct ParticleRenderer::Impl {
 		std::uint32_t circle{};
 		float padding[2]{};
 	};
+	static_assert(offsetof(Vertex, padding) == 40 && sizeof(Vertex) == 48);
 
 	struct CameraData {
 		DirectX::XMFLOAT4X4 viewProjection;
