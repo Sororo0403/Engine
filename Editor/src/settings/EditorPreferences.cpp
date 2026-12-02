@@ -12,6 +12,7 @@
 #include <exception>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -21,6 +22,22 @@
 namespace {
 using ViewState = EditorCameraController::ViewState;
 constexpr std::size_t kMaximumRecentProjects = 8;
+
+nlohmann::json WritePathList(const auto &paths) {
+	auto result = nlohmann::json::array();
+	std::ranges::transform(paths, std::back_inserter(result), [](const auto &path) {
+		return nlohmann::json(PathUtils::ToUtf8(path));
+	});
+	return result;
+}
+
+bool IsInvalidExportSceneSource(const GameExporter::SceneSource &source) {
+	return source.packagedPath.empty() || source.packagedPath.has_root_path() ||
+	       !PathUtils::HasExtension(source.packagedPath, ".json") ||
+	       !std::ranges::all_of(source.packagedPath, PathUtils::IsValidFileName) ||
+	       !source.sourcePath.is_absolute() || !PathUtils::HasExtension(source.sourcePath, ".json") ||
+	       source.sourcePath.native().find(L'\0') != std::wstring::npos;
+}
 
 /// <summary>
 /// 保存した位置と向きを読み、Sceneビューで復元できるか検証する
@@ -340,13 +357,7 @@ void EditorPreferences::RememberExportSceneSources(
 	if (packageId.empty()) {
 		return;
 	}
-	std::erase_if(sources, [](const auto &source) {
-		return source.packagedPath.empty() || source.packagedPath.has_root_path() ||
-		       !PathUtils::HasExtension(source.packagedPath, ".json") ||
-		       !std::ranges::all_of(source.packagedPath, PathUtils::IsValidFileName) ||
-		       !source.sourcePath.is_absolute() || !PathUtils::HasExtension(source.sourcePath, ".json") ||
-		       source.sourcePath.native().find(L'\0') != std::wstring::npos;
-	});
+	std::erase_if(sources, IsInvalidExportSceneSource);
 	for (auto &source : sources) {
 		source.packagedPath.make_preferred();
 		source.sourcePath.make_preferred();
@@ -854,7 +865,7 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 			}
 
 			const bool hasGravity = settings.contains("rigidBodyGravity");
-			if (settings.contains("lighting") || settings.contains("actions") || hasGamepadBindings || hasGravity) {
+			if (settings.contains("actions") || hasGamepadBindings || hasGravity) {
 				std::string text, error;
 
 				if (!loaded.gameExport.Serialize(text, error)) {
@@ -866,9 +877,6 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 					configuration["rigidBodyGravity"] = settings.at("rigidBodyGravity");
 				if (hasGamepadBindings)
 					configuration["input"] = *bindings;
-
-				if (settings.contains("lighting"))
-					configuration["lighting"] = settings.at("lighting");
 
 				if (settings.contains("actions")) {
 					auto &actions = configuration["actions"];
@@ -989,17 +997,8 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 			}
 		}
 
-		auto recentJson = nlohmann::json::array();
-
-		for (const auto &recentPath : recent.GetPaths()) {
-			recentJson.push_back(PathUtils::ToUtf8(recentPath));
-		}
-
-		auto assetDirectories = nlohmann::json::array();
-
-		for (const auto &directory : assets.GetDirectories()) {
-			assetDirectories.push_back(PathUtils::ToUtf8(directory));
-		}
+		auto recentJson = WritePathList(recent.GetPaths());
+		auto assetDirectories = WritePathList(assets.GetDirectories());
 
 		std::string gameText, gameError;
 
@@ -1011,10 +1010,7 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		const auto &inputJson = gameJson.at("input");
 
 		auto projectScenesJson = nlohmann::json::object();
-		auto recentProjectsJson = nlohmann::json::array();
-		for (const auto &root : recentProjects) {
-			recentProjectsJson.push_back(PathUtils::ToUtf8(root));
-		}
+		auto recentProjectsJson = WritePathList(recentProjects);
 		for (const auto &[root, scene] : projectScenes) {
 			projectScenesJson[PathUtils::ToUtf8(root)] = PathUtils::ToUtf8(scene);
 		}
@@ -1064,8 +1060,7 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		    {"assetDirectory", PathUtils::ToUtf8(assets.GetDirectory())},
 		    {"assetDirectories", assetDirectories},
 		    {"gameExport",
-		     {{"lighting", {{"ambient", gameExport.lighting.ambient}}},
-		      {"actions", gameJson.at("actions")},
+		     {{"actions", gameJson.at("actions")},
 		      {"title", gameExport.title},
 		      {"width", gameExport.width},
 		      {"height", gameExport.height},
@@ -1145,7 +1140,6 @@ bool EditorPreferences::operator==(const EditorPreferences &other) const {
 	       gameExport.height == other.gameExport.height &&
 	       gameExport.input == other.gameExport.input &&
 	       gameExport.actions == other.gameExport.actions &&
-	       gameExport.lighting == other.gameExport.lighting &&
 	       gameExport.gamepadEnabled == other.gameExport.gamepadEnabled &&
 	       gameExport.fullscreen == other.gameExport.fullscreen &&
 	       gameExport.verticalSync == other.gameExport.verticalSync &&
