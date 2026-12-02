@@ -342,6 +342,13 @@ bool WorldCollider::Crosses(const WorldCollider &other,
 		return true;
 	}
 
+	return CrossesBetweenEndpoints(other, displacement, minimumDepth, crosses);
+}
+
+bool WorldCollider::CrossesBetweenEndpoints(
+    const WorldCollider &other, const DirectX::XMFLOAT3 &displacement,
+    float minimumDepth, bool &crosses) const {
+	bool inside = false;
 	std::optional<ColliderCastHit> first, last;
 	if (!CastAt(other, {}, displacement, first))
 		return false;
@@ -371,10 +378,15 @@ bool WorldCollider::Crosses(const WorldCollider &other,
 		return true;
 	}
 
+	return SearchCrossingDepth(other, displacement, minimumDepth,
+	                           first->fraction, 1 - last->fraction, crosses);
+}
+
+bool WorldCollider::SearchCrossingDepth(
+    const WorldCollider &other, const DirectX::XMFLOAT3 &displacement,
+    float minimumDepth, double low, double high, bool &crosses) const {
 	// 斜めの箱などでは、接触区間の中央と最大の深さの位置が一致しない。
 	// 凸形状の内部距離を区間内で比較し、指定した深さを途中で超える場合も検知する。
-	double low = first->fraction, high = 1 - last->fraction;
-
 	for (int iteration = 0; iteration < 40; ++iteration) {
 		const double left = (2 * low + high) / 3, right = (low + 2 * high) / 3;
 		const auto depthAt = [&](double t, float &depth) {

@@ -76,6 +76,14 @@ class WorldCollider {
 	               WorldCollider &result) const;
 
   private:
+	bool CrossesBetweenEndpoints(const WorldCollider &other,
+	                            const DirectX::XMFLOAT3 &displacement,
+	                            float minimumDepth, bool &crosses) const;
+	bool SearchCrossingDepth(const WorldCollider &other,
+	                         const DirectX::XMFLOAT3 &displacement,
+	                         float minimumDepth, double low, double high,
+	                         bool &crosses) const;
+
 	friend class RigidBodyWorld;
 	bool DepthAt(const WorldCollider &other, const DirectX::XMFLOAT3 &offset,
 	             float minimumDepth, float &depth) const;
