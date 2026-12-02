@@ -224,6 +224,38 @@ class Contacts final : public JPH::ContactListener {
 	}
 };
 
+void ValidateBodySettings(const RigidBodyDescription &d,
+                          std::map<SceneObjectId, bool> &ids) {
+	if (!d.object || !ids.emplace(d.object, true).second ||
+	    !Pose(d.transform) || d.collider.isTrigger ||
+	    !d.collider.IsValid() || !Position(d.collider.center) ||
+	    (d.rigidBody && !d.rigidBody->IsValid()))
+		throw std::runtime_error(
+		    "Rigid bodies require unique IDs, valid settings and "
+		    "non-Trigger shapes.");
+}
+
+void ValidateBodyGeometry(const RigidBodyDescription &d) {
+	if (d.collider.shape != Collider::Shape::BOX &&
+	    (d.transform.scale.x != d.transform.scale.y ||
+	     d.transform.scale.x != d.transform.scale.z))
+		throw std::runtime_error(
+		    "Sphere and Capsule require uniform positive scale.");
+	const auto center = Center(d, d.transform);
+	const auto h = d.collider.GetHalfExtents();
+	const auto &s = d.transform.scale;
+	if (d.collider.shape == Collider::Shape::CAPSULE &&
+	    d.collider.halfHeight * s.x < .0001f)
+		throw std::runtime_error(
+		    "Scaled Capsule half height must be at least 0.0001.");
+	if (!Position(Vector(center)) || h.x * s.x > 1000000 ||
+	    h.y * s.y > 1000000 || h.z * s.z > 1000000 ||
+	    h.x * s.x < .0001f || h.y * s.y < .0001f || h.z * s.z < .0001f)
+		throw std::runtime_error(
+		    "Rigid body center or scaled half extents are outside the "
+		    "supported range.");
+}
+
 } // namespace
 
 /// <summary>
@@ -384,31 +416,8 @@ bool RigidBodyWorld::Rebuild(std::span<const RigidBodyDescription> bodies,
 
 		for (const auto &d : bodies) {
 			current = d.object;
-			if (!d.object || !ids.emplace(d.object, true).second ||
-			    !Pose(d.transform) || d.collider.isTrigger ||
-			    !d.collider.IsValid() || !Position(d.collider.center) ||
-			    (d.rigidBody && !d.rigidBody->IsValid()))
-				throw std::runtime_error(
-				    "Rigid bodies require unique IDs, valid settings and "
-				    "non-Trigger shapes.");
-			if (d.collider.shape != Collider::Shape::BOX &&
-			    (d.transform.scale.x != d.transform.scale.y ||
-			     d.transform.scale.x != d.transform.scale.z))
-				throw std::runtime_error(
-				    "Sphere and Capsule require uniform positive scale.");
-			const auto center = Center(d, d.transform);
-			const auto h = d.collider.GetHalfExtents();
-			const auto &s = d.transform.scale;
-			if (d.collider.shape == Collider::Shape::CAPSULE &&
-			    d.collider.halfHeight * s.x < .0001f)
-				throw std::runtime_error(
-				    "Scaled Capsule half height must be at least 0.0001.");
-			if (!Position(Vector(center)) || h.x * s.x > 1000000 ||
-			    h.y * s.y > 1000000 || h.z * s.z > 1000000 ||
-			    h.x * s.x < .0001f || h.y * s.y < .0001f || h.z * s.z < .0001f)
-				throw std::runtime_error(
-				    "Rigid body center or scaled half extents are outside the "
-				    "supported range.");
+			ValidateBodySettings(d, ids);
+			ValidateBodyGeometry(d);
 		}
 
 		current = 0;
