@@ -26,6 +26,7 @@ struct TextRasterizer::Impl {
 
 	void InitializeWriting();
 	void LoadBundledFonts();
+	ComPtr<IDWriteTextFormat> CreateTextFormat(const TextComponent &text, float scale);
 	ComPtr<IDWriteFontCollection1> LoadFonts(
 	    std::span<const std::filesystem::path> paths);
 };
@@ -96,6 +97,56 @@ ComPtr<IDWriteFontCollection1> TextRasterizer::Impl::LoadFonts(
 	return collection;
 }
 
+ComPtr<IDWriteTextFormat> TextRasterizer::Impl::CreateTextFormat(
+    const TextComponent &text, float scale) {
+	auto family = StringConversion::Utf8ToWide(text.fontFamily);
+	ComPtr<IDWriteFontCollection1> collection;
+	if (!text.fontAsset.empty()) {
+		const std::array paths{PathUtils::ResolveFromExecutable(text.fontAsset)};
+		collection = LoadFonts(paths);
+		ComPtr<IDWriteFontFamily> assetFamily;
+		Require(static_cast<IDWriteFontCollection *>(collection.Get())->GetFontFamily(
+		            0, assetFamily.GetAddressOf()), "Read asset font family");
+		ComPtr<IDWriteLocalizedStrings> names;
+		Require(assetFamily->GetFamilyNames(names.GetAddressOf()), "Read font family names");
+		UINT32 length = 0;
+		Require(names->GetStringLength(0, &length), "Read font family name length");
+		family.resize(length + 1);
+		Require(names->GetString(0, family.data(), length + 1), "Read font family name");
+		family.resize(length);
+	} else if (CompareStringOrdinal(family.c_str(), -1, L"M PLUS 1p", -1, TRUE) == CSTR_EQUAL) {
+		LoadBundledFonts();
+		collection = bundledFonts;
+	}
+	ComPtr<IDWriteTextFormat> format;
+	Require(
+	    writing->CreateTextFormat(
+	        family.c_str(), collection.Get(),
+	        text.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+	        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+	        text.fontSize * scale, L"", format.GetAddressOf()),
+	    "Create text format");
+	Require(format->SetTextAlignment(
+	            text.alignment == TextComponent::Alignment::LEFT
+	                ? DWRITE_TEXT_ALIGNMENT_LEADING
+	            : text.alignment == TextComponent::Alignment::CENTER
+	                ? DWRITE_TEXT_ALIGNMENT_CENTER
+	                : DWRITE_TEXT_ALIGNMENT_TRAILING),
+	        "Set text alignment");
+	Require(
+	    format->SetParagraphAlignment(
+	        text.verticalAlignment == TextComponent::VerticalAlignment::TOP
+	            ? DWRITE_PARAGRAPH_ALIGNMENT_NEAR
+	        : text.verticalAlignment ==
+	                TextComponent::VerticalAlignment::MIDDLE
+	            ? DWRITE_PARAGRAPH_ALIGNMENT_CENTER
+	            : DWRITE_PARAGRAPH_ALIGNMENT_FAR),
+	    "Set vertical text alignment");
+	Require(format->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP),
+	        "Set text wrapping");
+	return format;
+}
+
 TextRasterizer::TextRasterizer() : impl_(std::make_unique<Impl>()) {
 }
 
@@ -135,51 +186,7 @@ bool TextRasterizer::Rasterize(const TextComponent &text, int width, int height,
 		Require(impl_->drawing->CreateWicBitmapRenderTarget(
 		            bitmap.Get(), properties, target.GetAddressOf()),
 		        "Create text render target");
-		auto family = StringConversion::Utf8ToWide(text.fontFamily);
-		ComPtr<IDWriteFontCollection1> collection;
-		if (!text.fontAsset.empty()) {
-			const std::array paths{PathUtils::ResolveFromExecutable(text.fontAsset)};
-			collection = impl_->LoadFonts(paths);
-			ComPtr<IDWriteFontFamily> assetFamily;
-			Require(static_cast<IDWriteFontCollection *>(collection.Get())->GetFontFamily(
-			            0, assetFamily.GetAddressOf()), "Read asset font family");
-			ComPtr<IDWriteLocalizedStrings> names;
-			Require(assetFamily->GetFamilyNames(names.GetAddressOf()), "Read font family names");
-			UINT32 length = 0;
-			Require(names->GetStringLength(0, &length), "Read font family name length");
-			family.resize(length + 1);
-			Require(names->GetString(0, family.data(), length + 1), "Read font family name");
-			family.resize(length);
-		} else if (CompareStringOrdinal(family.c_str(), -1, L"M PLUS 1p", -1, TRUE) == CSTR_EQUAL) {
-			impl_->LoadBundledFonts();
-			collection = impl_->bundledFonts;
-		}
-		ComPtr<IDWriteTextFormat> format;
-		Require(
-		    impl_->writing->CreateTextFormat(
-		        family.c_str(), collection.Get(),
-		        text.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-		        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-		        text.fontSize * scale, L"", format.GetAddressOf()),
-		    "Create text format");
-		Require(format->SetTextAlignment(
-		            text.alignment == TextComponent::Alignment::LEFT
-		                ? DWRITE_TEXT_ALIGNMENT_LEADING
-		            : text.alignment == TextComponent::Alignment::CENTER
-		                ? DWRITE_TEXT_ALIGNMENT_CENTER
-		                : DWRITE_TEXT_ALIGNMENT_TRAILING),
-		        "Set text alignment");
-		Require(
-		    format->SetParagraphAlignment(
-		        text.verticalAlignment == TextComponent::VerticalAlignment::TOP
-		            ? DWRITE_PARAGRAPH_ALIGNMENT_NEAR
-		        : text.verticalAlignment ==
-		                TextComponent::VerticalAlignment::MIDDLE
-		            ? DWRITE_PARAGRAPH_ALIGNMENT_CENTER
-		            : DWRITE_PARAGRAPH_ALIGNMENT_FAR),
-		    "Set vertical text alignment");
-		Require(format->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP),
-		        "Set text wrapping");
+		const auto format = impl_->CreateTextFormat(text, scale);
 		const auto content = StringConversion::Utf8ToWide(text.text);
 		ComPtr<IDWriteTextLayout> layout;
 		Require(impl_->writing->CreateTextLayout(
