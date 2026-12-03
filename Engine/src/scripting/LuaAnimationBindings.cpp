@@ -10,6 +10,46 @@
 namespace {
 enum class Op { PLAY, PAUSE, STOP, SEEK, PLAYING, TIME, SET_CLIP_PAUSED };
 
+void ConsumeAnimationOperation(LuaInternal::Call &call, Op op) {
+	if (!call.executing && op != Op::PLAYING && op != Op::TIME)
+		throw std::runtime_error(
+		    "Control animation inside callbacks, not at module scope.");
+	if (++call.animationOperations > 128 ||
+	    (call.remainingAnimationOperations &&
+	     *call.remainingAnimationOperations <= 0))
+		throw std::runtime_error(
+		    "Script animation API call limit exceeded.");
+	if (call.remainingAnimationOperations)
+		--*call.remainingAnimationOperations;
+}
+
+auto ReadAnimationState(LuaInternal::Call &call, SceneObjectId id,
+                        const SceneObject &object) {
+	if (!call.animations)
+		throw std::runtime_error("Animation runtime is unavailable.");
+	auto current = call.animations->GetState(id);
+	// 同じコールバックで生成したPrefabも、その開始姿勢を基準に操作できるよう準備する。
+	if (!current && call.executing && object.transformAnimation) {
+		if (!call.animations->Configure(*call.scene, true, call.error))
+			return decltype(current){};
+		call.InvalidateSpatialQueries();
+		current = call.animations->GetState(id);
+	}
+
+	if (!current)
+		throw std::runtime_error(
+		    "This object requires Transform Animation.");
+	return current;
+}
+
+SceneAnimations::Operation ToAnimationOperation(Op op) {
+	return
+	    op == Op::PLAY    ? SceneAnimations::Operation::PLAY
+	    : op == Op::PAUSE ? SceneAnimations::Operation::PAUSE
+	    : op == Op::STOP  ? SceneAnimations::Operation::STOP
+	                      : SceneAnimations::Operation::SEEK;
+}
+
 /// <summary>
 /// Lua APIを呼ばずに、作業中のアニメーションを操作・参照する
 /// </summary>
@@ -22,16 +62,7 @@ enum class Op { PLAY, PAUSE, STOP, SEEK, PLAYING, TIME, SET_CLIP_PAUSED };
 bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, double &value,
              bool restart) noexcept {
 	try {
-		if (!call.executing && op != Op::PLAYING && op != Op::TIME)
-			throw std::runtime_error(
-			    "Control animation inside callbacks, not at module scope.");
-		if (++call.animationOperations > 128 ||
-		    (call.remainingAnimationOperations &&
-		     *call.remainingAnimationOperations <= 0))
-			throw std::runtime_error(
-			    "Script animation API call limit exceeded.");
-		if (call.remainingAnimationOperations)
-			--*call.remainingAnimationOperations;
+		ConsumeAnimationOperation(call, op);
 		const auto *object = call.scene ? call.scene->FindObject(id) : nullptr;
 		if (op == Op::SET_CLIP_PAUSED) {
 			if (!object || !object->animationClip || !call.clipPauses)
@@ -40,20 +71,11 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, double &value,
 			value = 1;
 			return true;
 		}
-		if (!object || !call.animations)
+		if (!object)
 			throw std::runtime_error("Animation runtime is unavailable.");
-		auto current = call.animations->GetState(id);
-		// 同じコールバックで生成したPrefabも、その開始姿勢を基準に操作できるよう準備する。
-		if (!current && call.executing && object->transformAnimation) {
-			if (!call.animations->Configure(*call.scene, true, call.error))
-				return false;
-			call.InvalidateSpatialQueries();
-			current = call.animations->GetState(id);
-		}
-
+		const auto current = ReadAnimationState(call, id, *object);
 		if (!current)
-			throw std::runtime_error(
-			    "This object requires Transform Animation.");
+			return false;
 		if (op == Op::PLAYING) {
 			value = current->playing;
 			return true;
@@ -69,11 +91,7 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, double &value,
 			return true;
 		}
 
-		const auto operation =
-		    op == Op::PLAY    ? SceneAnimations::Operation::PLAY
-		    : op == Op::PAUSE ? SceneAnimations::Operation::PAUSE
-		    : op == Op::STOP  ? SceneAnimations::Operation::STOP
-		                      : SceneAnimations::Operation::SEEK;
+		const auto operation = ToAnimationOperation(op);
 		if (!call.animations->Control(*call.scene, id, operation, value,
 		                              restart, call.error))
 			return false;
