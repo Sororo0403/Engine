@@ -1131,11 +1131,44 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 	}
 }
 
-bool EditorPreferences::operator==(const EditorPreferences &other) const {
-	return sceneProjection == other.sceneProjection &&
-	       showSelectedColliders == other.showSelectedColliders &&
-	       pivotMode == other.pivotMode && grid == other.grid &&
-	       recentScenes == other.recentScenes && lastProject == other.lastProject &&
+namespace {
+bool HasSameGameExportSettings(const GameConfig &left, const GameConfig &right) {
+	return left.title == right.title &&
+	       left.width == right.width &&
+	       left.height == right.height &&
+	       left.input == right.input &&
+	       left.actions == right.actions &&
+	       left.gamepadEnabled == right.gamepadEnabled &&
+	       left.fullscreen == right.fullscreen &&
+	       left.verticalSync == right.verticalSync &&
+	       left.frameTimeLimit == right.frameTimeLimit &&
+	       left.rigidBodyGravity == right.rigidBodyGravity &&
+	       left.cameraRelativeMovement ==
+	           right.cameraRelativeMovement;
+}
+
+bool HasSameSnapSettings(const TransformGizmo::SnapSettings &left,
+                         const TransformGizmo::SnapSettings &right) {
+	return left.translation.x == right.translation.x &&
+	       left.translation.y == right.translation.y &&
+	       left.translation.z == right.translation.z &&
+	       left.rotationDegrees == right.rotationDegrees &&
+	       left.scaleRatio == right.scaleRatio;
+}
+
+bool HasSameCameraSettings(const EditorCameraController::Settings &left,
+                            const EditorCameraController::Settings &right) {
+	return left.moveSpeed == right.moveSpeed &&
+	       left.mouseSensitivity == right.mouseSensitivity &&
+	       left.wheelDistance == right.wheelDistance &&
+	       left.panSensitivity == right.panSensitivity;
+}
+
+} // namespace
+
+bool EditorPreferences::HasSameProjectHistory(
+    const EditorPreferences &other) const {
+	return recentScenes == other.recentScenes && lastProject == other.lastProject &&
 	       recentProjects == other.recentProjects &&
 	       lastGameExports_ == other.lastGameExports_ &&
 	       gameExportDrafts == other.gameExportDrafts &&
@@ -1143,31 +1176,20 @@ bool EditorPreferences::operator==(const EditorPreferences &other) const {
 	       exportSceneSources_ == other.exportSceneSources_ &&
 	       projectAssetFolders_ == other.projectAssetFolders_ &&
 	       projectScenes == other.projectScenes && sceneViews == other.sceneViews &&
-	       sceneSelections_ == other.sceneSelections_ &&
+	       sceneSelections_ == other.sceneSelections_;
+}
+
+bool EditorPreferences::operator==(const EditorPreferences &other) const {
+	return sceneProjection == other.sceneProjection &&
+	       showSelectedColliders == other.showSelectedColliders &&
+	       pivotMode == other.pivotMode && grid == other.grid &&
+	       HasSameProjectHistory(other) &&
 	       assets == other.assets &&
-	       gameExport.title == other.gameExport.title &&
-	       gameExport.width == other.gameExport.width &&
-	       gameExport.height == other.gameExport.height &&
-	       gameExport.input == other.gameExport.input &&
-	       gameExport.actions == other.gameExport.actions &&
-	       gameExport.gamepadEnabled == other.gameExport.gamepadEnabled &&
-	       gameExport.fullscreen == other.gameExport.fullscreen &&
-	       gameExport.verticalSync == other.gameExport.verticalSync &&
-	       gameExport.frameTimeLimit == other.gameExport.frameTimeLimit &&
-	       gameExport.rigidBodyGravity == other.gameExport.rigidBodyGravity &&
-	       gameExport.cameraRelativeMovement ==
-	           other.gameExport.cameraRelativeMovement &&
+	       HasSameGameExportSettings(gameExport, other.gameExport) &&
 	       showGrid == other.showGrid &&
 	       showObjectMarkers == other.showObjectMarkers &&
 	       snapping == other.snapping && operation == other.operation &&
 	       space == other.space &&
-	       snap.translation.x == other.snap.translation.x &&
-	       snap.translation.y == other.snap.translation.y &&
-	       snap.translation.z == other.snap.translation.z &&
-	       snap.rotationDegrees == other.snap.rotationDegrees &&
-	       snap.scaleRatio == other.snap.scaleRatio &&
-	       camera.moveSpeed == other.camera.moveSpeed &&
-	       camera.mouseSensitivity == other.camera.mouseSensitivity &&
-	       camera.wheelDistance == other.camera.wheelDistance &&
-	       camera.panSensitivity == other.camera.panSensitivity;
+	       HasSameSnapSettings(snap, other.snap) &&
+	       HasSameCameraSettings(camera, other.camera);
 }

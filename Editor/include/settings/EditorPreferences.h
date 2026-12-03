@@ -189,6 +189,8 @@ class EditorPreferences {
 	bool operator==(const EditorPreferences &other) const;
 
   private:
+	bool HasSameProjectHistory(const EditorPreferences &other) const;
+
 	std::map<std::filesystem::path, std::filesystem::path> lastGameExports_;
 	std::map<std::filesystem::path, std::filesystem::path> lastOpenedGameExports_;
 	struct ExportSceneSourceRecord {
