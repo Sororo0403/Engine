@@ -7,27 +7,15 @@
 #include <algorithm>
 #include <format>
 #include <imgui.h>
+#include <memory>
+#include <utility>
 
-bool AnimatorInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
-                             SceneObject &object, EditorHistory &history,
-                             ModelManager *models) const {
-	if (!object.animator)
-		return false;
-	const bool open = ui.CollapsingHeader("Animator");
-	ImGui::SetItemTooltip("Right-click to remove Animator.");
-	if (ImGui::BeginPopupContextItem("AnimatorActions")) {
-		const bool remove = ui.MenuItem("Remove Animator");
-		ImGui::EndPopup();
-		if (remove)
-			return history.SetAnimator(id, std::nullopt);
-	}
-	if (!open)
-		return false;
-	const auto scope = std::to_string(id);
-	ImGui::PushID(scope.c_str());
-	ImGui::PushID("AnimatorInspector");
+namespace {
+
+std::pair<bool, std::shared_ptr<const ModelAnimationData>>
+DrawDefaultClip(const ImGuiSystem &ui, SceneObjectId id, const SceneObject &object,
+                EditorHistory &history, ModelManager *models, AnimatorComponent &edited) {
 	bool changed = false;
-	auto edited = *object.animator;
 	const bool hasModel = models && object.HasMesh();
 	auto data = hasModel
 	                ? models->GetAnimationData(
@@ -37,7 +25,11 @@ bool AnimatorInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	    edited.clip.empty() ? std::string("First Clip") : edited.clip;
 	const bool canChooseClip = !edited.clip.empty() ||
 	    (data ? !data->clips.empty() : hasModel);
-	if (canChooseClip && ImGui::BeginCombo("Default Clip", label.c_str())) {
+	if (!canChooseClip) {
+		ui.Text("No animation clips");
+		return {false, std::move(data)};
+	}
+	if (ImGui::BeginCombo("Default Clip", label.c_str())) {
 		if (!data && hasModel && ImGui::IsWindowAppearing())
 			data =
 			    models->GetAnimationData(models->Load(object.mesh->modelPath));
@@ -61,10 +53,13 @@ bool AnimatorInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		else
 			ui.Text("No animation clips");
 		ImGui::EndCombo();
-	} else if (!canChooseClip) {
-		ui.Text("No animation clips");
 	}
+	return {changed, std::move(data)};
+}
 
+bool DrawPlaybackSettings(SceneObjectId id, SceneObject &object, EditorHistory &history,
+                          AnimatorComponent &edited) {
+	bool changed = false;
 	const bool speedChanged = ImGui::DragFloat(
 	    "Animator Speed", &edited.speed, .05f, .01f,
 	    AnimatorComponent::kMaximumSpeed, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -81,6 +76,34 @@ bool AnimatorInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		changed |= history.SetAnimator(id, edited);
 	if (ImGui::Checkbox("Play Clip On Start", &edited.playOnStart))
 		changed |= history.SetAnimator(id, edited);
+	return changed;
+}
+
+} // namespace
+
+bool AnimatorInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
+                             SceneObject &object, EditorHistory &history,
+                             ModelManager *models) const {
+	if (!object.animator)
+		return false;
+	const bool open = ui.CollapsingHeader("Animator");
+	ImGui::SetItemTooltip("Right-click to remove Animator.");
+	if (ImGui::BeginPopupContextItem("AnimatorActions")) {
+		const bool remove = ui.MenuItem("Remove Animator");
+		ImGui::EndPopup();
+		if (remove)
+			return history.SetAnimator(id, std::nullopt);
+	}
+	if (!open)
+		return false;
+	const auto scope = std::to_string(id);
+	ImGui::PushID(scope.c_str());
+	ImGui::PushID("AnimatorInspector");
+	bool changed = false;
+	auto edited = *object.animator;
+	const auto [clipChanged, data] = DrawDefaultClip(ui, id, object, history, models, edited);
+	changed |= clipChanged;
+	changed |= DrawPlaybackSettings(id, object, history, edited);
 	if (data && !data->clips.empty()) {
 		const auto at =
 		    edited.clip.empty()
