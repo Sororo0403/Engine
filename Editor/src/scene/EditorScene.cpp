@@ -4741,52 +4741,225 @@ void EditorScene::LogPlayFailure(const std::filesystem::path &replayPath,
 	    errorObjectId_, errorTestSave_.has_value()};
 }
 
+void EditorScene::ReopenProjectDialogAfterFailure(
+    const std::filesystem::path &folder, std::string error) {
+	Logger::Error("Could not reopen project: " + error, folder / L"project.json");
+	std::error_code status;
+	if (std::filesystem::symlink_status(folder / L"project.json", status)
+	        .type() == std::filesystem::file_type::not_found) {
+		missingRecentProject_ = folder;
+	}
+	projectDialog_.Show(FileDialogMode::SELECT_DIRECTORY,
+	                 FindExistingDirectory(folder), FileDialogFilter::PROJECT,
+	                 "Open Project###FileDialog");
+	projectDialog_.RetrySelection(std::move(error), folder);
+	if (!missingRecentProject_.empty() &&
+	    (preferences_.projectScenes.contains(missingRecentProject_) ||
+	     preferences_.gameExportDrafts.contains(missingRecentProject_) ||
+	     !preferences_.LastProjectAssetFolder(missingRecentProject_).empty())) {
+		projectDialog_.OfferPreviousProjectSession();
+	}
+	stage_ = DialogStage::OPEN_PROJECT;
+}
+
+void EditorScene::ReportProjectSwitchFailure(
+    const std::filesystem::path &folder, bool reopenOnFailure,
+    const std::filesystem::path &recoverySelection, std::string error) {
+	RecordRecovery();
+	if (!recoverySelection.empty()) {
+		recoveryDialog_.Reopen(std::format("Could not open {}.\n{}",
+		                                   PathUtils::ToUtf8(folder), error));
+		stage_ = DialogStage::RECOVERY;
+	} else if (stage_ == DialogStage::CREATE_PROJECT ||
+	    stage_ == DialogStage::OPEN_PROJECT) {
+		const auto &retryProject = missingRecentProject_.empty()
+		                               ? folder : missingRecentProject_;
+		if (retryProject != folder) {
+			error = std::format("Could not open {}.\n{}", PathUtils::ToUtf8(folder), error);
+		}
+		projectDialog_.RetrySelection(std::move(error), retryProject);
+	} else if (reopenOnFailure) {
+		ReopenProjectDialogAfterFailure(folder, std::move(error));
+	} else {
+		ShowError(std::move(error));
+	}
+}
+
+void EditorScene::RefreshProjectSceneList(
+    const ProjectDocument &candidate, AssetDatabase &assets) {
+	// 素材一覧の検索に失敗しても、シーン選択に使う一覧は独立して読み込む。
+	std::string sceneListError;
+	if (!assets.RefreshProjectScenes(sceneListError)) {
+		Logger::Warning("Could not list project scenes: " + sceneListError,
+		                candidate.GetScenesDirectory());
+	}
+}
+
+bool EditorScene::RestoreProjectScene(
+    const ProjectDocument &candidate, bool create, const std::filesystem::path &startup,
+    const std::filesystem::path &previousRoot, ProjectSceneRestore &scene) {
+	const auto last = create ? std::filesystem::path{}
+	                         : preferences_.LastProjectScene(candidate.GetRoot(), &scene.unavailableLast,
+	                                                         previousRoot);
+	std::filesystem::path previousSceneLocation;
+	if (!last.empty()) {
+		if (const auto previous = preferences_.projectScenes.find(previousRoot);
+		    previous != preferences_.projectScenes.end()) {
+			previousSceneLocation = previousRoot / previous->second;
+		}
+	}
+	scene.lastIsStartup = !last.empty() && !startup.empty() &&
+	                           PathUtils::IsSameFile(last, startup);
+	bool restored = false;
+	if (!last.empty() && !scene.lastIsStartup) {
+		restored = OpenScene(last, false, true, previousSceneLocation);
+		if (!restored) {
+			scene.unavailableLast = last;
+			scene.lastError = document_.GetError();
+		}
+	}
+
+	return restored || RestoreProjectStartupScene(startup, last, previousSceneLocation, scene);
+}
+
+bool EditorScene::RestoreProjectStartupScene(
+    const std::filesystem::path &startup, const std::filesystem::path &last,
+    const std::filesystem::path &previousSceneLocation, ProjectSceneRestore &scene) {
+	if (!startup.empty() &&
+	    !OpenScene(startup, false, true,
+	               scene.lastIsStartup ? previousSceneLocation : std::filesystem::path{})) {
+		if (scene.lastIsStartup) {
+			scene.unavailableLast = last;
+		}
+		scene.startupError = std::format(
+		    "Could not open the project startup scene: {}\n{}\n"
+		    "Open or save a scene in the project, then choose "
+		    "File > Startup Scene > Choose Startup Scene.",
+		    PathUtils::ToUtf8(startup), document_.GetError());
+	}
+
+	if (startup.empty() || !scene.startupError.empty()) {
+		scene.needsScene = true;
+		pendingAction_ = EditorAction::NEW;
+		ExecutePendingAction();
+
+		if (stage_ != DialogStage::IDLE) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool EditorScene::RemoveMissingRecentProject() {
+	const auto missing = std::exchange(missingRecentProject_, std::filesystem::path{});
+	std::error_code status;
+	return
+	    !missing.empty() &&
+	    std::filesystem::symlink_status(missing / L"project.json", status)
+	            .type() == std::filesystem::file_type::not_found &&
+	    std::erase(preferences_.recentProjects, missing) != 0;
+}
+
+bool EditorScene::RememberUnavailableProjectScene(
+    const ProjectSceneRestore &scene, const std::filesystem::path &startup,
+    const std::filesystem::path &previousRoot) {
+	bool rememberedUnavailableScene = false;
+	if (!scene.unavailableLast.empty() &&
+	    (!scene.startupError.empty() || startup.empty() ||
+	     !PathUtils::IsSameFile(scene.unavailableLast, startup))) {
+		if (const auto previous = preferences_.projectScenes.find(previousRoot);
+		    previous != preferences_.projectScenes.end()) {
+			rememberedUnavailableScene = preferences_.projectScenes.try_emplace(
+			    project_.GetRoot(), previous->second).second;
+			if (rememberedUnavailableScene) {
+				preferences_.CopySceneViewAndSelection(previousRoot / previous->second,
+				                                       scene.unavailableLast);
+			}
+		}
+		failedRestoredScene_ = scene.unavailableLast;
+		if (!scene.lastIsStartup) {
+			auto message = "Could not restore the last edited scene: " +
+			               PathUtils::ToUtf8(scene.unavailableLast);
+			if (!scene.lastError.empty()) {
+				message += "\n" + scene.lastError;
+			}
+			message += scene.needsScene
+			               ? "\nOpened an untitled scene."
+			               : "\nOpened the startup scene: " + PathUtils::ToUtf8(startup);
+			Logger::Warning(message, scene.unavailableLast);
+			consolePanel_.Show();
+		}
+	}
+	return rememberedUnavailableScene;
+}
+
+bool EditorScene::CopyMovedProjectSceneStates(
+    const std::filesystem::path &previousProjectRoot) {
+	bool copiedSceneStates = false;
+	if (!previousProjectRoot.empty()) {
+		recentScenes_.FollowProjectMove(previousProjectRoot, project_.GetRoot());
+		const auto &path = document_.GetFilePath();
+		const auto hasState = [&] {
+			return preferences_.FindSceneView(path) ||
+			       !preferences_.LastSceneSelection(path).empty();
+		};
+		const bool hadState = hasState();
+		copiedSceneStates = preferences_.CopyProjectSceneStates(
+		    previousProjectRoot, project_.GetRoot());
+		if (copiedSceneStates && !hadState && hasState()) {
+			RestoreSceneViewAndSelection(path);
+		}
+	}
+	return copiedSceneStates;
+}
+
+void EditorScene::RestoreProjectRecovery(
+    const std::filesystem::path &recoverySelection) {
+	if (!recoverySelection.empty()) {
+		ShowRecovery();
+		if (!recoveryDialog_.Select(recoverySelection)) {
+			recoveryDialog_.Reopen("The selected recovery is no longer available. "
+			                      "Choose a recovery from the list.");
+		}
+	} else if (recovery_.IsReady()) {
+		ShowRecovery(true);
+	}
+}
+
+void EditorScene::FinishProjectSwitch(
+    bool create, bool assetsReady, const std::filesystem::path &recoverySelection,
+    const std::filesystem::path &startup, ProjectSceneRestore &scene) {
+	if (!assetsReady) {
+		Logger::Warning("Project opened, but the Assets list could not be loaded. "
+		                "Use Retry Refresh in Assets to try again.\n" + assets_.GetError(),
+		                assetSources_.GetDirectory());
+		consolePanel_.Show();
+	}
+	if (!scene.startupError.empty()) {
+		Logger::Warning(scene.startupError, startup);
+		consolePanel_.Show();
+	}
+	RestoreProjectRecovery(recoverySelection);
+	if (!create && scene.needsScene && stage_ == DialogStage::IDLE) {
+		if (!scene.startupError.empty()) {
+			ShowError(std::move(scene.startupError));
+			failedSceneOpen_.path = startup;
+		} else if (!assets_.GetSceneTargets().empty()) {
+			StartAction(EditorAction::OPEN);
+		}
+	}
+}
+
 void EditorScene::SwitchProject(const std::filesystem::path &folder,
                                 bool create, bool reopenOnFailure,
                                 const std::filesystem::path &recoverySelection) {
-	const auto reportFailure = [&](std::string error) {
-		RecordRecovery();
-		if (!recoverySelection.empty()) {
-			recoveryDialog_.Reopen(std::format("Could not open {}.\n{}",
-			                                   PathUtils::ToUtf8(folder), error));
-			stage_ = DialogStage::RECOVERY;
-		} else if (stage_ == DialogStage::CREATE_PROJECT ||
-		    stage_ == DialogStage::OPEN_PROJECT) {
-			const auto &retryProject = missingRecentProject_.empty()
-			                               ? folder : missingRecentProject_;
-			if (retryProject != folder) {
-				error = std::format("Could not open {}.\n{}", PathUtils::ToUtf8(folder), error);
-			}
-			projectDialog_.RetrySelection(std::move(error), retryProject);
-		} else if (reopenOnFailure) {
-			Logger::Error("Could not reopen project: " + error, folder / L"project.json");
-			std::error_code status;
-			if (std::filesystem::symlink_status(folder / L"project.json", status)
-			        .type() == std::filesystem::file_type::not_found) {
-				missingRecentProject_ = folder;
-			}
-			projectDialog_.Show(FileDialogMode::SELECT_DIRECTORY,
-			                 FindExistingDirectory(folder), FileDialogFilter::PROJECT,
-			                 "Open Project###FileDialog");
-			projectDialog_.RetrySelection(std::move(error), folder);
-			if (!missingRecentProject_.empty() &&
-			    (preferences_.projectScenes.contains(missingRecentProject_) ||
-			     preferences_.gameExportDrafts.contains(missingRecentProject_) ||
-			     !preferences_.LastProjectAssetFolder(missingRecentProject_).empty())) {
-				projectDialog_.OfferPreviousProjectSession();
-			}
-			stage_ = DialogStage::OPEN_PROJECT;
-		} else {
-			ShowError(std::move(error));
-		}
-	};
 	try {
 		ProjectDocument candidate;
 		std::string error;
 
 		if (!(create ? candidate.Create(folder, error)
 		             : candidate.Open(folder, error))) {
-			reportFailure(std::move(error));
+			ReportProjectSwitchFailure(folder, reopenOnFailure, recoverySelection, std::move(error));
 			return;
 		}
 
@@ -4796,15 +4969,10 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 		const bool assetsReady = assets.Refresh();
 		if (!assetsReady) {
 			if (create) {
-				reportFailure(assets.GetError());
+				ReportProjectSwitchFailure(folder, reopenOnFailure, recoverySelection, assets.GetError());
 				return;
 			}
-			// 素材一覧の検索に失敗しても、シーン選択に使う一覧は独立して読み込む。
-			std::string sceneListError;
-			if (!assets.RefreshProjectScenes(sceneListError)) {
-				Logger::Warning("Could not list project scenes: " + sceneListError,
-				                candidate.GetScenesDirectory());
-			}
+			RefreshProjectSceneList(candidate, assets);
 		}
 
 		AssetSources sources;
@@ -4812,59 +4980,15 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 		sources.Register(candidate.GetScenesDirectory());
 		auto config = candidate.GetGameConfig();
 		const auto startup = candidate.GetStartupScene();
-		std::filesystem::path unavailableLast;
 		const auto previousProjectRoot = !create && stage_ == DialogStage::OPEN_PROJECT &&
 		                                         projectDialog_.ShouldRestorePreviousProjectSession()
 		                                     ? missingRecentProject_ : std::filesystem::path{};
 		const auto previousRoot = preferences_.projectScenes.contains(candidate.GetRoot())
 		                              ? std::filesystem::path{} : previousProjectRoot;
-		const auto last = create ? std::filesystem::path{}
-		                         : preferences_.LastProjectScene(candidate.GetRoot(), &unavailableLast,
-		                                                         previousRoot);
-		std::filesystem::path previousSceneLocation;
-		if (!last.empty()) {
-			if (const auto previous = preferences_.projectScenes.find(previousRoot);
-			    previous != preferences_.projectScenes.end()) {
-				previousSceneLocation = previousRoot / previous->second;
-			}
-		}
-		const bool lastIsStartup = !last.empty() && !startup.empty() &&
-		                           PathUtils::IsSameFile(last, startup);
-		bool restored = false;
-		std::string lastError;
-		if (!last.empty() && !lastIsStartup) {
-			restored = OpenScene(last, false, true, previousSceneLocation);
-			if (!restored) {
-				unavailableLast = last;
-				lastError = document_.GetError();
-			}
-		}
-		std::string startupError;
-		bool needsScene = false;
 
-		if (!restored) {
-			if (!startup.empty() &&
-			    !OpenScene(startup, false, true,
-			               lastIsStartup ? previousSceneLocation : std::filesystem::path{})) {
-				if (lastIsStartup) {
-					unavailableLast = last;
-				}
-				startupError = std::format(
-				    "Could not open the project startup scene: {}\n{}\n"
-				    "Open or save a scene in the project, then choose "
-				    "File > Startup Scene > Choose Startup Scene.",
-				    PathUtils::ToUtf8(startup), document_.GetError());
-			}
-
-			if (startup.empty() || !startupError.empty()) {
-				needsScene = true;
-				pendingAction_ = EditorAction::NEW;
-				ExecutePendingAction();
-
-				if (stage_ != DialogStage::IDLE) {
-					return;
-				}
-			}
+		ProjectSceneRestore scene;
+		if (!RestoreProjectScene(candidate, create, startup, previousRoot, scene)) {
+			return;
 		}
 
 		document_.SetProjectRoot(candidate.GetRoot());
@@ -4887,86 +5011,15 @@ void EditorScene::SwitchProject(const std::filesystem::path &folder,
 		    preferences_.LastProjectAssetFolder(project_.GetRoot(), previousProjectRoot), assets_);
 		stage_ = DialogStage::IDLE;
 
-		const auto missing = std::exchange(missingRecentProject_, std::filesystem::path{});
-		std::error_code status;
-		const bool removedRecent =
-		    !missing.empty() &&
-		    std::filesystem::symlink_status(missing / L"project.json", status)
-		            .type() == std::filesystem::file_type::not_found &&
-		    std::erase(preferences_.recentProjects, missing) != 0;
-		bool rememberedUnavailableScene = false;
-		if (!unavailableLast.empty() &&
-		    (!startupError.empty() || startup.empty() ||
-		     !PathUtils::IsSameFile(unavailableLast, startup))) {
-			if (const auto previous = preferences_.projectScenes.find(previousRoot);
-			    previous != preferences_.projectScenes.end()) {
-				rememberedUnavailableScene = preferences_.projectScenes.try_emplace(
-				    project_.GetRoot(), previous->second).second;
-				if (rememberedUnavailableScene) {
-					preferences_.CopySceneViewAndSelection(previousRoot / previous->second,
-					                                       unavailableLast);
-				}
-			}
-			failedRestoredScene_ = unavailableLast;
-			if (!lastIsStartup) {
-				auto message = "Could not restore the last edited scene: " +
-				               PathUtils::ToUtf8(unavailableLast);
-				if (!lastError.empty()) {
-					message += "\n" + lastError;
-				}
-				message += needsScene
-				               ? "\nOpened an untitled scene."
-				               : "\nOpened the startup scene: " + PathUtils::ToUtf8(startup);
-				Logger::Warning(message, unavailableLast);
-				consolePanel_.Show();
-			}
-		}
-		bool copiedSceneStates = false;
-		if (!previousProjectRoot.empty()) {
-			recentScenes_.FollowProjectMove(previousProjectRoot, project_.GetRoot());
-			const auto &path = document_.GetFilePath();
-			const auto hasState = [&] {
-				return preferences_.FindSceneView(path) ||
-				       !preferences_.LastSceneSelection(path).empty();
-			};
-			const bool hadState = hasState();
-			copiedSceneStates = preferences_.CopyProjectSceneStates(
-			    previousProjectRoot, project_.GetRoot());
-			if (copiedSceneStates && !hadState && hasState()) {
-				RestoreSceneViewAndSelection(path);
-			}
-		}
+		const bool removedRecent = RemoveMissingRecentProject();
+		const bool rememberedUnavailableScene =
+		    RememberUnavailableProjectScene(scene, startup, previousRoot);
+		const bool copiedSceneStates = CopyMovedProjectSceneStates(previousProjectRoot);
 		SaveEditorSession(removedRecent || rememberedUnavailableScene || copiedSceneStates ||
 		                  copiedExportDraft);
-		if (!assetsReady) {
-			Logger::Warning("Project opened, but the Assets list could not be loaded. "
-			                "Use Retry Refresh in Assets to try again.\n" + assets_.GetError(),
-			                assetSources_.GetDirectory());
-			consolePanel_.Show();
-		}
-		if (!startupError.empty()) {
-			Logger::Warning(startupError, startup);
-			consolePanel_.Show();
-		}
-		if (!recoverySelection.empty()) {
-			ShowRecovery();
-			if (!recoveryDialog_.Select(recoverySelection)) {
-				recoveryDialog_.Reopen("The selected recovery is no longer available. "
-				                      "Choose a recovery from the list.");
-			}
-		} else if (recovery_.IsReady()) {
-			ShowRecovery(true);
-		}
-		if (!create && needsScene && stage_ == DialogStage::IDLE) {
-			if (!startupError.empty()) {
-				ShowError(std::move(startupError));
-				failedSceneOpen_.path = startup;
-			} else if (!assets_.GetSceneTargets().empty()) {
-				StartAction(EditorAction::OPEN);
-			}
-		}
+		FinishProjectSwitch(create, assetsReady, recoverySelection, startup, scene);
 	} catch (const std::exception &error) {
-		reportFailure(error.what());
+		ReportProjectSwitchFailure(folder, reopenOnFailure, recoverySelection, error.what());
 	}
 }
 

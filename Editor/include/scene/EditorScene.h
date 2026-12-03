@@ -381,6 +381,37 @@ class EditorScene final : public IScene {
 	void SwitchProject(const std::filesystem::path &folder, bool create,
 	                   bool reopenOnFailure = false,
 	                   const std::filesystem::path &recoverySelection = {});
+	struct ProjectSceneRestore {
+		std::filesystem::path unavailableLast;
+		std::string lastError;
+		std::string startupError;
+		bool lastIsStartup = false;
+		bool needsScene = false;
+	};
+
+	void ReopenProjectDialogAfterFailure(const std::filesystem::path &folder,
+	                                    std::string error);
+	void ReportProjectSwitchFailure(const std::filesystem::path &folder, bool reopenOnFailure,
+	                                const std::filesystem::path &recoverySelection,
+	                                std::string error);
+	static void RefreshProjectSceneList(const ProjectDocument &candidate, AssetDatabase &assets);
+	bool RestoreProjectScene(const ProjectDocument &candidate, bool create,
+	                         const std::filesystem::path &startup,
+	                         const std::filesystem::path &previousRoot, ProjectSceneRestore &scene);
+	bool RestoreProjectStartupScene(const std::filesystem::path &startup,
+	                                const std::filesystem::path &last,
+	                                const std::filesystem::path &previousSceneLocation,
+	                                ProjectSceneRestore &scene);
+	bool RemoveMissingRecentProject();
+	bool RememberUnavailableProjectScene(const ProjectSceneRestore &scene,
+	                                    const std::filesystem::path &startup,
+	                                    const std::filesystem::path &previousRoot);
+	bool CopyMovedProjectSceneStates(const std::filesystem::path &previousProjectRoot);
+	void RestoreProjectRecovery(const std::filesystem::path &recoverySelection);
+	void FinishProjectSwitch(bool create, bool assetsReady,
+	                         const std::filesystem::path &recoverySelection,
+	                         const std::filesystem::path &startup, ProjectSceneRestore &scene);
+
 
 	/// <summary>
 	/// 現在のプロジェクト・シーンと、視点および選択状態をEditor設定に記録する
