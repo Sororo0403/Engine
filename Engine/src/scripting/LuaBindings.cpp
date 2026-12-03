@@ -545,129 +545,137 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, const char *text,
 	}
 }
 
-/// <summary>
-/// Luaの引数を検証し、C++の所有値を持たないフレームからAPIを呼び出す
-/// </summary>
-/// <param name="state">保護呼び出し内のLua状態</param>
-/// <returns>Luaへ返した値の数。無効な引数や処理失敗はLuaエラー</returns>
-int Dispatch(lua_State *state) {
-	const auto op = static_cast<Op>(lua_tointeger(state, lua_upvalueindex(1)));
-	auto &call = Context(state);
-	SceneObjectId id = 0;
+SceneObjectId ReadBindingObject(lua_State *state, Op op) {
+	constexpr std::array optionalObject{Op::SET_CAMERA, Op::SET_INPUT_CHARACTER,
+	                                    Op::SET_AUDIO_LISTENER};
+	constexpr std::array noObject{Op::FIND, Op::FIND_ID, Op::LOG, Op::GET_CAMERA};
+	if (std::ranges::find(noObject, op) != noObject.end() ||
+	    (std::ranges::find(optionalObject, op) != optionalObject.end() &&
+	     lua_isnil(state, 1)))
+		return 0;
+	return *static_cast<SceneObjectId *>(luaL_checkudata(state, 1, kObjectType));
+}
+
+struct BindingArguments {
 	const char *text = nullptr;
 	std::size_t length = 0;
 	float numbers[5]{};
 	bool flag = false;
 	SceneObjectId parent = 0;
+};
 
-	if (op == Op::SET_CAMERA || op == Op::SET_INPUT_CHARACTER || op == Op::SET_AUDIO_LISTENER) {
-		if (!lua_isnil(state, 1))
-			id = *static_cast<SceneObjectId *>(
-			    luaL_checkudata(state, 1, kObjectType));
-	} else if (op != Op::FIND && op != Op::FIND_ID && op != Op::LOG &&
-	           op != Op::GET_CAMERA)
-		id = *static_cast<SceneObjectId *>(
-		    luaL_checkudata(state, 1, kObjectType));
-	if (op == Op::NAME || op == Op::TAG || op == Op::POSITION ||
-	    op == Op::LOCAL_POSITION || op == Op::ROTATION || op == Op::SCALE ||
-	    op == Op::ACTIVE || op == Op::MESH_VISIBLE || op == Op::MESH_TINT ||
-	    op == Op::MESH_UV_OFFSET ||
-	    op == Op::CAMERA_LENS || op == Op::CHARACTER_SPEEDS ||
-	    op == Op::CHARACTER_INPUT_ENABLED ||
-	    op == Op::PARENT || op == Op::ID || op == Op::VALID ||
-	    op == Op::DESTROY || op == Op::GET_CAMERA || op == Op::SET_CAMERA ||
-	    op == Op::SET_INPUT_CHARACTER || op == Op::SET_AUDIO_LISTENER) {
-		// 引数はselfだけ。値はPerformで取得する。
-	} else if (op == Op::SET_NAME || op == Op::REFERENCE ||
-	           op == Op::FIND_CHILD || op == Op::FIND || op == Op::FIND_ID ||
-	           op == Op::LOG) {
-		const int index =
-		    (op == Op::SET_NAME || op == Op::REFERENCE || op == Op::FIND_CHILD)
-		        ? 2
-		        : 1;
+void ReadBindingNumbers(lua_State *state, Op op, float (&numbers)[5]) {
+	int count = 3;
+	switch (op) {
+	case Op::WORLD_TO_VIEWPORT:
+		count = 5;
+		break;
+	case Op::SET_ROTATION:
+	case Op::VIEWPORT_RAY:
+		count = 4;
+		break;
+	case Op::SET_CHARACTER_SPEEDS:
+	case Op::SET_MESH_UV_OFFSET:
+		count = 2;
+		break;
+	case Op::SET_CAMERA_FOV:
+		count = 1;
+		break;
+	default:
+		break;
+	}
+	for (int i = 0; i < count; ++i) {
+		luaL_checktype(state, i + 2, LUA_TNUMBER);
+		const double value = lua_tonumber(state, i + 2);
+		if (!std::isfinite(value) ||
+		    std::abs(value) > (std::numeric_limits<float>::max)())
+			luaL_error(state, "Transform values must be finite floats.");
+		numbers[i] = static_cast<float>(value);
+	}
+}
+
+bool ReadBindingBoolean(lua_State *state, int index) {
+	luaL_checktype(state, index, LUA_TBOOLEAN);
+	return lua_toboolean(state, index) != 0;
+}
+
+BindingArguments ReadBindingArguments(lua_State *state, Op op) {
+	constexpr std::array noArguments{
+	    Op::NAME, Op::TAG, Op::POSITION, Op::LOCAL_POSITION,
+	    Op::ROTATION, Op::SCALE, Op::ACTIVE, Op::MESH_VISIBLE,
+	    Op::MESH_TINT, Op::MESH_UV_OFFSET, Op::CAMERA_LENS, Op::CHARACTER_SPEEDS,
+	    Op::CHARACTER_INPUT_ENABLED, Op::PARENT, Op::ID, Op::VALID,
+	    Op::DESTROY, Op::GET_CAMERA, Op::SET_CAMERA, Op::SET_INPUT_CHARACTER,
+	    Op::SET_AUDIO_LISTENER};
+
+	constexpr std::array objectText{Op::SET_NAME, Op::REFERENCE, Op::FIND_CHILD};
+	constexpr std::array sceneText{Op::FIND, Op::FIND_ID, Op::LOG};
+	constexpr std::array booleanArguments{
+	    Op::SET_ACTIVE, Op::SET_MESH_VISIBLE, Op::SET_CHARACTER_INPUT_ENABLED};
+	BindingArguments args;
+	if (std::ranges::find(noArguments, op) != noArguments.end())
+		return args;
+	const bool textOnObject = std::ranges::find(objectText, op) != objectText.end();
+	if (textOnObject || std::ranges::find(sceneText, op) != sceneText.end()) {
+		const int index = textOnObject ? 2 : 1;
 		luaL_checktype(state, index, LUA_TSTRING);
-		text = lua_tolstring(state, index, &length);
+		args.text = lua_tolstring(state, index, &args.length);
 	} else if (op == Op::SET_PARENT) {
 		if (!lua_isnil(state, 2))
-			parent = *static_cast<SceneObjectId *>(
-			    luaL_checkudata(state, 2, kObjectType));
-		flag = true;
-
-		if (!lua_isnoneornil(state, 3)) {
-			luaL_checktype(state, 3, LUA_TBOOLEAN);
-			flag = lua_toboolean(state, 3) != 0;
-		}
-	} else if (op == Op::SET_ACTIVE || op == Op::SET_MESH_VISIBLE ||
-	           op == Op::SET_CHARACTER_INPUT_ENABLED) {
-		luaL_checktype(state, 2, LUA_TBOOLEAN);
-		flag = lua_toboolean(state, 2) != 0;
+			args.parent = *static_cast<SceneObjectId *>(luaL_checkudata(state, 2, kObjectType));
+		args.flag = lua_isnoneornil(state, 3) || ReadBindingBoolean(state, 3);
+	} else if (std::ranges::find(booleanArguments, op) != booleanArguments.end()) {
+		args.flag = ReadBindingBoolean(state, 2);
 	} else {
-		const int count = op == Op::WORLD_TO_VIEWPORT ? 5
-		                  : (op == Op::SET_ROTATION || op == Op::VIEWPORT_RAY)
-		                      ? 4
-		                  : (op == Op::SET_CHARACTER_SPEEDS || op == Op::SET_MESH_UV_OFFSET) ? 2
-		                  : op == Op::SET_CAMERA_FOV       ? 1
-		                                                   : 3;
-		for (int i = 0; i < count; ++i) {
-			luaL_checktype(state, i + 2, LUA_TNUMBER);
-			const double value = lua_tonumber(state, i + 2);
-			if (!std::isfinite(value) ||
-			    std::abs(value) > (std::numeric_limits<float>::max)())
-				return luaL_error(state,
-				                  "Transform values must be finite floats.");
-			numbers[i] = static_cast<float>(value);
-		}
+		ReadBindingNumbers(state, op, args.numbers);
 	}
-	Result result;
+	return args;
+}
 
-	if (!Perform(call, op, id, text, length, numbers, flag, parent, result)) {
-		lua_pushlstring(state, call.error.data(), call.error.size());
-		return lua_error(state);
-	}
-
-	switch (op) {
-	case Op::NAME:
-	case Op::TAG:
-	case Op::ID:
+int PushBindingResult(lua_State *state, Op op, const LuaInternal::Call &call,
+                      const Result &result) {
+	constexpr std::array textResults{
+	    Op::NAME, Op::TAG, Op::ID};
+	if (std::ranges::find(textResults, op) != textResults.end()) {
 		lua_pushlstring(state, call.returnText.data(), call.returnText.size());
 		return 1;
-	case Op::PARENT:
-	case Op::FIND_CHILD:
-	case Op::REFERENCE:
-	case Op::FIND:
-	case Op::FIND_ID:
-	case Op::GET_CAMERA:
+	}
+	constexpr std::array objectResults{
+	    Op::PARENT, Op::FIND_CHILD, Op::REFERENCE, Op::FIND,
+	    Op::FIND_ID, Op::GET_CAMERA};
+	if (std::ranges::find(objectResults, op) != objectResults.end()) {
 		LuaInternal::PushObject(state, result.id);
 		return 1;
-	case Op::ACTIVE:
-	case Op::MESH_VISIBLE:
-	case Op::CHARACTER_INPUT_ENABLED:
-	case Op::VALID:
-	case Op::DESTROY:
+	}
+	constexpr std::array booleanResults{
+	    Op::ACTIVE, Op::MESH_VISIBLE, Op::CHARACTER_INPUT_ENABLED, Op::VALID,
+	    Op::DESTROY};
+	if (std::ranges::find(booleanResults, op) != booleanResults.end()) {
 		lua_pushboolean(state, result.boolean);
 		return 1;
-	case Op::POSITION:
-	case Op::MESH_TINT:
-	case Op::CAMERA_LENS:
-	case Op::LOCAL_TO_WORLD:
-	case Op::WORLD_TO_LOCAL:
-	case Op::LOCAL_VECTOR_TO_WORLD:
-	case Op::WORLD_VECTOR_TO_LOCAL:
-	case Op::LOCAL_POSITION:
-	case Op::SCALE:
+	}
+	constexpr std::array vectorResults{
+	    Op::POSITION, Op::MESH_TINT, Op::CAMERA_LENS, Op::LOCAL_TO_WORLD,
+	    Op::WORLD_TO_LOCAL, Op::LOCAL_VECTOR_TO_WORLD, Op::WORLD_VECTOR_TO_LOCAL, Op::LOCAL_POSITION,
+	    Op::SCALE};
+	if (std::ranges::find(vectorResults, op) != vectorResults.end()) {
 		for (int i = 0; i < 3; ++i)
 			lua_pushnumber(state, result.numbers[i]);
 		return 3;
-	case Op::CHARACTER_SPEEDS:
-	case Op::MESH_UV_OFFSET:
+	}
+	constexpr std::array pairResults{
+	    Op::CHARACTER_SPEEDS, Op::MESH_UV_OFFSET};
+	if (std::ranges::find(pairResults, op) != pairResults.end()) {
 		lua_pushnumber(state, result.numbers[0]);
 		lua_pushnumber(state, result.numbers[1]);
 		return 2;
-	case Op::VIEWPORT_RAY:
+	}
+	if (op == Op::VIEWPORT_RAY) {
 		for (float value : result.numbers)
 			lua_pushnumber(state, value);
 		return 7;
-	case Op::WORLD_TO_VIEWPORT:
+	}
+	if (op == Op::WORLD_TO_VIEWPORT) {
 		if (!result.id) {
 			lua_pushnil(state);
 			return 1;
@@ -677,13 +685,33 @@ int Dispatch(lua_State *state) {
 			lua_pushnumber(state, result.numbers[i]);
 		lua_pushboolean(state, result.boolean);
 		return 4;
-	case Op::ROTATION:
+	}
+	if (op == Op::ROTATION) {
 		for (int i = 0; i < 4; ++i)
 			lua_pushnumber(state, result.numbers[i]);
 		return 4;
-	default:
-		return 0;
 	}
+	return 0;
+}
+
+/// <summary>
+/// Luaの引数を検証し、C++の所有値を持たないフレームからAPIを呼び出す
+/// </summary>
+/// <param name="state">保護呼び出し内のLua状態</param>
+/// <returns>Luaへ返した値の数。無効な引数や処理失敗はLuaエラー</returns>
+int Dispatch(lua_State *state) {
+	const auto op = static_cast<Op>(lua_tointeger(state, lua_upvalueindex(1)));
+	auto &call = Context(state);
+	const auto id = ReadBindingObject(state, op);
+	const auto args = ReadBindingArguments(state, op);
+	Result result;
+
+	if (!Perform(call, op, id, args.text, args.length, args.numbers,
+	             args.flag, args.parent, result)) {
+		lua_pushlstring(state, call.error.data(), call.error.size());
+		return lua_error(state);
+	}
+	return PushBindingResult(state, op, call, result);
 }
 
 constexpr std::size_t kMaximumObjectResults = 256;
