@@ -9,6 +9,7 @@ class Scene;
 class ImGuiSystem;
 class EditorHistory;
 struct SceneObject;
+struct ScriptComponent;
 
 /// <summary>
 /// Lua Scriptの割り当て・初期状態・名前付き物体参照を編集する
@@ -62,6 +63,12 @@ class ScriptInspector {
 	}
 
   private:
+	bool DrawScriptAsset(const ImGuiSystem &ui, SceneObjectId id, ScriptComponent &value,
+	                     EditorHistory &history,
+	                     std::span<const std::filesystem::path> scripts);
+	bool DrawInitialState(const ImGuiSystem &ui, SceneObjectId id, const SceneObject &object,
+	                      ScriptComponent &value, EditorHistory &history);
+
 	SceneObjectId draftObject_ = 0;
 	std::string initial_, draft_, referenceName_ = "target",
 	                              prefabName_ = "prefab", sceneName_ = "scene",

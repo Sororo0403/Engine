@@ -22,106 +22,69 @@ void ScriptInspector::Clear() {
 	edit_.clear();
 }
 
-bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
-                           SceneObjectId id, SceneObject &object,
-                           EditorHistory &history,
-                           std::span<const std::filesystem::path> scripts,
-                           std::span<const std::filesystem::path> prefabs,
-                           std::span<const std::filesystem::path> scenes) {
-	edit_.clear();
-	if (!object.script)
-		return false;
-	if (draftObject_ != id || initial_ != object.script->initialState) {
-		draftObject_ = id;
-		initial_ = object.script->initialState;
-		draft_ = initial_;
-		initialStateError_.clear();
-		error_.clear();
-	}
-
-	const bool open = ui.CollapsingHeader("Lua Script");
-	ImGui::SetItemTooltip("Right-click for script component actions.");
-	if (ImGui::BeginPopupContextItem("LuaScriptActions")) {
-		const bool remove = ui.MenuItem("Remove Lua Script");
-		ImGui::EndPopup();
-		if (remove) {
-			const bool changed = history.SetScript(id, std::nullopt);
-			Clear();
-			return changed;
+namespace {
+template <class Save>
+void DrawAssetPicker(const ImGuiSystem &ui, const char *label, std::filesystem::path &path,
+                     std::span<const std::filesystem::path> candidates,
+                     AssetDragDrop::Kind kind, const Save &save) {
+	const auto preview = path.empty() ? std::string("None")
+	                                  : PathUtils::ToUtf8(path.filename());
+	if (ImGui::BeginCombo(label, preview.c_str())) {
+		if (ui.Selectable("None", path.empty()) && !path.empty()) {
+			path.clear();
+			save();
 		}
-	}
-	if (!open)
-		return false;
-	const auto scope = std::to_string(id);
-	ImGui::PushID(scope.c_str());
-	ImGui::PushID("ScriptInspector");
-	auto value = *object.script;
-	bool changed = false;
-	if (ui.Checkbox("Script Enabled", value.enabled))
-		changed |= history.SetScript(id, value);
-	const auto preview = value.asset.empty()
-	                         ? std::string("None")
-	                         : PathUtils::ToUtf8(value.asset.filename());
-	const bool showScriptField = !value.asset.empty() || !scripts.empty();
-	if (showScriptField && ImGui::BeginCombo("Script Asset", preview.c_str())) {
-		if (ui.Selectable("None", value.asset.empty()) && !value.asset.empty()) {
-			value.asset.clear();
-			changed |= history.SetScript(id, value);
-		}
-
-		for (const auto &path : scripts) {
-			const auto label = PathUtils::ToUtf8(path);
-
-			if (ui.Selectable(label.c_str(), path == value.asset) && path != value.asset) {
-				value.asset = path;
-				changed |= history.SetScript(id, value);
+		for (const auto &candidate : candidates) {
+			const auto title = PathUtils::ToUtf8(candidate);
+			if (ui.Selectable(title.c_str(), path == candidate) && path != candidate) {
+				path = candidate;
+				save();
 			}
 		}
-
 		ImGui::EndCombo();
 	}
-
-	if (showScriptField) {
-		if (auto path = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::SCRIPT);
-		    !path.empty() && path != value.asset) {
-			value.asset = std::move(path);
-			changed |= history.SetScript(id, value);
-		}
+	if (auto dropped = AssetDragDrop::AcceptTarget(kind);
+	    !dropped.empty() && dropped != path) {
+		path = std::move(dropped);
+		save();
 	}
-	if (!value.asset.empty() && ui.Button("Edit Script"))
-		edit_ = value.asset;
-	if (ImGui::TreeNode("Initial State")) {
-		if (ImGui::InputTextMultiline("##InitialStateJson", &draft_, {0, 100}))
-			initialStateError_.clear();
-		const bool hasInitialStateChanges = draft_ != initial_;
-		ImGui::SetItemTooltip(hasInitialStateChanges
-		    ? "Apply to record one undo step, or right-click to reload saved values."
-		    : "JSON object used at Play / Restart.");
-		if (hasInitialStateChanges && ImGui::BeginPopupContextItem("InitialStateActions")) {
-			if (ui.MenuItem("Reload Initial State")) {
-				initial_ = object.script->initialState;
-				draft_ = initial_;
-				initialStateError_.clear();
-			}
+}
+
+template <class Slots>
+bool DrawAssetSlots(const ImGuiSystem &ui, SceneObjectId id, ScriptComponent &value,
+                    EditorHistory &history, Slots &slots,
+                    std::span<const std::filesystem::path> candidates,
+                    AssetDragDrop::Kind kind, const char *labelPrefix,
+                    const char *tooltip, const char *popup, const char *removeLabel) {
+	bool changed = false;
+	const auto save = [&] { changed |= history.SetScript(id, value); };
+	std::size_t removed = slots.size();
+	for (std::size_t i = 0; i < slots.size(); ++i) {
+		ImGui::PushID(static_cast<int>(i));
+		auto &[name, path] = slots[i];
+		const auto label = labelPrefix + name;
+		if (path.empty() && candidates.empty())
+			ui.Text(label);
+		else
+			DrawAssetPicker(ui, label.c_str(), path, candidates, kind, save);
+		ImGui::SetItemTooltip("%s", tooltip);
+		if (ImGui::BeginPopupContextItem(popup)) {
+			if (ui.MenuItem(removeLabel))
+				removed = i;
 			ImGui::EndPopup();
 		}
-		if (draft_ != initial_) {
-			if (ui.Button("Apply Initial State")) {
-				std::string normalized;
-
-				if (LuaScript::NormalizeState(draft_, normalized, initialStateError_)) {
-					value.initialState = std::move(normalized);
-					changed |= history.SetScript(id, value);
-					initial_ = value.initialState;
-					draft_ = initial_;
-				}
-			}
-		}
-		if (!initialStateError_.empty())
-			ImGui::TextWrapped("%s", initialStateError_.c_str());
-		ImGui::TreePop();
+		ImGui::PopID();
 	}
+	if (removed < slots.size()) {
+		slots.erase(slots.begin() + static_cast<std::ptrdiff_t>(removed));
+		changed |= history.SetScript(id, value);
+	}
+	return changed;
+}
 
+bool DrawObjectReferences(const ImGuiSystem &ui, const Scene &scene,
+                          SceneObjectId id, ScriptComponent &value, EditorHistory &history) {
+	bool changed = false;
 	std::size_t remove = value.references.size();
 
 	for (std::size_t i = 0; i < value.references.size(); ++i) {
@@ -164,6 +127,103 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		                       static_cast<std::ptrdiff_t>(remove));
 		changed |= history.SetScript(id, value);
 	}
+	return changed;
+}
+
+} // namespace
+
+bool ScriptInspector::DrawScriptAsset(
+    const ImGuiSystem &ui, SceneObjectId id, ScriptComponent &value, EditorHistory &history,
+    std::span<const std::filesystem::path> scripts) {
+	bool changed = false;
+	if (ui.Checkbox("Script Enabled", value.enabled))
+		changed |= history.SetScript(id, value);
+	if (!value.asset.empty() || !scripts.empty()) {
+		DrawAssetPicker(ui, "Script Asset", value.asset, scripts, AssetDragDrop::Kind::SCRIPT,
+		                [&] { changed |= history.SetScript(id, value); });
+	}
+	if (!value.asset.empty() && ui.Button("Edit Script"))
+		edit_ = value.asset;
+	return changed;
+}
+
+bool ScriptInspector::DrawInitialState(const ImGuiSystem &ui, SceneObjectId id,
+                                       const SceneObject &object, ScriptComponent &value,
+                                       EditorHistory &history) {
+	bool changed = false;
+	if (ImGui::TreeNode("Initial State")) {
+		if (ImGui::InputTextMultiline("##InitialStateJson", &draft_, {0, 100}))
+			initialStateError_.clear();
+		const bool hasInitialStateChanges = draft_ != initial_;
+		ImGui::SetItemTooltip(hasInitialStateChanges
+		    ? "Apply to record one undo step, or right-click to reload saved values."
+		    : "JSON object used at Play / Restart.");
+		if (hasInitialStateChanges && ImGui::BeginPopupContextItem("InitialStateActions")) {
+			if (ui.MenuItem("Reload Initial State")) {
+				initial_ = object.script->initialState;
+				draft_ = initial_;
+				initialStateError_.clear();
+			}
+			ImGui::EndPopup();
+		}
+		if (draft_ != initial_) {
+			if (ui.Button("Apply Initial State")) {
+				std::string normalized;
+
+				if (LuaScript::NormalizeState(draft_, normalized, initialStateError_)) {
+					value.initialState = std::move(normalized);
+					changed |= history.SetScript(id, value);
+					initial_ = value.initialState;
+					draft_ = initial_;
+				}
+			}
+		}
+		if (!initialStateError_.empty())
+			ImGui::TextWrapped("%s", initialStateError_.c_str());
+		ImGui::TreePop();
+	}
+	return changed;
+}
+
+bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
+                           SceneObjectId id, SceneObject &object,
+                           EditorHistory &history,
+                           std::span<const std::filesystem::path> scripts,
+                           std::span<const std::filesystem::path> prefabs,
+                           std::span<const std::filesystem::path> scenes) {
+	edit_.clear();
+	if (!object.script)
+		return false;
+	if (draftObject_ != id || initial_ != object.script->initialState) {
+		draftObject_ = id;
+		initial_ = object.script->initialState;
+		draft_ = initial_;
+		initialStateError_.clear();
+		error_.clear();
+	}
+
+	const bool open = ui.CollapsingHeader("Lua Script");
+	ImGui::SetItemTooltip("Right-click for script component actions.");
+	if (ImGui::BeginPopupContextItem("LuaScriptActions")) {
+		const bool remove = ui.MenuItem("Remove Lua Script");
+		ImGui::EndPopup();
+		if (remove) {
+			const bool changed = history.SetScript(id, std::nullopt);
+			Clear();
+			return changed;
+		}
+	}
+	if (!open)
+		return false;
+	const auto scope = std::to_string(id);
+	ImGui::PushID(scope.c_str());
+	ImGui::PushID("ScriptInspector");
+	auto value = *object.script;
+	bool changed = false;
+	changed |= DrawScriptAsset(ui, id, value, history, scripts);
+	changed |= DrawInitialState(ui, id, object, value, history);
+
+	changed |= DrawObjectReferences(ui, scene, id, value, history);
 
 	const auto drawAddSlot = [&](const char *nameLabel, const char *addLabel,
 	                             std::string &name, auto member, std::size_t maximum,
@@ -191,57 +251,8 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	            ScriptComponent::kMaximumReferences,
 	            "Use a unique, nonempty reference name of at most 64 bytes.");
 
-	const auto drawAssetSlots = [&](auto &slots, const auto &candidates,
-	                                AssetDragDrop::Kind kind, const char *labelPrefix,
-	                                const char *tooltip, const char *popup,
-	                                const char *removeLabel) {
-		std::size_t removed = slots.size();
-		for (std::size_t i = 0; i < slots.size(); ++i) {
-			ImGui::PushID(static_cast<int>(i));
-			auto &[name, path] = slots[i];
-			const auto label = labelPrefix + name;
-			const bool showPicker = !path.empty() || !candidates.empty();
-			if (!showPicker) {
-				ui.Text(label);
-			} else {
-				const auto preview = path.empty() ? std::string("None")
-				                                  : PathUtils::ToUtf8(path.filename());
-				if (ImGui::BeginCombo(label.c_str(), preview.c_str())) {
-					if (ui.Selectable("None", path.empty()) && !path.empty()) {
-						path.clear();
-						changed |= history.SetScript(id, value);
-					}
-					for (const auto &candidate : candidates) {
-						const auto title = PathUtils::ToUtf8(candidate);
-						if (ui.Selectable(title.c_str(), path == candidate) && path != candidate) {
-							path = candidate;
-							changed |= history.SetScript(id, value);
-						}
-					}
-					ImGui::EndCombo();
-				}
-				if (auto dropped = AssetDragDrop::AcceptTarget(kind);
-				    !dropped.empty() && dropped != path) {
-					path = std::move(dropped);
-					changed |= history.SetScript(id, value);
-				}
-			}
-			ImGui::SetItemTooltip("%s", tooltip);
-			if (ImGui::BeginPopupContextItem(popup)) {
-				if (ui.MenuItem(removeLabel))
-					removed = i;
-				ImGui::EndPopup();
-			}
-			ImGui::PopID();
-		}
-		if (removed < slots.size()) {
-			slots.erase(slots.begin() + static_cast<std::ptrdiff_t>(removed));
-			changed |= history.SetScript(id, value);
-		}
-	};
-
 	ImGui::PushID("PrefabSlots");
-	drawAssetSlots(value.prefabs, prefabs, AssetDragDrop::Kind::PREFAB, "Prefab: ",
+	changed |= DrawAssetSlots(ui, id, value, history, value.prefabs, prefabs, AssetDragDrop::Kind::PREFAB, "Prefab: ",
 	               "Right-click to remove this prefab reference.", "PrefabReferenceActions",
 	               "Remove Prefab");
 	drawAddSlot("Prefab Name", "Add Prefab", prefabName_, &ScriptComponent::prefabs,
@@ -250,7 +261,7 @@ bool ScriptInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 	ImGui::PopID();
 
 	ImGui::PushID("SceneSlots");
-	drawAssetSlots(value.scenes, scenes, AssetDragDrop::Kind::SCENE, "Scene: ",
+	changed |= DrawAssetSlots(ui, id, value, history, value.scenes, scenes, AssetDragDrop::Kind::SCENE, "Scene: ",
 	               "Right-click to remove this scene slot.", "SceneSlotActions", "Remove Scene");
 	drawAddSlot("Scene Name", "Add Scene", sceneName_, &ScriptComponent::scenes,
 	            ScriptComponent::kMaximumScenes,
