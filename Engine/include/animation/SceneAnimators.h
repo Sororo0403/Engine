@@ -113,6 +113,13 @@ class SceneAnimators {
 	/// <param name="error">失敗理由</param>
 	/// <returns>true:成功 false:補間が無効</returns>
 	static void AdvancePlayback(State &state, double step);
+	static bool ApplyOperation(const Scene &scene, SceneObjectId id, State &state,
+	                           Operation operation, std::string_view clip,
+	                           double number, bool flag, std::string &error);
+	static bool StartPlayback(const Scene &scene, SceneObjectId id, State &state,
+	                          bool fade, std::string_view clip, double number,
+	                          bool flag, std::string &error);
+	static void SeekPlayback(State &state, double number);
 	static bool Apply(State &state, std::string &error);
 	std::map<SceneObjectId, State> states_;
 	std::map<std::filesystem::path, std::shared_ptr<const Resource>, PathLess>

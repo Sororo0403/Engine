@@ -243,6 +243,125 @@ bool SceneAnimators::Advance(const Scene &scene, float seconds,
 	}
 }
 
+namespace {
+std::size_t ResolvePlaybackClip(const Scene &scene, SceneObjectId id,
+                                const ModelAnimationData &data, std::size_t currentClip,
+                                bool fade, std::string_view clip, double number) {
+	const auto &clips = data.clips;
+	if (fade && (!std::isfinite(number) || number < 0 || number > 10 ||
+	             clip.empty()))
+		throw std::runtime_error(
+		    "Animator cross-fade requires a clip name and a duration "
+		    "from 0 to 10 seconds.");
+	if (!SceneActivity::IsActive(scene, id))
+		throw std::runtime_error(
+		    "Activate the object before playing its Animator.");
+	if (!AnimatorComponent::IsValidClip(clip))
+		throw std::runtime_error("Animator clip name is invalid.");
+	std::size_t index = currentClip;
+
+	if (!clip.empty()) {
+		index = 0;
+		while (index < clips.size() && clips[index].name != clip)
+			++index;
+		if (index == clips.size())
+			throw std::runtime_error("Animator clip was not found.");
+	}
+	return index;
+}
+
+float ValidateSpeed(double number) {
+	if (!std::isfinite(number) || number <= 0 ||
+	    number > AnimatorComponent::kMaximumSpeed)
+		throw std::runtime_error(
+		    "Animator speed must be greater than zero and at most 16.");
+	const float speed = static_cast<float>(number);
+	if (!std::isfinite(speed) || speed <= 0)
+		throw std::runtime_error(
+		    "Animator speed is too small to represent.");
+	return speed;
+}
+} // namespace
+
+bool SceneAnimators::StartPlayback(const Scene &scene, SceneObjectId id, State &state,
+                                   bool fade, std::string_view clip, double number,
+                                   bool flag, std::string &error) {
+	const auto index =
+	    ResolvePlaybackClip(scene, id, *state.resource->data, state.clip, fade, clip, number);
+	const bool clipChanged = index != state.clip;
+	const bool restart = fade ? number == 0 : flag;
+	if (fade && number > 0 && (clipChanged || !state.applied)) {
+		state.fadeSource = state.pose;
+
+		if (!state.fadeSource) {
+			auto bind = std::make_shared<ModelAnimationPose>();
+			if (!state.resource->sampler.Sample(std::nullopt, 0, false,
+			                                    *bind, error))
+				return false;
+			state.fadeSource = std::move(bind);
+		}
+
+		state.fadeElapsed = 0;
+		state.fadeDuration = number;
+	} else if (restart || (!fade && clipChanged)) {
+		state.fadeSource.reset();
+	}
+	if (restart || clipChanged)
+		state.cursor = 0;
+	state.clip = index;
+	state.playing = state.applied = true;
+	return true;
+}
+
+void SceneAnimators::SeekPlayback(State &state, double number) {
+	const double duration =
+	    state.resource->data->clips[state.clip].duration;
+	if (!std::isfinite(number) || number < 0 || number > duration)
+		throw std::runtime_error(
+		    "Animator seek must be inside the clip duration.");
+	state.fadeSource.reset();
+	state.cursor = number;
+	state.applied = true;
+	if (!state.loop && number == duration)
+		state.playing = false;
+}
+
+bool SceneAnimators::ApplyOperation(const Scene &scene, SceneObjectId id,
+                                    State &state, Operation operation,
+                                    std::string_view clip, double number,
+                                    bool flag, std::string &error) {
+	if (operation != Operation::SPEED && operation != Operation::LOOP)
+		state.pendingStart = false;
+	switch (operation) {
+	case Operation::PLAY:
+	case Operation::CROSS_FADE:
+		if (!StartPlayback(scene, id, state, operation == Operation::CROSS_FADE,
+		                   clip, number, flag, error))
+			return false;
+		break;
+	case Operation::PAUSE:
+		state.playing = false;
+		break;
+	case Operation::STOP:
+		state.cursor = 0;
+		state.fadeSource.reset();
+		state.playing = state.applied = false;
+		break;
+	case Operation::SEEK:
+		SeekPlayback(state, number);
+		break;
+	case Operation::SPEED:
+		state.speed = ValidateSpeed(number);
+		break;
+	case Operation::LOOP:
+		state.loop = flag;
+		break;
+	default:
+		throw std::runtime_error("Animator operation is invalid.");
+	}
+	return true;
+}
+
 bool SceneAnimators::Control(const Scene &scene, SceneObjectId id,
                              Operation operation, std::string_view clip,
                              double number, bool flag, std::string &error) {
@@ -253,84 +372,8 @@ bool SceneAnimators::Control(const Scene &scene, SceneObjectId id,
 			throw std::runtime_error(
 			    "This object requires a prepared Animator.");
 		auto state = found->second;
-		if (operation != Operation::SPEED && operation != Operation::LOOP)
-			state.pendingStart = false;
-		if (operation == Operation::PLAY ||
-		    operation == Operation::CROSS_FADE) {
-			const bool fade = operation == Operation::CROSS_FADE;
-			if (fade && (!std::isfinite(number) || number < 0 || number > 10 ||
-			             clip.empty()))
-				throw std::runtime_error(
-				    "Animator cross-fade requires a clip name and a duration "
-				    "from 0 to 10 seconds.");
-			if (!SceneActivity::IsActive(scene, id))
-				throw std::runtime_error(
-				    "Activate the object before playing its Animator.");
-			if (!AnimatorComponent::IsValidClip(clip))
-				throw std::runtime_error("Animator clip name is invalid.");
-			std::size_t index = state.clip;
-
-			if (!clip.empty()) {
-				const auto &clips = state.resource->data->clips;
-				index = 0;
-				while (index < clips.size() && clips[index].name != clip)
-					++index;
-				if (index == clips.size())
-					throw std::runtime_error("Animator clip was not found.");
-			}
-
-			if (fade && number > 0 && (index != state.clip || !state.applied)) {
-				state.fadeSource = state.pose;
-
-				if (!state.fadeSource) {
-					auto bind = std::make_shared<ModelAnimationPose>();
-					if (!state.resource->sampler.Sample(std::nullopt, 0, false,
-					                                    *bind, error))
-						return false;
-					state.fadeSource = std::move(bind);
-				}
-
-				state.fadeElapsed = 0;
-				state.fadeDuration = number;
-			} else if ((!fade && (flag || index != state.clip)) ||
-			           (fade && number == 0)) {
-				state.fadeSource.reset();
-			}
-			if ((!fade && flag) || index != state.clip || (fade && number == 0))
-				state.cursor = 0;
-			state.clip = index;
-			state.playing = state.applied = true;
-		} else if (operation == Operation::PAUSE)
-			state.playing = false;
-		else if (operation == Operation::STOP) {
-			state.cursor = 0;
-			state.fadeSource.reset();
-			state.playing = state.applied = false;
-		} else if (operation == Operation::SEEK) {
-			const double duration =
-			    state.resource->data->clips[state.clip].duration;
-			if (!std::isfinite(number) || number < 0 || number > duration)
-				throw std::runtime_error(
-				    "Animator seek must be inside the clip duration.");
-			state.fadeSource.reset();
-			state.cursor = number;
-			state.applied = true;
-			if (!state.loop && number == duration)
-				state.playing = false;
-		} else if (operation == Operation::SPEED) {
-			if (!std::isfinite(number) || number <= 0 ||
-			    number > AnimatorComponent::kMaximumSpeed)
-				throw std::runtime_error(
-				    "Animator speed must be greater than zero and at most 16.");
-			const float speed = static_cast<float>(number);
-			if (!std::isfinite(speed) || speed <= 0)
-				throw std::runtime_error(
-				    "Animator speed is too small to represent.");
-			state.speed = speed;
-		} else if (operation == Operation::LOOP)
-			state.loop = flag;
-		else
-			throw std::runtime_error("Animator operation is invalid.");
+		if (!ApplyOperation(scene, id, state, operation, clip, number, flag, error))
+			return false;
 		if (!Apply(state, error))
 			return false;
 		found->second = std::move(state);
