@@ -346,23 +346,8 @@ void GameExportDialog::CompleteExport() {
 	resumeDraft_ = false;
 }
 
-GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
-                                        bool hasUnsavedLinkedScene) {
-	constexpr const char *title = "Export Game###GameExportDialog";
-
-	if (opening_) {
-		ui.OpenPopup(title);
-		opening_ = false;
-	}
-
-	ImGui::SetNextWindowSize({600, 0}, ImGuiCond_Appearing);
-
-	if (!ui.BeginPopupModal(title)) {
-		return GameExportResult::NONE;
-	}
-
+bool GameExportDialog::DrawStartupScene(const ImGuiSystem &ui, bool wasBrowsing, bool hasUnsavedLinkedScene) {
 	ImGui::TextWrapped("Startup Scene: %s", startupScene_.c_str());
-	const bool wasBrowsing = browsing_;
 	bool chooseStartup = false;
 	if (!wasBrowsing && !projectRoot_.empty()) {
 		ImGui::SetItemTooltip("Right-click to change the project's startup scene.");
@@ -377,7 +362,38 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		ImGui::TextWrapped("The editing scene has unsaved changes. Save the scene before checking "
 		                   "to include them.");
 	}
-	ui.BeginDisabled(wasBrowsing);
+	return chooseStartup;
+}
+
+void GameExportDialog::BrowseForOutput() {
+	auto output = options_.destination;
+	browseOutputName_ = defaultOutputName_;
+	try {
+		const auto entered = ReadDestination(output_);
+		if (PathUtils::IsValidFileName(entered.filename())) {
+			browseOutputName_ = entered.filename();
+		}
+		if (entered.is_absolute()) {
+			output = entered;
+		}
+	} catch (const std::exception &) {
+		// 入力途中のパスを読めない場合は初期の出力先から探す。
+	}
+	auto parent = FindExistingParent(output);
+	if (parent.empty() && output != options_.destination) {
+		parent = FindExistingParent(options_.destination);
+	}
+	if (parent.empty() && !projectRoot_.empty()) {
+		std::error_code status;
+		if (std::filesystem::is_directory(projectRoot_, status)) {
+			parent = projectRoot_;
+		}
+	}
+	folderDialog_.Show(FileDialogMode::SELECT_DIRECTORY, parent);
+	browsing_ = true;
+}
+
+void GameExportDialog::DrawExportFields(const ImGuiSystem &ui) {
 	ui.Text("Output Folder");
 	const auto focusField = std::exchange(focusField_, GameExportField::NONE);
 	const auto drawField = [&](GameExportField field, const auto &drawInput) {
@@ -393,36 +409,9 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 	bool changed = drawField(GameExportField::OUTPUT_FOLDER, [&] {
 		return ui.InputText("##OutputFolder", output_);
 	});
-	const auto browseForOutput = [&] {
-		auto output = options_.destination;
-		browseOutputName_ = defaultOutputName_;
-		try {
-			const auto entered = ReadDestination(output_);
-			if (PathUtils::IsValidFileName(entered.filename())) {
-				browseOutputName_ = entered.filename();
-			}
-			if (entered.is_absolute()) {
-				output = entered;
-			}
-		} catch (const std::exception &) {
-			// 入力途中のパスを読めない場合は初期の出力先から探す。
-		}
-		auto parent = FindExistingParent(output);
-		if (parent.empty() && output != options_.destination) {
-			parent = FindExistingParent(options_.destination);
-		}
-		if (parent.empty() && !projectRoot_.empty()) {
-			std::error_code status;
-			if (std::filesystem::is_directory(projectRoot_, status)) {
-				parent = projectRoot_;
-			}
-		}
-		folderDialog_.Show(FileDialogMode::SELECT_DIRECTORY, parent);
-		browsing_ = true;
-	};
 	ui.SameLine();
 	if (ui.Button("Browse...")) {
-		browseForOutput();
+		BrowseForOutput();
 	}
 	changed |= drawField(GameExportField::TITLE, [&] {
 		return ui.InputText("Game Title", title_);
@@ -437,66 +426,152 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		error_.clear();
 		checkResultStale_ = HasCheckResult();
 	}
+}
 
-	if (!error_.empty()) {
-		ImGui::TextWrapped("%s", error_.c_str());
+bool GameExportDialog::UpdateIssueFilter(const ImGuiSystem &ui) {
+	const bool searchable = checkIssues_.size() > 1;
+	if (searchable && ui.InputText("Search Issues", issueFilter_)) {
+		matchingIssues_.reset();
+		if (!issueFilter_.empty()) {
+			selectedIssue_.reset();
+		}
+		issueToScrollTo_ = selectedIssue_.value_or(0);
+		issuePage_ = 0;
 	}
+	const std::string_view filter = searchable ? std::string_view(issueFilter_)
+	                                           : std::string_view{};
+	if (!filter.empty()) {
+		if (!matchingIssues_) {
+			const auto searchPath = PathUtils::FromPathSearch(filter);
+			std::vector<std::size_t> matching;
+			for (std::size_t i = 0; i < checkIssues_.size(); ++i) {
+				if (MatchesIssue(checkIssues_[i], filter, searchPath))
+					matching.push_back(i);
+			}
+			matchingIssues_.emplace(std::move(matching));
+		}
+	}
+	return !filter.empty();
+}
+
+std::size_t GameExportDialog::GetIssueIndex(std::size_t row, bool filtered) const {
+	return filtered ? (*matchingIssues_)[row] : row;
+}
+
+bool GameExportDialog::DrawIssuePaging(std::size_t issueCount, bool filtered) {
+	const auto lastPage = issueCount == 0 ? 0 : (issueCount - 1) / kIssuesPerPage;
+	if (issueToScrollTo_) {
+		auto row = *issueToScrollTo_;
+		if (filtered) {
+			const auto &matching = *matchingIssues_;
+			const auto found = std::ranges::lower_bound(matching, row);
+			row = static_cast<std::size_t>(found - matching.begin());
+		}
+		issuePage_ = row / kIssuesPerPage;
+	}
+	issuePage_ = (std::min)(issuePage_, lastPage);
+	bool resetScroll = issueToScrollTo_ == 0;
+	if (lastPage != 0) {
+		ImU64 page = issuePage_ + 1;
+		const ImU64 firstPage = 1;
+		const ImU64 pageCount = lastPage + 1;
+		const auto pageFormat = std::format("%llu / {}", pageCount);
+		if (ImGui::SliderScalar("Page", ImGuiDataType_U64, &page, &firstPage,
+		                        &pageCount, pageFormat.c_str(), ImGuiSliderFlags_AlwaysClamp)) {
+			issuePage_ = static_cast<std::size_t>(page - 1);
+			selectedIssue_ = GetIssueIndex(issuePage_ * kIssuesPerPage, filtered);
+			issueToScrollTo_.reset();
+			resetScroll = true;
+		}
+	}
+	return resetScroll;
+}
+
+static void DrawIssueSourceMenu(const GameExportIssue &issue, bool hasObject,
+                                bool hasTransition, bool hasScript, bool hasAsset,
+                                bool &showTransitionSource, bool &editScript, bool &revealAsset,
+                                const ImGuiSystem &ui) {
+	const bool offerTransition = hasObject && hasTransition;
+	const bool offerScript = (hasObject || hasTransition) && hasScript;
+	if (offerTransition || offerScript || hasAsset) {
+		ImGui::OpenPopupOnItemClick("ExportIssueSource");
+		ImGui::SetItemTooltip("Right-click for related source actions.");
+		if (ImGui::BeginPopup("ExportIssueSource")) {
+			if (offerTransition)
+				showTransitionSource = ui.MenuItem("Show Transition Source");
+			if (offerScript)
+				editScript = ui.MenuItem("Edit Script");
+			if (hasAsset) {
+				revealAsset = ui.MenuItem("Show in Explorer");
+				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
+			}
+			ImGui::EndPopup();
+		}
+	}
+}
+
+void GameExportDialog::ApplyIssueAction(std::size_t i, GameExportResult &result, bool openIssue,
+                                       bool showTransitionSource, bool editScript, bool revealAsset) {
+	const auto &issue = checkIssues_[i];
+	if (openIssue || showTransitionSource || editScript) {
+		selectedIssue_ = i;
+		result = showTransitionSource ? GameExportResult::OPEN_TRANSITION_SOURCE
+		         : editScript ? GameExportResult::EDIT_ISSUE_SCRIPT
+		                      : GameExportResult::OPEN_ISSUE;
+	}
+	if (revealAsset) {
+		selectedIssue_ = i;
+		ShellUtils::RevealLocationInExplorer(issue.assetPath, error_);
+	}
+	if (!issue.locationPath.empty() && issue.locationPath != issue.assetPath) {
+		const auto path = PathUtils::ToUtf8(issue.locationPath);
+		if (issue.message.find(path) == std::string::npos) {
+			ImGui::TextWrapped("Location: %s", path.c_str());
+		}
+	}
+}
+
+void GameExportDialog::DrawIssueRow(const ImGuiSystem &ui, std::size_t i, GameExportResult &result) {
+	const auto &issue = checkIssues_[i];
+	ImGui::PushID(static_cast<int>(i));
+	ImGui::TextWrapped("%s", issue.message.c_str());
+	if (issueToScrollTo_ == i && i != 0) {
+		ImGui::SetScrollHereY(0.0f);
+	}
+	const bool hasObject =
+	    issue.objectId != 0 || !issue.scenePath.empty();
+	const bool openIssue = hasObject &&
+	    ui.Button(issue.objectId == 0 ? "Open Scene" : "Show Object");
+	const bool hasTransition = issue.transitionObjectId != 0 &&
+	    (issue.transitionObjectId != issue.objectId ||
+	     issue.transitionScenePath != issue.scenePath);
+	const bool hasScript = !issue.scriptPath.empty();
+	const bool hasAsset = !issue.assetPath.empty();
+	bool showTransitionSource = false;
+	bool editScript = false;
+	bool revealAsset = false;
+	if (!hasObject) {
+		if (hasTransition)
+			showTransitionSource = ui.Button("Show Transition Source");
+		else if (hasScript)
+			editScript = ui.Button("Edit Script");
+	}
+	DrawIssueSourceMenu(issue, hasObject, hasTransition, hasScript, hasAsset,
+	                    showTransitionSource, editScript, revealAsset, ui);
+	ApplyIssueAction(i, result, openIssue, showTransitionSource, editScript, revealAsset);
+	ImGui::PopID();
+	ImGui::Spacing();
+}
+
+GameExportResult GameExportDialog::DrawCheckResults(const ImGuiSystem &ui) {
 	GameExportResult result = GameExportResult::NONE;
 	if (checkResultStale_) {
 		ui.Text("Run a new check to update these results.");
 	}
 	if (!checkIssues_.empty()) {
-		const bool searchable = checkIssues_.size() > 1;
-		if (searchable && ui.InputText("Search Issues", issueFilter_)) {
-			matchingIssues_.reset();
-			if (!issueFilter_.empty()) {
-				selectedIssue_.reset();
-			}
-			issueToScrollTo_ = selectedIssue_.value_or(0);
-			issuePage_ = 0;
-		}
-		const std::string_view filter = searchable ? std::string_view(issueFilter_)
-		                                           : std::string_view{};
-		if (!filter.empty()) {
-			if (!matchingIssues_) {
-				const auto searchPath = PathUtils::FromPathSearch(filter);
-				std::vector<std::size_t> matching;
-				for (std::size_t i = 0; i < checkIssues_.size(); ++i) {
-					if (MatchesIssue(checkIssues_[i], filter, searchPath))
-						matching.push_back(i);
-				}
-				matchingIssues_.emplace(std::move(matching));
-			}
-		}
-		const auto issueCount = filter.empty() ? checkIssues_.size() : matchingIssues_->size();
-		const auto issueIndex = [&](std::size_t row) {
-			return filter.empty() ? row : (*matchingIssues_)[row];
-		};
-		const auto lastPage = issueCount == 0 ? 0 : (issueCount - 1) / kIssuesPerPage;
-		if (issueToScrollTo_) {
-			auto row = *issueToScrollTo_;
-			if (!filter.empty()) {
-				const auto &matching = *matchingIssues_;
-				const auto found = std::ranges::lower_bound(matching, row);
-				row = static_cast<std::size_t>(found - matching.begin());
-			}
-			issuePage_ = row / kIssuesPerPage;
-		}
-		issuePage_ = (std::min)(issuePage_, lastPage);
-		bool resetScroll = issueToScrollTo_ == 0;
-		if (lastPage != 0) {
-			ImU64 page = issuePage_ + 1;
-			const ImU64 firstPage = 1;
-			const ImU64 pageCount = lastPage + 1;
-			const auto pageFormat = std::format("%llu / {}", pageCount);
-			if (ImGui::SliderScalar("Page", ImGuiDataType_U64, &page, &firstPage,
-			                        &pageCount, pageFormat.c_str(), ImGuiSliderFlags_AlwaysClamp)) {
-				issuePage_ = static_cast<std::size_t>(page - 1);
-				selectedIssue_ = issueIndex(issuePage_ * kIssuesPerPage);
-				issueToScrollTo_.reset();
-				resetScroll = true;
-			}
-		}
+		const bool filtered = UpdateIssueFilter(ui);
+		const auto issueCount = !filtered ? checkIssues_.size() : matchingIssues_->size();
+		const bool resetScroll = DrawIssuePaging(issueCount, filtered);
 		if (issueCount == 0) {
 			ui.Text("No issues match the search.");
 		} else if (resetScroll) {
@@ -507,66 +582,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			const auto first = issuePage_ * kIssuesPerPage;
 			const auto end = (std::min)(first + kIssuesPerPage, issueCount);
 			for (auto row = first; row < end; ++row) {
-				const auto i = issueIndex(row);
-				const auto &issue = checkIssues_[i];
-				ImGui::PushID(static_cast<int>(i));
-				ImGui::TextWrapped("%s", issue.message.c_str());
-				if (issueToScrollTo_ == i && i != 0) {
-					ImGui::SetScrollHereY(0.0f);
-				}
-				const bool hasObject =
-				    issue.objectId != 0 || !issue.scenePath.empty();
-				const bool openIssue = hasObject &&
-				    ui.Button(issue.objectId == 0 ? "Open Scene" : "Show Object");
-				const bool hasTransition = issue.transitionObjectId != 0 &&
-				    (issue.transitionObjectId != issue.objectId ||
-				     issue.transitionScenePath != issue.scenePath);
-				const bool hasScript = !issue.scriptPath.empty();
-				const bool hasAsset = !issue.assetPath.empty();
-				bool showTransitionSource = false;
-				bool editScript = false;
-				bool revealAsset = false;
-				if (!hasObject) {
-					if (hasTransition)
-						showTransitionSource = ui.Button("Show Transition Source");
-					else if (hasScript)
-						editScript = ui.Button("Edit Script");
-				}
-				const bool offerTransition = hasObject && hasTransition;
-				const bool offerScript = (hasObject || hasTransition) && hasScript;
-				if (offerTransition || offerScript || hasAsset) {
-					ImGui::OpenPopupOnItemClick("ExportIssueSource");
-					ImGui::SetItemTooltip("Right-click for related source actions.");
-					if (ImGui::BeginPopup("ExportIssueSource")) {
-						if (offerTransition)
-							showTransitionSource = ui.MenuItem("Show Transition Source");
-						if (offerScript)
-							editScript = ui.MenuItem("Edit Script");
-						if (hasAsset) {
-							revealAsset = ui.MenuItem("Show in Explorer");
-							ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(issue.assetPath).c_str());
-						}
-						ImGui::EndPopup();
-					}
-				}
-				if (openIssue || showTransitionSource || editScript) {
-					selectedIssue_ = i;
-					result = showTransitionSource ? GameExportResult::OPEN_TRANSITION_SOURCE
-					         : editScript ? GameExportResult::EDIT_ISSUE_SCRIPT
-					                      : GameExportResult::OPEN_ISSUE;
-				}
-				if (revealAsset) {
-					selectedIssue_ = i;
-					ShellUtils::RevealLocationInExplorer(issue.assetPath, error_);
-				}
-				if (!issue.locationPath.empty() && issue.locationPath != issue.assetPath) {
-					const auto path = PathUtils::ToUtf8(issue.locationPath);
-					if (issue.message.find(path) == std::string::npos) {
-						ImGui::TextWrapped("Location: %s", path.c_str());
-					}
-				}
-				ImGui::PopID();
-				ImGui::Spacing();
+				DrawIssueRow(ui, GetIssueIndex(row, filtered), result);
 			}
 			issueToScrollTo_.reset();
 		}
@@ -579,48 +595,83 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		}
 		ImGui::EndChild();
 	}
+	return result;
+}
 
-	const bool exportRequested = ui.Button("Export");
-	ui.SameLine();
-	const bool checkRequested = ui.Button("Check Export");
-	const bool navigatingIssue = result == GameExportResult::OPEN_ISSUE ||
-	                             result == GameExportResult::OPEN_TRANSITION_SOURCE ||
-	                             result == GameExportResult::EDIT_ISSUE_SCRIPT;
-	ui.SameLine();
-	if (ui.Button("Cancel") ||
-	    (!browsing_ && !wasBrowsing && ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
-		result = GameExportResult::CANCELLED;
-	}
-	ImGui::SetItemDefaultFocus();
-	ui.EndDisabled();
-
-	if (browsing_ && result == GameExportResult::NONE) {
-		const auto folderResult = folderDialog_.Draw(ui);
-		if (folderResult == FileDialogResult::CANCELLED) {
-			browsing_ = false;
-		} else if (folderResult == FileDialogResult::ACCEPTED) {
-			const auto candidate =
-			    folderDialog_.GetSelectedPath() / browseOutputName_;
-			try {
-				auto output = PathUtils::ToUtf8(FindAvailableDestination(candidate));
-				if (output != output_) {
-					checkResultStale_ = HasCheckResult();
-					output_ = std::move(output);
-				}
-				error_.clear();
-				browsing_ = false;
-			} catch (const std::invalid_argument &e) {
-				output_ = PathUtils::ToUtf8(candidate);
+void GameExportDialog::UpdateOutputBrowser(const ImGuiSystem &ui) {
+	const auto folderResult = folderDialog_.Draw(ui);
+	if (folderResult == FileDialogResult::CANCELLED) {
+		browsing_ = false;
+	} else if (folderResult == FileDialogResult::ACCEPTED) {
+		const auto candidate =
+		    folderDialog_.GetSelectedPath() / browseOutputName_;
+		try {
+			auto output = PathUtils::ToUtf8(FindAvailableDestination(candidate));
+			if (output != output_) {
 				checkResultStale_ = HasCheckResult();
-				error_ = e.what();
-				focusField_ = GameExportField::OUTPUT_FOLDER;
-				browsing_ = false;
-			} catch (const std::exception &e) {
-				folderDialog_.RetrySelection(e.what());
+				output_ = std::move(output);
 			}
+			error_.clear();
+			browsing_ = false;
+		} catch (const std::invalid_argument &e) {
+			output_ = PathUtils::ToUtf8(candidate);
+			checkResultStale_ = HasCheckResult();
+			error_ = e.what();
+			focusField_ = GameExportField::OUTPUT_FOLDER;
+			browsing_ = false;
+		} catch (const std::exception &e) {
+			folderDialog_.RetrySelection(e.what());
 		}
 	}
+}
 
+bool GameExportDialog::IsExportDestinationOccupied(const GameExportOptions &selected) {
+	if (!selected.config.HasValidWindowTitle()) {
+		focusField_ = GameExportField::TITLE;
+		throw std::runtime_error("Enter a valid game title.");
+	}
+	if (!GameConfig::IsValidWindowDimension(selected.config.width)) {
+		focusField_ = GameExportField::WIDTH;
+		throw std::runtime_error("Window width must be between 1 and 8192.");
+	}
+	if (!GameConfig::IsValidWindowDimension(selected.config.height)) {
+		focusField_ = GameExportField::HEIGHT;
+		throw std::runtime_error("Window height must be between 1 and 8192.");
+	}
+
+	// 出力先の検査で失敗した場合は入力欄に戻す。
+	focusField_ = GameExportField::OUTPUT_FOLDER;
+	if (!selected.destination.is_absolute() ||
+	    !PathUtils::IsValidFileName(selected.destination.filename())) {
+		throw std::runtime_error("Choose a new output folder.");
+	}
+	const bool outputOccupied = std::filesystem::exists(
+	    std::filesystem::symlink_status(selected.destination));
+	if (outputOccupied) {
+		const std::string message =
+		    "That output path already exists. Choose a new folder.";
+		auto issues = std::move(checkIssues_);
+		std::erase_if(issues, [](const auto &issue) {
+			return issue.field == GameExportField::OUTPUT_FOLDER;
+		});
+		issues.insert(issues.begin(), {.message = message,
+		                               .locationPath = selected.destination,
+		                               .field = GameExportField::OUTPUT_FOLDER});
+		// 再検査まで直前の素材やシーンの指摘も確認できるようにする。
+		const bool wasStale = checkResultStale_;
+		issueFilter_.clear();
+		SetCheckResult({}, std::move(issues));
+		checkResultStale_ = wasStale;
+		selectedIssue_ = 0;
+	} else {
+		focusField_ = GameExportField::NONE;
+	}
+	return outputOccupied;
+}
+
+void GameExportDialog::SubmitExportActions(bool chooseStartup, bool exportRequested,
+                                           bool checkRequested, bool navigatingIssue,
+                                           GameExportResult &result) {
 	if (result != GameExportResult::CANCELLED &&
 	    (chooseStartup || exportRequested || checkRequested ||
 	     navigatingIssue)) {
@@ -641,49 +692,7 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			selected.config.width = width_;
 			selected.config.height = height_;
 
-			bool outputOccupied = false;
-			if (exportRequested) {
-				if (!selected.config.HasValidWindowTitle()) {
-					focusField_ = GameExportField::TITLE;
-					throw std::runtime_error("Enter a valid game title.");
-				}
-				if (!GameConfig::IsValidWindowDimension(selected.config.width)) {
-					focusField_ = GameExportField::WIDTH;
-					throw std::runtime_error("Window width must be between 1 and 8192.");
-				}
-				if (!GameConfig::IsValidWindowDimension(selected.config.height)) {
-					focusField_ = GameExportField::HEIGHT;
-					throw std::runtime_error("Window height must be between 1 and 8192.");
-				}
-
-				// 出力先の検査で失敗した場合は入力欄に戻す。
-				focusField_ = GameExportField::OUTPUT_FOLDER;
-				if (!selected.destination.is_absolute() ||
-				    !PathUtils::IsValidFileName(selected.destination.filename())) {
-					throw std::runtime_error("Choose a new output folder.");
-				}
-				outputOccupied = std::filesystem::exists(
-				    std::filesystem::symlink_status(selected.destination));
-				if (outputOccupied) {
-					const std::string message =
-					    "That output path already exists. Choose a new folder.";
-					auto issues = std::move(checkIssues_);
-					std::erase_if(issues, [](const auto &issue) {
-						return issue.field == GameExportField::OUTPUT_FOLDER;
-					});
-					issues.insert(issues.begin(), {.message = message,
-					                               .locationPath = selected.destination,
-					                               .field = GameExportField::OUTPUT_FOLDER});
-					// 再検査まで直前の素材やシーンの指摘も確認できるようにする。
-					const bool wasStale = checkResultStale_;
-					issueFilter_.clear();
-					SetCheckResult({}, std::move(issues));
-					checkResultStale_ = wasStale;
-					selectedIssue_ = 0;
-				} else {
-					focusField_ = GameExportField::NONE;
-				}
-			}
+			const bool outputOccupied = exportRequested && IsExportDestinationOccupied(selected);
 
 			if (!outputOccupied) {
 				options_ = std::move(selected);
@@ -696,7 +705,10 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 			error_ = e.what();
 		}
 	}
+}
 
+void GameExportDialog::FinishExportPopup(const ImGuiSystem &ui, GameExportResult result,
+                                         bool navigatingIssue) {
 	if (result == GameExportResult::CANCELLED ||
 	    result == GameExportResult::ACCEPTED ||
 	    result == GameExportResult::CHOOSE_STARTUP_SCENE ||
@@ -708,6 +720,53 @@ GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
 		resumeDraft_ = true;
 		recheckRestoredDraft_ = true;
 	}
+}
+
+GameExportResult GameExportDialog::Draw(const ImGuiSystem &ui,
+                                        bool hasUnsavedLinkedScene) {
+	constexpr const char *title = "Export Game###GameExportDialog";
+
+	if (opening_) {
+		ui.OpenPopup(title);
+		opening_ = false;
+	}
+
+	ImGui::SetNextWindowSize({600, 0}, ImGuiCond_Appearing);
+
+	if (!ui.BeginPopupModal(title)) {
+		return GameExportResult::NONE;
+	}
+
+	const bool wasBrowsing = browsing_;
+	const bool chooseStartup = DrawStartupScene(ui, wasBrowsing, hasUnsavedLinkedScene);
+	ui.BeginDisabled(wasBrowsing);
+	DrawExportFields(ui);
+
+	if (!error_.empty()) {
+		ImGui::TextWrapped("%s", error_.c_str());
+	}
+	GameExportResult result = DrawCheckResults(ui);
+
+	const bool exportRequested = ui.Button("Export");
+	ui.SameLine();
+	const bool checkRequested = ui.Button("Check Export");
+	const bool navigatingIssue = result == GameExportResult::OPEN_ISSUE ||
+	                             result == GameExportResult::OPEN_TRANSITION_SOURCE ||
+	                             result == GameExportResult::EDIT_ISSUE_SCRIPT;
+	ui.SameLine();
+	if (ui.Button("Cancel") ||
+	    (!browsing_ && !wasBrowsing && ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
+		result = GameExportResult::CANCELLED;
+	}
+	ImGui::SetItemDefaultFocus();
+	ui.EndDisabled();
+
+	if (browsing_ && result == GameExportResult::NONE)
+		UpdateOutputBrowser(ui);
+
+	SubmitExportActions(chooseStartup, exportRequested, checkRequested, navigatingIssue, result);
+
+	FinishExportPopup(ui, result, navigatingIssue);
 
 	ui.EndPopup();
 	return result;

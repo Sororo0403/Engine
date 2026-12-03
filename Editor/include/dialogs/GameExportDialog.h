@@ -144,6 +144,22 @@ class GameExportDialog {
 	}
 
   private:
+	bool DrawStartupScene(const ImGuiSystem &ui, bool wasBrowsing, bool hasUnsavedLinkedScene);
+	void BrowseForOutput();
+	void DrawExportFields(const ImGuiSystem &ui);
+	bool UpdateIssueFilter(const ImGuiSystem &ui);
+	std::size_t GetIssueIndex(std::size_t row, bool filtered) const;
+	bool DrawIssuePaging(std::size_t issueCount, bool filtered);
+	void ApplyIssueAction(std::size_t i, GameExportResult &result, bool openIssue,
+	                      bool showTransitionSource, bool editScript, bool revealAsset);
+	void FinishExportPopup(const ImGuiSystem &ui, GameExportResult result, bool navigatingIssue);
+	void DrawIssueRow(const ImGuiSystem &ui, std::size_t i, GameExportResult &result);
+	GameExportResult DrawCheckResults(const ImGuiSystem &ui);
+	void UpdateOutputBrowser(const ImGuiSystem &ui);
+	bool IsExportDestinationOccupied(const GameExportOptions &selected);
+	void SubmitExportActions(bool chooseStartup, bool exportRequested, bool checkRequested,
+	                         bool navigatingIssue, GameExportResult &result);
+
 	struct WindowSettings {
 		std::string title;
 		int width;
