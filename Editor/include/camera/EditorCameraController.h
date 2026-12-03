@@ -8,6 +8,8 @@
 struct ViewportInput;
 
 class InputSystem;
+class Keyboard;
+class Mouse;
 
 /// <summary>
 /// Sceneビューのカメラ移動と視点回転を管理する
@@ -113,6 +115,13 @@ class EditorCameraController {
 	                 const DirectX::XMFLOAT4X4 &projection);
 
   private:
+	void UpdateOrbit(const Mouse &mouse, const ViewportInput &viewport,
+	                 const DirectX::XMFLOAT3 *orbitTarget);
+	void UpdatePan(const Mouse &mouse, const ViewportInput &viewport);
+	void UpdateWheelZoom(const ViewportInput &viewport);
+	void UpdateNavigation(const Keyboard &keyboard, const Mouse &mouse,
+	                      const ViewportInput &viewport, float deltaTime);
+
 	/// <summary>
 	/// 現在の回転角から前方向を計算する
 	/// </summary>

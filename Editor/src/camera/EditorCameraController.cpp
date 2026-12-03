@@ -61,59 +61,7 @@ void EditorCameraController::Update(const InputSystem &input,
 
 	if (!viewport.rightDown && !viewport.middleDown && viewport.leftDown &&
 	    keyboard.IsDown(Key::ALT)) {
-		navigating_ = false;
-		panning_ = false;
-
-		if (!orbiting_) {
-			if (!viewport.leftPressed || !viewport.imageHovered ||
-			    !orbitTarget || !MathUtils::IsFinite(*orbitTarget)) {
-				return;
-			}
-
-			const double x = static_cast<double>(position_.x) - orbitTarget->x;
-			const double y = static_cast<double>(position_.y) - orbitTarget->y;
-			const double z = static_cast<double>(position_.z) - orbitTarget->z;
-
-			if (x * x + y * y + z * z <= kMinimumPoseLengthSquared ||
-			    std::abs(x) > (std::numeric_limits<float>::max)() ||
-			    std::abs(y) > (std::numeric_limits<float>::max)() ||
-			    std::abs(z) > (std::numeric_limits<float>::max)()) {
-				return;
-			}
-
-			orbitCenter_ = *orbitTarget;
-			orbiting_ = true;
-			// 押す前の移動量は使わず、開始時のカメラの向きも保持する
-			return;
-		}
-
-		const auto &state = mouse.GetState();
-		const float yawDelta = std::remainder(static_cast<float>(state.deltaX) *
-		                                          settings_.mouseSensitivity,
-		                                      DirectX::XM_2PI);
-		const float nextYaw = std::remainder(yaw_ + yawDelta, DirectX::XM_2PI);
-		const float nextPitch =
-		    std::clamp(pitch_ - static_cast<float>(state.deltaY) *
-		                            settings_.mouseSensitivity,
-		               -kPitchLimit, kPitchLimit);
-		using namespace DirectX;
-		const XMFLOAT3 right{std::cos(nextYaw), 0.0f, -std::sin(nextYaw)};
-		const auto rotation =
-		    XMMatrixRotationY(yawDelta) *
-		    XMMatrixRotationAxis(XMLoadFloat3(&right), -(nextPitch - pitch_));
-		// 位置と視線に同じ回転を掛け、注視対象の画面上の位置を保つ
-		const auto offset = XMVectorSubtract(XMLoadFloat3(&position_),
-		                                     XMLoadFloat3(&orbitCenter_));
-		XMFLOAT3 next;
-		XMStoreFloat3(&next,
-		              XMVectorAdd(XMLoadFloat3(&orbitCenter_),
-		                          XMVector3TransformNormal(offset, rotation)));
-
-		if (MathUtils::IsFinite(next)) {
-			position_ = next;
-			yaw_ = nextYaw;
-			pitch_ = nextPitch;
-		}
+		UpdateOrbit(mouse, viewport, orbitTarget);
 
 		return;
 	}
@@ -124,64 +72,134 @@ void EditorCameraController::Update(const InputSystem &input,
 		navigating_ = false;
 
 		if (viewport.middleDown) {
-			const bool started = !panning_;
-
-			if (started &&
-			    (!viewport.imageHovered || !viewport.middlePressed)) {
-				return;
-			}
-
-			panning_ = true;
-
-			if (!started) {
-				const auto forward = GetForward();
-				const DirectX::XMFLOAT3 right{std::cos(yaw_), 0.0f,
-				                              -std::sin(yaw_)};
-				DirectX::XMFLOAT3 up;
-				DirectX::XMStoreFloat3(&up, DirectX::XMVector3Cross(
-				                                DirectX::XMLoadFloat3(&forward),
-				                                DirectX::XMLoadFloat3(&right)));
-				const auto &state = mouse.GetState();
-				// ドラッグした方向に景色が動く。相対移動量には時間を掛けない
-				const float x = -static_cast<float>(state.deltaX) *
-				                settings_.panSensitivity;
-				const float y =
-				    static_cast<float>(state.deltaY) * settings_.panSensitivity;
-				const DirectX::XMFLOAT3 next{
-				    position_.x + right.x * x + up.x * y,
-				    position_.y + right.y * x + up.y * y,
-				    position_.z + right.z * x + up.z * y};
-
-				if (MathUtils::IsFinite(next)) {
-					position_ = next;
-				}
-			}
+			UpdatePan(mouse, viewport);
 
 			return;
 		}
 
 		panning_ = false;
 
-		if (viewport.imageHovered && std::isfinite(viewport.wheelDelta) &&
-		    viewport.wheelDelta != 0.0f) {
-			// ホイールはフレーム内の変化量なので、deltaTimeを掛けない
-			const float distance =
-			    std::clamp(viewport.wheelDelta, -kMaximumWheelDelta,
-			               kMaximumWheelDelta) *
-			    settings_.wheelDistance;
-			const auto forward = GetForward();
-			const DirectX::XMFLOAT3 next{position_.x + forward.x * distance,
-			                             position_.y + forward.y * distance,
-			                             position_.z + forward.z * distance};
-
-			if (MathUtils::IsFinite(next)) {
-				position_ = next;
-			}
-		}
+		UpdateWheelZoom(viewport);
 
 		return;
 	}
 
+	UpdateNavigation(keyboard, mouse, viewport, deltaTime);
+}
+
+void EditorCameraController::UpdateOrbit(const Mouse &mouse, const ViewportInput &viewport,
+                                         const DirectX::XMFLOAT3 *orbitTarget) {
+	navigating_ = false;
+	panning_ = false;
+
+	if (!orbiting_) {
+		if (!viewport.leftPressed || !viewport.imageHovered ||
+		    !orbitTarget || !MathUtils::IsFinite(*orbitTarget)) {
+			return;
+		}
+
+		const double x = static_cast<double>(position_.x) - orbitTarget->x;
+		const double y = static_cast<double>(position_.y) - orbitTarget->y;
+		const double z = static_cast<double>(position_.z) - orbitTarget->z;
+
+		if (x * x + y * y + z * z <= kMinimumPoseLengthSquared ||
+		    std::abs(x) > (std::numeric_limits<float>::max)() ||
+		    std::abs(y) > (std::numeric_limits<float>::max)() ||
+		    std::abs(z) > (std::numeric_limits<float>::max)()) {
+			return;
+		}
+
+		orbitCenter_ = *orbitTarget;
+		orbiting_ = true;
+		// 押す前の移動量は使わず、開始時のカメラの向きも保持する
+		return;
+	}
+
+	const auto &state = mouse.GetState();
+	const float yawDelta = std::remainder(static_cast<float>(state.deltaX) *
+	                                          settings_.mouseSensitivity,
+	                                      DirectX::XM_2PI);
+	const float nextYaw = std::remainder(yaw_ + yawDelta, DirectX::XM_2PI);
+	const float nextPitch =
+	    std::clamp(pitch_ - static_cast<float>(state.deltaY) *
+	                            settings_.mouseSensitivity,
+	               -kPitchLimit, kPitchLimit);
+	using namespace DirectX;
+	const XMFLOAT3 right{std::cos(nextYaw), 0.0f, -std::sin(nextYaw)};
+	const auto rotation =
+	    XMMatrixRotationY(yawDelta) *
+	    XMMatrixRotationAxis(XMLoadFloat3(&right), -(nextPitch - pitch_));
+	// 位置と視線に同じ回転を掛け、注視対象の画面上の位置を保つ
+	const auto offset = XMVectorSubtract(XMLoadFloat3(&position_),
+	                                     XMLoadFloat3(&orbitCenter_));
+	XMFLOAT3 next;
+	XMStoreFloat3(&next,
+	              XMVectorAdd(XMLoadFloat3(&orbitCenter_),
+	                          XMVector3TransformNormal(offset, rotation)));
+
+	if (MathUtils::IsFinite(next)) {
+		position_ = next;
+		yaw_ = nextYaw;
+		pitch_ = nextPitch;
+	}
+}
+
+void EditorCameraController::UpdatePan(const Mouse &mouse, const ViewportInput &viewport) {
+	const bool started = !panning_;
+
+	if (started &&
+	    (!viewport.imageHovered || !viewport.middlePressed)) {
+		return;
+	}
+
+	panning_ = true;
+
+	if (!started) {
+		const auto forward = GetForward();
+		const DirectX::XMFLOAT3 right{std::cos(yaw_), 0.0f,
+		                              -std::sin(yaw_)};
+		DirectX::XMFLOAT3 up;
+		DirectX::XMStoreFloat3(&up, DirectX::XMVector3Cross(
+		                                DirectX::XMLoadFloat3(&forward),
+		                                DirectX::XMLoadFloat3(&right)));
+		const auto &state = mouse.GetState();
+		// ドラッグした方向に景色が動く。相対移動量には時間を掛けない
+		const float x = -static_cast<float>(state.deltaX) *
+		                settings_.panSensitivity;
+		const float y =
+		    static_cast<float>(state.deltaY) * settings_.panSensitivity;
+		const DirectX::XMFLOAT3 next{
+		    position_.x + right.x * x + up.x * y,
+		    position_.y + right.y * x + up.y * y,
+		    position_.z + right.z * x + up.z * y};
+
+		if (MathUtils::IsFinite(next)) {
+			position_ = next;
+		}
+	}
+}
+
+void EditorCameraController::UpdateWheelZoom(const ViewportInput &viewport) {
+	if (viewport.imageHovered && std::isfinite(viewport.wheelDelta) &&
+	    viewport.wheelDelta != 0.0f) {
+		// ホイールはフレーム内の変化量なので、deltaTimeを掛けない
+		const float distance =
+		    std::clamp(viewport.wheelDelta, -kMaximumWheelDelta,
+		               kMaximumWheelDelta) *
+		    settings_.wheelDistance;
+		const auto forward = GetForward();
+		const DirectX::XMFLOAT3 next{position_.x + forward.x * distance,
+		                             position_.y + forward.y * distance,
+		                             position_.z + forward.z * distance};
+
+		if (MathUtils::IsFinite(next)) {
+			position_ = next;
+		}
+	}
+}
+
+void EditorCameraController::UpdateNavigation(const Keyboard &keyboard, const Mouse &mouse,
+                                              const ViewportInput &viewport, float deltaTime) {
 	panning_ = false;
 	bool started = false;
 
