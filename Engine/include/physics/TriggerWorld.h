@@ -5,6 +5,7 @@
 #include "physics/TriggerEvent.h"
 #include "physics/WorldCollider.h"
 #include <map>
+#include <set>
 #include <span>
 #include <vector>
 
@@ -68,7 +69,24 @@ class TriggerWorld {
 		WorldCollider geometry;
 	};
 
-	std::map<SceneObjectId, Shape> shapes_;
+	using ShapeMap = std::map<SceneObjectId, Shape>;
+
+	bool BuildShapes(const Scene &scene, ShapeMap &shapes,
+	                 std::set<SceneObjectId> &changed) const;
+	std::set<TriggerContact>
+	FindCandidatePairs(const ShapeMap &shapes,
+	                   const std::set<SceneObjectId> &changed) const;
+	bool EvaluateContacts(const ShapeMap &shapes,
+	                      const std::set<TriggerContact> &pairs,
+	                      std::span<const SceneObjectId> teleported,
+	                      std::vector<TriggerContact> &contacts,
+	                      std::vector<TriggerEvent> &events) const;
+	bool AppendCrossingEvents(const TriggerContact &pair, const Shape &a,
+	                          const Shape &b,
+	                          std::span<const SceneObjectId> teleported,
+	                          std::vector<TriggerEvent> &events) const;
+
+	ShapeMap shapes_;
 	std::vector<TriggerContact> contacts_;
 	std::vector<TriggerEvent> events_;
 };
