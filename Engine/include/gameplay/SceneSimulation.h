@@ -536,7 +536,7 @@ class SceneSimulation {
 	/// <returns>true:確定成功 false:検証失敗。現在のシーンと実行状態は保持する</returns>
 	struct ConfiguredScene;
 	bool PrepareConfigureOrbits(Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject);
-	bool PrepareConfigureFollowPoses(Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject);
+	bool PrepareConfigureFollowPoses(Scene &working, const ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject);
 	bool ValidateConfigureScene(Scene &working, bool preserve, const CameraPose &fallbackPose, std::string &error, SceneObjectId *invalidObject);
 	bool PrepareConfigureCharacter(const Scene &working, ConfiguredScene &state,
 	                               SceneObjectId id, const SceneObject &object,

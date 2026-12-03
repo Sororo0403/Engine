@@ -225,6 +225,7 @@ class Assets {
 
 		sources_.push_back({std::move(root), L"resources"});
 	}
+	Assets(Assets &&) = default;
 	Assets(const Assets &) = delete;
 	Assets &operator=(const Assets &) = delete;
 

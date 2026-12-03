@@ -505,7 +505,7 @@ bool SceneSimulation::PrepareConfigureOrbits(Scene &working, ConfiguredScene &st
 	return true;
 }
 
-bool SceneSimulation::PrepareConfigureFollowPoses(Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject) {
+bool SceneSimulation::PrepareConfigureFollowPoses(Scene &working, const ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject) {
 	const auto report = [&](SceneObjectId id, std::string_view reason) {
 		return ReportConfigureFailure(working, id, reason, error, invalidObject);
 	};
@@ -535,9 +535,9 @@ bool SceneSimulation::PrepareConfigureFollowPoses(Scene &working, ConfiguredScen
 				            "Follow Camera target transform is invalid.");
 			}
 
-			auto state.pose = MakeFollowTargetPose(state.orbits, id, target, *object.followCamera).pose;
-			if (!obstacles.AvoidObstacles(id, state.pose) ||
-			    !SceneCameraUtils::ApplyWorldPose(working, id, state.pose)) {
+			auto pose = MakeFollowTargetPose(state.orbits, id, target, *object.followCamera).pose;
+			if (!obstacles.AvoidObstacles(id, pose) ||
+			    !SceneCameraUtils::ApplyWorldPose(working, id, pose)) {
 				return report(
 				    id, "The newly active Follow Camera pose is invalid.");
 			}
@@ -684,12 +684,12 @@ bool SceneSimulation::PrepareConfigureCameras(Scene &working, ConfiguredScene &s
 			return report(id, "Follow Camera target transform is invalid.");
 		}
 
-		auto state.pose = MakeFollowTargetPose(state.orbits, id, target, *object.followCamera).pose;
-		if (!initialObstacles.AvoidObstacles(id, state.pose)) {
+		auto pose = MakeFollowTargetPose(state.orbits, id, target, *object.followCamera).pose;
+		if (!initialObstacles.AvoidObstacles(id, pose)) {
 			return report(id, "Follow Camera pose is invalid.");
 		}
 
-		state.follows.emplace(id, state.pose);
+		state.follows.emplace(id, pose);
 	}
 
 	state.pose = fallbackPose;

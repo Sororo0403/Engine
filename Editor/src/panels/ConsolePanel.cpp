@@ -193,7 +193,6 @@ void ConsolePanel::DrawMessageList(const ImGuiSystem &ui,
                                    bool jumpToSelection, bool splitDetails,
                                    std::uint64_t retryPlayLogId) {
 	const auto content = ui.GetContentSize();
-	const bool splitDetails = selectedId_ != 0;
 	const bool drawMessages = ui.BeginChild("ConsoleMessages", 0.0f,
 	                                        splitDetails ? (std::max)(1.0f, content.y * 0.6f) : 0.0f);
 
