@@ -177,6 +177,8 @@ class InspectorPanel {
 	}
 
   private:
+	struct DrawFrame;
+
 	TextureSlotInspector textureSlots_;
 	DirectionalLightComponent directionalLightDraft_;
 	ScriptInspector scriptInspector_;

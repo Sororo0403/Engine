@@ -220,6 +220,809 @@ SceneObjectId InspectorPanel::GetColliderFitRequest() const {
 	return colliderFitRequest_;
 }
 
+struct InspectorPanel::DrawFrame {
+	InspectorPanel &panel;
+	const ImGuiSystem &ui;
+	Scene &scene;
+	EditorHistory &history;
+	SceneObjectId selectedObjectId;
+	SceneObjectId inspectedObjectId;
+	SceneObject *object;
+	bool singleSelection;
+	ModelManager *models;
+	AssetDatabase *assets;
+	std::span<const GameActionBinding> inputBindings;
+	bool changed = false;
+	std::optional<std::optional<AnimationClipComponent>> animationClipChange;
+	std::optional<std::optional<DirectionalLightComponent>> directionalLightChange;
+
+	DrawFrame(InspectorPanel &panel, const ImGuiSystem &ui, Scene &scene, EditorHistory &history,
+	          SceneObjectId selectedObjectId, SceneObjectId inspectedObjectId, SceneObject &object,
+	          bool singleSelection, ModelManager *models, AssetDatabase *assets,
+	          std::span<const GameActionBinding> inputBindings)
+	    : panel(panel), ui(ui), scene(scene), history(history), selectedObjectId(selectedObjectId),
+	      inspectedObjectId(inspectedObjectId), object(&object), singleSelection(singleSelection),
+	      models(models), assets(assets), inputBindings(inputBindings) {}
+
+	void DrawName(bool focusName);
+	void DrawTag();
+	void DrawActive();
+	bool DrawTransformHeader(bool canPasteTransform);
+	void DrawTransform(bool canPasteTransform);
+	void DrawComponentInspectors();
+	void DrawMeshAssetField(bool meshOpen);
+	void DrawMesh();
+	void DrawMeshRenderer();
+	void DrawAppearanceColliderAndAudio();
+	template<class CanBind>
+	void DrawBindingChoices(AnimationClipComponent &player, SceneObjectId slot, SceneObjectId id,
+	    decltype(AnimationClipComponent::bindings)::iterator binding, const CanBind &canBind);
+	void DrawClipBinding(AnimationClipComponent &player, SceneObjectId slot,
+	    const std::vector<const AnimationClipTrack *> &tracks);
+	void DrawClipBindings(AnimationClipComponent &player);
+	void DrawAnimationClipAsset(AnimationClipComponent &player);
+	void DrawAnimationClip();
+	void DrawDirectionalLight();
+	void DrawLightsTriggersAndCamera();
+	bool ComponentItem(const char *name, bool available, bool &hasMatches);
+	void DrawAddGeometryAndAudio(bool &hasMatches);
+	void DrawAddLightsAndUI(bool &hasMatches);
+	void DrawAddPhysicsAndAnimation(bool &hasMatches);
+	void DrawAddAppearanceAndGameplay(bool &hasMatches);
+	void DrawAddCameraAndTriggerComponents(bool &hasMatches);
+	void DrawAddComponentMenu();
+	void ApplyAnimationClipChange();
+	void ApplyDirectionalLightChange();
+};
+
+void InspectorPanel::DrawFrame::DrawName(bool focusName) {
+	std::string edited = object->name;
+
+	// 名前や選択物体が変わっても、別の入力欄の編集状態を引き継がない
+	const bool locked = panel.lockedObjectId_ != 0;
+	const auto label = std::format("{}###ObjectName{}",
+	                               locked ? "Name (Locked)" : "Name",
+	                               inspectedObjectId);
+
+	if (focusName) {
+		ImGui::SetKeyboardFocusHere();
+		panel.renameObjectId_ = 0;
+	}
+
+	const bool editedValue = ui.InputText(label.c_str(), edited);
+	if (ApplyNameEdit(history, inspectedObjectId, edited, editedValue,
+	                  object->name)) {
+		changed = true;
+	}
+	if (ImGui::BeginItemTooltip()) {
+		ui.Text(std::format("ID: {}", inspectedObjectId));
+		ui.Text(locked ? "Right-click to unlock Inspector."
+		               : "Right-click to keep Inspector on this object.");
+		ImGui::EndTooltip();
+	}
+	if (ImGui::BeginPopupContextItem("InspectorNameActions")) {
+		if (ui.MenuItem(locked ? "Unlock Inspector" : "Lock Inspector")) {
+			history.CommitEdit();
+			panel.lockedObjectId_ = locked ? 0 : inspectedObjectId;
+			panel.rotationObjectId_ = 0;
+			object = scene.FindObject(inspectedObjectId);
+		}
+		ImGui::EndPopup();
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawTag() {
+	if (panel.tagObjectId_ != inspectedObjectId || !panel.tagEditing_)
+		panel.tagDraft_ = object->tag;
+	panel.tagObjectId_ = inspectedObjectId;
+	const auto tagLabel = std::format("Tag###ObjectTag{}", inspectedObjectId);
+	ui.InputText(tagLabel.c_str(), panel.tagDraft_);
+	panel.tagEditing_ = ImGui::IsItemActive();
+	const bool validTag = SceneObject::IsValidTag(panel.tagDraft_);
+	if (!validTag)
+		ImGui::SetItemTooltip("Tag must contain at most 64 UTF-8 bytes.");
+	if (ImGui::IsItemDeactivatedAfterEdit() && panel.tagDraft_ != object->tag &&
+	    validTag) {
+		history.CommitEdit();
+		changed |= history.ApplySceneChanges(
+		    [&](Scene &candidate) {
+			    auto *edited = candidate.FindObject(inspectedObjectId);
+			    if (!edited)
+				    return false;
+			    edited->tag = panel.tagDraft_;
+			    return true;
+		    },
+		    "Edit Object Tag");
+		object = scene.FindObject(inspectedObjectId);
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawActive() {
+	bool active = object->active;
+
+	if (ImGui::Checkbox("Active", &active)) {
+		const SceneObjectId targets[]{inspectedObjectId};
+		changed |= history.SetActive(targets, active);
+		// グループ履歴の確定でシーンの物体を置き換えるため、参照を取得し直す。
+		object = scene.FindObject(inspectedObjectId);
+	}
+
+	if (object->active && !SceneActivity::IsActive(scene, inspectedObjectId))
+		ui.Text("Inactive in Hierarchy");
+	ui.Separator();
+}
+
+bool InspectorPanel::DrawFrame::DrawTransformHeader(bool canPasteTransform) {
+	const bool expanded = ui.CollapsingHeader("Local Transform###Transform");
+
+	if (ImGui::BeginPopupContextItem("TransformTools")) {
+		if (!singleSelection || inspectedObjectId != selectedObjectId)
+			ImGui::TextDisabled("Inspected object only");
+
+		if (ui.MenuItem("Copy Transform")) {
+			panel.objectRequest_ = {ObjectAction::COPY_TRANSFORM, inspectedObjectId};
+		}
+
+		if (canPasteTransform && ui.MenuItem("Paste Transform")) {
+			panel.objectRequest_ = {ObjectAction::PASTE_TRANSFORM, inspectedObjectId};
+		}
+
+		if (!TransformUtils::AreEqual(object->transform, Transform{}) &&
+		    ui.MenuItem("Reset Transform")) {
+			panel.objectRequest_ = {ObjectAction::RESET_TRANSFORM, inspectedObjectId};
+		}
+
+		ImGui::EndPopup();
+	}
+
+	return expanded;
+}
+
+void InspectorPanel::DrawFrame::DrawTransform(bool canPasteTransform) {
+	if (DrawTransformHeader(canPasteTransform)) {
+		Transform &transform = object->transform;
+
+		{
+			const Transform before = transform;
+			Transform edited = before;
+
+			const bool editedValue = ui.DragFloat3(
+			    "Position", edited.translation, 0.01f, -10000.0f, 10000.0f);
+
+			if (ApplyTransformEdit(history, inspectedObjectId, before, edited,
+			                       editedValue, transform)) {
+				changed = true;
+			}
+		}
+
+		{
+			const Transform before = transform;
+			Transform edited = before;
+
+			Transform displayed;
+			displayed.rotation = panel.displayedRotation_;
+			Transform current;
+			current.rotation = before.rotation;
+
+			// 選択変更、Undo・Redo、ギズモ操作などの外部変更だけ再変換する
+			if (panel.rotationObjectId_ != inspectedObjectId ||
+			    !TransformUtils::AreEqual(displayed, current)) {
+				const auto radians =
+				    TransformUtils::RotationToEuler(before.rotation);
+
+				panel.rotationDegrees_ = {
+				    DirectX::XMConvertToDegrees(radians.x),
+				    DirectX::XMConvertToDegrees(radians.y),
+				    DirectX::XMConvertToDegrees(radians.z),
+				};
+				panel.rotationObjectId_ = inspectedObjectId;
+			}
+
+			const bool editedValue = ui.DragFloat3(
+			    "Rotation", panel.rotationDegrees_, 0.5f, -360.0f, 360.0f, "%.1f");
+
+			// 表示は度数、シーンの保持値は単位クォータニオン
+			if (editedValue) {
+				edited.rotation = TransformUtils::RotationFromEuler({
+				    DirectX::XMConvertToRadians(panel.rotationDegrees_.x),
+				    DirectX::XMConvertToRadians(panel.rotationDegrees_.y),
+				    DirectX::XMConvertToRadians(panel.rotationDegrees_.z),
+				});
+			}
+
+			if (ApplyTransformEdit(history, inspectedObjectId, before, edited,
+			                       editedValue, transform)) {
+				changed = true;
+			}
+
+			panel.displayedRotation_ = transform.rotation;
+		}
+
+		{
+			const Transform before = transform;
+			Transform edited = before;
+
+			const bool editedValue =
+			    ui.DragFloat3("Scale", edited.scale, 0.01f, 0.001f, 1000.0f);
+
+			if (ApplyTransformEdit(history, inspectedObjectId, before, edited,
+			                       editedValue, transform)) {
+				changed = true;
+			}
+		}
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawComponentInspectors() {
+	panel.prefabRequest_ = PrefabInspector{}.Draw(
+	    ui, scene, inspectedObjectId, true, singleSelection ? selectedObjectId : 0);
+	changed |=
+	    RigidBodyInspector{}.Draw(ui, inspectedObjectId, *object, history);
+	changed |= UIInspector{}.Draw(
+	    ui, inspectedObjectId, *object, history,
+	    assets ? std::span<const std::filesystem::path>{assets->GetTextures()}
+	           : std::span<const std::filesystem::path>{});
+	changed |= panel.scriptInspector_.Draw(
+	    ui, scene, inspectedObjectId, *object, history,
+	    assets ? std::span<const std::filesystem::path>{assets->GetScripts()}
+	           : std::span<const std::filesystem::path>{},
+	    assets ? std::span<const std::filesystem::path>{assets->GetPrefabs()}
+	           : std::span<const std::filesystem::path>{},
+	    assets ? std::span<const std::filesystem::path>{assets->GetSceneTargets()}
+	           : std::span<const std::filesystem::path>{});
+	changed |=
+	    MotionPathInspector{}.Draw(ui, inspectedObjectId, *object, history);
+	changed |= ParticleEmitterInspector{}.Draw(
+	    ui, inspectedObjectId, *object, history,
+	    assets ? std::span<const std::filesystem::path>{assets->GetTextures()}
+	           : std::span<const std::filesystem::path>{});
+	changed |= AnimatorInspector{}.Draw(ui, inspectedObjectId, *object, history,
+	                                    models);
+	changed |= TransformAnimationInspector{}.Draw(ui, inspectedObjectId,
+	                                              *object, history);
+}
+
+void InspectorPanel::DrawFrame::DrawMeshAssetField(bool meshOpen) {
+	if (!meshOpen) {
+		return;
+	}
+	const bool hasModelCandidates = assets && !assets->GetModels().empty();
+	if (!object->mesh->modelPath.empty() || hasModelCandidates) {
+		const auto label = std::format(
+		    "{}###MeshAsset{}",
+		    object->mesh->modelPath.empty()
+		        ? "Drop model here"
+		        : PathUtils::ToUtf8(object->mesh->modelPath.filename()),
+		    inspectedObjectId);
+
+		if (ImGui::Button(label.c_str(),
+		                  {ImGui::GetContentRegionAvail().x, 0.0f}) &&
+		    !object->mesh->modelPath.empty()) {
+			panel.assetRevealPath_ = object->mesh->modelPath;
+		}
+
+		if (auto path = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::MODEL);
+		    !path.empty()) {
+			panel.modelRequest_ = {inspectedObjectId, std::move(path)};
+		}
+
+		if (object->mesh->modelPath.empty()) {
+			ImGui::SetItemTooltip("Drag a model from Assets to assign it.");
+		} else {
+			ImGui::SetItemTooltip(
+			    "%s\nClick to reveal in Assets.%s",
+			    PathUtils::ToUtf8(object->mesh->modelPath).c_str(),
+			    hasModelCandidates ? " Drop a model here to replace it." : "");
+		}
+	} else {
+		ImGui::TextDisabled("Import a model in Assets to assign it here.");
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawMesh() {
+	bool meshOpen = false;
+	if (object->mesh) {
+		meshOpen = ui.CollapsingHeader("Mesh");
+		ImGui::SetItemTooltip("Right-click for mesh actions.");
+		if (ImGui::BeginPopupContextItem("MeshActions")) {
+			if (!object->mesh->modelPath.empty()) {
+				if (ImGui::MenuItem("Preload on Scene Load", nullptr, object->mesh->preload)) {
+					auto mesh = *object->mesh;
+					mesh.preload = !mesh.preload;
+					changed |= history.SetMesh(inspectedObjectId, std::move(mesh));
+				}
+			}
+			if (ui.MenuItem("Remove Mesh"))
+				panel.objectRequest_ = {ObjectAction::REMOVE_MESH, inspectedObjectId};
+			ImGui::EndPopup();
+		}
+	}
+	DrawMeshAssetField(meshOpen);
+}
+
+void InspectorPanel::DrawFrame::DrawMeshRenderer() {
+	bool rendererOpen = false;
+	if (object->meshRenderer) {
+		rendererOpen = ui.CollapsingHeader("Mesh Renderer");
+		ImGui::SetItemTooltip("Right-click for renderer actions.");
+		if (ImGui::BeginPopupContextItem("MeshRendererActions")) {
+			if (ui.MenuItem("Remove Mesh Renderer", nullptr, true))
+				panel.objectRequest_ = {ObjectAction::REMOVE_MESH_RENDERER, inspectedObjectId};
+			ImGui::EndPopup();
+		}
+	}
+	if (rendererOpen) {
+		bool visible = object->meshRenderer->visible;
+
+		if (ImGui::Checkbox("Visible", &visible)) {
+			panel.visibilityRequest_ = {inspectedObjectId, visible};
+		}
+
+		if (models && assets) {
+			if (object->HasMesh() &&
+			    !models->FindLoaded(object->mesh->modelPath) &&
+			    (panel.slotModelPath_ != object->mesh->modelPath ||
+			     panel.slotModelRevision_ != models->GetCacheRevision())) {
+				auto attempted = object->mesh->modelPath;
+				models->Load(attempted);
+				panel.slotModelPath_.swap(attempted);
+				panel.slotModelRevision_ = models->GetCacheRevision();
+			}
+
+			changed |= panel.textureSlots_.Draw(
+			    ui, inspectedObjectId, *object, history, *models, *assets,
+			    panel.assetRevealPath_);
+		}
+
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawAppearanceColliderAndAudio() {
+	changed |=
+	    ColorTintInspector{}.Draw(ui, inspectedObjectId, *object, history);
+
+	bool fitRequested = false;
+	changed |= ColliderInspector{}.Draw(ui, scene, inspectedObjectId, *object,
+	                                    history, fitRequested);
+	if (fitRequested)
+		panel.colliderFitRequest_ = inspectedObjectId;
+
+	changed |= panel.audioInspector_.Draw(ui, inspectedObjectId, *object, history,
+	                                assets, panel.assetRevealPath_);
+}
+
+template<class CanBind>
+void InspectorPanel::DrawFrame::DrawBindingChoices(AnimationClipComponent &player, SceneObjectId slot, SceneObjectId id,
+    decltype(AnimationClipComponent::bindings)::iterator binding, const CanBind &canBind) {
+	if (ImGui::IsWindowAppearing()) {
+		panel.animationBindingSearch_.clear();
+		ImGui::SetKeyboardFocusHere();
+	}
+	ui.InputText("Search", panel.animationBindingSearch_);
+	if (ImGui::Selectable("None", id == 0) &&
+	    binding != player.bindings.end())
+		binding->second = 0;
+	bool found = false;
+	for (const auto &[candidateId, candidate] : scene.GetObjects()) {
+		if (!canBind(candidate))
+			continue;
+		const auto idText = std::to_string(candidateId);
+		const auto name = std::format("{} (ID {})",
+		    candidate.name.empty() ? "Object" : candidate.name,
+		    idText);
+		if (!MatchesNameSearch(name, panel.animationBindingSearch_))
+			continue;
+		found = true;
+		const auto candidateLabel = name + "###" + idText;
+		if (ImGui::Selectable(candidateLabel.c_str(), candidateId == id)) {
+			if (binding == player.bindings.end())
+				player.bindings.emplace_back(slot, candidateId);
+			else
+				binding->second = candidateId;
+			break;
+		}
+	}
+	if (!found) {
+		ImGui::TextDisabled("No compatible objects match.");
+	}
+	ImGui::EndCombo();
+}
+
+void InspectorPanel::DrawFrame::DrawClipBinding(AnimationClipComponent &player, SceneObjectId slot,
+    const std::vector<const AnimationClipTrack *> &tracks) {
+	const auto canBind = [&](const SceneObject &candidate) {
+		return std::ranges::all_of(tracks, [&](const auto *track) {
+			return candidate.CanAnimate(*track);
+		});
+	};
+	const auto binding = std::ranges::find_if(player.bindings, [&](const auto &entry) {
+		return entry.first == slot;
+	});
+	const auto id = binding == player.bindings.end() ? 0 : binding->second;
+	const auto *target = scene.FindObject(id);
+	const bool incompatible = target && !canBind(*target);
+	std::string preview = "(None)";
+	if (target) {
+		preview = target->name.empty() ? "Object" : target->name;
+		if (incompatible) {
+			preview = "Incompatible: " + preview;
+		}
+	} else if (id != 0) {
+		preview = std::format("Missing object (ID {})", id);
+	}
+	ImGui::PushID(static_cast<int>(slot));
+	const auto field = std::format("Binding {}", slot);
+	const bool chooseTarget = ImGui::BeginCombo(
+	    field.c_str(), preview.c_str(), ImGuiComboFlags_HeightLarge);
+	if (incompatible) {
+		ImGui::SetItemTooltip(
+		    "%s\nThe target cannot animate every track in this binding.",
+		    preview.c_str());
+	} else if (!target && id != 0) {
+		ImGui::SetItemTooltip("%s", preview.c_str());
+	}
+	if (chooseTarget) {
+		DrawBindingChoices(player, slot, id, binding, canBind);
+	}
+	ImGui::PopID();
+}
+
+void InspectorPanel::DrawFrame::DrawClipBindings(AnimationClipComponent &player) {
+	if (!player.asset.empty() && ImGui::TreeNode("Clip Bindings")) {
+		AnimationClipComponent assetClip;
+		std::string error;
+		if (AnimationClipAsset::Load(player.asset, assetClip, error)) {
+			std::map<SceneObjectId, std::vector<const AnimationClipTrack *>> tracksBySlot;
+			for (const auto &track : assetClip.tracks)
+				tracksBySlot[track.target].push_back(&track);
+			for (const auto &[slot, tracks] : tracksBySlot) {
+				DrawClipBinding(player, slot, tracks);
+			}
+		} else {
+			ui.Text(error);
+		}
+		ImGui::TreePop();
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawAnimationClipAsset(AnimationClipComponent &player) {
+	const auto label = player.asset.empty() ? std::string("(None)")
+	                                        : PathUtils::ToUtf8(player.asset.filename());
+	const auto selectClip = [&](const std::filesystem::path &path) {
+		if (player.asset != path) {
+			player.asset = path;
+			player.bindings.clear();
+		}
+	};
+
+	const bool showClipField = !player.asset.empty() ||
+	                           (assets && !assets->GetAnimationClips().empty());
+	if (showClipField && ImGui::BeginCombo("Animation Clip", label.c_str())) {
+		if (ImGui::Selectable("None", player.asset.empty()))
+			selectClip({});
+		if (assets)
+			for (const auto &path : assets->GetAnimationClips()) {
+				const auto name = PathUtils::ToUtf8(path.lexically_relative(
+				    assets->GetRootDirectory()));
+				if (ImGui::Selectable(name.c_str(), path == player.asset))
+					selectClip(path);
+			}
+		ImGui::EndCombo();
+	}
+	if (showClipField) {
+		if (const auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::ANIMATION_CLIP);
+		    !dropped.empty())
+			selectClip(dropped);
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawAnimationClip() {
+	bool animationClipOpen = false;
+	if (object->animationClip) {
+		const bool usesAsset = object->animationClip->usesAsset;
+		if (usesAsset) {
+			animationClipOpen = ui.CollapsingHeader("Animation Player");
+			ImGui::SetItemTooltip("Right-click for animation component actions.");
+		} else {
+			ui.Text("Legacy Animation Clip");
+			ImGui::SetItemTooltip("%.2f s  /  %zu tracks\nRight-click for clip actions.",
+			                      object->animationClip->duration, object->animationClip->tracks.size());
+		}
+		if (ImGui::BeginPopupContextItem("AnimationClipActions")) {
+			if (ui.MenuItem(usesAsset ? "Remove Animation Player" : "Remove Animation Clip"))
+				animationClipChange.emplace(std::nullopt);
+			ImGui::EndPopup();
+		}
+	}
+	if (animationClipOpen) {
+		auto player = *object->animationClip;
+		DrawAnimationClipAsset(player);
+
+		if (!player.asset.empty()) {
+			ImGui::Checkbox("Play on Start##AnimationPlayer", &player.playOnStart);
+			ImGui::SameLine();
+			ImGui::Checkbox("Loop##AnimationPlayer", &player.loop);
+		}
+		DrawClipBindings(player);
+		if (!animationClipChange && player != *object->animationClip)
+			animationClipChange.emplace(std::move(player));
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawDirectionalLight() {
+	if (object->directionalLight) {
+		ui.Text("Directional Light");
+		bool editDirectionalLight = false;
+		ImGui::SetItemTooltip("Right-click for directional light actions.");
+		if (ImGui::BeginPopupContextItem("DirectionalLightActions")) {
+			editDirectionalLight = ui.MenuItem("Edit Directional Light...");
+			if (ui.MenuItem("Remove Directional Light")) {
+				directionalLightChange.emplace(std::nullopt);
+			}
+			ImGui::EndPopup();
+		}
+		if (editDirectionalLight) {
+			panel.directionalLightDraft_ = *object->directionalLight;
+			ui.OpenPopup("Edit Directional Light");
+		}
+
+		if (ui.BeginPopupModal("Edit Directional Light")) {
+			auto &draft = panel.directionalLightDraft_;
+			ImGui::ColorEdit3("Light Color", draft.color.data());
+			ImGui::SliderFloat("Light Intensity", &draft.intensity, 0.0f,
+			                   DirectionalLightData::kMaxIntensity);
+			DrawDirectionalShadows(draft.shadows);
+
+			const bool changedLight = draft != *object->directionalLight;
+			if (changedLight && draft.IsValid()) {
+				if (ui.Button("Apply")) {
+					directionalLightChange.emplace(draft);
+					ui.CloseCurrentPopup();
+				}
+				ui.SameLine();
+			}
+
+			if (ui.Button(changedLight ? "Cancel" : "Close")) {
+				ui.CloseCurrentPopup();
+			}
+			ui.EndPopup();
+		}
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawLightsTriggersAndCamera() {
+	changed |=
+	    PointLightInspector{}.Draw(ui, inspectedObjectId, *object, history);
+	changed |=
+	    SpotLightInspector{}.Draw(ui, inspectedObjectId, *object, history);
+
+	changed |= panel.triggerActionsInspector_.Draw(
+	    ui, scene, inspectedObjectId, *object, history,
+	    panel.sceneLocationRequest_,
+	    assets ? std::span<const std::filesystem::path>(assets->GetSceneTargets())
+	           : std::span<const std::filesystem::path>{},
+	    inputBindings);
+
+	CameraInspector::Request cameraRequest;
+	changed |= CameraInspector{}.Draw(ui, inspectedObjectId, *object, history,
+	                                  cameraRequest);
+
+	if (cameraRequest.action == CameraInspector::Action::PLAY_FROM_CAMERA) {
+		panel.objectRequest_ = {ObjectAction::PLAY_FROM_CAMERA,
+		                  cameraRequest.objectId};
+	} else if (cameraRequest.action == CameraInspector::Action::ALIGN_VIEW) {
+		panel.objectRequest_ = {ObjectAction::ALIGN_CAMERA_VIEW,
+		                  cameraRequest.objectId};
+	} else if (cameraRequest.action == CameraInspector::Action::MAKE_PRIMARY) {
+		panel.objectRequest_ = {ObjectAction::MAKE_PRIMARY_CAMERA,
+		                  cameraRequest.objectId};
+	}
+
+	changed |= panel.gameplayInspector_.Draw(
+	    ui, scene, inspectedObjectId, *object, history);
+}
+
+bool InspectorPanel::DrawFrame::ComponentItem(const char *name, bool available, bool &hasMatches) {
+	if (!available || !MatchesNameSearch(name, panel.componentSearch_)) {
+		return false;
+	}
+	hasMatches = true;
+	return ui.MenuItem(name);
+}
+
+void InspectorPanel::DrawFrame::DrawAddGeometryAndAudio(bool &hasMatches) {
+	if (ComponentItem("Mesh", !object->mesh, hasMatches)) {
+		panel.objectRequest_ = {ObjectAction::ADD_MESH, inspectedObjectId};
+	}
+
+	if (ComponentItem("Mesh Renderer", !object->meshRenderer, hasMatches)) {
+		panel.objectRequest_ = {ObjectAction::ADD_MESH_RENDERER,
+		                  inspectedObjectId};
+	}
+
+	if (ComponentItem("Collider", !object->collider, hasMatches))
+		panel.colliderFitRequest_ = inspectedObjectId;
+
+	if (ComponentItem("Audio Source", !object->audioSource, hasMatches))
+		changed |= history.SetAudioSource(inspectedObjectId,
+		                                  AudioSourceComponent{});
+	if (ComponentItem("Audio Listener", !object->audioListener, hasMatches))
+		changed |= history.SetAudioListener(inspectedObjectId,
+		                                    AudioListenerComponent{});
+}
+
+void InspectorPanel::DrawFrame::DrawAddLightsAndUI(bool &hasMatches) {
+	if (ComponentItem("Directional Light", !object->directionalLight, hasMatches)) {
+		directionalLightChange.emplace(DirectionalLightComponent{});
+	}
+
+	if (ComponentItem("Point Light", !object->pointLight, hasMatches)) {
+		changed |=
+		    history.SetPointLight(inspectedObjectId, PointLightComponent{});
+	}
+
+	if (!object->canvas && !object->rectTransform) {
+		if (ComponentItem("Canvas", true, hasMatches))
+			changed |= history.SetCanvas(inspectedObjectId, CanvasComponent{});
+		if (ComponentItem("Rect Transform", true, hasMatches))
+			changed |= history.SetRectTransform(inspectedObjectId,
+			                                    RectTransformComponent{});
+	}
+	if (object->rectTransform) {
+		if (ComponentItem("UI Button", !object->button, hasMatches))
+			changed |= history.SetButton(inspectedObjectId, ButtonComponent{});
+		if (ComponentItem("UI Text", !object->text, hasMatches))
+			changed |= history.SetText(inspectedObjectId, TextComponent{});
+		if (ComponentItem("UI Image", !object->image, hasMatches))
+			changed |= history.SetImage(inspectedObjectId, ImageComponent{});
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawAddPhysicsAndAnimation(bool &hasMatches) {
+	if (ComponentItem("Rigid Body", !object->rigidBody, hasMatches))
+		changed |=
+		    history.SetRigidBody(inspectedObjectId, RigidBodySettings{});
+	if (ComponentItem("Lua Script", !object->script, hasMatches))
+		changed |= history.SetScript(inspectedObjectId, ScriptComponent{});
+
+	if (ComponentItem("Animator", !object->animator, hasMatches))
+		changed |=
+		    history.SetAnimator(inspectedObjectId, AnimatorComponent{});
+	if (ComponentItem("Particle Emitter", !object->particleEmitter, hasMatches))
+		changed |= history.SetParticleEmitter(inspectedObjectId,
+		                                      ParticleEmitterComponent{});
+	if (ComponentItem("Transform Animation", !object->transformAnimation, hasMatches))
+		changed |= history.SetTransformAnimation(
+		    inspectedObjectId, TransformAnimationComponent{});
+	if (ComponentItem("Motion Path", !object->motionPath, hasMatches)) {
+		changed |=
+		    history.SetMotionPath(inspectedObjectId, MotionPathComponent{});
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawAddAppearanceAndGameplay(bool &hasMatches) {
+	if (ComponentItem("Spot Light", !object->spotLight, hasMatches)) {
+		changed |=
+		    history.SetSpotLight(inspectedObjectId, SpotLightComponent{});
+	}
+
+	if (ComponentItem("Color Tint", !object->colorTint, hasMatches)) {
+		changed |= history.SetColorTint(inspectedObjectId, ColorTint{});
+	}
+
+	if (ComponentItem("Character Controller", !object->character, hasMatches)) {
+		changed |=
+		    history.SetCharacter(inspectedObjectId, CharacterSettings{});
+	}
+
+	if (ComponentItem("Camera", !object->camera, hasMatches)) {
+		panel.objectRequest_ = {ObjectAction::ADD_CAMERA, inspectedObjectId};
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawAddCameraAndTriggerComponents(bool &hasMatches) {
+	if (ComponentItem("Follow Camera", !object->followCamera, hasMatches)) {
+		changed |= history.SetFollowCamera(inspectedObjectId,
+		                                   FollowCameraSettings{});
+	}
+
+	if (ComponentItem("Animation Player", !object->animationClip, hasMatches)) {
+		AnimationClipComponent player;
+		player.usesAsset = true;
+		animationClipChange.emplace(std::move(player));
+	}
+
+	if (ComponentItem("Trigger Actions", !object->triggerActions, hasMatches)) {
+		changed |= history.SetTriggerActions(inspectedObjectId,
+		                                     TriggerActionsComponent{});
+	}
+
+	if (ComponentItem("Respawn", !object->respawn, hasMatches)) {
+		changed |= history.SetRespawn(inspectedObjectId, RespawnSettings{});
+	}
+}
+
+void InspectorPanel::DrawFrame::DrawAddComponentMenu() {
+	ui.Separator();
+
+	const auto componentScope = std::to_string(inspectedObjectId);
+	ImGui::PushID(componentScope.c_str());
+
+	const bool openingComponents = ui.Button("Add Component");
+	if (openingComponents) {
+		panel.componentSearch_.clear();
+		ImGui::OpenPopup("AddComponentMenu");
+	}
+
+	if (ImGui::BeginPopup("AddComponentMenu")) {
+		if (openingComponents) {
+			ImGui::SetKeyboardFocusHere();
+		}
+		ImGui::SetNextItemWidth(240.0f);
+		ui.InputText("Search###ComponentSearch", panel.componentSearch_);
+		ui.Separator();
+
+		bool hasMatches = false;
+		DrawAddGeometryAndAudio(hasMatches);
+		DrawAddLightsAndUI(hasMatches);
+		DrawAddPhysicsAndAnimation(hasMatches);
+		DrawAddAppearanceAndGameplay(hasMatches);
+		DrawAddCameraAndTriggerComponents(hasMatches);
+
+		if (!hasMatches) {
+			ui.Text(panel.componentSearch_.empty() ? "No components available."
+			                                 : "No available components match the search.");
+		}
+		ImGui::EndPopup();
+	}
+
+	ImGui::PopID();
+}
+
+void InspectorPanel::DrawFrame::ApplyAnimationClipChange() {
+	if (animationClipChange) {
+		history.CommitEdit();
+		changed |= history.ApplySceneChanges(
+		    [&](Scene &candidate) {
+			    auto *target = candidate.FindObject(inspectedObjectId);
+			    if (!target)
+				    return false;
+			    target->animationClip = *animationClipChange;
+			    return true;
+		    },
+		    "Edit Animation Player");
+	}
+}
+
+void InspectorPanel::DrawFrame::ApplyDirectionalLightChange() {
+	if (directionalLightChange) {
+		history.CommitEdit();
+		changed |= history.ApplySceneChanges(
+		    [&](Scene &candidate) {
+			    auto *edited = candidate.FindObject(inspectedObjectId);
+			    if (!edited)
+				    return false;
+
+			    edited->directionalLight = *directionalLightChange;
+
+			    if (edited->directionalLight &&
+			        edited->directionalLight->shadows.enabled) {
+				    // 影を有効にした平行光へ、影の担当を移す。
+				    for (const auto &[id, other] : candidate.GetObjects()) {
+					    if (id != inspectedObjectId && other.directionalLight &&
+					        other.directionalLight->shadows.enabled) {
+						    candidate.FindObject(id)->directionalLight->shadows.enabled =
+						        false;
+					    }
+				    }
+			    }
+
+			    return true;
+		    },
+		    "Edit Directional Light");
+	}
+}
+
 bool InspectorPanel::Draw(
     const ImGuiSystem &ui, Scene &scene, SceneObjectId selectedObjectId, bool singleSelection,
     EditorHistory &history, bool canPasteTransform, ModelManager *models,
@@ -275,690 +1078,24 @@ bool InspectorPanel::Draw(
 		return false;
 	}
 
-	bool changed = false;
-
-	{
-		std::string edited = object->name;
-
-		// 名前や選択物体が変わっても、別の入力欄の編集状態を引き継がない
-		const bool locked = lockedObjectId_ != 0;
-		const auto label = std::format("{}###ObjectName{}",
-		                               locked ? "Name (Locked)" : "Name",
-		                               inspectedObjectId);
-
-		if (focusName) {
-			ImGui::SetKeyboardFocusHere();
-			renameObjectId_ = 0;
-		}
-
-		const bool editedValue = ui.InputText(label.c_str(), edited);
-		if (ApplyNameEdit(history, inspectedObjectId, edited, editedValue,
-		                  object->name)) {
-			changed = true;
-		}
-		if (ImGui::BeginItemTooltip()) {
-			ui.Text(std::format("ID: {}", inspectedObjectId));
-			ui.Text(locked ? "Right-click to unlock Inspector."
-			               : "Right-click to keep Inspector on this object.");
-			ImGui::EndTooltip();
-		}
-		if (ImGui::BeginPopupContextItem("InspectorNameActions")) {
-			if (ui.MenuItem(locked ? "Unlock Inspector" : "Lock Inspector")) {
-				history.CommitEdit();
-				lockedObjectId_ = locked ? 0 : inspectedObjectId;
-				rotationObjectId_ = 0;
-				object = scene.FindObject(inspectedObjectId);
-			}
-			ImGui::EndPopup();
-		}
-	}
-
-	if (tagObjectId_ != inspectedObjectId || !tagEditing_)
-		tagDraft_ = object->tag;
-	tagObjectId_ = inspectedObjectId;
-	const auto tagLabel = std::format("Tag###ObjectTag{}", inspectedObjectId);
-	ui.InputText(tagLabel.c_str(), tagDraft_);
-	tagEditing_ = ImGui::IsItemActive();
-	const bool validTag = SceneObject::IsValidTag(tagDraft_);
-	if (!validTag)
-		ImGui::SetItemTooltip("Tag must contain at most 64 UTF-8 bytes.");
-	if (ImGui::IsItemDeactivatedAfterEdit() && tagDraft_ != object->tag &&
-	    validTag) {
-		history.CommitEdit();
-		changed |= history.ApplySceneChanges(
-		    [&](Scene &candidate) {
-			    auto *edited = candidate.FindObject(inspectedObjectId);
-			    if (!edited)
-				    return false;
-			    edited->tag = tagDraft_;
-			    return true;
-		    },
-		    "Edit Object Tag");
-		object = scene.FindObject(inspectedObjectId);
-	}
-
-	bool active = object->active;
-
-	if (ImGui::Checkbox("Active", &active)) {
-		const SceneObjectId targets[]{inspectedObjectId};
-		changed |= history.SetActive(targets, active);
-		// グループ履歴の確定でシーンの物体を置き換えるため、参照を取得し直す。
-		object = scene.FindObject(inspectedObjectId);
-	}
-
-	if (object->active && !SceneActivity::IsActive(scene, inspectedObjectId))
-		ui.Text("Inactive in Hierarchy");
-	ui.Separator();
-
-	const bool transformExpanded =
-	    ui.CollapsingHeader("Local Transform###Transform");
-
-	if (ImGui::BeginPopupContextItem("TransformTools")) {
-		if (!singleSelection || inspectedObjectId != selectedObjectId)
-			ImGui::TextDisabled("Inspected object only");
-
-		if (ui.MenuItem("Copy Transform")) {
-			objectRequest_ = {ObjectAction::COPY_TRANSFORM, inspectedObjectId};
-		}
-
-		if (canPasteTransform && ui.MenuItem("Paste Transform")) {
-			objectRequest_ = {ObjectAction::PASTE_TRANSFORM, inspectedObjectId};
-		}
-
-		if (!TransformUtils::AreEqual(object->transform, Transform{}) &&
-		    ui.MenuItem("Reset Transform")) {
-			objectRequest_ = {ObjectAction::RESET_TRANSFORM, inspectedObjectId};
-		}
-
-		ImGui::EndPopup();
-	}
-
-	if (transformExpanded) {
-		Transform &transform = object->transform;
-
-		{
-			const Transform before = transform;
-			Transform edited = before;
-
-			const bool editedValue = ui.DragFloat3(
-			    "Position", edited.translation, 0.01f, -10000.0f, 10000.0f);
-
-			if (ApplyTransformEdit(history, inspectedObjectId, before, edited,
-			                       editedValue, transform)) {
-				changed = true;
-			}
-		}
-
-		{
-			const Transform before = transform;
-			Transform edited = before;
-
-			Transform displayed;
-			displayed.rotation = displayedRotation_;
-			Transform current;
-			current.rotation = before.rotation;
-
-			// 選択変更、Undo・Redo、ギズモ操作などの外部変更だけ再変換する
-			if (rotationObjectId_ != inspectedObjectId ||
-			    !TransformUtils::AreEqual(displayed, current)) {
-				const auto radians =
-				    TransformUtils::RotationToEuler(before.rotation);
-
-				rotationDegrees_ = {
-				    DirectX::XMConvertToDegrees(radians.x),
-				    DirectX::XMConvertToDegrees(radians.y),
-				    DirectX::XMConvertToDegrees(radians.z),
-				};
-				rotationObjectId_ = inspectedObjectId;
-			}
-
-			const bool editedValue = ui.DragFloat3(
-			    "Rotation", rotationDegrees_, 0.5f, -360.0f, 360.0f, "%.1f");
-
-			// 表示は度数、シーンの保持値は単位クォータニオン
-			if (editedValue) {
-				edited.rotation = TransformUtils::RotationFromEuler({
-				    DirectX::XMConvertToRadians(rotationDegrees_.x),
-				    DirectX::XMConvertToRadians(rotationDegrees_.y),
-				    DirectX::XMConvertToRadians(rotationDegrees_.z),
-				});
-			}
-
-			if (ApplyTransformEdit(history, inspectedObjectId, before, edited,
-			                       editedValue, transform)) {
-				changed = true;
-			}
-
-			displayedRotation_ = transform.rotation;
-		}
-
-		{
-			const Transform before = transform;
-			Transform edited = before;
-
-			const bool editedValue =
-			    ui.DragFloat3("Scale", edited.scale, 0.01f, 0.001f, 1000.0f);
-
-			if (ApplyTransformEdit(history, inspectedObjectId, before, edited,
-			                       editedValue, transform)) {
-				changed = true;
-			}
-		}
-	}
-
-	prefabRequest_ = PrefabInspector{}.Draw(
-	    ui, scene, inspectedObjectId, true, singleSelection ? selectedObjectId : 0);
-	changed |=
-	    RigidBodyInspector{}.Draw(ui, inspectedObjectId, *object, history);
-	changed |= UIInspector{}.Draw(
-	    ui, inspectedObjectId, *object, history,
-	    assets ? std::span<const std::filesystem::path>{assets->GetTextures()}
-	           : std::span<const std::filesystem::path>{});
-	changed |= scriptInspector_.Draw(
-	    ui, scene, inspectedObjectId, *object, history,
-	    assets ? std::span<const std::filesystem::path>{assets->GetScripts()}
-	           : std::span<const std::filesystem::path>{},
-	    assets ? std::span<const std::filesystem::path>{assets->GetPrefabs()}
-	           : std::span<const std::filesystem::path>{},
-	    assets ? std::span<const std::filesystem::path>{assets->GetSceneTargets()}
-	           : std::span<const std::filesystem::path>{});
-	changed |=
-	    MotionPathInspector{}.Draw(ui, inspectedObjectId, *object, history);
-	changed |= ParticleEmitterInspector{}.Draw(
-	    ui, inspectedObjectId, *object, history,
-	    assets ? std::span<const std::filesystem::path>{assets->GetTextures()}
-	           : std::span<const std::filesystem::path>{});
-	changed |= AnimatorInspector{}.Draw(ui, inspectedObjectId, *object, history,
-	                                    models);
-	changed |= TransformAnimationInspector{}.Draw(ui, inspectedObjectId,
-	                                              *object, history);
-
-	bool meshOpen = false;
-	if (object->mesh) {
-		meshOpen = ui.CollapsingHeader("Mesh");
-		ImGui::SetItemTooltip("Right-click for mesh actions.");
-		if (ImGui::BeginPopupContextItem("MeshActions")) {
-			if (!object->mesh->modelPath.empty()) {
-				if (ImGui::MenuItem("Preload on Scene Load", nullptr, object->mesh->preload)) {
-					auto mesh = *object->mesh;
-					mesh.preload = !mesh.preload;
-					changed |= history.SetMesh(inspectedObjectId, std::move(mesh));
-				}
-			}
-			if (ui.MenuItem("Remove Mesh"))
-				objectRequest_ = {ObjectAction::REMOVE_MESH, inspectedObjectId};
-			ImGui::EndPopup();
-		}
-	}
-	const bool hasModelCandidates = assets && !assets->GetModels().empty();
-	if (meshOpen && (!object->mesh->modelPath.empty() || hasModelCandidates)) {
-		const auto label = std::format(
-		    "{}###MeshAsset{}",
-		    object->mesh->modelPath.empty()
-		        ? "Drop model here"
-		        : PathUtils::ToUtf8(object->mesh->modelPath.filename()),
-		    inspectedObjectId);
-
-		if (ImGui::Button(label.c_str(),
-		                  {ImGui::GetContentRegionAvail().x, 0.0f}) &&
-		    !object->mesh->modelPath.empty()) {
-			assetRevealPath_ = object->mesh->modelPath;
-		}
-
-		if (auto path = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::MODEL);
-		    !path.empty()) {
-			modelRequest_ = {inspectedObjectId, std::move(path)};
-		}
-
-		if (object->mesh->modelPath.empty()) {
-			ImGui::SetItemTooltip("Drag a model from Assets to assign it.");
-		} else {
-			ImGui::SetItemTooltip(
-			    "%s\nClick to reveal in Assets.%s",
-			    PathUtils::ToUtf8(object->mesh->modelPath).c_str(),
-			    hasModelCandidates ? " Drop a model here to replace it." : "");
-		}
-	} else if (meshOpen) {
-		ImGui::TextDisabled("Import a model in Assets to assign it here.");
-	}
-
-	bool rendererOpen = false;
-	if (object->meshRenderer) {
-		rendererOpen = ui.CollapsingHeader("Mesh Renderer");
-		ImGui::SetItemTooltip("Right-click for renderer actions.");
-		if (ImGui::BeginPopupContextItem("MeshRendererActions")) {
-			if (ui.MenuItem("Remove Mesh Renderer", nullptr, true))
-				objectRequest_ = {ObjectAction::REMOVE_MESH_RENDERER, inspectedObjectId};
-			ImGui::EndPopup();
-		}
-	}
-	if (rendererOpen) {
-		bool visible = object->meshRenderer->visible;
-
-		if (ImGui::Checkbox("Visible", &visible)) {
-			visibilityRequest_ = {inspectedObjectId, visible};
-		}
-
-		if (models && assets) {
-			if (object->HasMesh() &&
-			    !models->FindLoaded(object->mesh->modelPath) &&
-			    (slotModelPath_ != object->mesh->modelPath ||
-			     slotModelRevision_ != models->GetCacheRevision())) {
-				auto attempted = object->mesh->modelPath;
-				models->Load(attempted);
-				slotModelPath_.swap(attempted);
-				slotModelRevision_ = models->GetCacheRevision();
-			}
-
-			changed |= textureSlots_.Draw(
-			    ui, inspectedObjectId, *object, history, *models, *assets,
-			    assetRevealPath_);
-		}
-
-	}
-
-	changed |=
-	    ColorTintInspector{}.Draw(ui, inspectedObjectId, *object, history);
-
-	bool fitRequested = false;
-	changed |= ColliderInspector{}.Draw(ui, scene, inspectedObjectId, *object,
-	                                    history, fitRequested);
-	if (fitRequested)
-		colliderFitRequest_ = inspectedObjectId;
-
-	changed |= audioInspector_.Draw(ui, inspectedObjectId, *object, history,
-	                                assets, assetRevealPath_);
-
-	std::optional<std::optional<AnimationClipComponent>> animationClipChange;
-	bool animationClipOpen = false;
-	if (object->animationClip) {
-		const bool usesAsset = object->animationClip->usesAsset;
-		if (usesAsset) {
-			animationClipOpen = ui.CollapsingHeader("Animation Player");
-			ImGui::SetItemTooltip("Right-click for animation component actions.");
-		} else {
-			ui.Text("Legacy Animation Clip");
-			ImGui::SetItemTooltip("%.2f s  /  %zu tracks\nRight-click for clip actions.",
-			                      object->animationClip->duration, object->animationClip->tracks.size());
-		}
-		if (ImGui::BeginPopupContextItem("AnimationClipActions")) {
-			if (ui.MenuItem(usesAsset ? "Remove Animation Player" : "Remove Animation Clip"))
-				animationClipChange.emplace(std::nullopt);
-			ImGui::EndPopup();
-		}
-	}
-	if (animationClipOpen) {
-		auto player = *object->animationClip;
-		const auto label = player.asset.empty() ? std::string("(None)")
-		                                        : PathUtils::ToUtf8(player.asset.filename());
-		const auto selectClip = [&](const std::filesystem::path &path) {
-			if (player.asset != path) {
-				player.asset = path;
-				player.bindings.clear();
-			}
-		};
-
-		const bool showClipField = !player.asset.empty() ||
-		                           (assets && !assets->GetAnimationClips().empty());
-		if (showClipField && ImGui::BeginCombo("Animation Clip", label.c_str())) {
-			if (ImGui::Selectable("None", player.asset.empty()))
-				selectClip({});
-			if (assets)
-				for (const auto &path : assets->GetAnimationClips()) {
-					const auto name = PathUtils::ToUtf8(path.lexically_relative(
-					    assets->GetRootDirectory()));
-					if (ImGui::Selectable(name.c_str(), path == player.asset))
-						selectClip(path);
-				}
-			ImGui::EndCombo();
-		}
-		if (showClipField) {
-			if (const auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::ANIMATION_CLIP);
-			    !dropped.empty())
-				selectClip(dropped);
-		}
-
-		if (!player.asset.empty()) {
-			ImGui::Checkbox("Play on Start##AnimationPlayer", &player.playOnStart);
-			ImGui::SameLine();
-			ImGui::Checkbox("Loop##AnimationPlayer", &player.loop);
-		}
-		if (!player.asset.empty() && ImGui::TreeNode("Clip Bindings")) {
-			AnimationClipComponent assetClip;
-			std::string error;
-			if (AnimationClipAsset::Load(player.asset, assetClip, error)) {
-				std::map<SceneObjectId, std::vector<const AnimationClipTrack *>> tracksBySlot;
-				for (const auto &track : assetClip.tracks)
-					tracksBySlot[track.target].push_back(&track);
-				for (const auto &[slot, tracks] : tracksBySlot) {
-					const auto canBind = [&](const SceneObject &candidate) {
-						return std::ranges::all_of(tracks, [&](const auto *track) {
-							return candidate.CanAnimate(*track);
-						});
-					};
-					const auto binding = std::ranges::find_if(player.bindings, [&](const auto &entry) {
-						return entry.first == slot;
-					});
-					const auto id = binding == player.bindings.end() ? 0 : binding->second;
-					const auto *target = scene.FindObject(id);
-					const bool incompatible = target && !canBind(*target);
-					std::string preview = "(None)";
-					if (target) {
-						preview = target->name.empty() ? "Object" : target->name;
-						if (incompatible) {
-							preview = "Incompatible: " + preview;
-						}
-					} else if (id != 0) {
-						preview = std::format("Missing object (ID {})", id);
-					}
-					ImGui::PushID(static_cast<int>(slot));
-					const auto field = std::format("Binding {}", slot);
-					const bool chooseTarget = ImGui::BeginCombo(
-					    field.c_str(), preview.c_str(), ImGuiComboFlags_HeightLarge);
-					if (incompatible) {
-						ImGui::SetItemTooltip(
-						    "%s\nThe target cannot animate every track in this binding.",
-						    preview.c_str());
-					} else if (!target && id != 0) {
-						ImGui::SetItemTooltip("%s", preview.c_str());
-					}
-					if (chooseTarget) {
-						if (ImGui::IsWindowAppearing()) {
-							animationBindingSearch_.clear();
-							ImGui::SetKeyboardFocusHere();
-						}
-						ui.InputText("Search", animationBindingSearch_);
-						if (ImGui::Selectable("None", id == 0) &&
-						    binding != player.bindings.end())
-							binding->second = 0;
-						bool found = false;
-						for (const auto &[candidateId, candidate] : scene.GetObjects()) {
-							if (!canBind(candidate))
-								continue;
-							const auto idText = std::to_string(candidateId);
-							const auto name = std::format("{} (ID {})",
-							    candidate.name.empty() ? "Object" : candidate.name,
-							    idText);
-							if (!MatchesNameSearch(name, animationBindingSearch_))
-								continue;
-							found = true;
-							const auto candidateLabel = name + "###" + idText;
-							if (ImGui::Selectable(candidateLabel.c_str(), candidateId == id)) {
-								if (binding == player.bindings.end())
-									player.bindings.emplace_back(slot, candidateId);
-								else
-									binding->second = candidateId;
-								break;
-							}
-						}
-						if (!found) {
-							ImGui::TextDisabled("No compatible objects match.");
-						}
-						ImGui::EndCombo();
-					}
-					ImGui::PopID();
-				}
-			} else {
-				ui.Text(error);
-			}
-			ImGui::TreePop();
-		}
-		if (!animationClipChange && player != *object->animationClip)
-			animationClipChange.emplace(std::move(player));
-	}
-
-	std::optional<std::optional<DirectionalLightComponent>> directionalLightChange;
-	if (object->directionalLight) {
-		ui.Text("Directional Light");
-		bool editDirectionalLight = false;
-		ImGui::SetItemTooltip("Right-click for directional light actions.");
-		if (ImGui::BeginPopupContextItem("DirectionalLightActions")) {
-			editDirectionalLight = ui.MenuItem("Edit Directional Light...");
-			if (ui.MenuItem("Remove Directional Light")) {
-				directionalLightChange.emplace(std::nullopt);
-			}
-			ImGui::EndPopup();
-		}
-		if (editDirectionalLight) {
-			directionalLightDraft_ = *object->directionalLight;
-			ui.OpenPopup("Edit Directional Light");
-		}
-
-		if (ui.BeginPopupModal("Edit Directional Light")) {
-			auto &draft = directionalLightDraft_;
-			ImGui::ColorEdit3("Light Color", draft.color.data());
-			ImGui::SliderFloat("Light Intensity", &draft.intensity, 0.0f,
-			                   DirectionalLightData::kMaxIntensity);
-			DrawDirectionalShadows(draft.shadows);
-
-			const bool changedLight = draft != *object->directionalLight;
-			if (changedLight && draft.IsValid()) {
-				if (ui.Button("Apply")) {
-					directionalLightChange.emplace(draft);
-					ui.CloseCurrentPopup();
-				}
-				ui.SameLine();
-			}
-
-			if (ui.Button(changedLight ? "Cancel" : "Close")) {
-				ui.CloseCurrentPopup();
-			}
-			ui.EndPopup();
-		}
-	}
-
-	changed |=
-	    PointLightInspector{}.Draw(ui, inspectedObjectId, *object, history);
-	changed |=
-	    SpotLightInspector{}.Draw(ui, inspectedObjectId, *object, history);
-
-	changed |= triggerActionsInspector_.Draw(
-	    ui, scene, inspectedObjectId, *object, history,
-	    sceneLocationRequest_,
-	    assets ? std::span<const std::filesystem::path>(assets->GetSceneTargets())
-	           : std::span<const std::filesystem::path>{},
-	    inputBindings);
-
-	CameraInspector::Request cameraRequest;
-	changed |= CameraInspector{}.Draw(ui, inspectedObjectId, *object, history,
-	                                  cameraRequest);
-
-	if (cameraRequest.action == CameraInspector::Action::PLAY_FROM_CAMERA) {
-		objectRequest_ = {ObjectAction::PLAY_FROM_CAMERA,
-		                  cameraRequest.objectId};
-	} else if (cameraRequest.action == CameraInspector::Action::ALIGN_VIEW) {
-		objectRequest_ = {ObjectAction::ALIGN_CAMERA_VIEW,
-		                  cameraRequest.objectId};
-	} else if (cameraRequest.action == CameraInspector::Action::MAKE_PRIMARY) {
-		objectRequest_ = {ObjectAction::MAKE_PRIMARY_CAMERA,
-		                  cameraRequest.objectId};
-	}
-
-	changed |= gameplayInspector_.Draw(
-	    ui, scene, inspectedObjectId, *object, history);
-
-
-	ui.Separator();
-
-	const auto componentScope = std::to_string(inspectedObjectId);
-	ImGui::PushID(componentScope.c_str());
-
-	const bool openingComponents = ui.Button("Add Component");
-	if (openingComponents) {
-		componentSearch_.clear();
-		ImGui::OpenPopup("AddComponentMenu");
-	}
-
-	if (ImGui::BeginPopup("AddComponentMenu")) {
-		if (openingComponents) {
-			ImGui::SetKeyboardFocusHere();
-		}
-		ImGui::SetNextItemWidth(240.0f);
-		ui.InputText("Search###ComponentSearch", componentSearch_);
-		ui.Separator();
-
-		bool hasMatches = false;
-		const auto componentItem = [&](const char *name, bool available) {
-			if (!available || !MatchesNameSearch(name, componentSearch_)) {
-				return false;
-			}
-			hasMatches = true;
-			return ui.MenuItem(name);
-		};
-
-		if (componentItem("Mesh", !object->mesh)) {
-			objectRequest_ = {ObjectAction::ADD_MESH, inspectedObjectId};
-		}
-
-		if (componentItem("Mesh Renderer", !object->meshRenderer)) {
-			objectRequest_ = {ObjectAction::ADD_MESH_RENDERER,
-			                  inspectedObjectId};
-		}
-
-		if (componentItem("Collider", !object->collider))
-			colliderFitRequest_ = inspectedObjectId;
-
-		if (componentItem("Audio Source", !object->audioSource))
-			changed |= history.SetAudioSource(inspectedObjectId,
-			                                  AudioSourceComponent{});
-		if (componentItem("Audio Listener", !object->audioListener))
-			changed |= history.SetAudioListener(inspectedObjectId,
-			                                    AudioListenerComponent{});
-
-		if (componentItem("Directional Light", !object->directionalLight)) {
-			directionalLightChange.emplace(DirectionalLightComponent{});
-		}
-
-		if (componentItem("Point Light", !object->pointLight)) {
-			changed |=
-			    history.SetPointLight(inspectedObjectId, PointLightComponent{});
-		}
-
-		if (!object->canvas && !object->rectTransform) {
-			if (componentItem("Canvas", true))
-				changed |= history.SetCanvas(inspectedObjectId, CanvasComponent{});
-			if (componentItem("Rect Transform", true))
-				changed |= history.SetRectTransform(inspectedObjectId,
-				                                    RectTransformComponent{});
-		}
-		if (object->rectTransform) {
-			if (componentItem("UI Button", !object->button))
-				changed |= history.SetButton(inspectedObjectId, ButtonComponent{});
-			if (componentItem("UI Text", !object->text))
-				changed |= history.SetText(inspectedObjectId, TextComponent{});
-			if (componentItem("UI Image", !object->image))
-				changed |= history.SetImage(inspectedObjectId, ImageComponent{});
-		}
-		if (componentItem("Rigid Body", !object->rigidBody))
-			changed |=
-			    history.SetRigidBody(inspectedObjectId, RigidBodySettings{});
-		if (componentItem("Lua Script", !object->script))
-			changed |= history.SetScript(inspectedObjectId, ScriptComponent{});
-
-		if (componentItem("Animator", !object->animator))
-			changed |=
-			    history.SetAnimator(inspectedObjectId, AnimatorComponent{});
-		if (componentItem("Particle Emitter", !object->particleEmitter))
-			changed |= history.SetParticleEmitter(inspectedObjectId,
-			                                      ParticleEmitterComponent{});
-		if (componentItem("Transform Animation", !object->transformAnimation))
-			changed |= history.SetTransformAnimation(
-			    inspectedObjectId, TransformAnimationComponent{});
-		if (componentItem("Motion Path", !object->motionPath)) {
-			changed |=
-			    history.SetMotionPath(inspectedObjectId, MotionPathComponent{});
-		}
-
-		if (componentItem("Spot Light", !object->spotLight)) {
-			changed |=
-			    history.SetSpotLight(inspectedObjectId, SpotLightComponent{});
-		}
-
-		if (componentItem("Color Tint", !object->colorTint)) {
-			changed |= history.SetColorTint(inspectedObjectId, ColorTint{});
-		}
-
-		if (componentItem("Character Controller", !object->character)) {
-			changed |=
-			    history.SetCharacter(inspectedObjectId, CharacterSettings{});
-		}
-
-		if (componentItem("Camera", !object->camera)) {
-			objectRequest_ = {ObjectAction::ADD_CAMERA, inspectedObjectId};
-		}
-
-
-		if (componentItem("Follow Camera", !object->followCamera)) {
-			changed |= history.SetFollowCamera(inspectedObjectId,
-			                                   FollowCameraSettings{});
-		}
-
-		if (componentItem("Animation Player", !object->animationClip)) {
-			AnimationClipComponent player;
-			player.usesAsset = true;
-			animationClipChange.emplace(std::move(player));
-		}
-
-		if (componentItem("Trigger Actions", !object->triggerActions)) {
-			changed |= history.SetTriggerActions(inspectedObjectId,
-			                                     TriggerActionsComponent{});
-		}
-
-		if (componentItem("Respawn", !object->respawn)) {
-			changed |= history.SetRespawn(inspectedObjectId, RespawnSettings{});
-		}
-
-		if (!hasMatches) {
-			ui.Text(componentSearch_.empty() ? "No components available."
-			                                 : "No available components match the search.");
-		}
-		ImGui::EndPopup();
-	}
-
-	ImGui::PopID();
-
-	if (animationClipChange) {
-		history.CommitEdit();
-		changed |= history.ApplySceneChanges(
-		    [&](Scene &candidate) {
-			    auto *target = candidate.FindObject(inspectedObjectId);
-			    if (!target)
-				    return false;
-			    target->animationClip = *animationClipChange;
-			    return true;
-		    },
-		    "Edit Animation Player");
-	}
-
-	if (directionalLightChange) {
-		history.CommitEdit();
-		changed |= history.ApplySceneChanges(
-		    [&](Scene &candidate) {
-			    auto *edited = candidate.FindObject(inspectedObjectId);
-			    if (!edited)
-				    return false;
-
-			    edited->directionalLight = *directionalLightChange;
-
-			    if (edited->directionalLight &&
-			        edited->directionalLight->shadows.enabled) {
-				    // 影を有効にした平行光へ、影の担当を移す。
-				    for (const auto &[id, other] : candidate.GetObjects()) {
-					    if (id != inspectedObjectId && other.directionalLight &&
-					        other.directionalLight->shadows.enabled) {
-						    candidate.FindObject(id)->directionalLight->shadows.enabled =
-						        false;
-					    }
-				    }
-			    }
-
-			    return true;
-		    },
-		    "Edit Directional Light");
-	}
-
+	DrawFrame frame{*this, ui, scene, history, selectedObjectId, inspectedObjectId,
+	                *object, singleSelection, models, assets, inputBindings};
+	frame.DrawName(focusName);
+	frame.DrawTag();
+	frame.DrawActive();
+	frame.DrawTransform(canPasteTransform);
+	frame.DrawComponentInspectors();
+	frame.DrawMesh();
+	frame.DrawMeshRenderer();
+	frame.DrawAppearanceColliderAndAudio();
+	frame.DrawAnimationClip();
+	frame.DrawDirectionalLight();
+	frame.DrawLightsTriggersAndCamera();
+	frame.DrawAddComponentMenu();
+	frame.ApplyAnimationClipChange();
+	frame.ApplyDirectionalLightChange();
 	ui.EndWindow();
-	return changed;
+	return frame.changed;
 }
 
 namespace {
