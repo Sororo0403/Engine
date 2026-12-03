@@ -6,6 +6,7 @@
 #include <map>
 #include <vector>
 class Scene;
+struct MotionPathComponent;
 class CharacterController;
 class TriggerWorld;
 
@@ -51,6 +52,25 @@ class SceneMotion {
 		double seconds = 0;
 		Playback playback = Playback::FORWARD;
 	};
+
+	struct MovingPath {
+		SceneObjectId id{};
+		State &state;
+		double duration{};
+	};
+
+	bool CollectMovingPaths(const Scene &scene, const std::vector<SceneObjectId> &order,
+	                        std::vector<MovingPath> &movingPaths);
+	static double LimitStepAtBoundary(const Scene &scene,
+	                                  const std::vector<MovingPath> &movingPaths,
+	                                  double step);
+	static bool AdvanceStep(
+	    Scene &scene, const std::vector<MovingPath> &movingPaths, double step,
+	    std::map<SceneObjectId, CharacterController> &controllers,
+	    const std::map<SceneObjectId, std::vector<SceneObjectId>> &characterBranches,
+	    TriggerWorld *triggers, std::vector<TriggerEvent> *events);
+	static void AdvanceCursor(const MotionPathComponent &settings, State &state,
+	                          double duration, double step);
 
 	std::map<SceneObjectId, State> states_;
 	static constexpr double kMaximumStep = 1.0 / 120.0;
