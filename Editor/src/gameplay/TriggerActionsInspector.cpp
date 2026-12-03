@@ -16,6 +16,8 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace {
@@ -43,74 +45,44 @@ std::string TargetLabel(const Scene &scene, SceneObjectId id) {
 /// <param name="operation">表示する種別</param>
 /// <returns>Inspectorの項目名</returns>
 const char *OperationLabel(TriggerAction::Operation operation) {
-	switch (operation) {
-	case TriggerAction::Operation::ENABLE:
-		return "Enable";
-	case TriggerAction::Operation::DISABLE:
-		return "Disable";
-	case TriggerAction::Operation::TOGGLE:
-		return "Toggle";
-	case TriggerAction::Operation::PLAY_AUDIO:
-		return "Play Audio";
-	case TriggerAction::Operation::STOP_AUDIO:
-		return "Stop Audio";
-	case TriggerAction::Operation::TELEPORT:
-		return "Teleport";
-	case TriggerAction::Operation::RESPAWN_CHARACTER:
-		return "Respawn Character";
-	case TriggerAction::Operation::LAUNCH_CHARACTER:
-		return "Launch Character";
-	case TriggerAction::Operation::SET_CHECKPOINT:
-		return "Set Checkpoint";
-	case TriggerAction::Operation::SET_CAMERA:
-		return "Set Camera";
-	case TriggerAction::Operation::PLAY_MOTION_PATH:
-		return "Play Motion Path";
-	case TriggerAction::Operation::REVERSE_MOTION_PATH:
-		return "Reverse Motion Path";
-	case TriggerAction::Operation::PAUSE_MOTION_PATH:
-		return "Pause Motion Path";
-	case TriggerAction::Operation::PAUSE_ANIMATION_CLIP:
-		return "Pause Animation Clip";
-	case TriggerAction::Operation::RESUME_ANIMATION_CLIP:
-		return "Resume Animation Clip";
-	case TriggerAction::Operation::PLAY_ANIMATION_CLIP:
-		return "Play Animation Clip";
-	case TriggerAction::Operation::PLAY_TRANSFORM_ANIMATION:
-		return "Play Transform Animation";
-	case TriggerAction::Operation::RESTART_TRANSFORM_ANIMATION:
-		return "Restart Transform Animation";
-	case TriggerAction::Operation::PAUSE_TRANSFORM_ANIMATION:
-		return "Pause Transform Animation";
-	case TriggerAction::Operation::STOP_TRANSFORM_ANIMATION:
-		return "Stop Transform Animation";
-	case TriggerAction::Operation::PLAY_ANIMATOR:
-		return "Play Animator";
-	case TriggerAction::Operation::RESTART_ANIMATOR:
-		return "Restart Animator";
-	case TriggerAction::Operation::PAUSE_ANIMATOR:
-		return "Pause Animator";
-	case TriggerAction::Operation::STOP_ANIMATOR:
-		return "Stop Animator";
-	case TriggerAction::Operation::SEND_SCRIPT_MESSAGE:
-		return "Send Script Message";
-	case TriggerAction::Operation::EMIT_PARTICLES:
-		return "Emit Particles";
-	case TriggerAction::Operation::PAUSE_GAME:
-		return "Pause Game";
-	case TriggerAction::Operation::RESUME_GAME:
-		return "Resume Game";
-	case TriggerAction::Operation::TOGGLE_PAUSE:
-		return "Toggle Pause";
-	case TriggerAction::Operation::RESTART_SCENE:
-		return "Restart Scene";
-	case TriggerAction::Operation::QUIT_GAME:
-		return "Quit Game";
-	case TriggerAction::Operation::LOAD_SCENE:
-		return "Load Scene";
-	}
-
-	return "Invalid";
+	using Operation = TriggerAction::Operation;
+	using LabelEntry = std::pair<Operation, const char *>;
+	static constexpr LabelEntry labels[] = {
+	    {Operation::ENABLE, "Enable"},
+	    {Operation::DISABLE, "Disable"},
+	    {Operation::TOGGLE, "Toggle"},
+	    {Operation::PLAY_AUDIO, "Play Audio"},
+	    {Operation::STOP_AUDIO, "Stop Audio"},
+	    {Operation::TELEPORT, "Teleport"},
+	    {Operation::RESPAWN_CHARACTER, "Respawn Character"},
+	    {Operation::LAUNCH_CHARACTER, "Launch Character"},
+	    {Operation::SET_CHECKPOINT, "Set Checkpoint"},
+	    {Operation::SET_CAMERA, "Set Camera"},
+	    {Operation::PLAY_MOTION_PATH, "Play Motion Path"},
+	    {Operation::REVERSE_MOTION_PATH, "Reverse Motion Path"},
+	    {Operation::PAUSE_MOTION_PATH, "Pause Motion Path"},
+	    {Operation::PAUSE_ANIMATION_CLIP, "Pause Animation Clip"},
+	    {Operation::RESUME_ANIMATION_CLIP, "Resume Animation Clip"},
+	    {Operation::PLAY_ANIMATION_CLIP, "Play Animation Clip"},
+	    {Operation::PLAY_TRANSFORM_ANIMATION, "Play Transform Animation"},
+	    {Operation::RESTART_TRANSFORM_ANIMATION, "Restart Transform Animation"},
+	    {Operation::PAUSE_TRANSFORM_ANIMATION, "Pause Transform Animation"},
+	    {Operation::STOP_TRANSFORM_ANIMATION, "Stop Transform Animation"},
+	    {Operation::PLAY_ANIMATOR, "Play Animator"},
+	    {Operation::RESTART_ANIMATOR, "Restart Animator"},
+	    {Operation::PAUSE_ANIMATOR, "Pause Animator"},
+	    {Operation::STOP_ANIMATOR, "Stop Animator"},
+	    {Operation::SEND_SCRIPT_MESSAGE, "Send Script Message"},
+	    {Operation::EMIT_PARTICLES, "Emit Particles"},
+	    {Operation::PAUSE_GAME, "Pause Game"},
+	    {Operation::RESUME_GAME, "Resume Game"},
+	    {Operation::TOGGLE_PAUSE, "Toggle Pause"},
+	    {Operation::RESTART_SCENE, "Restart Scene"},
+	    {Operation::QUIT_GAME, "Quit Game"},
+	    {Operation::LOAD_SCENE, "Load Scene"},
+	};
+	const auto found = std::ranges::find(labels, operation, &LabelEntry::first);
+	return found == std::end(labels) ? "Invalid" : found->second;
 }
 
 /// <summary>
