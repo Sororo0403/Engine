@@ -9,71 +9,42 @@
 #include <imgui.h>
 #include <limits>
 
-bool TransformAnimationInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
-                                       SceneObject &object,
-                                       EditorHistory &history) const {
-	if (!object.transformAnimation)
-		return false;
-	const bool open = ui.CollapsingHeader("Transform Animation");
-	ImGui::SetItemTooltip("Right-click to remove Transform Animation.");
-	if (ImGui::BeginPopupContextItem("TransformAnimationActions")) {
-		const bool remove = ui.MenuItem("Remove Transform Animation");
-		ImGui::EndPopup();
-		if (remove)
-			return history.SetTransformAnimation(id, std::nullopt);
+namespace {
+void ApplyField(EditorHistory &history, SceneObjectId id, SceneObject &object,
+                const TransformAnimationComponent &edited, bool valueChanged,
+                bool &changed) {
+	const bool begin =
+	    !ImGui::IsItemActivated() || history.BeginTransformAnimation(id);
+	if (begin && valueChanged && edited.IsValid() &&
+	    edited != *object.transformAnimation &&
+	    (history.IsEditing() || history.BeginTransformAnimation(id))) {
+		object.transformAnimation = edited;
+		changed = true;
 	}
-	if (!open)
-		return false;
-	const auto scope = std::to_string(id);
-	ImGui::PushID(scope.c_str());
-	ImGui::PushID("TransformAnimationInspector");
-	bool changed = false;
-	auto edited = *object.transformAnimation;
-	const auto apply = [&](bool valueChanged) {
-		const bool begin =
-		    !ImGui::IsItemActivated() || history.BeginTransformAnimation(id);
-		if (begin && valueChanged && edited.IsValid() &&
-		    edited != *object.transformAnimation &&
-		    (history.IsEditing() || history.BeginTransformAnimation(id))) {
-			object.transformAnimation = edited;
-			changed = true;
+	if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
+		history.CommitEdit();
+}
+
+template <class Option, class Save>
+void DrawOption(const ImGuiSystem &ui, const char *label, Option &option,
+                const char *const (&names)[3], const Save &save) {
+	const int current = static_cast<int>(option);
+	if (!ImGui::BeginCombo(label, current >= 0 && current < 3
+	                                  ? names[current] : "Invalid")) {
+		return;
+	}
+	for (int i = 0; i < 3; ++i) {
+		if (ui.Selectable(names[i], static_cast<int>(option) == i)) {
+			option = static_cast<Option>(i);
+			save();
 		}
-		if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
-			history.CommitEdit();
-	};
-	const char *modes[]{"Once", "Loop", "Ping Pong"};
-	if (ImGui::BeginCombo("Playback", static_cast<int>(edited.mode) >= 0 &&
-	                                          static_cast<int>(edited.mode) < 3
-	                                      ? modes[static_cast<int>(edited.mode)]
-	                                      : "Invalid")) {
-		for (int i = 0; i < 3; ++i)
-			if (ui.Selectable(modes[i], static_cast<int>(edited.mode) == i)) {
-				edited.mode = static_cast<TransformAnimationComponent::Mode>(i);
-				changed |= history.SetTransformAnimation(id, edited);
-			}
-		ImGui::EndCombo();
 	}
-	const char *interpolations[]{"Linear", "Smooth", "Step"};
-	if (ImGui::BeginCombo(
-	        "Interpolation",
-	        static_cast<int>(edited.interpolation) >= 0 &&
-	                static_cast<int>(edited.interpolation) < 3
-	            ? interpolations[static_cast<int>(edited.interpolation)]
-	            : "Invalid")) {
-		for (int i = 0; i < 3; ++i)
-			if (ui.Selectable(interpolations[i],
-			                  static_cast<int>(edited.interpolation) == i)) {
-				edited.interpolation =
-				    static_cast<TransformAnimationComponent::Interpolation>(i);
-				changed |= history.SetTransformAnimation(id, edited);
-			}
-		ImGui::EndCombo();
-	}
-	apply(ImGui::DragFloat("Animation Speed", &edited.speed, .01f, .01f,
-	                       TransformAnimationComponent::kMaximumSpeed, "%.2f",
-	                       ImGuiSliderFlags_AlwaysClamp));
-	if (ImGui::Checkbox("Play On Start", &edited.playOnStart))
-		changed |= history.SetTransformAnimation(id, edited);
+	ImGui::EndCombo();
+}
+
+template <class Apply>
+std::size_t DrawKeys(const ImGuiSystem &ui, TransformAnimationComponent &edited,
+                     const Apply &apply) {
 	std::size_t remove = edited.keys.size();
 
 	if (ImGui::BeginChild("AnimationKeys", {0, 300}, ImGuiChildFlags_Borders)) {
@@ -131,6 +102,45 @@ bool TransformAnimationInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	}
 
 	ImGui::EndChild();
+	return remove;
+}
+} // namespace
+
+bool TransformAnimationInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
+                                       SceneObject &object,
+                                       EditorHistory &history) const {
+	if (!object.transformAnimation)
+		return false;
+	const bool open = ui.CollapsingHeader("Transform Animation");
+	ImGui::SetItemTooltip("Right-click to remove Transform Animation.");
+	if (ImGui::BeginPopupContextItem("TransformAnimationActions")) {
+		const bool remove = ui.MenuItem("Remove Transform Animation");
+		ImGui::EndPopup();
+		if (remove)
+			return history.SetTransformAnimation(id, std::nullopt);
+	}
+	if (!open)
+		return false;
+	const auto scope = std::to_string(id);
+	ImGui::PushID(scope.c_str());
+	ImGui::PushID("TransformAnimationInspector");
+	bool changed = false;
+	auto edited = *object.transformAnimation;
+	const auto apply = [&](bool valueChanged) {
+		ApplyField(history, id, object, edited, valueChanged, changed);
+	};
+	const auto save = [&] {
+		changed |= history.SetTransformAnimation(id, edited);
+	};
+	DrawOption(ui, "Playback", edited.mode, {"Once", "Loop", "Ping Pong"}, save);
+	DrawOption(ui, "Interpolation", edited.interpolation,
+	           {"Linear", "Smooth", "Step"}, save);
+	apply(ImGui::DragFloat("Animation Speed", &edited.speed, .01f, .01f,
+	                       TransformAnimationComponent::kMaximumSpeed, "%.2f",
+	                       ImGuiSliderFlags_AlwaysClamp));
+	if (ImGui::Checkbox("Play On Start", &edited.playOnStart))
+		changed |= history.SetTransformAnimation(id, edited);
+	const std::size_t remove = DrawKeys(ui, edited, apply);
 
 	if (remove < edited.keys.size()) {
 		edited.keys.erase(edited.keys.begin() +
