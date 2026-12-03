@@ -110,13 +110,75 @@ bool ModelAnimationSampler::Initialize(
 	return true;
 }
 
+namespace {
+
+void BuildNodeMatrices(const ModelAnimationData &data, const ModelAnimationPose *source,
+                       float weight, ModelAnimationPose &result) {
+	using namespace DirectX;
+	auto &local = result.localTransforms;
+	result.nodes.resize(local.size());
+
+	for (std::size_t i = 0; i < local.size(); ++i) {
+		const auto &node = data.nodes[i];
+
+		if (source && weight < 1 &&
+		    (source->localTransforms[i] || local[i])) {
+			const auto from =
+			    source->localTransforms[i].value_or(node.bindTransform);
+			const auto to = local[i].value_or(node.bindTransform);
+			local[i] = Transform{
+			    {BlendScale(from.scale.x, to.scale.x, weight),
+			     BlendScale(from.scale.y, to.scale.y, weight),
+			     BlendScale(from.scale.z, to.scale.z, weight)},
+			    BlendRotation(from.rotation, to.rotation, weight),
+			    BlendVector(from.translation, to.translation, weight)};
+		}
+
+		auto matrix = XMLoadFloat4x4(&node.localBind);
+
+		if (auto &t = local[i]) {
+			if (!TransformUtils::TryNormalizeRotation(t->rotation,
+			                                          t->rotation) ||
+			    !TransformUtils::IsValid(*t))
+				throw std::runtime_error(
+				    "Model animation transform became invalid.");
+			matrix = TransformUtils::MakeWorldMatrix(*t);
+		}
+
+		const int parent = data.nodes[i].parent;
+		if (parent >= 0)
+			matrix = matrix * XMLoadFloat4x4(&result.nodes[parent]);
+		XMStoreFloat4x4(&result.nodes[i], matrix);
+		if (!MathUtils::IsFinite(result.nodes[i]))
+			throw std::runtime_error(
+			    "Model animation hierarchy became non-finite.");
+	}
+}
+
+void BuildSkinMatrices(const ModelAnimationData &data, ModelAnimationPose &result) {
+	using namespace DirectX;
+	result.bones.resize(data.meshes.size());
+	for (std::size_t i = 0; i < data.meshes.size(); ++i)
+		for (const auto &bone : data.meshes[i].bones) {
+			XMFLOAT4X4 matrix;
+			XMStoreFloat4x4(&matrix,
+			                XMLoadFloat4x4(&bone.inverseBind) *
+			                    XMLoadFloat4x4(&result.nodes[bone.node]));
+			if (!MathUtils::IsFinite(matrix))
+				throw std::runtime_error(
+				    "Model skin matrix became non-finite.");
+			result.bones[i].push_back(matrix);
+		}
+}
+
+} // namespace
+
 bool ModelAnimationSampler::Sample(std::optional<std::size_t> clip,
                                    double seconds, bool loop,
                                    ModelAnimationPose &pose, std::string &error,
                                    const ModelAnimationPose *source,
                                    float weight) const {
 	try {
-		using namespace DirectX;
 		if (!data_ || !std::isfinite(seconds) || seconds < 0 ||
 		    (clip && *clip >= data_->clips.size()) ||
 		    (source && (source->localTransforms.size() != data_->nodes.size() ||
@@ -143,56 +205,8 @@ bool ModelAnimationSampler::Sample(std::optional<std::size_t> clip,
 			}
 		}
 
-		result.nodes.resize(local.size());
-
-		for (std::size_t i = 0; i < local.size(); ++i) {
-			const auto &node = data_->nodes[i];
-
-			if (source && weight < 1 &&
-			    (source->localTransforms[i] || local[i])) {
-				const auto from =
-				    source->localTransforms[i].value_or(node.bindTransform);
-				const auto to = local[i].value_or(node.bindTransform);
-				local[i] = Transform{
-				    {BlendScale(from.scale.x, to.scale.x, weight),
-				     BlendScale(from.scale.y, to.scale.y, weight),
-				     BlendScale(from.scale.z, to.scale.z, weight)},
-				    BlendRotation(from.rotation, to.rotation, weight),
-				    BlendVector(from.translation, to.translation, weight)};
-			}
-
-			auto matrix = XMLoadFloat4x4(&node.localBind);
-
-			if (auto &t = local[i]) {
-				if (!TransformUtils::TryNormalizeRotation(t->rotation,
-				                                          t->rotation) ||
-				    !TransformUtils::IsValid(*t))
-					throw std::runtime_error(
-					    "Model animation transform became invalid.");
-				matrix = TransformUtils::MakeWorldMatrix(*t);
-			}
-
-			const int parent = data_->nodes[i].parent;
-			if (parent >= 0)
-				matrix = matrix * XMLoadFloat4x4(&result.nodes[parent]);
-			XMStoreFloat4x4(&result.nodes[i], matrix);
-			if (!MathUtils::IsFinite(result.nodes[i]))
-				throw std::runtime_error(
-				    "Model animation hierarchy became non-finite.");
-		}
-
-		result.bones.resize(data_->meshes.size());
-		for (std::size_t i = 0; i < data_->meshes.size(); ++i)
-			for (const auto &bone : data_->meshes[i].bones) {
-				XMFLOAT4X4 matrix;
-				XMStoreFloat4x4(&matrix,
-				                XMLoadFloat4x4(&bone.inverseBind) *
-				                    XMLoadFloat4x4(&result.nodes[bone.node]));
-				if (!MathUtils::IsFinite(matrix))
-					throw std::runtime_error(
-					    "Model skin matrix became non-finite.");
-				result.bones[i].push_back(matrix);
-			}
+		BuildNodeMatrices(*data_, source, weight, result);
+		BuildSkinMatrices(*data_, result);
 		pose = std::move(result);
 		error.clear();
 		return true;
