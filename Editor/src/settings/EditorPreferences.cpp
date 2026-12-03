@@ -966,38 +966,57 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 	}
 }
 
+namespace {
+
+void ValidatePreferencesForSave(const EditorPreferences &preferences) {
+	TransformGizmo validator;
+	if (!validator.SetSnapSettings(preferences.snap) ||
+	    !validator.SetOperation(preferences.operation) || !validator.SetSpace(preferences.space) ||
+	    !validator.SetPivotMode(preferences.pivotMode) ||
+	    !preferences.camera.IsValid() ||
+	    !preferences.sceneProjection.IsValid() ||
+	    !preferences.grid.IsValid() || !preferences.gameExport.IsValid() ||
+	    (!preferences.lastProject.empty() &&
+	     (!preferences.lastProject.is_absolute() ||
+	      preferences.lastProject.native().find(L'\0') != std::wstring::npos))) {
+		throw std::runtime_error("保存するEditor設定が無効です。");
+	}
+}
+
+nlohmann::json WriteRecentScenes(const auto &recentScenes) {
+	RecentScenes recent;
+	const auto count =
+	    (std::min)(recentScenes.size(), RecentScenes::kMaximumCount);
+
+	for (std::size_t i = count; i > 0; --i) {
+		if (!recent.Add(recentScenes[i - 1])) {
+			throw std::runtime_error(
+			    "保存する最近のシーンのパスが無効です。");
+		}
+	}
+
+	return WritePathList(recent.GetPaths());
+}
+
+nlohmann::json WritePathMap(const auto &paths) {
+	auto json = nlohmann::json::object();
+	for (const auto &[key, path] : paths)
+		json[PathUtils::ToUtf8(key)] = PathUtils::ToUtf8(path);
+	return json;
+}
+
+} // namespace
+
 bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 	try {
-		TransformGizmo validator;
-		if (!validator.SetSnapSettings(snap) ||
-		    !validator.SetOperation(operation) || !validator.SetSpace(space) ||
-		    !validator.SetPivotMode(pivotMode) ||
-		    !camera.IsValid() ||
-		    !sceneProjection.IsValid() ||
-		    !grid.IsValid() || !gameExport.IsValid() ||
-		    (!lastProject.empty() &&
-		     (!lastProject.is_absolute() ||
-		      lastProject.native().find(L'\0') != std::wstring::npos))) {
-			throw std::runtime_error("保存するEditor設定が無効です。");
-		}
+		ValidatePreferencesForSave(*this);
 
 		const auto path = PathUtils::ResolveFromExecutable(filePath);
 		const char *tool =
 		    operation == TransformGizmo::Operation::TRANSLATE ? "move"
 		    : operation == TransformGizmo::Operation::ROTATE  ? "rotate"
 		                                                      : "scale";
-		RecentScenes recent;
-		const auto count =
-		    (std::min)(recentScenes.size(), RecentScenes::kMaximumCount);
-
-		for (std::size_t i = count; i > 0; --i) {
-			if (!recent.Add(recentScenes[i - 1])) {
-				throw std::runtime_error(
-				    "保存する最近のシーンのパスが無効です。");
-			}
-		}
-
-		auto recentJson = WritePathList(recent.GetPaths());
+		auto recentJson = WriteRecentScenes(recentScenes);
 		auto assetDirectories = WritePathList(assets.GetDirectories());
 
 		std::string gameText, gameError;
@@ -1009,16 +1028,10 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 		const auto gameJson = nlohmann::json::parse(gameText);
 		const auto &inputJson = gameJson.at("input");
 
-		auto projectScenesJson = nlohmann::json::object();
+		auto projectScenesJson = WritePathMap(projectScenes);
 		auto recentProjectsJson = WritePathList(recentProjects);
-		for (const auto &[root, scene] : projectScenes) {
-			projectScenesJson[PathUtils::ToUtf8(root)] = PathUtils::ToUtf8(scene);
-		}
 
-		auto lastGameExportsJson = nlohmann::json::object();
-		for (const auto &[root, directory] : lastGameExports_) {
-			lastGameExportsJson[PathUtils::ToUtf8(root)] = PathUtils::ToUtf8(directory);
-		}
+		auto lastGameExportsJson = WritePathMap(lastGameExports_);
 		auto gameExportDraftsJson = nlohmann::json::object();
 		for (const auto &[root, draft] : gameExportDrafts) {
 			gameExportDraftsJson[PathUtils::ToUtf8(root)] = {
@@ -1032,7 +1045,6 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 			recentGameExportsJson[PathUtils::ToUtf8(root)] =
 			    nlohmann::json::array({PathUtils::ToUtf8(directory)});
 		}
-		auto projectAssetFoldersJson = nlohmann::json::object();
 		auto exportSceneSourcesJson = nlohmann::json::object();
 		for (const auto &[key, record] : exportSceneSources_) {
 			const auto &[root, directory] = key;
@@ -1042,9 +1054,7 @@ bool EditorPreferences::Save(const std::filesystem::path &filePath) const {
 				entries[PathUtils::ToUtf8(packaged)] = PathUtils::ToUtf8(source);
 			}
 		}
-		for (const auto &[root, folder] : projectAssetFolders_) {
-			projectAssetFoldersJson[PathUtils::ToUtf8(root)] = PathUtils::ToUtf8(folder);
-		}
+		auto projectAssetFoldersJson = WritePathMap(projectAssetFolders_);
 
 		auto sceneViewsJson = nlohmann::json::object();
 		for (const auto &[scene, view] : sceneViews) {
