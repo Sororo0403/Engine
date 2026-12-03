@@ -7,6 +7,57 @@
 #include <format>
 #include <imgui.h>
 
+namespace {
+
+bool DrawParticleImage(const ImGuiSystem &ui, SceneObjectId id,
+                       ParticleEmitterComponent &p, EditorHistory &history,
+                       std::span<const std::filesystem::path> textures) {
+	bool changed = false;
+	const auto label = p.texture.empty()
+	                       ? std::string("Soft Circle")
+	                       : PathUtils::ToUtf8(p.texture.filename());
+	const bool showImageField = !p.texture.empty() || !textures.empty();
+	if (showImageField && ImGui::BeginCombo("Particle Image", label.c_str())) {
+		if (ui.Selectable("Soft Circle", p.texture.empty())) {
+			p.texture.clear();
+			changed |= history.SetParticleEmitter(id, p);
+		}
+
+		for (const auto &path : textures)
+			if (ui.Selectable(PathUtils::ToUtf8(path.filename()).c_str(),
+			                  !p.texture.empty() &&
+			                      PathUtils::IsSameFile(path, p.texture))) {
+				p.texture = path;
+				changed |= history.SetParticleEmitter(id, p);
+			}
+		ImGui::EndCombo();
+	}
+
+	if (showImageField) {
+		if (auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::TEXTURE);
+		    !dropped.empty()) {
+			p.texture = std::move(dropped);
+			changed |= history.SetParticleEmitter(id, p);
+		}
+	}
+	return changed;
+}
+
+bool DrawEmitterFlags(SceneObjectId id, ParticleEmitterComponent &p, EditorHistory &history) {
+	bool changed = false;
+	if (ImGui::Checkbox("Play On Start", &p.playOnStart))
+		changed |= history.SetParticleEmitter(id, p);
+	if (ImGui::Checkbox("Loop", &p.loop))
+		changed |= history.SetParticleEmitter(id, p);
+	if (ImGui::Checkbox("Local Space", &p.localSpace))
+		changed |= history.SetParticleEmitter(id, p);
+	if (ImGui::Checkbox("Additive", &p.additive))
+		changed |= history.SetParticleEmitter(id, p);
+	return changed;
+}
+
+} // namespace
+
 bool ParticleEmitterInspector::Draw(
     const ImGuiSystem &ui, SceneObjectId id, SceneObject &object,
     EditorHistory &history,
@@ -40,42 +91,8 @@ bool ParticleEmitterInspector::Draw(
 		if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
 			history.CommitEdit();
 	};
-	const auto label = p.texture.empty()
-	                       ? std::string("Soft Circle")
-	                       : PathUtils::ToUtf8(p.texture.filename());
-	const bool showImageField = !p.texture.empty() || !textures.empty();
-	if (showImageField && ImGui::BeginCombo("Particle Image", label.c_str())) {
-		if (ui.Selectable("Soft Circle", p.texture.empty())) {
-			p.texture.clear();
-			changed |= history.SetParticleEmitter(id, p);
-		}
-
-		for (const auto &path : textures)
-			if (ui.Selectable(PathUtils::ToUtf8(path.filename()).c_str(),
-			                  !p.texture.empty() &&
-			                      PathUtils::IsSameFile(path, p.texture))) {
-				p.texture = path;
-				changed |= history.SetParticleEmitter(id, p);
-			}
-		ImGui::EndCombo();
-	}
-
-	if (showImageField) {
-		if (auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::TEXTURE);
-		    !dropped.empty()) {
-			p.texture = std::move(dropped);
-			changed |= history.SetParticleEmitter(id, p);
-		}
-	}
-
-	if (ImGui::Checkbox("Play On Start", &p.playOnStart))
-		changed |= history.SetParticleEmitter(id, p);
-	if (ImGui::Checkbox("Loop", &p.loop))
-		changed |= history.SetParticleEmitter(id, p);
-	if (ImGui::Checkbox("Local Space", &p.localSpace))
-		changed |= history.SetParticleEmitter(id, p);
-	if (ImGui::Checkbox("Additive", &p.additive))
-		changed |= history.SetParticleEmitter(id, p);
+	changed |= DrawParticleImage(ui, id, p, history, textures);
+	changed |= DrawEmitterFlags(id, p, history);
 	apply(ImGui::InputScalar("Seed", ImGuiDataType_U32, &p.seed));
 	apply(ImGui::DragInt("Max Particles", &p.maxParticles, 1, 1,
 	                     ParticleEmitterComponent::kMaximumParticles, "%d",
