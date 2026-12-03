@@ -179,6 +179,271 @@ std::string EncodeImportedAsset(const SceneDependencyGraph::Entry &entry,
 	}
 	return text;
 }
+void LoadPackageScene(const fs::path &path, const fs::path &sourceRoot, Scene &scene,
+                      const char *errorMessage) {
+	auto document = Json::parse(ReadPackageJson(path));
+	if (!EmbeddedSceneDocument::Read(scene, document))
+		throw std::runtime_error(errorMessage);
+	ResolvePackageReferences(scene, sourceRoot);
+}
+
+SceneDependencyGraph::Entry ReadStartup(const SceneImportOptions &options,
+                                       fs::path &sourceRoot, std::string &problem) {
+	if (options.source.empty() ||
+	    options.source.native().find(L'\0') != std::wstring::npos ||
+	    !PathUtils::HasExtension(options.source, ".json") ||
+	    !PathUtils::IsValidFileName(options.folderName)) {
+		throw std::invalid_argument("Choose an exported game.json and a "
+		                            "valid new Assets folder name.");
+	}
+	const auto source =
+	    fs::canonical(PathUtils::ResolveFromExecutable(options.source));
+	sourceRoot = source.parent_path();
+	PackageFile(sourceRoot, source);
+
+	GameConfig config;
+
+	if (!config.Deserialize(ReadPackageJson(source), problem)) {
+		throw std::runtime_error(problem);
+	}
+
+	const auto sceneFile = PackageFile(sourceRoot, config.scenePath);
+	Scene candidate;
+	LoadPackageScene(sceneFile, sourceRoot, candidate,
+	                 "Could not read the exported scene. See Console for details.");
+	return {.source = sceneFile,
+	        .objects = std::move(candidate).TakeObjects(),
+	        .lighting = candidate.GetLighting()};
+}
+
+std::vector<SceneDependencyGraph::Entry> ReadImportGraph(
+    SceneDependencyGraph::Entry startup, const fs::path &sourceRoot, std::string &problem) {
+	return SceneDependencyGraph::Read(std::move(startup),
+	    [&](const auto &path) { return PackageFile(sourceRoot, path); },
+	    [&](const auto &path, Scene &loaded) {
+		    LoadPackageScene(path, sourceRoot, loaded, "Could not read an imported destination scene.");
+	    },
+	    [&](const auto &path, Scene &loaded, SceneObjectId &counter) {
+		    if (!PrefabSerializer::Deserialize(ReadPackageJson(path), path,
+		                                       loaded, problem, &counter))
+			    throw std::runtime_error(problem);
+		    ResolvePackageReferences(loaded, sourceRoot);
+	    });
+}
+
+void RequireAvailableDestination(const fs::path &sourceRoot, const fs::path &destination) {
+	if (fs::exists(destination)) {
+		throw std::runtime_error(
+		    "The Assets folder already exists. Choose another name.");
+	}
+
+	bool inside = false;
+
+	try {
+		PathUtils::RelativeInside(sourceRoot, destination);
+		inside = true;
+	} catch (const std::runtime_error &) {
+	}
+
+	if (inside) {
+		throw std::runtime_error("Import into an Assets folder outside the "
+		                         "source game package.");
+	}
+}
+
+struct ImportAssets {
+	ImportAssets(const fs::path &assets, const fs::path &resolvedRoot,
+	             const fs::path &packageRoot, const fs::path &target)
+	    : assetRoot(assets), root(resolvedRoot), sourceRoot(packageRoot),
+	      destination(target) {}
+
+	const fs::path &assetRoot;
+	const fs::path &root;
+	const fs::path &sourceRoot;
+	const fs::path &destination;
+	std::map<fs::path, fs::path, PathLess> files;
+	std::set<fs::path, PathLess> textures, scripts, uiTextures, importedModels;
+	std::map<fs::path, bool, PathLess> audio;
+
+	fs::path AddFile(const fs::path &path);
+	fs::path AssetReference(const fs::path &relative) const;
+	fs::path CopyReference(const fs::path &path);
+	fs::path TextureReference(const fs::path &path);
+	void RewriteComponents(SceneObject &object);
+	void RewriteMesh(SceneObject &object);
+	void Rewrite(std::vector<SceneDependencyGraph::Entry> &graph);
+	std::vector<std::pair<fs::path, std::string>>
+	EncodeScenes(std::vector<SceneDependencyGraph::Entry> &graph, Scene &startup, std::string &problem) const;
+	void CopyAndValidate(OutputDirectory &output) const;
+};
+
+fs::path ImportAssets::AddFile(const fs::path &path) {
+	const auto file = PackageFile(sourceRoot, path);
+	const auto relative = PathUtils::RelativeInside(sourceRoot, file);
+	const auto [found, inserted] = files.try_emplace(relative, file);
+
+	if (!inserted && !fs::equivalent(found->second, file)) {
+		throw std::runtime_error(
+		    "Imported scene assets would use the same output path.");
+	}
+
+	return relative;
+}
+
+fs::path ImportAssets::AssetReference(const fs::path &relative) const {
+	return AssetFolders::MakeReference(assetRoot, destination / relative);
+}
+
+fs::path ImportAssets::CopyReference(const fs::path &path) {
+	return AssetReference(AddFile(path));
+}
+
+fs::path ImportAssets::TextureReference(const fs::path &path) {
+	const auto relative = AddFile(path);
+	if (uiTextures.insert(relative).second)
+		ValidateTexture(files.at(relative), 4096);
+	return AssetReference(relative);
+}
+
+void ImportAssets::RewriteComponents(SceneObject &object) {
+	if (object.image && !object.image->texture.empty())
+		object.image->texture = TextureReference(object.image->texture);
+
+	if (object.text && !object.text->fontAsset.empty())
+		object.text->fontAsset = CopyReference(object.text->fontAsset);
+
+	if (object.particleEmitter && !object.particleEmitter->texture.empty())
+		object.particleEmitter->texture =
+		    TextureReference(object.particleEmitter->texture);
+
+	if (object.animationClip && object.animationClip->usesAsset &&
+	    !object.animationClip->asset.empty()) {
+		const auto relative = AddFile(object.animationClip->asset);
+		object.animationClip->asset = AssetFolders::MakeReference(
+		    root, destination / relative);
+	}
+
+	if (object.script && !object.script->asset.empty()) {
+		const auto relative = AddFile(object.script->asset);
+		if (scripts.insert(relative).second)
+			ValidateScript(files.at(relative));
+		object.script->asset = AssetReference(relative);
+	}
+
+	if (object.audioSource &&
+	    !object.audioSource->clipPath.empty()) {
+		auto &emitter = *object.audioSource;
+		AssetDependencies::ResolveAudio(emitter.clipPath);
+		const auto relative = AddFile(emitter.clipPath);
+		audio[relative] |= emitter.spatial;
+		emitter.clipPath = AssetReference(relative);
+	}
+}
+
+void ImportAssets::RewriteMesh(SceneObject &object) {
+	if (object.HasMesh()) {
+		for (const auto &file : AssetDependencies::ModelFiles(
+		         object.mesh->modelPath)) {
+			AddFile(file);
+		}
+
+		object.mesh->modelPath = CopyReference(object.mesh->modelPath);
+		importedModels.insert(object.mesh->modelPath);
+	}
+
+	if (object.meshRenderer) {
+		for (auto &[slot, path] : object.meshRenderer->materials.slots) {
+			(void)slot;
+			const auto material = PackageFile(sourceRoot, path);
+			const auto dependencies = AssetDependencies::MaterialFiles(material);
+			if (dependencies.size() > 1) {
+				const auto image = AddFile(dependencies[1]);
+				if (textures.insert(image).second)
+					ValidateTexture(files.at(image));
+			}
+			path = CopyReference(material);
+		}
+		for (auto &[slot, path] :
+		     object.meshRenderer->textures.slots) {
+			AssetDependencies::ResolveTexture(path);
+			const auto relative = AddFile(path);
+
+			if (textures.insert(relative).second) {
+				ValidateTexture(files.at(relative));
+			}
+
+			path = AssetReference(relative);
+		}
+	}
+}
+
+void ImportAssets::Rewrite(std::vector<SceneDependencyGraph::Entry> &graph) {
+	for (auto &entry : graph) {
+		for (auto &[id, object] : entry.objects) {
+			SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
+				return AssetReference(PathUtils::RelativeInside(sourceRoot, path));
+			});
+
+			RewriteComponents(object);
+
+			RewriteMesh(object);
+		}
+	}
+
+	for (const auto &[relative, spatial] : audio) {
+		ValidateAudio(files.at(relative), spatial);
+	}
+}
+
+std::vector<std::pair<fs::path, std::string>> ImportAssets::EncodeScenes(
+    std::vector<SceneDependencyGraph::Entry> &graph, Scene &startup, std::string &problem) const {
+	std::vector<std::pair<fs::path, std::string>> sceneTexts;
+
+	for (auto &entry : graph) {
+		const auto relative =
+		    PathUtils::RelativeInside(sourceRoot, entry.source);
+		if (files.contains(relative))
+			throw std::runtime_error(
+			    "An imported scene path conflicts with an asset.");
+		Scene loaded;
+		std::move(entry).RestoreScene(loaded);
+		sceneTexts.emplace_back(
+		    relative, EncodeImportedAsset(entry, loaded, destination / relative, problem));
+		if (&entry == &graph.front()) {
+			startup.Swap(loaded);
+		}
+	}
+	return sceneTexts;
+}
+
+void ImportAssets::CopyAndValidate(OutputDirectory &output) const {
+	for (const auto &[relative, sourceFile] : files) {
+		output.Copy(sourceFile, relative);
+	}
+
+	const auto copiedFile = [&](const fs::path &relative) {
+		return PackageFile(destination, destination / relative);
+	};
+	for (const auto &relative : uiTextures)
+		ValidateTexture(copiedFile(relative), 4096);
+	for (const auto &relative : textures) {
+		ValidateTexture(copiedFile(relative));
+	}
+
+	for (const auto &[relative, spatial] : audio) {
+		ValidateAudio(copiedFile(relative), spatial);
+	}
+
+	for (const auto &relative : scripts)
+		ValidateScript(copiedFile(relative));
+
+	// コピー後も、モデルの相対参照が取り込み先の内側で完結することを確認する。
+	for (const auto &model : importedModels) {
+		for (const auto &file : AssetDependencies::ModelFiles(model)) {
+			PackageFile(destination, file);
+		}
+	}
+}
 } // namespace
 
 bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
@@ -186,228 +451,28 @@ bool SceneImporter::Import(const SceneImportOptions &options, Scene &imported,
 	OutputDirectory output;
 
 	try {
-		if (options.source.empty() ||
-		    options.source.native().find(L'\0') != std::wstring::npos ||
-		    !PathUtils::HasExtension(options.source, ".json") ||
-		    !PathUtils::IsValidFileName(options.folderName)) {
-			throw std::invalid_argument("Choose an exported game.json and a "
-			                            "valid new Assets folder name.");
-		}
-		const auto source =
-		    fs::canonical(PathUtils::ResolveFromExecutable(options.source));
-		const auto sourceRoot = source.parent_path();
-		PackageFile(sourceRoot, source);
-
-		GameConfig config;
+		fs::path sourceRoot;
 		std::string problem;
-
-		if (!config.Deserialize(ReadPackageJson(source), problem)) {
-			throw std::runtime_error(problem);
-		}
-
-		const auto sceneFile = PackageFile(sourceRoot, config.scenePath);
-		const auto loadScene = [&](const fs::path &path, Scene &scene,
-		                           const char *errorMessage) {
-			auto document = Json::parse(ReadPackageJson(path));
-			if (!EmbeddedSceneDocument::Read(scene, document))
-				throw std::runtime_error(errorMessage);
-			ResolvePackageReferences(scene, sourceRoot);
-		};
-		Scene candidate;
-		loadScene(sceneFile, candidate,
-		          "Could not read the exported scene. See Console for details.");
+		auto sourceScene = ReadStartup(options, sourceRoot, problem);
 
 		const auto root = AssetFolders::Resolve(options.assetRoot, {});
 		const auto destination =
 		    AssetFolders::Resolve(options.assetRoot, options.folder) /
 		    options.folderName;
-		if (fs::exists(destination)) {
-			throw std::runtime_error(
-			    "The Assets folder already exists. Choose another name.");
-		}
-
-		bool inside = false;
-
-		try {
-			PathUtils::RelativeInside(sourceRoot, destination);
-			inside = true;
-		} catch (const std::runtime_error &) {
-		}
-
-		if (inside) {
-			throw std::runtime_error("Import into an Assets folder outside the "
-			                         "source game package.");
-		}
+		RequireAvailableDestination(sourceRoot, destination);
 
 		auto folderReference = PathUtils::RelativeInside(root, destination);
-		std::map<fs::path, fs::path, PathLess> files;
-		std::set<fs::path, PathLess> textures, scripts, uiTextures, importedModels;
-		std::map<fs::path, bool, PathLess> audio;
-		const auto addFile = [&](const fs::path &path) {
-			const auto file = PackageFile(sourceRoot, path);
-			const auto relative = PathUtils::RelativeInside(sourceRoot, file);
-			const auto [found, inserted] = files.try_emplace(relative, file);
 
-			if (!inserted && !fs::equivalent(found->second, file)) {
-				throw std::runtime_error(
-				    "Imported scene assets would use the same output path.");
-			}
+		ImportAssets assets{options.assetRoot, root, sourceRoot, destination};
+		auto graph = ReadImportGraph(std::move(sourceScene), sourceRoot, problem);
+		assets.Rewrite(graph);
 
-			return relative;
-		};
-		auto graph = SceneDependencyGraph::Read(
-		    {.source = sceneFile,
-		     .objects = std::move(candidate).TakeObjects(),
-		     .lighting = candidate.GetLighting()},
-		    [&](const auto &path) { return PackageFile(sourceRoot, path); },
-		    [&](const auto &path, Scene &loaded) {
-			    loadScene(path, loaded, "Could not read an imported destination scene.");
-		    },
-		    [&](const auto &path, Scene &loaded, SceneObjectId &counter) {
-			    if (!PrefabSerializer::Deserialize(ReadPackageJson(path), path,
-			                                       loaded, problem, &counter))
-				    throw std::runtime_error(problem);
-			    ResolvePackageReferences(loaded, sourceRoot);
-		    });
-		const auto assetReference = [&](const fs::path &relative) {
-			return AssetFolders::MakeReference(options.assetRoot, destination / relative);
-		};
-		const auto copyReference = [&](const fs::path &path) {
-			return assetReference(addFile(path));
-		};
-		const auto textureReference = [&](const fs::path &path) {
-			const auto relative = addFile(path);
-			if (uiTextures.insert(relative).second)
-				ValidateTexture(files.at(relative), 4096);
-			return assetReference(relative);
-		};
-
-		for (auto &entry : graph) {
-			for (auto &[id, object] : entry.objects) {
-				SceneAssetReferences::RewriteSceneDependencies(object, [&](const auto &path) {
-					return assetReference(PathUtils::RelativeInside(sourceRoot, path));
-				});
-
-				if (object.image && !object.image->texture.empty())
-					object.image->texture = textureReference(object.image->texture);
-
-				if (object.text && !object.text->fontAsset.empty())
-					object.text->fontAsset = copyReference(object.text->fontAsset);
-
-				if (object.particleEmitter && !object.particleEmitter->texture.empty())
-					object.particleEmitter->texture =
-					    textureReference(object.particleEmitter->texture);
-
-				if (object.animationClip && object.animationClip->usesAsset &&
-				    !object.animationClip->asset.empty()) {
-					const auto relative = addFile(object.animationClip->asset);
-					object.animationClip->asset = AssetFolders::MakeReference(
-					    root, destination / relative);
-				}
-
-				if (object.script && !object.script->asset.empty()) {
-					const auto relative = addFile(object.script->asset);
-					if (scripts.insert(relative).second)
-						ValidateScript(files.at(relative));
-					object.script->asset = assetReference(relative);
-				}
-
-				if (object.audioSource &&
-				    !object.audioSource->clipPath.empty()) {
-					auto &emitter = *object.audioSource;
-					AssetDependencies::ResolveAudio(emitter.clipPath);
-					const auto relative = addFile(emitter.clipPath);
-					audio[relative] |= emitter.spatial;
-					emitter.clipPath = assetReference(relative);
-				}
-
-				if (object.HasMesh()) {
-					for (const auto &file : AssetDependencies::ModelFiles(
-					         object.mesh->modelPath)) {
-						addFile(file);
-					}
-
-					object.mesh->modelPath = copyReference(object.mesh->modelPath);
-					importedModels.insert(object.mesh->modelPath);
-				}
-
-				if (object.meshRenderer) {
-					for (auto &[slot, path] : object.meshRenderer->materials.slots) {
-						(void)slot;
-						const auto material = PackageFile(sourceRoot, path);
-						const auto dependencies = AssetDependencies::MaterialFiles(material);
-						if (dependencies.size() > 1) {
-							const auto image = addFile(dependencies[1]);
-							if (textures.insert(image).second)
-								ValidateTexture(files.at(image));
-						}
-						path = copyReference(material);
-					}
-					for (auto &[slot, path] :
-					     object.meshRenderer->textures.slots) {
-						AssetDependencies::ResolveTexture(path);
-						const auto relative = addFile(path);
-
-						if (textures.insert(relative).second) {
-							ValidateTexture(files.at(relative));
-						}
-
-						path = assetReference(relative);
-					}
-				}
-			}
-		}
-
-		for (const auto &[relative, spatial] : audio) {
-			ValidateAudio(files.at(relative), spatial);
-		}
-
-		std::vector<std::pair<fs::path, std::string>> sceneTexts;
 		Scene startup;
-
-		for (auto &entry : graph) {
-			const auto relative =
-			    PathUtils::RelativeInside(sourceRoot, entry.source);
-			if (files.contains(relative))
-				throw std::runtime_error(
-				    "An imported scene path conflicts with an asset.");
-			Scene loaded;
-			std::move(entry).RestoreScene(loaded);
-			sceneTexts.emplace_back(
-			    relative, EncodeImportedAsset(entry, loaded, destination / relative, problem));
-			if (&entry == &graph.front()) {
-				startup.Swap(loaded);
-			}
-		}
+		const auto sceneTexts = assets.EncodeScenes(graph, startup, problem);
 
 		output.Create(destination);
 
-		for (const auto &[relative, sourceFile] : files) {
-			output.Copy(sourceFile, relative);
-		}
-
-		const auto copiedFile = [&](const fs::path &relative) {
-			return PackageFile(destination, destination / relative);
-		};
-		for (const auto &relative : uiTextures)
-			ValidateTexture(copiedFile(relative), 4096);
-		for (const auto &relative : textures) {
-			ValidateTexture(copiedFile(relative));
-		}
-
-		for (const auto &[relative, spatial] : audio) {
-			ValidateAudio(copiedFile(relative), spatial);
-		}
-
-		for (const auto &relative : scripts)
-			ValidateScript(copiedFile(relative));
-
-		// コピー後も、モデルの相対参照が取り込み先の内側で完結することを確認する。
-		for (const auto &model : importedModels) {
-			for (const auto &file : AssetDependencies::ModelFiles(model)) {
-				PackageFile(destination, file);
-			}
-		}
+		assets.CopyAndValidate(output);
 		for (const auto &[path, text] : sceneTexts)
 			output.Text(path, text);
 		output.Complete();
