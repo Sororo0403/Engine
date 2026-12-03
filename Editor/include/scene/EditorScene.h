@@ -276,6 +276,15 @@ class EditorScene final : public IScene {
 	/// <param name="action">開始する操作</param>
 	/// <param name="openObject">シーンを開いた後に選択する物体。0なら選択しない</param>
 	void StartAction(EditorAction action, SceneObjectId openObject = 0);
+	static bool RequiresIdleEditor(EditorAction action);
+	bool TryStartProjectAction(EditorAction action);
+	bool TryStartSettingsOrExportAction(EditorAction action);
+	bool TryStartViewAction(EditorAction action);
+	void SelectAllObjects();
+	bool TryStartObjectEditAction(EditorAction action);
+	bool TryStartSceneFileAction(EditorAction action);
+	bool TryQueueSceneChangeAction(EditorAction action, SceneObjectId openObject);
+	void StartObjectCreationOrRemoval(EditorAction action);
 
 	/// <summary>
 	/// 保存確認後に保留していた操作を実行する

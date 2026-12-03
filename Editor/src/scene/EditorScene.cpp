@@ -1923,27 +1923,21 @@ EditorScene::ReadShortcut(bool objectPanelFocused) const {
 	return control ? ReadGlobalControlShortcut(keyboard, shift) : EditorAction::NONE;
 }
 
-void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
-	if (stage_ != DialogStage::IDLE || closeApproved_ ||
-	    action == EditorAction::NONE ||
-	    ((action == EditorAction::IMPORT_SCENE ||
-	      action == EditorAction::ASSETS_FOLDER ||
-	      action == EditorAction::OPEN_PATH ||
-	      action == EditorAction::OPEN_SCENE_CHECK_REFERENCE ||
-	      action == EditorAction::BROWSE_LAST_EDITED_SCENE ||
-	      action == EditorAction::OPEN_EXPORT_ISSUE ||
-	      action == EditorAction::OPEN_EXPORTED_SOURCE_SCENE ||
-	      action == EditorAction::OPEN_PROJECT_PATH ||
-	      action == EditorAction::OPEN_RECOVERY_PROJECT ||
-	      action == EditorAction::RECOVER_SCENE ||
-	      action == EditorAction::RESTORE_RECOVERY) &&
-	     (playMode_.IsPlaying() || IsBusy()))) {
-		return;
-	}
+bool EditorScene::RequiresIdleEditor(EditorAction action) {
+	return action == EditorAction::IMPORT_SCENE ||
+	       action == EditorAction::ASSETS_FOLDER ||
+	       action == EditorAction::OPEN_PATH ||
+	       action == EditorAction::OPEN_SCENE_CHECK_REFERENCE ||
+	       action == EditorAction::BROWSE_LAST_EDITED_SCENE ||
+	       action == EditorAction::OPEN_EXPORT_ISSUE ||
+	       action == EditorAction::OPEN_EXPORTED_SOURCE_SCENE ||
+	       action == EditorAction::OPEN_PROJECT_PATH ||
+	       action == EditorAction::OPEN_RECOVERY_PROJECT ||
+	       action == EditorAction::RECOVER_SCENE ||
+	       action == EditorAction::RESTORE_RECOVERY;
+}
 
-	// 保存やUndoを実行する前に、編集中の値を確定する
-	FinishEdit();
-
+bool EditorScene::TryStartProjectAction(EditorAction action) {
 	switch (action) {
 	case EditorAction::CLEAR_STARTUP_SCENE: {
 		const auto previous = project_.GetStartupScene();
@@ -1955,16 +1949,16 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 			                                 document_.GetFilePath());
 			SaveEditorSession();
 		}
-		return;
+		return true;
 	}
 	case EditorAction::BROWSE_STARTUP_SCENE:
 		BrowseStartupScene();
 		stage_ = DialogStage::SELECT_STARTUP_SCENE;
-		return;
+		return true;
 
 	case EditorAction::RECOVER_SCENE:
 		ShowRecovery();
-		return;
+		return true;
 
 	case EditorAction::ASSETS_FOLDER:
 		try {
@@ -1979,145 +1973,7 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 			    "Could not select an Assets folder. See the log for details.");
 		}
 
-		return;
-
-	case EditorAction::SCENE_SETTINGS: {
-		FinishEdit();
-		const auto &lighting = document_.GetScene().GetLighting();
-		sceneAmbientOverride_ = lighting.has_value();
-		sceneAmbientDraft_ = lighting ? lighting->ambient : exportConfig_.lighting.ambient;
-		sceneSettingsOpenRequested_ = true;
-		stage_ = DialogStage::SCENE_SETTINGS;
-		return;
-	}
-
-	case EditorAction::GAME_SETTINGS:
-		gameSettingsDialog_.Show(exportConfig_,
-		                         assets_.GetRootDirectory() /
-		                             assetsPanel_.GetOpenDirectory());
-		stage_ = DialogStage::GAME_SETTINGS;
-		return;
-	case EditorAction::EXPORT_GAME:
-		pendingAction_ = action;
-		ExecutePendingAction();
-		return;
-	case EditorAction::WRITE_GAME_EXPORT:
-		pendingAction_ = action;
-		ConfirmSceneChanges();
-		return;
-
-	case EditorAction::OPEN_GAME_EXPORT: {
-		auto directory = FindExistingDirectory(
-		    preferences_.LastOpenedGameExport(project_.GetRoot()));
-		if (directory.empty())
-			directory = project_.GetRoot();
-		fileDialog_.Show(FileDialogMode::SELECT_DIRECTORY, directory,
-		                 FileDialogFilter::GAME_EXPORT,
-		                 "Open Game Export###FileDialog");
-		stage_ = DialogStage::SELECT_GAME_EXPORT;
-		return;
-	}
-
-	case EditorAction::RENAME_OBJECT:
-		if (HasSingleSelection()) {
-			inspectorPanel_.RequestRename(selection_.GetActiveId());
-		}
-
-		return;
-	case EditorAction::VIEW_FRONT:
-		SetCameraView(CameraView::FRONT);
-		return;
-	case EditorAction::VIEW_BACK:
-		SetCameraView(CameraView::BACK);
-		return;
-	case EditorAction::VIEW_LEFT:
-		SetCameraView(CameraView::LEFT);
-		return;
-	case EditorAction::VIEW_RIGHT:
-		SetCameraView(CameraView::RIGHT);
-		return;
-	case EditorAction::VIEW_TOP:
-		SetCameraView(CameraView::TOP);
-		return;
-	case EditorAction::VIEW_BOTTOM:
-		SetCameraView(CameraView::BOTTOM);
-		return;
-	case EditorAction::COPY_OBJECTS:
-		CopySelectedObjects(false);
-		return;
-	case EditorAction::CUT_OBJECTS:
-		CopySelectedObjects(true);
-		return;
-	case EditorAction::PASTE_OBJECTS:
-		PasteObjects();
-		return;
-	case EditorAction::GIZMO_MOVE:
-		gizmo_.SetOperation(TransformGizmo::Operation::TRANSLATE);
-		return;
-	case EditorAction::GIZMO_ROTATE:
-		gizmo_.SetOperation(TransformGizmo::Operation::ROTATE);
-		return;
-	case EditorAction::GIZMO_SCALE:
-		gizmo_.SetOperation(TransformGizmo::Operation::SCALE);
-		return;
-	case EditorAction::GIZMO_SPACE:
-		gizmo_.ToggleSpace();
-		return;
-	case EditorAction::SELECT_ALL: {
-		if (hierarchySelectionScope_) {
-			hierarchyPanel_.SelectAllVisible(document_.GetScene(), selection_);
-		} else {
-			std::vector<SceneObjectId> ids;
-
-			for (const auto &[id, object] : document_.GetScene().GetObjects()) {
-				if (object.IsRenderable()) {
-					ids.push_back(id);
-				}
-			}
-
-			selection_.Set(std::move(ids));
-		}
-
-		return;
-	}
-	case EditorAction::DESELECT_ALL:
-		selection_.Clear();
-		return;
-	case EditorAction::FRAME_SELECTED:
-		frameRequest_ = FrameRequest::SELECTED;
-		return;
-	case EditorAction::FRAME_ALL:
-		frameRequest_ = FrameRequest::ALL;
-		return;
-	case EditorAction::UNDO:
-		if (document_.GetHistory().CanUndo() &&
-		    !document_.GetHistory().Undo()) {
-			ShowError("Could not undo the edit.");
-		}
-
-		return;
-
-	case EditorAction::REDO:
-		if (document_.GetHistory().CanRedo() &&
-		    !document_.GetHistory().Redo()) {
-			ShowError("Could not redo the edit.");
-		}
-
-		return;
-
-	case EditorAction::OPEN:
-	case EditorAction::BROWSE_LAST_EDITED_SCENE: {
-		const bool locating = action == EditorAction::BROWSE_LAST_EDITED_SCENE;
-		locatedScenePreviousPath_ = locating ? failedRestoredScene_ : std::filesystem::path{};
-		openSceneDialog_.Show(FileDialogMode::OPEN,
-		                      GetSceneDialogDirectory(locating ? failedRestoredScene_
-		                                                       : document_.GetFilePath()),
-		                      FileDialogFilter::SCENE,
-		                      locating ? "Locate Last Edited Scene###FileDialog" : "");
-		stage_ = DialogStage::OPEN_FILE;
-		return;
-	}
-
+		return true;
 	case EditorAction::NEW_PROJECT:
 	case EditorAction::OPEN_PROJECT: {
 		const auto directory = project_.GetRoot().empty()
@@ -2130,40 +1986,181 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 		stage_ = creating
 		             ? DialogStage::CREATE_PROJECT
 		             : DialogStage::OPEN_PROJECT;
-		return;
+		return true;
+	}
+	default:
+		return false;
+	}
+}
+
+bool EditorScene::TryStartSettingsOrExportAction(EditorAction action) {
+	switch (action) {
+	case EditorAction::SCENE_SETTINGS: {
+		FinishEdit();
+		const auto &lighting = document_.GetScene().GetLighting();
+		sceneAmbientOverride_ = lighting.has_value();
+		sceneAmbientDraft_ = lighting ? lighting->ambient : exportConfig_.lighting.ambient;
+		sceneSettingsOpenRequested_ = true;
+		stage_ = DialogStage::SCENE_SETTINGS;
+		return true;
 	}
 
-	case EditorAction::OPEN_PROJECT_PATH:
-	case EditorAction::OPEN_RECOVERY_PROJECT:
-	case EditorAction::NEW:
-	case EditorAction::RESTORE_RECOVERY:
-	case EditorAction::IMPORT_SCENE:
-	case EditorAction::EXIT:
-		// 保存確認が終わるまで、実際の操作は保留する
+	case EditorAction::GAME_SETTINGS:
+		gameSettingsDialog_.Show(exportConfig_,
+		                         assets_.GetRootDirectory() /
+		                             assetsPanel_.GetOpenDirectory());
+		stage_ = DialogStage::GAME_SETTINGS;
+		return true;
+	case EditorAction::EXPORT_GAME:
 		pendingAction_ = action;
-
-		ConfirmSceneChanges();
-
-		return;
-
-	case EditorAction::OPEN_PATH:
-	case EditorAction::OPEN_SCENE_CHECK_REFERENCE:
-	case EditorAction::OPEN_EXPORT_ISSUE:
-	case EditorAction::OPEN_EXPORTED_SOURCE_SCENE:
-		pendingOpenObject_ = openObject;
+		ExecutePendingAction();
+		return true;
+	case EditorAction::WRITE_GAME_EXPORT:
 		pendingAction_ = action;
 		ConfirmSceneChanges();
-		return;
+		return true;
 
+	case EditorAction::OPEN_GAME_EXPORT: {
+		auto directory = FindExistingDirectory(
+		    preferences_.LastOpenedGameExport(project_.GetRoot()));
+		if (directory.empty())
+			directory = project_.GetRoot();
+		fileDialog_.Show(FileDialogMode::SELECT_DIRECTORY, directory,
+		                 FileDialogFilter::GAME_EXPORT,
+		                 "Open Game Export###FileDialog");
+		stage_ = DialogStage::SELECT_GAME_EXPORT;
+		return true;
+	}
+	default:
+		return false;
+	}
+}
+
+bool EditorScene::TryStartViewAction(EditorAction action) {
+	switch (action) {
+	case EditorAction::VIEW_FRONT:
+		SetCameraView(CameraView::FRONT);
+		return true;
+	case EditorAction::VIEW_BACK:
+		SetCameraView(CameraView::BACK);
+		return true;
+	case EditorAction::VIEW_LEFT:
+		SetCameraView(CameraView::LEFT);
+		return true;
+	case EditorAction::VIEW_RIGHT:
+		SetCameraView(CameraView::RIGHT);
+		return true;
+	case EditorAction::VIEW_TOP:
+		SetCameraView(CameraView::TOP);
+		return true;
+	case EditorAction::VIEW_BOTTOM:
+		SetCameraView(CameraView::BOTTOM);
+		return true;
+	case EditorAction::GIZMO_MOVE:
+		gizmo_.SetOperation(TransformGizmo::Operation::TRANSLATE);
+		return true;
+	case EditorAction::GIZMO_ROTATE:
+		gizmo_.SetOperation(TransformGizmo::Operation::ROTATE);
+		return true;
+	case EditorAction::GIZMO_SCALE:
+		gizmo_.SetOperation(TransformGizmo::Operation::SCALE);
+		return true;
+	case EditorAction::GIZMO_SPACE:
+		gizmo_.ToggleSpace();
+		return true;
+	case EditorAction::FRAME_SELECTED:
+		frameRequest_ = FrameRequest::SELECTED;
+		return true;
+	case EditorAction::FRAME_ALL:
+		frameRequest_ = FrameRequest::ALL;
+		return true;
+	default:
+		return false;
+	}
+}
+
+void EditorScene::SelectAllObjects() {
+	if (hierarchySelectionScope_) {
+		hierarchyPanel_.SelectAllVisible(document_.GetScene(), selection_);
+	} else {
+		std::vector<SceneObjectId> ids;
+
+		for (const auto &[id, object] : document_.GetScene().GetObjects()) {
+			if (object.IsRenderable()) {
+				ids.push_back(id);
+			}
+		}
+
+		selection_.Set(std::move(ids));
+	}
+}
+
+bool EditorScene::TryStartObjectEditAction(EditorAction action) {
+	switch (action) {
+	case EditorAction::RENAME_OBJECT:
+		if (HasSingleSelection()) {
+			inspectorPanel_.RequestRename(selection_.GetActiveId());
+		}
+
+		return true;
+	case EditorAction::COPY_OBJECTS:
+		CopySelectedObjects(false);
+		return true;
+	case EditorAction::CUT_OBJECTS:
+		CopySelectedObjects(true);
+		return true;
+	case EditorAction::PASTE_OBJECTS:
+		PasteObjects();
+		return true;
+	case EditorAction::SELECT_ALL:
+		SelectAllObjects();
+		return true;
+	case EditorAction::DESELECT_ALL:
+		selection_.Clear();
+		return true;
+	case EditorAction::UNDO:
+		if (document_.GetHistory().CanUndo() &&
+		    !document_.GetHistory().Undo()) {
+			ShowError("Could not undo the edit.");
+		}
+
+		return true;
+
+	case EditorAction::REDO:
+		if (document_.GetHistory().CanRedo() &&
+		    !document_.GetHistory().Redo()) {
+			ShowError("Could not redo the edit.");
+		}
+
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool EditorScene::TryStartSceneFileAction(EditorAction action) {
+	switch (action) {
+	case EditorAction::OPEN:
+	case EditorAction::BROWSE_LAST_EDITED_SCENE: {
+		const bool locating = action == EditorAction::BROWSE_LAST_EDITED_SCENE;
+		locatedScenePreviousPath_ = locating ? failedRestoredScene_ : std::filesystem::path{};
+		openSceneDialog_.Show(FileDialogMode::OPEN,
+		                      GetSceneDialogDirectory(locating ? failedRestoredScene_
+		                                                       : document_.GetFilePath()),
+		                      FileDialogFilter::SCENE,
+		                      locating ? "Locate Last Edited Scene###FileDialog" : "");
+		stage_ = DialogStage::OPEN_FILE;
+		return true;
+	}
 	case EditorAction::SAVE:
 		pendingAction_ = EditorAction::NONE;
 		StartSave(false);
-		return;
+		return true;
 
 	case EditorAction::SAVE_AS:
 		pendingAction_ = EditorAction::NONE;
 		StartSave(true);
-		return;
+		return true;
 
 	case EditorAction::RELOAD_SCENE:
 		pendingAction_ = EditorAction::NONE;
@@ -2175,8 +2172,42 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 			stage_ = DialogStage::CONFIRM_RELOAD;
 		}
 
-		return;
+		return true;
+	default:
+		return false;
+	}
+}
 
+bool EditorScene::TryQueueSceneChangeAction(EditorAction action, SceneObjectId openObject) {
+	switch (action) {
+	case EditorAction::OPEN_PROJECT_PATH:
+	case EditorAction::OPEN_RECOVERY_PROJECT:
+	case EditorAction::NEW:
+	case EditorAction::RESTORE_RECOVERY:
+	case EditorAction::IMPORT_SCENE:
+	case EditorAction::EXIT:
+		// 保存確認が終わるまで、実際の操作は保留する
+		pendingAction_ = action;
+
+		ConfirmSceneChanges();
+
+		return true;
+
+	case EditorAction::OPEN_PATH:
+	case EditorAction::OPEN_SCENE_CHECK_REFERENCE:
+	case EditorAction::OPEN_EXPORT_ISSUE:
+	case EditorAction::OPEN_EXPORTED_SOURCE_SCENE:
+		pendingOpenObject_ = openObject;
+		pendingAction_ = action;
+		ConfirmSceneChanges();
+		return true;
+	default:
+		return false;
+	}
+}
+
+void EditorScene::StartObjectCreationOrRemoval(EditorAction action) {
+	switch (action) {
 	case EditorAction::CREATE_CANVAS:
 	case EditorAction::CREATE_UI_TEXT:
 	case EditorAction::CREATE_UI_IMAGE:
@@ -2217,9 +2248,31 @@ void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
 	case EditorAction::DELETE_OBJECTS:
 		DeleteSelectedObjects();
 		return;
-	case EditorAction::NONE:
+	default:
 		return;
 	}
+}
+
+void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {
+	if (stage_ != DialogStage::IDLE || closeApproved_ ||
+	    action == EditorAction::NONE ||
+	    (RequiresIdleEditor(action) && (playMode_.IsPlaying() || IsBusy()))) {
+		return;
+	}
+
+	// 保存やUndoを実行する前に、編集中の値を確定する
+	FinishEdit();
+
+	if (TryStartProjectAction(action) ||
+	    TryStartSettingsOrExportAction(action) ||
+	    TryStartViewAction(action) ||
+	    TryStartObjectEditAction(action) ||
+	    TryStartSceneFileAction(action) ||
+	    TryQueueSceneChangeAction(action, openObject)) {
+		return;
+	}
+
+	StartObjectCreationOrRemoval(action);
 }
 
 const Scene *EditorScene::PrepareGameExport(SceneDocument &startup,
