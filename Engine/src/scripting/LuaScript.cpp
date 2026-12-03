@@ -8,6 +8,7 @@
 #include "scripting/ScriptMessage.h"
 #include "ui/UIInput.h"
 #include <algorithm>
+#include <initializer_list>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -126,6 +127,116 @@ int Compile(lua_State *state) {
 	return 0;
 }
 
+void PushUpdateArguments(lua_State *state, const LuaInternal::Call &call) {
+	lua_pushnumber(state, call.seconds);
+	lua_createtable(state, 0, 8);
+	lua_pushnumber(state, call.input->moveX);
+	lua_setfield(state, -2, "moveX");
+	lua_pushnumber(state, call.input->moveZ);
+	lua_setfield(state, -2, "moveZ");
+	lua_pushboolean(state, call.input->jumpPressed);
+	lua_setfield(state, -2, "jumpPressed");
+	lua_pushboolean(state, call.input->interactPressed);
+	lua_setfield(state, -2, "interactPressed");
+
+	if (const auto *viewport = call.viewport) {
+		lua_createtable(state, 0, 2);
+		lua_pushinteger(state, viewport->width);
+		lua_setfield(state, -2, "width");
+		lua_pushinteger(state, viewport->height);
+		lua_setfield(state, -2, "height");
+		lua_setfield(state, -2, "viewport");
+
+		if (viewport->enabled && viewport->pointerValid) {
+			lua_createtable(state, 0, 4);
+			lua_pushnumber(state, viewport->pointerX);
+			lua_setfield(state, -2, "x");
+			lua_pushnumber(state, viewport->pointerY);
+			lua_setfield(state, -2, "y");
+			lua_pushboolean(state, viewport->pointerDown);
+			lua_setfield(state, -2, "down");
+			lua_pushboolean(state, viewport->pointerPressed);
+			lua_setfield(state, -2, "pressed");
+			lua_setfield(state, -2, "pointer");
+		}
+	}
+
+	if (const auto *character = call.character) {
+		lua_createtable(state, 0, 5);
+		LuaInternal::PushObject(state, character->objectId);
+		lua_setfield(state, -2, "object");
+		LuaInternal::PushObject(state, character->groundObjectId);
+		lua_setfield(state, -2, "ground");
+		lua_pushboolean(state, character->grounded);
+		lua_setfield(state, -2, "grounded");
+		lua_pushnumber(state, character->verticalVelocity);
+		lua_setfield(state, -2, "verticalVelocity");
+		lua_pushnumber(state,
+		               static_cast<lua_Number>(character->respawnCount));
+		lua_setfield(state, -2, "respawnCount");
+		lua_setfield(state, -2, "character");
+	}
+
+	lua_createtable(state, 0, static_cast<int>(call.actions.size()));
+
+	for (std::size_t i = 0; i < call.actions.size(); ++i) {
+		lua_pushlstring(state, call.actions[i].name.data(),
+		                call.actions[i].name.size());
+		lua_createtable(state, 0, 4);
+		lua_pushnumber(state, call.actions[i].value);
+		lua_setfield(state, -2, "value");
+		lua_pushboolean(state, call.actions[i].down);
+		lua_setfield(state, -2, "down");
+		lua_pushboolean(state, call.actions[i].pressed);
+		lua_setfield(state, -2, "pressed");
+		lua_pushboolean(state, call.actions[i].released);
+		lua_setfield(state, -2, "released");
+		lua_rawset(state, -3);
+	}
+
+	lua_setfield(state, -2, "actions");
+}
+
+int PushCallbackArguments(lua_State *state, const LuaInternal::Call &call) {
+	int arguments = 2;
+	if (std::strcmp(call.callback, "update") == 0) {
+		PushUpdateArguments(state, call);
+		arguments = 4;
+	} else if (std::strcmp(call.callback, "message") == 0) {
+		lua_pushlstring(state, call.message->name.data(),
+		                call.message->name.size());
+		LuaInternal::PushState(state, *call.messageInitial);
+		LuaInternal::PushObject(state, call.message->sender);
+		arguments = 5;
+	} else if (std::strcmp(call.callback, "start") != 0 &&
+	           std::strcmp(call.callback, "click") != 0) {
+		LuaInternal::PushObject(state, call.other);
+		arguments = 3;
+	}
+	return arguments;
+}
+
+void CheckSharedModuleState(lua_State *state, LuaInternal::Call &call,
+                            int environment, int sharedIndex) {
+	lua_getfield(state, environment, "game");
+	if (!lua_rawequal(state, -1, sharedIndex))
+		luaL_error(
+		    state,
+		    "Modify game fields instead of replacing the shared table.");
+	lua_pop(state, 1);
+	if (!lua_checkstack(state, LuaScript::kMaximumStateDepth * 4 + 32))
+		luaL_error(state, "Shared data stack limit exceeded.");
+	if (!LuaInternal::ReadState(state, sharedIndex, call.sharedResult,
+	                            call.error)) {
+		lua_pushlstring(state, call.error.data(), call.error.size());
+		lua_error(state);
+	}
+
+	if (call.sharedResult != call.sharedInput)
+		luaL_error(state, "Change shared game data inside "
+		                         "callbacks, not at module scope.");
+}
+
 /// <summary>
 /// コンパイル済みモジュール・環境・stateを準備し、指定したコールバックを実行する
 /// </summary>
@@ -154,25 +265,8 @@ int Invoke(lua_State *state) {
 	const int module = lua_gettop(state);
 	if (!lua_istable(state, module))
 		return luaL_error(state, "A Script must return a table of callbacks.");
-	if (sharedIndex) {
-		lua_getfield(state, environment, "game");
-		if (!lua_rawequal(state, -1, sharedIndex))
-			return luaL_error(
-			    state,
-			    "Modify game fields instead of replacing the shared table.");
-		lua_pop(state, 1);
-		if (!lua_checkstack(state, LuaScript::kMaximumStateDepth * 4 + 32))
-			return luaL_error(state, "Shared data stack limit exceeded.");
-		if (!LuaInternal::ReadState(state, sharedIndex, call.sharedResult,
-		                            call.error)) {
-			lua_pushlstring(state, call.error.data(), call.error.size());
-			return lua_error(state);
-		}
-
-		if (call.sharedResult != call.sharedInput)
-			return luaL_error(state, "Change shared game data inside "
-			                         "callbacks, not at module scope.");
-	}
+	if (sharedIndex)
+		CheckSharedModuleState(state, call, environment, sharedIndex);
 
 	LuaInternal::PushState(state, *call.initial);
 	const int initial = lua_gettop(state);
@@ -185,89 +279,7 @@ int Invoke(lua_State *state) {
 	call.executing = true;
 	LuaInternal::PushObject(state, call.self);
 	lua_pushvalue(state, initial);
-	int arguments = 2;
-
-	if (std::strcmp(call.callback, "update") == 0) {
-		lua_pushnumber(state, call.seconds);
-		lua_createtable(state, 0, 8);
-		lua_pushnumber(state, call.input->moveX);
-		lua_setfield(state, -2, "moveX");
-		lua_pushnumber(state, call.input->moveZ);
-		lua_setfield(state, -2, "moveZ");
-		lua_pushboolean(state, call.input->jumpPressed);
-		lua_setfield(state, -2, "jumpPressed");
-		lua_pushboolean(state, call.input->interactPressed);
-		lua_setfield(state, -2, "interactPressed");
-
-		if (const auto *viewport = call.viewport) {
-			lua_createtable(state, 0, 2);
-			lua_pushinteger(state, viewport->width);
-			lua_setfield(state, -2, "width");
-			lua_pushinteger(state, viewport->height);
-			lua_setfield(state, -2, "height");
-			lua_setfield(state, -2, "viewport");
-
-			if (viewport->enabled && viewport->pointerValid) {
-				lua_createtable(state, 0, 4);
-				lua_pushnumber(state, viewport->pointerX);
-				lua_setfield(state, -2, "x");
-				lua_pushnumber(state, viewport->pointerY);
-				lua_setfield(state, -2, "y");
-				lua_pushboolean(state, viewport->pointerDown);
-				lua_setfield(state, -2, "down");
-				lua_pushboolean(state, viewport->pointerPressed);
-				lua_setfield(state, -2, "pressed");
-				lua_setfield(state, -2, "pointer");
-			}
-		}
-
-		if (const auto *character = call.character) {
-			lua_createtable(state, 0, 5);
-			LuaInternal::PushObject(state, character->objectId);
-			lua_setfield(state, -2, "object");
-			LuaInternal::PushObject(state, character->groundObjectId);
-			lua_setfield(state, -2, "ground");
-			lua_pushboolean(state, character->grounded);
-			lua_setfield(state, -2, "grounded");
-			lua_pushnumber(state, character->verticalVelocity);
-			lua_setfield(state, -2, "verticalVelocity");
-			lua_pushnumber(state,
-			               static_cast<lua_Number>(character->respawnCount));
-			lua_setfield(state, -2, "respawnCount");
-			lua_setfield(state, -2, "character");
-		}
-
-		lua_createtable(state, 0, static_cast<int>(call.actions.size()));
-
-		for (std::size_t i = 0; i < call.actions.size(); ++i) {
-			lua_pushlstring(state, call.actions[i].name.data(),
-			                call.actions[i].name.size());
-			lua_createtable(state, 0, 4);
-			lua_pushnumber(state, call.actions[i].value);
-			lua_setfield(state, -2, "value");
-			lua_pushboolean(state, call.actions[i].down);
-			lua_setfield(state, -2, "down");
-			lua_pushboolean(state, call.actions[i].pressed);
-			lua_setfield(state, -2, "pressed");
-			lua_pushboolean(state, call.actions[i].released);
-			lua_setfield(state, -2, "released");
-			lua_rawset(state, -3);
-		}
-
-		lua_setfield(state, -2, "actions");
-		arguments = 4;
-	} else if (std::strcmp(call.callback, "message") == 0) {
-		lua_pushlstring(state, call.message->name.data(),
-		                call.message->name.size());
-		LuaInternal::PushState(state, *call.messageInitial);
-		LuaInternal::PushObject(state, call.message->sender);
-		arguments = 5;
-	} else if (std::strcmp(call.callback, "start") != 0 &&
-	           std::strcmp(call.callback, "click") != 0) {
-		LuaInternal::PushObject(state, call.other);
-		arguments = 3;
-	}
-	lua_call(state, arguments, 0);
+	lua_call(state, PushCallbackArguments(state, call), 0);
 	call.executing = false;
 	if (!lua_checkstack(state, LuaScript::kMaximumStateDepth * 4 + 32))
 		return luaL_error(state, "Script state stack limit exceeded.");
@@ -461,6 +473,60 @@ bool LuaScript::NormalizeState(std::string_view source, std::string &normalized,
 	}
 }
 
+namespace {
+bool HasValidCallbackInput(const Scene &scene, SceneObjectId self, float seconds,
+                           const CharacterInput &input, SceneObjectId other,
+                           std::string_view callback, std::span<const GameActionState> actions,
+                           const UIInput *viewport) {
+	return !(!scene.Contains(self) ||
+	    !std::isfinite(seconds) || seconds < 0 ||
+	    !std::isfinite(input.moveX) || !std::isfinite(input.moveZ) ||
+	    !GameActionState::IsValid(actions) ||
+	    (viewport && !viewport->IsValid()) ||
+	    (other && !scene.Contains(other) && callback != "trigger_exit" &&
+	     callback != "collision_exit" && callback != "message"));
+}
+
+bool HasValidCallbackBudgets(std::initializer_list<const int *> budgets) {
+	return std::ranges::all_of(budgets, [](const int *budget) {
+		return !budget || *budget >= 0;
+	});
+}
+
+nlohmann::json ReadCallbackMessage(std::string_view callback, const ScriptMessage *message,
+                                  SceneObjectId self, SceneObjectId other, std::string &error) {
+	std::string messageNormalized;
+
+	if (callback == "message") {
+		if (!message || message->receiver != self ||
+		    message->name.empty() ||
+		    message->name.size() > ScriptMessage::kMaximumNameBytes ||
+		    message->name.find('\0') != std::string::npos ||
+		    StringConversion::Utf8ToWide(message->name).empty() ||
+		    message->sender != other ||
+		    message->data.size() > ScriptMessage::kMaximumDataBytes ||
+		    !LuaScript::NormalizeState(message->data, messageNormalized, error) ||
+		    messageNormalized.size() > ScriptMessage::kMaximumDataBytes)
+			throw std::runtime_error(
+			    "Script message arguments are invalid.");
+	} else if (message)
+		throw std::runtime_error(
+		    "Message data requires the message callback.");
+	return nlohmann::json::parse(
+	    message ? messageNormalized : std::string("{}"));
+}
+void PublishCallbackResults(LuaInternal::Call &call, std::string &state,
+                            std::string *sharedState, std::vector<std::string> &logs) {
+	auto combined = logs;
+	combined.insert(combined.end(), call.logs.begin(), call.logs.end());
+	if (!call.result.empty())
+		state.swap(call.result);
+	if (sharedState && !call.sharedResult.empty())
+		sharedState->swap(call.sharedResult);
+	logs.swap(combined);
+}
+} // namespace
+
 bool LuaScript::Invoke(
     const LuaScriptProgram &program, std::string_view callback, Scene &scene,
     SceneObjectId self, std::string &state, float seconds,
@@ -482,43 +548,15 @@ bool LuaScript::Invoke(
     std::map<SceneObjectId, bool> *clipPauses) {
 	try {
 		const char *name = Callback(callback);
-		if (!program || !name || !scene.Contains(self) ||
-		    !std::isfinite(seconds) || seconds < 0 ||
-		    !std::isfinite(input.moveX) || !std::isfinite(input.moveZ) ||
-		    !GameActionState::IsValid(actions) ||
-		    (viewport && !viewport->IsValid()) ||
-		    (other && !scene.Contains(other) && callback != "trigger_exit" &&
-		     callback != "collision_exit" && callback != "message") ||
-		    (remainingInstructions && *remainingInstructions < 0) ||
-		    (remainingPhysicsOperations && *remainingPhysicsOperations < 0) ||
-		    (remainingInstantiations && *remainingInstantiations < 0) ||
-		    (remainingDestructions && *remainingDestructions < 0) ||
-		    (remainingAudioOperations && *remainingAudioOperations < 0) ||
-		    (remainingSceneRequests && *remainingSceneRequests < 0) ||
-		    (remainingAnimationOperations &&
-		     *remainingAnimationOperations < 0) ||
-		    (remainingParticleOperations && *remainingParticleOperations < 0) ||
-		    (remainingAnimatorOperations && *remainingAnimatorOperations < 0))
+		if (!program || !name ||
+		    !HasValidCallbackInput(scene, self, seconds, input, other, callback, actions, viewport) ||
+		    !HasValidCallbackBudgets({remainingInstructions, remainingPhysicsOperations,
+		                              remainingInstantiations, remainingDestructions,
+		                              remainingAudioOperations, remainingSceneRequests,
+		                              remainingAnimationOperations, remainingParticleOperations,
+		                              remainingAnimatorOperations}))
 			throw std::runtime_error("Script callback arguments are invalid.");
-		std::string messageNormalized;
-
-		if (callback == "message") {
-			if (!message || message->receiver != self ||
-			    message->name.empty() ||
-			    message->name.size() > ScriptMessage::kMaximumNameBytes ||
-			    message->name.find('\0') != std::string::npos ||
-			    StringConversion::Utf8ToWide(message->name).empty() ||
-			    message->sender != other ||
-			    message->data.size() > ScriptMessage::kMaximumDataBytes ||
-			    !NormalizeState(message->data, messageNormalized, error) ||
-			    messageNormalized.size() > ScriptMessage::kMaximumDataBytes)
-				throw std::runtime_error(
-				    "Script message arguments are invalid.");
-		} else if (message)
-			throw std::runtime_error(
-			    "Message data requires the message callback.");
-		const auto messageJson = nlohmann::json::parse(
-		    message ? messageNormalized : std::string("{}"));
+		const auto messageJson = ReadCallbackMessage(callback, message, self, other, error);
 		const auto messageNodes = LuaInternal::BuildState(messageJson);
 		std::string normalized;
 		if (!NormalizeState(state, normalized, error))
@@ -575,13 +613,7 @@ bool LuaScript::Invoke(
 		call.remainingSpawnedObjects = remainingSpawnedObjects;
 		if (!Run(call, ::Invoke, error))
 			return false;
-		auto combined = logs;
-		combined.insert(combined.end(), call.logs.begin(), call.logs.end());
-		if (!call.result.empty())
-			state.swap(call.result);
-		if (sharedState && !call.sharedResult.empty())
-			sharedState->swap(call.sharedResult);
-		logs.swap(combined);
+		PublishCallbackResults(call, state, sharedState, logs);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
