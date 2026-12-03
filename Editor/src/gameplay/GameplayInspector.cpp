@@ -44,16 +44,9 @@ bool ApplyField(EditorHistory &history, SceneObjectId id,
 	return applied;
 }
 
-} // namespace
-
-bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
-                             SceneObjectId id, SceneObject &object,
-                             EditorHistory &history) {
-	const auto scope = std::to_string(id);
-	ImGui::PushID(scope.c_str());
-	ImGui::PushID("GameplayInspector");
+bool DrawCharacter(const ImGuiSystem &ui, SceneObjectId id,
+                   SceneObject &object, EditorHistory &history) {
 	bool changed = false;
-
 	bool characterOpen = false;
 	if (object.character) {
 		characterOpen = ui.CollapsingHeader("Character Controller");
@@ -115,6 +108,86 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 			ImGui::TreePop();
 		}
 	}
+	return changed;
+}
+
+bool DrawRespawn(const ImGuiSystem &ui, const Scene &scene,
+                 SceneObjectId id, SceneObject &object, EditorHistory &history) {
+	bool changed = false;
+	bool respawnOpen = false;
+	if (object.respawn) {
+		respawnOpen = ui.CollapsingHeader("Respawn");
+		ImGui::SetItemTooltip("Right-click for component actions.");
+		if (ImGui::BeginPopupContextItem("respawnActions")) {
+			if (ui.MenuItem("Remove Respawn")) {
+				changed |= history.SetRespawn(id, std::nullopt);
+			}
+			ImGui::EndPopup();
+		}
+	}
+	if (respawnOpen && object.respawn) {
+		if (!object.character) {
+			ImGui::TextWrapped("Add a Character Controller before Play.");
+		}
+
+		auto edited = *object.respawn;
+		int axis = static_cast<int>(edited.axis);
+		if (ImGui::Combo("Fall Axis", &axis, "X\0Y\0Z\0")) {
+			edited.axis = static_cast<RespawnSettings::Axis>(axis);
+			changed |= history.SetRespawn(id, edited);
+		}
+		if (ImGui::Checkbox("Respawn Above Boundary", &edited.whenAbove))
+			changed |= history.SetRespawn(id, edited);
+		bool value =
+		    ImGui::DragFloat("Fall Boundary", &edited.threshold, 0.1f,
+		                     -RespawnSettings::kMaximumCoordinate,
+		                     RespawnSettings::kMaximumCoordinate, "%.2f",
+		                     ImGuiSliderFlags_AlwaysClamp);
+		changed |= ApplyField(history, id, object.respawn, edited, value,
+		                      &EditorHistory::BeginRespawn);
+		edited = *object.respawn;
+
+		if (ImGui::Checkbox("Use Start Position", &edited.useStartPosition)) {
+			changed |= history.SetRespawn(id, edited);
+		}
+
+		if (!object.respawn->useStartPosition) {
+			edited = *object.respawn;
+			value = ui.DragFloat3("Respawn Position", edited.position, 0.01f,
+			                      -RespawnSettings::kMaximumCoordinate,
+			                      RespawnSettings::kMaximumCoordinate);
+			changed |= ApplyField(history, id, object.respawn, edited, value,
+			                      &EditorHistory::BeginRespawn);
+
+			ImGui::SetItemTooltip("Right-click to copy the object's current world position.");
+			if (ImGui::BeginPopupContextItem("RespawnPositionActions")) {
+				if (ui.MenuItem("Use Current Position")) {
+					edited = *object.respawn;
+					SceneWorldTransform world;
+
+					if (SceneHierarchy::GetWorldTransform(scene, id, world)) {
+						edited.position = world.GetPosition();
+						changed |= history.SetRespawn(id, edited);
+					}
+				}
+				ImGui::EndPopup();
+			}
+		}
+	}
+	return changed;
+}
+
+} // namespace
+
+bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
+                             SceneObjectId id, SceneObject &object,
+                             EditorHistory &history) {
+	const auto scope = std::to_string(id);
+	ImGui::PushID(scope.c_str());
+	ImGui::PushID("GameplayInspector");
+	bool changed = false;
+
+	changed |= DrawCharacter(ui, id, object, history);
 
 	bool followCameraOpen = false;
 	if (object.followCamera) {
@@ -214,66 +287,7 @@ bool GameplayInspector::Draw(const ImGuiSystem &ui, const Scene &scene,
 		}
 	}
 
-	bool respawnOpen = false;
-	if (object.respawn) {
-		respawnOpen = ui.CollapsingHeader("Respawn");
-		ImGui::SetItemTooltip("Right-click for component actions.");
-		if (ImGui::BeginPopupContextItem("respawnActions")) {
-			if (ui.MenuItem("Remove Respawn")) {
-				changed |= history.SetRespawn(id, std::nullopt);
-			}
-			ImGui::EndPopup();
-		}
-	}
-	if (respawnOpen && object.respawn) {
-		if (!object.character) {
-			ImGui::TextWrapped("Add a Character Controller before Play.");
-		}
-
-		auto edited = *object.respawn;
-		int axis = static_cast<int>(edited.axis);
-		if (ImGui::Combo("Fall Axis", &axis, "X\0Y\0Z\0")) {
-			edited.axis = static_cast<RespawnSettings::Axis>(axis);
-			changed |= history.SetRespawn(id, edited);
-		}
-		if (ImGui::Checkbox("Respawn Above Boundary", &edited.whenAbove))
-			changed |= history.SetRespawn(id, edited);
-		bool value =
-		    ImGui::DragFloat("Fall Boundary", &edited.threshold, 0.1f,
-		                     -RespawnSettings::kMaximumCoordinate,
-		                     RespawnSettings::kMaximumCoordinate, "%.2f",
-		                     ImGuiSliderFlags_AlwaysClamp);
-		changed |= ApplyField(history, id, object.respawn, edited, value,
-		                      &EditorHistory::BeginRespawn);
-		edited = *object.respawn;
-
-		if (ImGui::Checkbox("Use Start Position", &edited.useStartPosition)) {
-			changed |= history.SetRespawn(id, edited);
-		}
-
-		if (!object.respawn->useStartPosition) {
-			edited = *object.respawn;
-			value = ui.DragFloat3("Respawn Position", edited.position, 0.01f,
-			                      -RespawnSettings::kMaximumCoordinate,
-			                      RespawnSettings::kMaximumCoordinate);
-			changed |= ApplyField(history, id, object.respawn, edited, value,
-			                      &EditorHistory::BeginRespawn);
-
-			ImGui::SetItemTooltip("Right-click to copy the object's current world position.");
-			if (ImGui::BeginPopupContextItem("RespawnPositionActions")) {
-				if (ui.MenuItem("Use Current Position")) {
-					edited = *object.respawn;
-					SceneWorldTransform world;
-
-					if (SceneHierarchy::GetWorldTransform(scene, id, world)) {
-						edited.position = world.GetPosition();
-						changed |= history.SetRespawn(id, edited);
-					}
-				}
-				ImGui::EndPopup();
-			}
-		}
-	}
+	changed |= DrawRespawn(ui, scene, id, object, history);
 
 	ImGui::PopID();
 	ImGui::PopID();
