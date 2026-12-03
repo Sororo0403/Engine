@@ -20,6 +20,8 @@
 #include "scene/SceneManager.h"
 
 #include <Windows.h>
+#include <algorithm>
+#include <initializer_list>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -100,74 +102,7 @@ struct Engine::Impl {
 	bool Initialize(HINSTANCE hInstance, const EngineConfig &config,
 	                const SceneFactory &sceneFactory,
 	                const std::filesystem::path &executableDirectory) {
-		ShaderCompiler shaderCompiler;
-		if (!shaderCompiler.Initialize()) {
-			return false;
-		}
-
-		const auto shaderDirectory = executableDirectory / L"resources" /
-		                             L"engine" / L"shaders" / L"mesh";
-
-		auto vertexShader = shaderCompiler.Compile(
-		    (shaderDirectory / L"Mesh.VS.hlsl").wstring(), L"VSMain",
-		    L"vs_6_0");
-
-		auto pixelShader = shaderCompiler.Compile(
-		    (shaderDirectory / L"Mesh.PS.hlsl").wstring(), L"PSMain",
-		    L"ps_6_0");
-
-		Microsoft::WRL::ComPtr<IDxcBlob> debugVertexShader;
-		Microsoft::WRL::ComPtr<IDxcBlob> debugPixelShader;
-		if (config.enableDebugLines) {
-			const auto directory = executableDirectory / L"resources" /
-			                       L"engine" / L"shaders" / L"debug";
-			debugVertexShader = shaderCompiler.Compile(
-			    (directory / L"DebugLine.VS.hlsl").wstring(), L"VSMain", L"vs_6_0");
-			debugPixelShader = shaderCompiler.Compile(
-			    (directory / L"DebugLine.PS.hlsl").wstring(), L"PSMain", L"ps_6_0");
-		}
-
-		auto shadowVertexShader = shaderCompiler.Compile(
-		    (shaderDirectory / L"Shadow.VS.hlsl").wstring(), L"VSMain",
-		    L"vs_6_0");
-		auto skinnedVertexShader = shaderCompiler.Compile(
-		    (shaderDirectory / L"SkinnedMesh.VS.hlsl").wstring(), L"VSMain",
-		    L"vs_6_0");
-		auto skinnedShadowShader = shaderCompiler.Compile(
-		    (shaderDirectory / L"SkinnedShadow.VS.hlsl").wstring(), L"VSMain",
-		    L"vs_6_0");
-		shaderCompiler.Finalize();
-
-		if (!skinnedVertexShader || !skinnedShadowShader ||
-		    !shadowVertexShader || !vertexShader || !pixelShader ||
-		    (config.enableDebugLines && (!debugVertexShader || !debugPixelShader))) {
-			return false;
-		}
-
-		if (!app_.Initialize(hInstance, config.windowTitle, config.windowWidth,
-		                     config.windowHeight, config.fullscreen)) {
-			return false;
-		}
-
-		if (!graphics_.Initialize(app_.GetHwnd(), app_.GetWidth(),
-		                          app_.GetHeight(), config.verticalSync)) {
-			return false;
-		}
-
-		graphicsInitialized_ = true;
-
-		if (!meshRenderer_.Initialize(
-		        graphics_.GetDevice(), vertexShader.Get(), pixelShader.Get(),
-		        graphics_.GetRenderTargetFormat(),
-		        graphics_.GetDepthStencilFormat(), shadowVertexShader.Get(),
-		        skinnedVertexShader.Get(), skinnedShadowShader.Get())) {
-			return false;
-		}
-
-		if (config.enableDebugLines && !debugLineRenderer_.Initialize(
-		        graphics_.GetDevice(), debugVertexShader.Get(),
-		        debugPixelShader.Get(), graphics_.GetRenderTargetFormat(),
-		        graphics_.GetDepthStencilFormat())) {
+		if (!InitializeRendering(hInstance, config, executableDirectory)) {
 			return false;
 		}
 
@@ -223,20 +158,8 @@ struct Engine::Impl {
 		Logger::Info("メインループを開始しました。");
 
 		while (app_.ProcessMessages()) {
-			if (app_.ConsumeCloseRequest()) {
-				if (sceneManager_.RequestClose()) {
-					return 0;
-				}
-
-				// 最小化中でも保存確認を表示できるようにする
-				if (IsIconic(app_.GetHwnd())) {
-					ShowWindow(app_.GetHwnd(), SW_RESTORE);
-				}
-			}
-
-			if (sceneManager_.IsCloseApproved()) {
+			if (ShouldCloseWindow())
 				return 0;
-			}
 
 			if (!input_.Update()) {
 				return -1;
@@ -261,54 +184,162 @@ struct Engine::Impl {
 
 			const float deltaTime = frameTimer.Tick();
 
-			if (uiEnabled_ && !ui_.BeginFrame()) {
+			if (!UpdateFrame(deltaTime, lastAudioError, lastWindowTitle))
 				return -1;
-			}
 
-			// 終了確認中も更新と描画を継続する
-			if (!sceneManager_.Update(deltaTime)) {
+			if (!DrawFrame(clearColor))
 				return -1;
-			}
-
-			if (audioInitialized_) {
-				std::string audioError;
-				if (!audio_.Update(audioError) && audioError != lastAudioError)
-					Logger::Warning(audioError);
-				lastAudioError = std::move(audioError);
-			}
-
-			auto title = sceneManager_.GetWindowTitle();
-
-			if (!title.empty() && title != lastWindowTitle) {
-				const auto wideTitle = StringConversion::Utf8ToWide(title);
-
-				if (wideTitle.empty() || !app_.SetTitle(wideTitle)) {
-					Logger::Error("ウィンドウタイトルの変更に失敗しました。");
-					return -1;
-				}
-
-				lastWindowTitle = std::move(title);
-			}
-
-			if (!graphics_.BeginFrame(clearColor)) {
-				return -1;
-			}
-
-			sceneManager_.Draw();
-
-			if (uiEnabled_ && !ui_.Render()) {
-				return -1;
-			}
-
-			if (!graphics_.EndFrame()) {
-				return -1;
-			}
 		}
 
 		return 0;
 	}
 
   private:
+	static bool HasCompiledShaders(std::initializer_list<const IDxcBlob *> shaders) {
+		return std::ranges::all_of(shaders, [](const auto *shader) { return shader != nullptr; });
+	}
+
+	bool InitializeRendering(HINSTANCE hInstance, const EngineConfig &config,
+	                         const std::filesystem::path &executableDirectory) {
+		ShaderCompiler shaderCompiler;
+		if (!shaderCompiler.Initialize()) {
+			return false;
+		}
+
+		const auto shaderDirectory = executableDirectory / L"resources" /
+		                             L"engine" / L"shaders" / L"mesh";
+
+		auto vertexShader = shaderCompiler.Compile(
+		    (shaderDirectory / L"Mesh.VS.hlsl").wstring(), L"VSMain",
+		    L"vs_6_0");
+
+		auto pixelShader = shaderCompiler.Compile(
+		    (shaderDirectory / L"Mesh.PS.hlsl").wstring(), L"PSMain",
+		    L"ps_6_0");
+
+		Microsoft::WRL::ComPtr<IDxcBlob> debugVertexShader;
+		Microsoft::WRL::ComPtr<IDxcBlob> debugPixelShader;
+		if (config.enableDebugLines) {
+			const auto directory = executableDirectory / L"resources" /
+			                       L"engine" / L"shaders" / L"debug";
+			debugVertexShader = shaderCompiler.Compile(
+			    (directory / L"DebugLine.VS.hlsl").wstring(), L"VSMain", L"vs_6_0");
+			debugPixelShader = shaderCompiler.Compile(
+			    (directory / L"DebugLine.PS.hlsl").wstring(), L"PSMain", L"ps_6_0");
+		}
+
+		auto shadowVertexShader = shaderCompiler.Compile(
+		    (shaderDirectory / L"Shadow.VS.hlsl").wstring(), L"VSMain",
+		    L"vs_6_0");
+		auto skinnedVertexShader = shaderCompiler.Compile(
+		    (shaderDirectory / L"SkinnedMesh.VS.hlsl").wstring(), L"VSMain",
+		    L"vs_6_0");
+		auto skinnedShadowShader = shaderCompiler.Compile(
+		    (shaderDirectory / L"SkinnedShadow.VS.hlsl").wstring(), L"VSMain",
+		    L"vs_6_0");
+		shaderCompiler.Finalize();
+
+		if (!HasCompiledShaders({skinnedVertexShader.Get(), skinnedShadowShader.Get(),
+		                         shadowVertexShader.Get(), vertexShader.Get(), pixelShader.Get()}) ||
+		    (config.enableDebugLines &&
+		     !HasCompiledShaders({debugVertexShader.Get(), debugPixelShader.Get()}))) {
+			return false;
+		}
+
+		if (!app_.Initialize(hInstance, config.windowTitle, config.windowWidth,
+		                     config.windowHeight, config.fullscreen)) {
+			return false;
+		}
+
+		if (!graphics_.Initialize(app_.GetHwnd(), app_.GetWidth(),
+		                          app_.GetHeight(), config.verticalSync)) {
+			return false;
+		}
+
+		graphicsInitialized_ = true;
+
+		if (!meshRenderer_.Initialize(
+		        graphics_.GetDevice(), vertexShader.Get(), pixelShader.Get(),
+		        graphics_.GetRenderTargetFormat(),
+		        graphics_.GetDepthStencilFormat(), shadowVertexShader.Get(),
+		        skinnedVertexShader.Get(), skinnedShadowShader.Get())) {
+			return false;
+		}
+
+		if (config.enableDebugLines && !debugLineRenderer_.Initialize(
+		        graphics_.GetDevice(), debugVertexShader.Get(),
+		        debugPixelShader.Get(), graphics_.GetRenderTargetFormat(),
+		        graphics_.GetDepthStencilFormat())) {
+			return false;
+		}
+		return true;
+	}
+
+	bool ShouldCloseWindow() {
+		if (app_.ConsumeCloseRequest()) {
+			if (sceneManager_.RequestClose()) {
+				return true;
+			}
+
+			// 最小化中でも保存確認を表示できるようにする
+			if (IsIconic(app_.GetHwnd())) {
+				ShowWindow(app_.GetHwnd(), SW_RESTORE);
+			}
+		}
+
+		return sceneManager_.IsCloseApproved();
+	}
+
+	bool UpdateFrame(float deltaTime, std::string &lastAudioError,
+	                 std::string &lastWindowTitle) {
+		if (uiEnabled_ && !ui_.BeginFrame()) {
+			return false;
+		}
+
+		// 終了確認中も更新と描画を継続する
+		if (!sceneManager_.Update(deltaTime)) {
+			return false;
+		}
+
+		if (audioInitialized_) {
+			std::string audioError;
+			if (!audio_.Update(audioError) && audioError != lastAudioError)
+				Logger::Warning(audioError);
+			lastAudioError = std::move(audioError);
+		}
+
+		auto title = sceneManager_.GetWindowTitle();
+
+		if (!title.empty() && title != lastWindowTitle) {
+			const auto wideTitle = StringConversion::Utf8ToWide(title);
+
+			if (wideTitle.empty() || !app_.SetTitle(wideTitle)) {
+				Logger::Error("ウィンドウタイトルの変更に失敗しました。");
+				return false;
+			}
+
+			lastWindowTitle = std::move(title);
+		}
+		return true;
+	}
+
+	bool DrawFrame(const float (&clearColor)[4]) {
+		if (!graphics_.BeginFrame(clearColor)) {
+			return false;
+		}
+
+		sceneManager_.Draw();
+
+		if (uiEnabled_ && !ui_.Render()) {
+			return false;
+		}
+
+		if (!graphics_.EndFrame()) {
+			return false;
+		}
+		return true;
+	}
+
 	// 参照先の機能を、参照する機能より先に宣言する
 	WinApp app_;
 	D3D12Graphics graphics_;

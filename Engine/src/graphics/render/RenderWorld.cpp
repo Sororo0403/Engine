@@ -158,6 +158,40 @@ struct RenderWorld::Impl {
 		}
 	}
 
+	bool UpdateVisibleObjects(const DirectX::XMMATRIX &view,
+	                          const DirectX::XMMATRIX &projection,
+	                          const DirectX::XMMATRIX &lightClip,
+	                          std::vector<const MaterialResource *> &materials) {
+		using namespace DirectX;
+		for (const auto &slot : slots_) {
+			if (!slot.object_)
+				continue;
+
+			auto &object = *slot.object_;
+			const auto &worldMatrix = object.worldMatrix_;
+			const auto world = XMLoadFloat4x4(&worldMatrix);
+			std::array<XMFLOAT3, 8> corners;
+			const bool hasBounds = object.instance_.GetBoundsCorners(corners);
+			object.visibleInCamera_ =
+			    !hasBounds || !IsOutsideClipVolume(corners, world * view * projection);
+			// 画面外の物体も、光源の範囲に入っていれば影を描く。
+			object.visibleInShadow_ =
+			    shadowSettings_.enabled &&
+			    (!hasBounds || !IsOutsideClipVolume(corners, world * lightClip));
+			if (!object.visibleInCamera_ && !object.visibleInShadow_)
+				continue;
+
+			if (!object.instance_.Update(camera_, worldMatrix, object.tint_))
+				return false;
+			if (object.visibleInCamera_)
+				std::ranges::transform(object.instance_.GetMeshes(), std::back_inserter(materials),
+				                       [](const auto &mesh) {
+				                       return mesh.GetMaterial()->GetResource().get();
+				                       });
+		}
+		return true;
+	}
+
 	// 参照先はRenderWorldより長く保持する
 	D3D12Graphics &graphics_;
 
@@ -458,32 +492,8 @@ bool RenderWorld::Update(int width, int height) {
 	const auto lightClip = XMLoadFloat4x4(&lightViewProjection);
 	std::vector<const MaterialResource *> materials;
 
-	for (const auto &slot : impl_->slots_) {
-		if (!slot.object_)
-			continue;
-
-		auto &object = *slot.object_;
-		const auto &worldMatrix = object.worldMatrix_;
-		const auto world = XMLoadFloat4x4(&worldMatrix);
-		std::array<XMFLOAT3, 8> corners;
-		const bool hasBounds = object.instance_.GetBoundsCorners(corners);
-		object.visibleInCamera_ =
-		    !hasBounds || !IsOutsideClipVolume(corners, world * view * projection);
-		// 画面外の物体も、光源の範囲に入っていれば影を描く。
-		object.visibleInShadow_ =
-		    impl_->shadowSettings_.enabled &&
-		    (!hasBounds || !IsOutsideClipVolume(corners, world * lightClip));
-		if (!object.visibleInCamera_ && !object.visibleInShadow_)
-			continue;
-
-		if (!object.instance_.Update(impl_->camera_, worldMatrix, object.tint_))
-			return false;
-		if (object.visibleInCamera_)
-			std::ranges::transform(object.instance_.GetMeshes(), std::back_inserter(materials),
-			                       [](const auto &mesh) {
-			                       return mesh.GetMaterial()->GetResource().get();
-			                       });
-	}
+	if (!impl_->UpdateVisibleObjects(view, projection, lightClip, materials))
+		return false;
 
 	if (!impl_->shadows_.Update(lightViewProjection, impl_->shadowSettings_,
 	                            materials))
