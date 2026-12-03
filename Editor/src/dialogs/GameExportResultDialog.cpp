@@ -547,27 +547,8 @@ bool GameExportResultDialog::UpdateGameProcess(bool &jumpToBeginning,
 	return true;
 }
 
-GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
-                                                     const std::filesystem::path &projectRoot) {
-	constexpr auto title = "Game Export###GameExportResultDialog";
-
-	if (opening_) {
-		ui.OpenPopup(title);
-		opening_ = false;
-	}
-
-	ImGui::SetNextWindowSize({600, 0}, ImGuiCond_Appearing);
-
-	if (!ui.BeginPopupModal(title)) {
-		return GameExportResultAction::NONE;
-	}
-
-	ImGui::TextWrapped("%s", PathUtils::ToUtf8(directory_).c_str());
-
-	auto &run = runs_.at(directory_);
-	bool jumpToBeginning = false;
-	bool jumpToLatest = false;
-	bool refreshedLog = UpdateGameProcess(jumpToBeginning, jumpToLatest);
+const std::filesystem::path &GameExportResultDialog::DrawRunStatus(
+    const ImGuiSystem &ui, const GameRun &run) const {
 	if (run.process.IsTracking())
 		ui.Text("Game process running.");
 	else if (!run.status.empty())
@@ -590,7 +571,31 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		ImGui::TextWrapped(destinationFailed ? "Destination scene: %s" : "Running scene: %s",
 		                   path.c_str());
 	}
+	return failedRuntimeScene;
+}
 
+void GameExportResultDialog::DrawSourceSceneButton(
+    const ImGuiSystem &ui, const GameRun &run, const std::filesystem::path &sourcePath) {
+	std::error_code status;
+	if (ui.Button("Open Source Scene")) {
+		if (GameExporter::ReadPackageMetadata(directory_).id != run.sourcePackageId) {
+			error_ = "The export has changed. Reopen it from the File menu before opening a source scene.";
+		} else if (!std::filesystem::is_regular_file(sourcePath, status)) {
+			error_ = "The source scene is unavailable: " + PathUtils::ToUtf8(sourcePath);
+		} else {
+			requestedSourceScene_ = sourcePath;
+			requestedSourceObject_ = run.failedSourceObject;
+		}
+	}
+	if (ImGui::BeginItemTooltip()) {
+		ImGui::TextUnformatted(PathUtils::ToUtf8(sourcePath).c_str());
+		ImGui::EndTooltip();
+	}
+}
+
+void GameExportResultDialog::DrawOpenSourceScene(
+    const ImGuiSystem &ui, const GameRun &run, const std::filesystem::path &projectRoot,
+    const std::filesystem::path &failedRuntimeScene) {
 	requestedSourceScene_.clear();
 	requestedSourceObject_ = 0;
 	const bool canOpenSource = run.sourceProjectRoot == projectRoot && !run.sourcePackageId.empty() &&
@@ -610,35 +615,15 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 				    !std::filesystem::is_regular_file(sourcePath, status)) {
 					continue;
 				}
-				if (ui.Button("Open Source Scene")) {
-					if (GameExporter::ReadPackageMetadata(directory_).id != run.sourcePackageId) {
-						error_ = "The export has changed. Reopen it from the File menu before opening a source scene.";
-					} else if (!std::filesystem::is_regular_file(sourcePath, status)) {
-						error_ = "The source scene is unavailable: " + PathUtils::ToUtf8(sourcePath);
-					} else {
-						requestedSourceScene_ = sourcePath;
-						requestedSourceObject_ = run.failedSourceObject;
-					}
-				}
-				if (ImGui::BeginItemTooltip()) {
-					ImGui::TextUnformatted(PathUtils::ToUtf8(sourcePath).c_str());
-					ImGui::EndTooltip();
-				}
+				DrawSourceSceneButton(ui, run, sourcePath);
 				break;
 			}
 		}
 	}
+}
 
-	if (!error_.empty()) {
-		ImGui::TextWrapped("%s", error_.c_str());
-	}
-	if (ui.Button("Open Output Folder")) {
-		ShellUtils::OpenDirectory(directory_, error_);
-	}
-	ImGui::SetItemTooltip("The game log is in logs/Engine.log.");
-
-	ui.SameLine();
-
+void GameExportResultDialog::DrawRunButtons(const ImGuiSystem &ui, const GameRun &run,
+                                          bool &jumpToLatest) {
 	ui.BeginDisabled(run.process.IsTracking());
 	if (ui.Button("Run Game")) {
 		jumpToLatest |= StartGame();
@@ -656,6 +641,105 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 		}
 	}
 	ui.EndDisabled();
+}
+
+void GameExportResultDialog::DrawLogContents(
+    const ImGuiSystem &ui, const GameRun &run, const std::string &displayedLog,
+    bool jumpToBeginning, bool jumpToLatest, bool changedLevel, bool refreshedLog) {
+	if (displayedLog.empty()) {
+		ui.Text("No matching log entries.");
+	} else if (ui.BeginChild("GameLog", 570.0f, 210.0f)) {
+		const bool wasAtBottom =
+		    ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
+		ImGui::PushTextWrapPos();
+		ui.Text(displayedLog);
+		ImGui::PopTextWrapPos();
+		if (jumpToBeginning || (changedLevel && !jumpToLatest)) {
+			ImGui::SetScrollY(0.0f);
+		} else if (!run.logErrorOffset &&
+		    (jumpToLatest || (refreshedLog && wasAtBottom))) {
+			ImGui::SetScrollHereY(1.0f);
+		}
+	}
+	if (!displayedLog.empty())
+		ui.EndChild();
+}
+
+void GameExportResultDialog::DrawGameLog(const ImGuiSystem &ui, GameRun &run,
+                                       bool jumpToBeginning, bool jumpToLatest,
+                                       bool refreshedLog) {
+	if (run.launchFailed) {
+		ui.Text("Previous game log. The latest attempt did not start.");
+	}
+	if (run.process.IsTracking() &&
+	    std::chrono::steady_clock::now() >= nextLogRefresh_) {
+		refreshedLog |= RefreshLog();
+	}
+
+	if (!logError_.empty()) {
+		ui.Text(logError_);
+	} else if (log_.empty()) {
+		ui.Text(run.logStart ? "No log messages since Run Game yet."
+		                         : "Game log is empty.");
+	} else {
+		constexpr std::array levelLabels{"All Messages", "Warnings and Errors", "Errors Only"};
+		auto levelIndex = static_cast<int>(run.minimumLogLevel);
+		ImGui::SetNextItemWidth(190.0f);
+		const bool changedLevel = ImGui::Combo("Log Level", &levelIndex, levelLabels.data(),
+		                                     static_cast<int>(levelLabels.size()));
+		run.minimumLogLevel = static_cast<LogLevel>(levelIndex);
+		ImGui::SetItemTooltip("Filter the displayed log by severity.");
+		const bool filterByLevel = run.minimumLogLevel != LogLevel::LOG_INFO;
+		if (filterByLevel && filteredLogLevel_ != run.minimumLogLevel) {
+			filteredLog_ = FilterLogLevel(log_, run.minimumLogLevel);
+			filteredLogLevel_ = run.minimumLogLevel;
+		}
+		const auto &displayedLog = filterByLevel ? filteredLog_ : log_;
+
+		if (logTruncated_) {
+			ui.Text("Showing the end of the game log.");
+		}
+		DrawLogContents(ui, run, displayedLog, jumpToBeginning, jumpToLatest,
+		                changedLevel, refreshedLog);
+	}
+}
+
+GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
+                                                     const std::filesystem::path &projectRoot) {
+	constexpr auto title = "Game Export###GameExportResultDialog";
+
+	if (opening_) {
+		ui.OpenPopup(title);
+		opening_ = false;
+	}
+
+	ImGui::SetNextWindowSize({600, 0}, ImGuiCond_Appearing);
+
+	if (!ui.BeginPopupModal(title)) {
+		return GameExportResultAction::NONE;
+	}
+
+	ImGui::TextWrapped("%s", PathUtils::ToUtf8(directory_).c_str());
+
+	auto &run = runs_.at(directory_);
+	bool jumpToBeginning = false;
+	bool jumpToLatest = false;
+	bool refreshedLog = UpdateGameProcess(jumpToBeginning, jumpToLatest);
+	const auto &failedRuntimeScene = DrawRunStatus(ui, run);
+
+	DrawOpenSourceScene(ui, run, projectRoot, failedRuntimeScene);
+
+	if (!error_.empty()) {
+		ImGui::TextWrapped("%s", error_.c_str());
+	}
+	if (ui.Button("Open Output Folder")) {
+		ShellUtils::OpenDirectory(directory_, error_);
+	}
+	ImGui::SetItemTooltip("The game log is in logs/Engine.log.");
+
+	ui.SameLine();
+
+	DrawRunButtons(ui, run, jumpToLatest);
 
 	ui.SameLine();
 	if (ui.Checkbox("Game Log", run.showLog) && run.showLog) {
@@ -667,57 +751,8 @@ GameExportResultAction GameExportResultDialog::Draw(const ImGuiSystem &ui,
 	ui.SameLine();
 	const bool close = ui.Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 
-	if (run.showLog) {
-		if (run.launchFailed) {
-			ui.Text("Previous game log. The latest attempt did not start.");
-		}
-		if (run.process.IsTracking() &&
-		    std::chrono::steady_clock::now() >= nextLogRefresh_) {
-			refreshedLog |= RefreshLog();
-		}
-
-		if (!logError_.empty()) {
-			ui.Text(logError_);
-		} else if (log_.empty()) {
-			ui.Text(run.logStart ? "No log messages since Run Game yet."
-			                         : "Game log is empty.");
-		} else {
-			constexpr std::array levelLabels{"All Messages", "Warnings and Errors", "Errors Only"};
-			auto levelIndex = static_cast<int>(run.minimumLogLevel);
-			ImGui::SetNextItemWidth(190.0f);
-			const bool changedLevel = ImGui::Combo("Log Level", &levelIndex, levelLabels.data(),
-			                                     static_cast<int>(levelLabels.size()));
-			run.minimumLogLevel = static_cast<LogLevel>(levelIndex);
-			ImGui::SetItemTooltip("Filter the displayed log by severity.");
-			const bool filterByLevel = run.minimumLogLevel != LogLevel::LOG_INFO;
-			if (filterByLevel && filteredLogLevel_ != run.minimumLogLevel) {
-				filteredLog_ = FilterLogLevel(log_, run.minimumLogLevel);
-				filteredLogLevel_ = run.minimumLogLevel;
-			}
-			const auto &displayedLog = filterByLevel ? filteredLog_ : log_;
-
-			if (logTruncated_) {
-				ui.Text("Showing the end of the game log.");
-			}
-			if (displayedLog.empty()) {
-				ui.Text("No matching log entries.");
-			} else if (ui.BeginChild("GameLog", 570.0f, 210.0f)) {
-				const bool wasAtBottom =
-				    ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
-				ImGui::PushTextWrapPos();
-				ui.Text(displayedLog);
-				ImGui::PopTextWrapPos();
-				if (jumpToBeginning || (changedLevel && !jumpToLatest)) {
-					ImGui::SetScrollY(0.0f);
-				} else if (!run.logErrorOffset &&
-				    (jumpToLatest || (refreshedLog && wasAtBottom))) {
-					ImGui::SetScrollHereY(1.0f);
-				}
-			}
-			if (!displayedLog.empty())
-				ui.EndChild();
-		}
-	}
+	if (run.showLog)
+		DrawGameLog(ui, run, jumpToBeginning, jumpToLatest, refreshedLog);
 
 	auto action = GameExportResultAction::NONE;
 	if (close) {

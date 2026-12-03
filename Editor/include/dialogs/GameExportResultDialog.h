@@ -126,6 +126,19 @@ class GameExportResultDialog {
 	std::filesystem::path directory_;
 	std::filesystem::path requestedSourceScene_;
 	SceneObjectId requestedSourceObject_ = 0;
+	const std::filesystem::path &DrawRunStatus(const ImGuiSystem &ui, const GameRun &run) const;
+	void DrawSourceSceneButton(const ImGuiSystem &ui, const GameRun &run,
+	                           const std::filesystem::path &sourcePath);
+	void DrawOpenSourceScene(const ImGuiSystem &ui, const GameRun &run,
+	                         const std::filesystem::path &projectRoot,
+	                         const std::filesystem::path &failedRuntimeScene);
+	void DrawRunButtons(const ImGuiSystem &ui, const GameRun &run, bool &jumpToLatest);
+	void DrawGameLog(const ImGuiSystem &ui, GameRun &run, bool jumpToBeginning,
+	                 bool jumpToLatest, bool refreshedLog);
+	void DrawLogContents(const ImGuiSystem &ui, const GameRun &run,
+	                     const std::string &displayedLog, bool jumpToBeginning,
+	                     bool jumpToLatest, bool changedLevel, bool refreshedLog);
+
 	std::map<std::filesystem::path, GameRun> runs_;
 	std::string error_;
 	std::string packageSettingsError_;
