@@ -9,6 +9,7 @@
 #include <vector>
 class ImGuiSystem;
 class Scene;
+struct SceneObject;
 
 /// <summary>
 /// 編集シーンの再生設定とアセット参照を手動検証し、結果と対象物体への選択・フレーム要求を表示する
@@ -71,6 +72,18 @@ class SceneCheckPanel {
 	             std::uint64_t editStateId);
 
   private:
+	void DrawCheckButton(const ImGuiSystem &ui, const Scene &scene,
+	                     const CameraPose &fallback,
+	                     std::span<const GameActionBinding> bindings,
+	                     std::uint64_t editStateId);
+	Request DrawIssues(const ImGuiSystem &ui, const Scene &scene);
+	void DrawIssueRow(const ImGuiSystem &ui, const Scene &scene,
+	                  std::size_t i, Request &requested);
+	void DrawAssetActions(const ImGuiSystem &ui, const SceneObject *object,
+	                      std::size_t i, Request &requested);
+	void DrawReloadAction(const ImGuiSystem &ui, const SceneObject &object,
+	                      std::size_t i, bool fileExists, Request &requested);
+
 	/// <summary>
 	/// 現在の編集シーンの再生設定と素材参照を検証し、結果を置き換える
 	/// </summary>

@@ -153,6 +153,16 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		return {};
 	}
 
+	DrawCheckButton(ui, scene, fallback, bindings, editStateId);
+	const auto requested = DrawIssues(ui, scene);
+	ImGui::End();
+	return requested;
+}
+
+void SceneCheckPanel::DrawCheckButton(const ImGuiSystem &ui, const Scene &scene,
+                                      const CameraPose &fallback,
+                                      std::span<const GameActionBinding> bindings,
+                                      std::uint64_t editStateId) {
 	const bool resultsOutdated =
 	    checked_ && (checkedEditStateId_ != editStateId ||
 	                 !std::ranges::equal(checkedBindings_, bindings));
@@ -171,7 +181,10 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 			error_ = error.what();
 		}
 	}
+}
 
+SceneCheckPanel::Request SceneCheckPanel::DrawIssues(const ImGuiSystem &ui,
+                                                    const Scene &scene) {
 	if (!error_.empty()) {
 		ImGui::TextWrapped("%s", error_.c_str());
 	} else if (checked_ && issues_.empty()) {
@@ -202,116 +215,157 @@ SceneCheckPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		}
 		hasMatches = true;
 
-		ImGui::PushID(static_cast<int>(i));
-		ImGui::Separator();
-		ImGui::TextWrapped("%s", issue.message.c_str());
-		if (scrollToIssue_ == i) {
-			ImGui::SetScrollHereY(0.45f);
-			scrollToIssue_.reset();
-		}
-
-		const auto *object = issue.objectId != 0 ? scene.FindObject(issue.objectId) : nullptr;
-		const bool canSelectObject = object != nullptr;
-		if (canSelectObject && ui.Button("Select Object")) {
-			lastIssue_ = i;
-			requested = Request{.objectId = issue.objectId};
-		}
-
-		if (!issue.assetPath.empty()) {
-			const auto validPath = [](const std::filesystem::path &reference) {
-				return !reference.empty() &&
-				       (!reference.has_root_path() || reference.is_absolute()) &&
-				       reference.native().find(L'\0') == std::wstring::npos;
-			};
-			const bool script = PathUtils::HasExtension(issue.assetPath, ".lua");
-			const bool sceneFile = PathUtils::HasTypedJsonExtension(issue.assetPath, ".scene");
-			const auto assetExists = [&] {
-				std::error_code status;
-				return std::filesystem::is_regular_file(
-				    validPath(issue.assetPath) ? PathUtils::ResolveFromExecutable(issue.assetPath)
-				                               : issue.assetPath,
-				    status);
-			};
-			const char *openLabel = script ? "Edit Script"
-			                        : issue.destinationObjectId != 0 ? "Show Destination Object"
-			                                                        : "Open Referenced Scene";
-			bool openAsset = false;
-			bool revealAsset = false;
-			if (canSelectObject) {
-				ImGui::SetItemTooltip("Right-click for asset actions.");
-			} else if ((script || sceneFile) && assetExists()) {
-				openAsset = ui.Button(openLabel);
-				ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
-			} else if (ImGui::BeginItemTooltip()) {
-				ImGui::TextUnformatted("Right-click to show the asset in Explorer.");
-				ImGui::TextUnformatted(PathUtils::ToUtf8(issue.assetPath).c_str());
-				ImGui::EndTooltip();
-			}
-			ImGui::OpenPopupOnItemClick("SceneIssueAssetOptions");
-			if (ImGui::BeginPopup("SceneIssueAssetOptions")) {
-				revealAsset = ui.MenuItem("Show in Explorer");
-				if (ImGui::BeginItemTooltip()) {
-					ImGui::TextUnformatted(PathUtils::ToUtf8(issue.assetPath).c_str());
-					ImGui::EndTooltip();
-				}
-				if (canSelectObject) {
-					const bool fileExists = assetExists();
-					if (fileExists && (script || sceneFile))
-						openAsset = ui.MenuItem(openLabel);
-					const auto matchesAsset = [&](const std::filesystem::path &reference) {
-						return validPath(reference) && PathUtils::IsSameFile(issue.assetPath, reference);
-					};
-					// モデル本体の診断と依存ファイルの診断で、再読み込みするパスを分ける。
-					const bool isReferencedModel =
-					    object->HasMesh() && PathUtils::IsModelFile(issue.assetPath) &&
-					    matchesAsset(object->mesh->modelPath);
-					const bool isReferencedTexture =
-					    PathUtils::IsImageFile(issue.assetPath) &&
-					    ((object->image && matchesAsset(object->image->texture)) ||
-					     (object->particleEmitter && matchesAsset(object->particleEmitter->texture)) ||
-					     (object->meshRenderer &&
-					      std::ranges::any_of(object->meshRenderer->textures.slots,
-					                          [&](const auto &slot) { return matchesAsset(slot.second); })));
-					std::error_code status;
-					const bool modelDependency =
-					    fileExists && !isReferencedModel && object->HasMesh() &&
-					    validPath(issue.modelPath) && validPath(object->mesh->modelPath) &&
-					    PathUtils::IsSameFile(issue.modelPath, object->mesh->modelPath) &&
-					    std::filesystem::is_regular_file(
-					        PathUtils::ResolveFromExecutable(issue.modelPath), status);
-					const bool reloadModel = isReferencedModel || modelDependency;
-					if ((reloadModel || isReferencedTexture) && fileExists &&
-					    ui.MenuItem(reloadModel ? "Reload Model" : "Reload Texture")) {
-						lastIssue_ = i;
-						requested = Request{.reloadPath = modelDependency ? issue.modelPath : issue.assetPath};
-					}
-				}
-				ImGui::EndPopup();
-			}
-			if (revealAsset) {
-				lastIssue_ = i;
-				ShellUtils::RevealLocationInExplorer(issue.assetPath, assetActionError_);
-			}
-			if (openAsset) {
-				lastIssue_ = i;
-				if (script) {
-					requested = Request{.scriptPath = issue.assetPath,
-					                    .scriptDiagnostic = issue.message};
-				} else {
-					requested = Request{.scenePath = issue.assetPath,
-					                    .destinationObjectId = issue.destinationObjectId};
-				}
-			}
-		}
-
-
-		ImGui::PopID();
+		DrawIssueRow(ui, scene, i, requested);
 	}
 
 	if (!issues_.empty() && !hasMatches) {
 		ui.Text("No issues match the search.");
 	}
 
-	ImGui::End();
 	return requested;
+}
+
+void SceneCheckPanel::DrawIssueRow(const ImGuiSystem &ui, const Scene &scene,
+                                   std::size_t i, Request &requested) {
+	const auto &issue = issues_[i];
+	ImGui::PushID(static_cast<int>(i));
+	ImGui::Separator();
+	ImGui::TextWrapped("%s", issue.message.c_str());
+	if (scrollToIssue_ == i) {
+		ImGui::SetScrollHereY(0.45f);
+		scrollToIssue_.reset();
+	}
+
+	const auto *object = issue.objectId != 0 ? scene.FindObject(issue.objectId) : nullptr;
+	const bool canSelectObject = object != nullptr;
+	if (canSelectObject && ui.Button("Select Object")) {
+		lastIssue_ = i;
+		requested = Request{.objectId = issue.objectId};
+	}
+
+	if (!issue.assetPath.empty())
+		DrawAssetActions(ui, object, i, requested);
+
+	ImGui::PopID();
+}
+
+namespace {
+bool IsValidAssetPath(const std::filesystem::path &reference) {
+	return !reference.empty() &&
+	       (!reference.has_root_path() || reference.is_absolute()) &&
+	       reference.native().find(L'\0') == std::wstring::npos;
+}
+
+template <class Matches>
+bool IsReferencedTexture(const std::filesystem::path &path, const SceneObject &object,
+                         const Matches &matches) {
+	return
+	    PathUtils::IsImageFile(path) &&
+	    ((object.image && matches(object.image->texture)) ||
+	     (object.particleEmitter && matches(object.particleEmitter->texture)) ||
+	     (object.meshRenderer &&
+	      std::ranges::any_of(object.meshRenderer->textures.slots,
+	                          [&](const auto &slot) { return matches(slot.second); })));
+}
+
+bool IsModelDependency(const SceneValidationIssue &issue, const SceneObject &object) {
+	std::error_code status;
+	return
+	    object.HasMesh() &&
+	    IsValidAssetPath(issue.modelPath) && IsValidAssetPath(object.mesh->modelPath) &&
+	    PathUtils::IsSameFile(issue.modelPath, object.mesh->modelPath) &&
+	    std::filesystem::is_regular_file(
+	        PathUtils::ResolveFromExecutable(issue.modelPath), status);
+}
+
+bool AssetExists(const std::filesystem::path &path) {
+	std::error_code status;
+	return std::filesystem::is_regular_file(
+	    IsValidAssetPath(path) ? PathUtils::ResolveFromExecutable(path)
+	                               : path,
+	    status);
+}
+
+bool DrawAssetButton(const ImGuiSystem &ui, const std::filesystem::path &path,
+                     const char *label, bool hasObject, bool canOpen) {
+	if (hasObject) {
+		ImGui::SetItemTooltip("Right-click for asset actions.");
+		return false;
+	}
+	if (canOpen && AssetExists(path)) {
+		const bool clicked = ui.Button(label);
+		ImGui::SetItemTooltip("Right-click to show the asset in Explorer.");
+		return clicked;
+	}
+	if (ImGui::BeginItemTooltip()) {
+		ImGui::TextUnformatted("Right-click to show the asset in Explorer.");
+		ImGui::TextUnformatted(PathUtils::ToUtf8(path).c_str());
+		ImGui::EndTooltip();
+	}
+	return false;
+}
+} // namespace
+
+void SceneCheckPanel::DrawReloadAction(const ImGuiSystem &ui, const SceneObject &object,
+                                       std::size_t i, bool fileExists, Request &requested) {
+	const auto &issue = issues_[i];
+	const auto matchesAsset = [&](const std::filesystem::path &reference) {
+		return IsValidAssetPath(reference) && PathUtils::IsSameFile(issue.assetPath, reference);
+	};
+	// モデル本体の診断と依存ファイルの診断で、再読み込みするパスを分ける。
+	const bool isReferencedModel =
+	    object.HasMesh() && PathUtils::IsModelFile(issue.assetPath) &&
+	    matchesAsset(object.mesh->modelPath);
+	const bool isReferencedTexture =
+	    IsReferencedTexture(issue.assetPath, object, matchesAsset);
+	const bool modelDependency =
+	    fileExists && !isReferencedModel && IsModelDependency(issue, object);
+	const bool reloadModel = isReferencedModel || modelDependency;
+	if ((reloadModel || isReferencedTexture) && fileExists &&
+	    ui.MenuItem(reloadModel ? "Reload Model" : "Reload Texture")) {
+		lastIssue_ = i;
+		requested = Request{.reloadPath = modelDependency ? issue.modelPath : issue.assetPath};
+	}
+}
+
+void SceneCheckPanel::DrawAssetActions(const ImGuiSystem &ui, const SceneObject *object,
+                                       std::size_t i, Request &requested) {
+	const auto &issue = issues_[i];
+	const bool script = PathUtils::HasExtension(issue.assetPath, ".lua");
+	const bool sceneFile = PathUtils::HasTypedJsonExtension(issue.assetPath, ".scene");
+	const char *openLabel = script ? "Edit Script"
+	                        : issue.destinationObjectId != 0 ? "Show Destination Object"
+	                                                        : "Open Referenced Scene";
+	const bool canOpen = script || sceneFile;
+	bool openAsset = DrawAssetButton(ui, issue.assetPath, openLabel, object != nullptr, canOpen);
+	bool revealAsset = false;
+	ImGui::OpenPopupOnItemClick("SceneIssueAssetOptions");
+	if (ImGui::BeginPopup("SceneIssueAssetOptions")) {
+		revealAsset = ui.MenuItem("Show in Explorer");
+		if (ImGui::BeginItemTooltip()) {
+			ImGui::TextUnformatted(PathUtils::ToUtf8(issue.assetPath).c_str());
+			ImGui::EndTooltip();
+		}
+		if (object) {
+			const bool fileExists = AssetExists(issue.assetPath);
+			if (fileExists && canOpen)
+				openAsset = ui.MenuItem(openLabel);
+			DrawReloadAction(ui, *object, i, fileExists, requested);
+		}
+		ImGui::EndPopup();
+	}
+	if (revealAsset) {
+		lastIssue_ = i;
+		ShellUtils::RevealLocationInExplorer(issue.assetPath, assetActionError_);
+	}
+	if (openAsset) {
+		lastIssue_ = i;
+		if (script) {
+			requested = Request{.scriptPath = issue.assetPath,
+			                    .scriptDiagnostic = issue.message};
+		} else {
+			requested = Request{.scenePath = issue.assetPath,
+			                    .destinationObjectId = issue.destinationObjectId};
+		}
+	}
 }
