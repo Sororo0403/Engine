@@ -1,8 +1,59 @@
 #include "panels/HierarchyFilter.h"
 
 #include "scene/SceneObject.h"
+#include <algorithm>
 #include <charconv>
+#include <iterator>
 #include <string_view>
+
+namespace {
+using Component = HierarchyFilter::Component;
+
+template <auto Member>
+bool HasComponent(const SceneObject &object) {
+	return (object.*Member).has_value();
+}
+
+struct ComponentFilter {
+	Component component{};
+	bool (*matches)(const SceneObject &) = nullptr;
+};
+
+constexpr ComponentFilter kComponentFilters[] = {
+	{Component::ALL, [](const SceneObject &) {
+		     return true;
+	     }},
+	{Component::COLLIDER, &HasComponent<&SceneObject::collider>},
+	{Component::CHARACTER, &HasComponent<&SceneObject::character>},
+	{Component::CAMERA, &HasComponent<&SceneObject::camera>},
+	{Component::FOLLOW_CAMERA, &HasComponent<&SceneObject::followCamera>},
+	{Component::RESPAWN, &HasComponent<&SceneObject::respawn>},
+	{Component::MESH, &HasComponent<&SceneObject::mesh>},
+	{Component::MESH_RENDERER, &HasComponent<&SceneObject::meshRenderer>},
+	{Component::COLOR_TINT, &HasComponent<&SceneObject::colorTint>},
+	{Component::ANIMATION_PLAYER, [](const SceneObject &object) {
+		     return object.animationClip && object.animationClip->usesAsset;
+	     }},
+	{Component::ANIMATOR, &HasComponent<&SceneObject::animator>},
+	{Component::AUDIO_LISTENER, &HasComponent<&SceneObject::audioListener>},
+	{Component::AUDIO_SOURCE, &HasComponent<&SceneObject::audioSource>},
+	{Component::CANVAS, &HasComponent<&SceneObject::canvas>},
+	{Component::DIRECTIONAL_LIGHT, &HasComponent<&SceneObject::directionalLight>},
+	{Component::LUA_SCRIPT, &HasComponent<&SceneObject::script>},
+	{Component::MOTION_PATH, &HasComponent<&SceneObject::motionPath>},
+	{Component::PARTICLE_EMITTER, &HasComponent<&SceneObject::particleEmitter>},
+	{Component::POINT_LIGHT, &HasComponent<&SceneObject::pointLight>},
+	{Component::PREFAB_INSTANCE, &HasComponent<&SceneObject::prefabLink>},
+	{Component::RECT_TRANSFORM, &HasComponent<&SceneObject::rectTransform>},
+	{Component::RIGID_BODY, &HasComponent<&SceneObject::rigidBody>},
+	{Component::SPOT_LIGHT, &HasComponent<&SceneObject::spotLight>},
+	{Component::TRANSFORM_ANIMATION, &HasComponent<&SceneObject::transformAnimation>},
+	{Component::TRIGGER_ACTIONS, &HasComponent<&SceneObject::triggerActions>},
+	{Component::UI_BUTTON, &HasComponent<&SceneObject::button>},
+	{Component::UI_IMAGE, &HasComponent<&SceneObject::image>},
+	{Component::UI_TEXT, &HasComponent<&SceneObject::text>},
+};
+} // namespace
 
 HierarchyFilter::Prepared HierarchyFilter::Prepare() const {
 	Prepared result;
@@ -60,66 +111,9 @@ bool HierarchyFilter::Prepared::Matches(SceneObjectId id,
 		break;
 	}
 
-	switch (component) {
-	case Component::ALL:
-		return true;
-	case Component::COLLIDER:
-		return object.collider.has_value();
-	case Component::CHARACTER:
-		return object.character.has_value();
-	case Component::CAMERA:
-		return object.camera.has_value();
-	case Component::FOLLOW_CAMERA:
-		return object.followCamera.has_value();
-	case Component::RESPAWN:
-		return object.respawn.has_value();
-	case Component::MESH:
-		return object.mesh.has_value();
-	case Component::MESH_RENDERER:
-		return object.meshRenderer.has_value();
-	case Component::COLOR_TINT:
-		return object.colorTint.has_value();
-	case Component::ANIMATION_PLAYER:
-		return object.animationClip && object.animationClip->usesAsset;
-	case Component::ANIMATOR:
-		return object.animator.has_value();
-	case Component::AUDIO_LISTENER:
-		return object.audioListener.has_value();
-	case Component::AUDIO_SOURCE:
-		return object.audioSource.has_value();
-	case Component::CANVAS:
-		return object.canvas.has_value();
-	case Component::DIRECTIONAL_LIGHT:
-		return object.directionalLight.has_value();
-	case Component::LUA_SCRIPT:
-		return object.script.has_value();
-	case Component::MOTION_PATH:
-		return object.motionPath.has_value();
-	case Component::PARTICLE_EMITTER:
-		return object.particleEmitter.has_value();
-	case Component::POINT_LIGHT:
-		return object.pointLight.has_value();
-	case Component::PREFAB_INSTANCE:
-		return object.prefabLink.has_value();
-	case Component::RECT_TRANSFORM:
-		return object.rectTransform.has_value();
-	case Component::RIGID_BODY:
-		return object.rigidBody.has_value();
-	case Component::SPOT_LIGHT:
-		return object.spotLight.has_value();
-	case Component::TRANSFORM_ANIMATION:
-		return object.transformAnimation.has_value();
-	case Component::TRIGGER_ACTIONS:
-		return object.triggerActions.has_value();
-	case Component::UI_BUTTON:
-		return object.button.has_value();
-	case Component::UI_IMAGE:
-		return object.image.has_value();
-	case Component::UI_TEXT:
-		return object.text.has_value();
-	}
-
-	return false;
+	const auto filter = std::ranges::find(kComponentFilters, component,
+	                                      &ComponentFilter::component);
+	return filter != std::end(kComponentFilters) && filter->matches(object);
 }
 
 void HierarchyFilter::Clear() noexcept {
