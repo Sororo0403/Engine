@@ -5569,8 +5569,8 @@ bool EditorScene::FrameObjects(FrameRequest request,
 	return true;
 }
 
-bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
-                                      bool hierarchyFocused) {
+void EditorScene::UpdatePlaySceneCamera(const Scene &runtime, float deltaTime,
+                                       EditorAction action, bool hierarchyFocused) {
 	ViewportInput viewport = sceneViewPanel_.GetInput();
 
 	if (IsBusy() || ui_.IsTextInputActive() || ImGui::IsAnyItemActive() ||
@@ -5594,12 +5594,37 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 		playFrameRequest_ = requestedFrame;
 	}
 
-	const auto &runtime = playMode_.GetSession().GetScene();
 	DirectX::XMFLOAT3 activePosition;
 	const bool hasActive = SceneHierarchy::GetWorldPosition(
 	    runtime, playSelection_.GetActiveId(), activePosition);
 	cameraController_.Update(input_, viewport, deltaTime,
 	                         hasActive ? &activePosition : nullptr);
+}
+
+bool EditorScene::UpdatePlaySceneOverlays(const Scene &runtime) {
+	if ((showGrid_ && !sceneGrid_.Update(playSceneRenderer_, cameraController_.GetPose().position,
+	                                      sceneProjection_.farClip)) ||
+	    (showSelectedColliders_ &&
+	     !colliderBounds_.Update(playSceneRenderer_, runtime, playSelection_.GetIds())) ||
+	    (showObjectMarkers_ &&
+	     !objectMarkers_.Update(playSceneRenderer_, runtime,
+	                            playSelection_.GetIds()))) {
+		return false;
+	}
+
+	if (!std::ranges::all_of(playSelection_.GetIds(), [&](SceneObjectId id) {
+	        return selectionBounds_.Update(playSceneRenderer_, id);
+	    }))
+		return false;
+
+	playSceneReady_ = playSceneRenderer_.UpdateDebugLines();
+	return playSceneReady_;
+}
+
+bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
+                                      bool hierarchyFocused) {
+	const auto &runtime = playMode_.GetSession().GetScene();
+	UpdatePlaySceneCamera(runtime, deltaTime, action, hierarchyFocused);
 	auto *target = sceneViewPanel_.GetRenderTexture();
 
 	if (!target) {
@@ -5649,23 +5674,7 @@ bool EditorScene::UpdatePlaySceneView(float deltaTime, EditorAction action,
 		return false;
 	}
 
-	if ((showGrid_ && !sceneGrid_.Update(playSceneRenderer_, cameraController_.GetPose().position,
-	                                      sceneProjection_.farClip)) ||
-	    (showSelectedColliders_ &&
-	     !colliderBounds_.Update(playSceneRenderer_, runtime, playSelection_.GetIds())) ||
-	    (showObjectMarkers_ &&
-	     !objectMarkers_.Update(playSceneRenderer_, runtime,
-	                            playSelection_.GetIds()))) {
-		return false;
-	}
-
-	if (!std::ranges::all_of(playSelection_.GetIds(), [&](SceneObjectId id) {
-	        return selectionBounds_.Update(playSceneRenderer_, id);
-	    }))
-		return false;
-
-	playSceneReady_ = playSceneRenderer_.UpdateDebugLines();
-	return playSceneReady_;
+	return UpdatePlaySceneOverlays(runtime);
 }
 
 void EditorScene::SynchronizePlayScene() {

@@ -667,6 +667,9 @@ class EditorScene final : public IScene {
 	/// <returns>true:成功または非表示 false:Scene描画の更新失敗</returns>
 	bool UpdatePlaySceneView(float deltaTime, EditorAction action,
 	                         bool hierarchyFocused = false);
+	void UpdatePlaySceneCamera(const Scene &runtime, float deltaTime,
+	                           EditorAction action, bool hierarchyFocused);
+	bool UpdatePlaySceneOverlays(const Scene &runtime);
 
 	/// <summary>
 	/// 観察用の選択・未確定のScene選択・Hierarchy表示をクリアし、次回のPlayで編集時の選択を複製し直す
