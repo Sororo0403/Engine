@@ -894,256 +894,204 @@ AssetUsage::Moves AssetUsage::FindAvailableMoveDestinations(const Moves &moves,
 	}
 }
 
-bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
-                          SceneDocument &document, ProjectDocument &project,
-                          std::string &error, fs::path &failurePath,
-                          EditorClipboard &clipboard, bool *nameConflict) {
-	failurePath.clear();
-	if (nameConflict) {
-		*nameConflict = false;
+namespace {
+void RequireMatchingFileType(const fs::path &from, const fs::path &to) {
+	if (!PathUtils::HasExtension(to, PathUtils::ToUtf8(from.extension()))) {
+		throw std::runtime_error("Keep the original file extension.");
 	}
 
-	std::vector<Edit> edits;
+	const auto sourceStem = from.stem();
+	const auto targetStem = to.stem();
+	const bool fromJson = PathUtils::HasExtension(from, ".json");
+	for (const auto suffix : kAssetTypeSuffixes) {
+		if (suffix == ".material" && !fromJson)
+			continue;
+		if (PathUtils::HasExtension(sourceStem, suffix) &&
+		    !PathUtils::HasExtension(targetStem, suffix)) {
+			throw std::runtime_error("Keep the original file type suffix.");
+		}
+	}
+}
+
+std::vector<MoveEntry> MakeMoveEntries(const AssetUsage::Moves &moves, const fs::path &assets,
+                                       fs::path &failurePath, bool *nameConflict) {
 	std::vector<MoveEntry> items;
-	std::size_t applied = 0, moved = 0;
-
-	try {
-		if (!assetRoot.is_absolute() || moves.empty()) {
-			throw std::runtime_error("Choose items inside editable Assets.");
+	for (const auto &[source, destination] : moves) {
+		if (!destination.is_absolute() ||
+		    destination.native().find(L'\0') != std::wstring::npos ||
+		    !PathUtils::IsValidFileName(destination.filename())) {
+			throw std::runtime_error("Choose a valid asset destination.");
 		}
 
-		const auto assets = fs::canonical(assetRoot);
+		auto from = EditableAsset(source, assets);
+		const bool folder = fs::is_directory(from);
+		const auto parent = fs::canonical(destination.parent_path());
+		PathUtils::RelativeInside(assets, parent);
 
-		for (const auto &[source, destination] : moves) {
-			if (!destination.is_absolute() ||
-			    destination.native().find(L'\0') != std::wstring::npos ||
-			    !PathUtils::IsValidFileName(destination.filename())) {
-				throw std::runtime_error("Choose a valid asset destination.");
-			}
-
-			auto from = EditableAsset(source, assets);
-			const bool folder = fs::is_directory(from);
-			const auto parent = fs::canonical(destination.parent_path());
-			PathUtils::RelativeInside(assets, parent);
-
-			if (!fs::is_directory(parent) ||
-			    PathUtils::RelativeInside(assets, destination.parent_path().lexically_normal()) !=
-			        PathUtils::RelativeInside(assets, parent)) {
-				throw std::runtime_error("Choose an ordinary destination folder.");
-			}
-
-			auto to = parent / destination.filename();
-			if (from == to) {
-				continue;
-			}
-
-			if (folder) {
-				ValidateFolderTree(from);
-			} else {
-				if (!PathUtils::HasExtension(to, PathUtils::ToUtf8(from.extension()))) {
-					throw std::runtime_error("Keep the original file extension.");
-				}
-
-				const auto sourceStem = from.stem();
-				const auto targetStem = to.stem();
-				const bool fromJson = PathUtils::HasExtension(from, ".json");
-				for (const auto suffix : kAssetTypeSuffixes) {
-					if (suffix == ".material" && !fromJson)
-						continue;
-					if (PathUtils::HasExtension(sourceStem, suffix) &&
-					    !PathUtils::HasExtension(targetStem, suffix)) {
-						throw std::runtime_error("Keep the original file type suffix.");
-					}
-				}
-			}
-
-			if (fs::exists(fs::symlink_status(to)) ||
-			    std::ranges::any_of(items, [&](const auto &item) {
-				    return PathUtils::IsSameFile(item.to, to);
-			    })) {
-				failurePath = to;
-				if (nameConflict) {
-					*nameConflict = true;
-				}
-				throw std::runtime_error("A file or folder already uses that name: " +
-				                         PathUtils::ToUtf8(to));
-			}
-
-			items.push_back({std::move(from), std::move(to), folder});
+		if (!fs::is_directory(parent) ||
+		    PathUtils::RelativeInside(assets, destination.parent_path().lexically_normal()) !=
+		        PathUtils::RelativeInside(assets, parent)) {
+			throw std::runtime_error("Choose an ordinary destination folder.");
 		}
 
-		for (const auto &item : items) {
-			for (const auto &other : items) {
-				if ((&item != &other && PathUtils::IsSameFile(item.from, other.from)) ||
-				    (other.folder &&
-				     (RelativeWithin(other.from, item.to.parent_path()) ||
-				      (&item != &other && RelativeWithin(other.from, item.from))))) {
-					throw std::runtime_error("A selected folder contains another source or the destination.");
-				}
+		auto to = parent / destination.filename();
+		if (from == to) {
+			continue;
+		}
+
+		if (folder) {
+			ValidateFolderTree(from);
+		} else {
+			RequireMatchingFileType(from, to);
+		}
+
+		if (fs::exists(fs::symlink_status(to)) ||
+		    std::ranges::any_of(items, [&](const auto &item) {
+			    return PathUtils::IsSameFile(item.to, to);
+		    })) {
+			failurePath = to;
+			if (nameConflict) {
+				*nameConflict = true;
 			}
+			throw std::runtime_error("A file or folder already uses that name: " +
+			                         PathUtils::ToUtf8(to));
 		}
 
-		if (items.empty()) {
-			error.clear();
-			return true;
-		}
+		items.push_back({std::move(from), std::move(to), folder});
+	}
+	return items;
+}
 
-		const auto map = [&](const fs::path &path) -> fs::path {
-			if (path.empty()) {
-				return {};
-			}
+void RequireDisjointMoves(const std::vector<MoveEntry> &items) {
+	for (const auto &item : items) {
+		const bool overlaps = std::ranges::any_of(items, [&](const auto &other) {
+			return (&item != &other && PathUtils::IsSameFile(item.from, other.from)) ||
+			       (other.folder &&
+			        (RelativeWithin(other.from, item.to.parent_path()) ||
+			         (&item != &other && RelativeWithin(other.from, item.from))));
+		});
+		if (overlaps)
+			throw std::runtime_error("A selected folder contains another source or the destination.");
+	}
+}
 
-			for (const auto &item : items) {
-				if (item.folder) {
-					const auto relative = RelativeReference(item.from, path);
-					if (relative) {
-						return relative->empty() ? item.to : item.to / *relative;
-					}
-				} else if (PathUtils::IsSameFile(item.from, path)) {
-					return item.to;
-				}
-			}
-
-			return {};
-		};
-		const auto checkModel = [&](const fs::path &model) {
-			CheckModelRelocation(model, map, false);
-		};
-
-		const auto &projectRoot = project.GetRoot();
-		const auto &root = projectRoot.empty() ? assets : projectRoot;
-		const auto startup = project.GetStartupScene();
-		const auto &scenePath = document.GetFilePath();
-		auto movedOpen = map(scenePath);
-		const auto movedStartup = map(startup);
-		Scene live;
-		live.CopyFrom(document.GetScene());
-		Rewrite(live, map);
-		auto history = document.GetHistory().PrepareAssetRewrite(
-		    [&](SceneObject &object) { RewriteObject(object, map); });
-		std::optional<EditorClipboard> updatedClipboard;
-		if (clipboard.HasObjects()) {
-			updatedClipboard.emplace(clipboard);
-			updatedClipboard->RewriteAssets(
-			    [&](SceneObject &object) { RewriteObject(object, map); });
-		}
-		std::string liveSavedText;
-		bool refreshSavedText = false;
-
-		const auto issues = Scan(
-		    [](const auto &) { return false; }, root, document.GetScene(),
-		    scenePath, startup,
-		    [&](const fs::path &path, Source kind, Scene &scene,
-		        SceneObjectId nextId, std::string original,
-		        const fs::path &savedRoot) {
-			    const bool changed = Rewrite(scene, map);
-			    const auto movedPath = map(path);
-			    const bool rebase = !movedPath.empty() &&
-			                        movedPath.parent_path() != path.parent_path();
-			    const bool open =
-			        !scenePath.empty() && PathUtils::IsSameFile(scenePath, path);
-
-			    if ((changed || !movedOpen.empty()) && open &&
-			        !document.MatchesSavedText(original)) {
-				    throw std::runtime_error("The open scene changed outside the editor.");
-			    }
-
-			    if (!changed && !rebase) {
-				    return;
-			    }
-
-			    PathUtils::RelativeInside(root, path);
-			    const auto &target = movedPath.empty() ? path : movedPath;
-			    std::string updated, issue;
-			    const bool serialized =
-			        kind == Source::PREFAB
-			            ? PrefabSerializer::Serialize(scene, std::nullopt, target,
-			                                              updated, issue, nextId)
-			            : SceneSerializer::SerializeForFile(
-			                  scene, updated, target,
-			                  savedRoot.empty() ? projectRoot : savedRoot);
-
-			    if (!serialized) {
-				    throw std::runtime_error("Could not update references. " + issue);
-			    }
-
-			    if (open) {
-				    liveSavedText = updated;
-				    refreshSavedText = true;
-			    }
-
-			    edits.push_back({path, std::move(original), std::move(updated)});
-		    }, checkModel, {}, nullptr, &failurePath);
-
-		if (!issues.empty()) {
-			error = std::accumulate(issues.begin(), issues.end(),
-			                        std::string{"Could not move or rename the asset."},
-			                        [](std::string message, const auto &issue) {
-			                        message += '\n';
-			                        message += issue.message;
-			                        return message;
-			                        });
-			return false;
-		}
-
-		if (movedOpen.empty()) {
-			movedOpen = scenePath;
-		}
-
-		for (auto &edit : edits) {
-			if (ReadText(edit.path) != edit.before) {
-				throw std::runtime_error("A referencing file changed during the operation.");
-			}
-
-			if (auto movedPath = map(edit.path); !movedPath.empty()) {
-				edit.path = std::move(movedPath);
-			}
-		}
-
-		for (const auto &item : items) {
-			if (!MoveFileW(item.from.c_str(), item.to.c_str())) {
-				const auto code = GetLastError();
-				const bool conflict = code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS;
-				failurePath = conflict ? item.to : item.from;
-				if (nameConflict) {
-					*nameConflict = conflict;
-				}
-				throw std::runtime_error(std::format(
-				    "Could not move {} to {} (Windows error {}).",
-				    PathUtils::ToUtf8(item.from), PathUtils::ToUtf8(item.to), code));
-			}
-
-			++moved;
-		}
-
-		for (const auto &edit : edits) {
-			if (ReadText(edit.path) != edit.before ||
-			    !FileUtils::WriteTextAtomically(edit.path, edit.after, error)) {
-				throw std::runtime_error("Could not update " +
-				                         PathUtils::ToUtf8(edit.path) + "\n" + error);
-			}
-
-			++applied;
-		}
-
-		if (!movedStartup.empty() &&
-		    !project.Save(project.GetGameConfig(), movedStartup, error)) {
-			throw std::runtime_error("Could not update the startup scene.\n" + error);
-		}
-
-		document.ApplyAssetRename(live, std::move(movedOpen),
-		                          refreshSavedText ? &liveSavedText : nullptr,
-		                          std::move(history));
-		if (updatedClipboard) {
-			static_assert(std::is_nothrow_move_assignable_v<EditorClipboard>);
-			clipboard = std::move(*updatedClipboard);
-		}
-		error.clear();
-		return true;
-	} catch (const std::exception &failure) {
-		error = failure.what();
+fs::path MapMovePath(const std::vector<MoveEntry> &items, const fs::path &path) {
+	if (path.empty()) {
+		return {};
 	}
 
+	for (const auto &item : items) {
+		if (item.folder) {
+			const auto relative = RelativeReference(item.from, path);
+			if (relative) {
+				return relative->empty() ? item.to : item.to / *relative;
+			}
+		} else if (PathUtils::IsSameFile(item.from, path)) {
+			return item.to;
+		}
+	}
+
+	return {};
+}
+
+std::vector<AssetUsage::Reference> PrepareReferenceEdits(
+    const SceneDocument &document, const fs::path &startup, const PathMapping &map,
+    const fs::path &root, const fs::path &projectRoot, const fs::path &movedOpen,
+    std::vector<Edit> &edits, std::string &liveSavedText, bool &refreshSavedText,
+    fs::path &failurePath) {
+	const auto &scenePath = document.GetFilePath();
+	const auto checkModel = [&](const fs::path &model) {
+		CheckModelRelocation(model, map, false);
+	};
+	return Scan(
+	    [](const auto &) { return false; }, root, document.GetScene(),
+	    scenePath, startup,
+	    [&](const fs::path &path, Source kind, Scene &scene,
+	        SceneObjectId nextId, std::string original,
+	        const fs::path &savedRoot) {
+		    const bool changed = Rewrite(scene, map);
+		    const auto movedPath = map(path);
+		    const bool rebase = !movedPath.empty() &&
+		                        movedPath.parent_path() != path.parent_path();
+		    const bool open =
+		        !scenePath.empty() && PathUtils::IsSameFile(scenePath, path);
+
+		    if ((changed || !movedOpen.empty()) && open &&
+		        !document.MatchesSavedText(original)) {
+			    throw std::runtime_error("The open scene changed outside the editor.");
+		    }
+
+		    if (!changed && !rebase) {
+			    return;
+		    }
+
+		    PathUtils::RelativeInside(root, path);
+		    const auto &target = movedPath.empty() ? path : movedPath;
+		    std::string updated, issue;
+		    const bool serialized =
+		        kind == Source::PREFAB
+		            ? PrefabSerializer::Serialize(scene, std::nullopt, target,
+		                                              updated, issue, nextId)
+		            : SceneSerializer::SerializeForFile(
+		                  scene, updated, target,
+		                  savedRoot.empty() ? projectRoot : savedRoot);
+
+		    if (!serialized) {
+			    throw std::runtime_error("Could not update references. " + issue);
+		    }
+
+		    if (open) {
+			    liveSavedText = updated;
+			    refreshSavedText = true;
+		    }
+
+		    edits.push_back({path, std::move(original), std::move(updated)});
+	    }, checkModel, {}, nullptr, &failurePath);
+}
+
+void ApplyFileMoves(const std::vector<MoveEntry> &items, std::vector<Edit> &edits,
+                    const PathMapping &map, std::size_t &moved, std::size_t &applied,
+                    std::string &error, fs::path &failurePath, bool *nameConflict) {
+	for (auto &edit : edits) {
+		if (ReadText(edit.path) != edit.before) {
+			throw std::runtime_error("A referencing file changed during the operation.");
+		}
+
+		if (auto movedPath = map(edit.path); !movedPath.empty()) {
+			edit.path = std::move(movedPath);
+		}
+	}
+
+	for (const auto &item : items) {
+		if (!MoveFileW(item.from.c_str(), item.to.c_str())) {
+			const auto code = GetLastError();
+			const bool conflict = code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS;
+			failurePath = conflict ? item.to : item.from;
+			if (nameConflict) {
+				*nameConflict = conflict;
+			}
+			throw std::runtime_error(std::format(
+			    "Could not move {} to {} (Windows error {}).",
+			    PathUtils::ToUtf8(item.from), PathUtils::ToUtf8(item.to), code));
+		}
+
+		++moved;
+	}
+
+	for (const auto &edit : edits) {
+		if (ReadText(edit.path) != edit.before ||
+		    !FileUtils::WriteTextAtomically(edit.path, edit.after, error)) {
+			throw std::runtime_error("Could not update " +
+			                         PathUtils::ToUtf8(edit.path) + "\n" + error);
+		}
+
+		++applied;
+	}
+}
+
+void RollbackMoves(const std::vector<MoveEntry> &items, std::size_t moved,
+                   const std::vector<Edit> &edits, std::size_t applied,
+                   std::string &error, bool *nameConflict) {
 	bool rollbackFailed = false;
 	const auto appliedEdits = std::span{edits}.first(applied);
 	for (auto it = appliedEdits.rbegin(); it != appliedEdits.rend(); ++it) {
@@ -1179,5 +1127,99 @@ bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
 	if (rollbackFailed && nameConflict) {
 		*nameConflict = false;
 	}
+}
+} // namespace
+
+bool AssetUsage::Relocate(const Moves &moves, const fs::path &assetRoot,
+                          SceneDocument &document, ProjectDocument &project,
+                          std::string &error, fs::path &failurePath,
+                          EditorClipboard &clipboard, bool *nameConflict) {
+	failurePath.clear();
+	if (nameConflict) {
+		*nameConflict = false;
+	}
+
+	std::vector<Edit> edits;
+	std::vector<MoveEntry> items;
+	std::size_t applied = 0, moved = 0;
+
+	try {
+		if (!assetRoot.is_absolute() || moves.empty()) {
+			throw std::runtime_error("Choose items inside editable Assets.");
+		}
+
+		const auto assets = fs::canonical(assetRoot);
+
+		items = MakeMoveEntries(moves, assets, failurePath, nameConflict);
+
+		RequireDisjointMoves(items);
+
+		if (items.empty()) {
+			error.clear();
+			return true;
+		}
+
+		const PathMapping map = [&](const fs::path &path) { return MapMovePath(items, path); };
+
+		const auto &projectRoot = project.GetRoot();
+		const auto &root = projectRoot.empty() ? assets : projectRoot;
+		const auto startup = project.GetStartupScene();
+		const auto &scenePath = document.GetFilePath();
+		auto movedOpen = map(scenePath);
+		const auto movedStartup = map(startup);
+		Scene live;
+		live.CopyFrom(document.GetScene());
+		Rewrite(live, map);
+		auto history = document.GetHistory().PrepareAssetRewrite(
+		    [&](SceneObject &object) { RewriteObject(object, map); });
+		std::optional<EditorClipboard> updatedClipboard;
+		if (clipboard.HasObjects()) {
+			updatedClipboard.emplace(clipboard);
+			updatedClipboard->RewriteAssets(
+			    [&](SceneObject &object) { RewriteObject(object, map); });
+		}
+		std::string liveSavedText;
+		bool refreshSavedText = false;
+
+		const auto issues = PrepareReferenceEdits(
+		    document, startup, map, root, projectRoot, movedOpen, edits, liveSavedText,
+		    refreshSavedText, failurePath);
+
+		if (!issues.empty()) {
+			error = std::accumulate(issues.begin(), issues.end(),
+			                        std::string{"Could not move or rename the asset."},
+			                        [](std::string message, const auto &issue) {
+			                        message += '\n';
+			                        message += issue.message;
+			                        return message;
+			                        });
+			return false;
+		}
+
+		if (movedOpen.empty()) {
+			movedOpen = scenePath;
+		}
+
+		ApplyFileMoves(items, edits, map, moved, applied, error, failurePath, nameConflict);
+
+		if (!movedStartup.empty() &&
+		    !project.Save(project.GetGameConfig(), movedStartup, error)) {
+			throw std::runtime_error("Could not update the startup scene.\n" + error);
+		}
+
+		document.ApplyAssetRename(live, std::move(movedOpen),
+		                          refreshSavedText ? &liveSavedText : nullptr,
+		                          std::move(history));
+		if (updatedClipboard) {
+			static_assert(std::is_nothrow_move_assignable_v<EditorClipboard>);
+			clipboard = std::move(*updatedClipboard);
+		}
+		error.clear();
+		return true;
+	} catch (const std::exception &failure) {
+		error = failure.what();
+	}
+
+	RollbackMoves(items, moved, edits, applied, error, nameConflict);
 	return false;
 }
