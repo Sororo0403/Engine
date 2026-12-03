@@ -10,6 +10,7 @@
 #include <cstring>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 struct QueryOptions {
@@ -48,9 +49,10 @@ bool Perform(LuaInternal::Call &call, const Ray &ray,
 		options.includeTriggers = query.includeTriggers;
 		options.ignored = {&query.ignored, 1};
 		if (!radius && !call.raycast) {
-			call.raycast.emplace();
-			if (!call.raycast->Build(*call.scene))
+			SceneRaycast::Prepared prepared;
+			if (!prepared.Build(*call.scene))
 				throw std::runtime_error("Raycast requires a valid scene hierarchy.");
+			call.raycast.emplace(std::move(prepared));
 		}
 		const bool ok =
 		    radius ? SceneRaycast::CastSphere(*call.scene, ray, *radius, hit,
@@ -99,12 +101,18 @@ bool SweepCollider(LuaInternal::Call &call, SceneObjectId id,
 		const auto *object = call.scene->FindObject(id);
 		SceneWorldTransform transform;
 		WorldCollider body;
-		CollisionWorld world;
 		if (!object || !object->collider || object->collider->isTrigger ||
 		    !SceneHierarchy::GetWorldTransform(*call.scene, id, transform) ||
-		    !WorldCollider::Create(*object->collider, transform.matrix, body, call.error) ||
-		    !world.Rebuild(*call.scene, std::span{&id, 1}) ||
-		    !world.Sweep(body, displacement, hit, object->collider->filter))
+		    !WorldCollider::Create(*object->collider, transform.matrix, body, call.error))
+			throw std::runtime_error("Collider cast requires a valid solid Collider and scene.");
+
+		if (!call.colliderCastWorld) {
+			CollisionWorld world;
+			if (!world.Rebuild(*call.scene, {}))
+				throw std::runtime_error("Collider cast requires a valid scene.");
+			call.colliderCastWorld.emplace(std::move(world));
+		}
+		if (!call.colliderCastWorld->Sweep(body, displacement, hit, object->collider->filter, id))
 			throw std::runtime_error("Collider cast requires a valid solid Collider and scene.");
 		return true;
 	} catch (const std::exception &e) {

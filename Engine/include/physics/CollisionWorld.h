@@ -100,7 +100,8 @@ class CollisionWorld {
 	/// </summary>
 	bool Sweep(const WorldCollider &body, const DirectX::XMFLOAT3 &displacement,
 	           CollisionSweepResult &result,
-	           const std::optional<CollisionFilter> &filter) const;
+	           const std::optional<CollisionFilter> &filter,
+	           SceneObjectId ignoredObject = 0) const;
 
 	/// <summary>
 	/// 実行時の形状に合わせて、衝突と滑りを反映した移動量を求める

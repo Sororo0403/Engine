@@ -1244,7 +1244,7 @@ void ValidateObjectSettings(const SceneObject &object, SceneObjectId id) {
 }
 
 // 比較元はJSON変換の省略にだけ使い、シーン構造と物体設定は毎回検証する。
-Json BuildSceneObjects(const Scene &scene, const Scene *encodingBaseline) {
+Json BuildSceneObjects(const Scene &scene, auto shouldEncode) {
 	ValidateWorldTransformsAndColliders(scene);
 
 	ValidatePrefabLinks(scene);
@@ -1253,12 +1253,8 @@ Json BuildSceneObjects(const Scene &scene, const Scene *encodingBaseline) {
 	for (const auto &[id, object] : scene.GetObjects()) {
 		ValidateObjectSettings(object, id);
 
-		const auto *previous =
-		    encodingBaseline ? encodingBaseline->FindObject(id) : nullptr;
-		if (previous && *previous == object)
-			continue;
-
-		objects.push_back(WriteSceneObject(id, object));
+		if (shouldEncode(id, object))
+			objects.push_back(WriteSceneObject(id, object));
 	}
 	return objects;
 }
@@ -1267,7 +1263,7 @@ Json BuildSceneDocument(const Scene &scene) {
 	Json document{
 	    {"format", kSceneFormat},
 	    {"version", SceneSerializer::kCurrentVersion},
-	    {"objects", BuildSceneObjects(scene, nullptr)},
+	    {"objects", BuildSceneObjects(scene, [](auto, const auto &) { return true; })},
 	};
 
 	if (const auto &lighting = scene.GetLighting()) {
@@ -1362,7 +1358,22 @@ bool SceneSerializer::ReplaceObjectsIfSerializable(
 
 bool SceneSerializer::ValidateChanges(const Scene &scene, const Scene &validated) {
 	return WithSceneDiagnostics("Serialize", nullptr, [&] {
-		ValidateJsonOutput(BuildSceneObjects(scene, &validated));
+		ValidateJsonOutput(BuildSceneObjects(scene, [&](SceneObjectId id, const SceneObject &object) {
+			const auto *previous = validated.FindObject(id);
+			return !previous || !(*previous == object);
+		}));
+	});
+}
+
+bool SceneSerializer::ValidateChangedObjects(
+    const Scene &scene, std::span<const SceneObjectId> changed) {
+	return WithSceneDiagnostics("Serialize", nullptr, [&] {
+		auto next = changed.begin();
+		ValidateJsonOutput(BuildSceneObjects(scene, [&](SceneObjectId id, const SceneObject &) {
+			while (next != changed.end() && *next < id)
+				++next;
+			return next != changed.end() && *next == id;
+		}));
 	});
 }
 

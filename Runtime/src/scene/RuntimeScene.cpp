@@ -115,11 +115,11 @@ bool RuntimeScene::AdvanceGame(float seconds, bool inputActive,
 	                                      config_.actions, config_.frameTimeLimit);
 }
 
-bool RuntimeScene::Update(float seconds) {
+bool RuntimeScene::Update(float deltaTime) {
 	const bool inputActive = input_.IsActive();
 	const auto revision = simulation_.GetSceneRevision();
 	SceneObjectId simulationObject = 0;
-	const bool advanced = AdvanceGame(seconds, inputActive, simulationObject);
+	const bool advanced = AdvanceGame(deltaTime, inputActive, simulationObject);
 	const bool sceneChanged = simulation_.GetSceneRevision() != revision;
 	const auto reportSceneError = [&](std::string_view reason, SceneObjectId object) {
 		const auto *loaded = simulation_.GetLoadedScenePath();

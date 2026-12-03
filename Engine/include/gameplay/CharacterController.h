@@ -106,8 +106,10 @@ class CharacterController {
 	bool Launch(float speed);
 
   private:
-	enum class MovementState { UNINITIALIZED, GROUNDED, RISING, FALLING };
-	MovementState movementState_ = MovementState::UNINITIALIZED;
+	enum class Movement { UNINITIALIZED, GROUNDED, RISING, FALLING };
+	struct MovementState;
+	static const MovementState &GetMovementState(Movement movement);
+	Movement movement_ = Movement::UNINITIALIZED;
 	void BeginJump(float speed);
 
 	/// <summary>

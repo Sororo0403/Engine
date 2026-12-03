@@ -32,6 +32,14 @@ bool ScenePatchCommand::HasChanges() const {
 	return !changes_.empty();
 }
 
+bool ScenePatchCommand::ValidateResult(const Scene &scene) const {
+	std::vector<SceneObjectId> changed;
+	changed.reserve(changes_.size());
+	for (const auto &change : changes_)
+		changed.push_back(change.id);
+	return SceneSerializer::ValidateChangedObjects(scene, changed);
+}
+
 bool ScenePatchCommand::Undo(Scene &scene) const {
 	return Apply(scene, &Change::after, &Change::before);
 }
@@ -72,5 +80,11 @@ bool ScenePatchCommand::Apply(Scene &scene, ObjectState expectedState,
 			objects.try_emplace(change.id, *value);
 	}
 
-	return SceneSerializer::ReplaceObjectsIfSerializable(scene, std::move(objects));
+	Scene candidate;
+	candidate.ReplaceObjects(std::move(objects));
+	if (!candidate.SetLighting(scene.GetLighting()) ||
+	    !ValidateResult(candidate))
+		return false;
+	scene.AdoptValidatedObjects(candidate);
+	return true;
 }

@@ -473,16 +473,25 @@ bool CollisionWorld::Sweep(const Collider &collider,
 bool CollisionWorld::Sweep(const WorldCollider &body,
                            const DirectX::XMFLOAT3 &displacement,
                            CollisionSweepResult &result,
-                           const std::optional<CollisionFilter> &filter) const {
+                           const std::optional<CollisionFilter> &filter,
+                           SceneObjectId ignoredObject) const {
 	if (!MathUtils::IsFinite(displacement))
 		return false;
-	if (rigidBodies_)
-		return rigidBodies_->Sweep(body, displacement, result, ignoredBodies_,
-		                           filter);
+	if (rigidBodies_) {
+		if (!ignoredObject)
+			return rigidBodies_->Sweep(body, displacement, result, ignoredBodies_, filter);
+		if (ignoredBodies_.empty())
+			return rigidBodies_->Sweep(body, displacement, result,
+			                           std::span{&ignoredObject, 1}, filter);
+		auto ignored = ignoredBodies_;
+		ignored.push_back(ignoredObject);
+		return rigidBodies_->Sweep(body, displacement, result, ignored, filter);
+	}
 	CollisionSweepResult candidate;
 
 	for (const auto &obstacle : obstacles_) {
-		if (filter && !filter->CanCollide(obstacle.filter))
+		if (obstacle.objectId == ignoredObject ||
+		    (filter && !filter->CanCollide(obstacle.filter)))
 			continue;
 		std::optional<ColliderCastHit> hit;
 		if (!body.Cast(obstacle.geometry, displacement, hit))

@@ -1,0 +1,48 @@
+@startuml
+skinparam classAttributeIconSize 0
+hide empty members
+
+interface IScene {
+  +Initialize() : bool
+  +Update(deltaTime : float) : bool
+  +Draw() : void
+  +Finalize() : void
+  +RequestClose() : bool
+  +IsCloseApproved() : bool
+  +GetWindowTitle() : std::string
+}
+
+class EditorScene {
+  +Initialize() : bool
+  +Update(deltaTime : float) : bool
+  +Draw() : void
+  +Finalize() : void
+  +RequestClose() : bool
+  +IsCloseApproved() : bool
+  +GetWindowTitle() : std::string
+}
+
+class RuntimeScene {
+  +Initialize() : bool
+  +Update(deltaTime : float) : bool
+  +Draw() : void
+  +Finalize() : void
+  +RequestClose() : bool
+  +IsCloseApproved() : bool
+  +GetWindowTitle() : std::string
+}
+
+class SceneManager {
+  +Initialize(nextScene : std::unique_ptr<IScene>) : bool
+  +Update(deltaTime : float) : bool
+  +Draw() : void
+  +Finalize() : void
+  +RequestClose() : bool
+  +IsCloseApproved() : bool
+  +GetWindowTitle() : std::string
+}
+
+IScene <|.. EditorScene
+IScene <|.. RuntimeScene
+SceneManager "1" *-- "0..1\n-currentScene_" IScene
+@enduml

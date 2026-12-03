@@ -3,6 +3,7 @@
 #include "scene/SceneObjectId.h"
 #include <filesystem>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -42,6 +43,12 @@ class SceneSerializer {
 	/// <param name="validated">変更前の検証済みシーン</param>
 	/// <returns>true:有効 false:無効なデータあり</returns>
 	static bool ValidateChanges(const Scene &scene, const Scene &validated);
+
+	/// <summary>
+	/// 全体の整合性を確認し、ID順の変更一覧に含まれる物体だけJSON変換を検証する
+	/// </summary>
+	static bool ValidateChangedObjects(const Scene &scene,
+	                                   std::span<const SceneObjectId> changed);
 
 	/// <summary>
 	/// 保存先とプロジェクトを基準に、ディスクへ書き込まずシーンを変換する

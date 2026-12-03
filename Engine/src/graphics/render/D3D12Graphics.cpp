@@ -52,6 +52,7 @@ bool D3D12Graphics::PrepareFrame() {
 
 	frame.resources.clear();
 	frame.owners.clear();
+	// このフレーム枠のGPU参照が終了した後にだけ定数バッファ領域を回収する。
 	constantBuffers_.BeginFrame(next);
 	frameIndex_ = next;
 	return true;

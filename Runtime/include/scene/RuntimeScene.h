@@ -35,9 +35,9 @@ class RuntimeScene final : public IScene {
 	/// <summary>
 	/// アクティブ時に共通入力とゲーム時間を反映し、描画を更新する
 	/// </summary>
-	/// <param name="seconds">経過秒数</param>
+	/// <param name="deltaTime">経過秒数</param>
 	/// <returns>true:成功 false:実行または描画更新失敗</returns>
-	bool Update(float seconds) override;
+	bool Update(float deltaTime) override;
 
 	/// <summary>
 	/// バックバッファへゲームを描画する
@@ -49,6 +49,9 @@ class RuntimeScene final : public IScene {
 	/// </summary>
 	/// <returns>true:終了する false:継続する</returns>
 	bool IsCloseApproved() const override;
+	void Finalize() override {}
+	bool RequestClose() override { return true; }
+	std::string GetWindowTitle() const override { return {}; }
 
   private:
 	bool AdvanceGame(float seconds, bool inputActive, SceneObjectId &invalidObject);

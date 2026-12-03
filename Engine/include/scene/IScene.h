@@ -30,15 +30,13 @@ class IScene {
 	/// <summary>
 	/// 破棄前に追加の終了処理が必要なシーンで使用する。GPUの利用完了後に呼び出す
 	/// </summary>
-	virtual void Finalize() {}
+	virtual void Finalize() = 0;
 
 	/// <summary>
 	/// アプリケーションの終了要求を受け取る。UIフレーム開始前に呼び出す
 	/// </summary>
 	/// <returns>true:直ちに終了可能 false:終了を保留または取り消す</returns>
-	virtual bool RequestClose() {
-		return true;
-	}
+	virtual bool RequestClose() = 0;
 
 	/// <summary>
 	/// 保留していた終了の許可、またはシーンからの終了要求を取得する
@@ -50,7 +48,5 @@ class IScene {
 	/// メインウィンドウへ表示するタイトルを取得する
 	/// </summary>
 	/// <returns>UTF-8のタイトル。空の場合は現在のタイトルを維持する</returns>
-	virtual std::string GetWindowTitle() const {
-		return {};
-	}
+	virtual std::string GetWindowTitle() const = 0;
 };

@@ -2,6 +2,7 @@
 
 #include "gameplay/CharacterInput.h"
 #include "gameplay/GameActionState.h"
+#include "physics/CollisionWorld.h"
 #include "physics/SceneRaycast.h"
 #include "scene/SceneAudioAction.h"
 #include "scene/SceneObjectId.h"
@@ -57,10 +58,12 @@ struct Call {
 	std::size_t *remainingSpawnedObjects = nullptr;
 	bool physicsDirty = true;
 	std::optional<SceneRaycast::Prepared> raycast;
+	std::optional<CollisionWorld> colliderCastWorld;
 
 	void InvalidateSpatialQueries() {
 		physicsDirty = true;
 		raycast.reset();
+		colliderCastWorld.reset();
 	}
 
 	int physicsOperations = 0;

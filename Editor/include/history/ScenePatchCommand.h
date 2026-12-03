@@ -15,8 +15,11 @@ class ScenePatchCommand {
 	/// 変更前後の差分を保持する。シーンには反映しない
 	/// </summary>
 	/// <param name="before">変更前のシーン</param>
-	/// <param name="after">検証済みの変更後のシーン</param>
+	/// <param name="after">変更後の候補シーン</param>
 	ScenePatchCommand(const Scene &before, const Scene &after);
+
+	/// <summary>候補シーンの整合性と変更した物体の保存可否を確認する</summary>
+	bool ValidateResult(const Scene &scene) const;
 
 	/// <summary>
 	/// 差分があるか確認する
