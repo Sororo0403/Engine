@@ -10,12 +10,20 @@
 #include "graphics/mesh/Vertex.h"
 #include "graphics/render/ShadowMap.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <initializer_list>
 #include <format>
 #include <iterator>
 #include <string>
 
 namespace {
+bool HasConstantBufferAddresses(std::initializer_list<D3D12_GPU_VIRTUAL_ADDRESS> addresses) {
+	return std::ranges::all_of(addresses, [](D3D12_GPU_VIRTUAL_ADDRESS address) {
+		return address != 0;
+	});
+}
+
 const D3D12_INPUT_ELEMENT_DESC kSkinnedLayout[]{
     {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex, position),
      D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
@@ -93,8 +101,9 @@ void MeshRenderer::Draw(ID3D12GraphicsCommandList *commandList,
 	const auto textureSrv =
 	    shadows.GetTextureSrv(material->GetResource().get());
 
-	if (objectAddress == 0 || lightAddress == 0 || pointLightAddress == 0 ||
-	    spotLightAddress == 0 || materialAddress == 0 || textureSrv.ptr == 0) {
+	if (!HasConstantBufferAddresses(
+	        {objectAddress, lightAddress, pointLightAddress, spotLightAddress, materialAddress}) ||
+	    textureSrv.ptr == 0) {
 		Logger::Error("MeshRenderer::Draw: 描画リソースが未初期化です。");
 		return;
 	}

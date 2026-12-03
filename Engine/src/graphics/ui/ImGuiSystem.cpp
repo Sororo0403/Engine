@@ -195,12 +195,19 @@ ImGuiSystem::Impl *ImGuiSystem::Impl::active_ = nullptr;
 	Finalize();
 }
 
+namespace {
+bool HasValidBackendTarget(HWND hwnd, const ID3D12Device *device,
+                           const ID3D12CommandQueue *commandQueue) {
+	return hwnd && IsWindow(hwnd) && device && commandQueue;
+}
+} // namespace
+
 bool ImGuiSystem::Initialize(const WinApp &app, D3D12Graphics &graphics) {
 	const HWND hwnd = app.GetHwnd();
 	auto *device = graphics.GetDevice();
 	auto *commandQueue = graphics.GetCommandQueue();
 
-	if (!hwnd || !IsWindow(hwnd) || !device || !commandQueue) {
+	if (!HasValidBackendTarget(hwnd, device, commandQueue)) {
 		Logger::Error("ImGuiSystem::Initialize: 引数が無効です。");
 		return false;
 	}
@@ -762,6 +769,32 @@ DirectX::XMFLOAT2 ImGuiSystem::GetContentSize() const {
 	return {size.x, size.y};
 }
 
+namespace {
+void ReadViewportImagePosition(ViewportInput &input) {
+	if (input.imageHovered && ImGui::IsMousePosValid()) {
+		const ImVec2 minimum = ImGui::GetItemRectMin();
+		const ImVec2 maximum = ImGui::GetItemRectMax();
+		const ImVec2 mouse = ImGui::GetMousePos();
+
+		const float width = maximum.x - minimum.x;
+		const float height = maximum.y - minimum.y;
+
+		if (std::isfinite(width) && std::isfinite(height) && width > 0.0f &&
+		    height > 0.0f) {
+			const float x = (mouse.x - minimum.x) / width;
+			const float y = (mouse.y - minimum.y) / height;
+
+			if (std::isfinite(x) && std::isfinite(y) && x >= 0.0f && x < 1.0f &&
+			    y >= 0.0f && y < 1.0f) {
+				input.imagePositionValid = true;
+				input.imageX = x;
+				input.imageY = y;
+			}
+		}
+	}
+}
+} // namespace
+
 ViewportInput ImGuiSystem::GetViewportInput() const {
 	impl_->UseFrame();
 
@@ -793,27 +826,7 @@ ViewportInput ImGuiSystem::GetViewportInput() const {
 	// 入力欄や他のウィジェットを操作している場合は画像操作を止める
 	input.widgetActive = ImGui::IsAnyItemActive() && !backgroundActive;
 
-	if (input.imageHovered && ImGui::IsMousePosValid()) {
-		const ImVec2 minimum = ImGui::GetItemRectMin();
-		const ImVec2 maximum = ImGui::GetItemRectMax();
-		const ImVec2 mouse = ImGui::GetMousePos();
-
-		const float width = maximum.x - minimum.x;
-		const float height = maximum.y - minimum.y;
-
-		if (std::isfinite(width) && std::isfinite(height) && width > 0.0f &&
-		    height > 0.0f) {
-			const float x = (mouse.x - minimum.x) / width;
-			const float y = (mouse.y - minimum.y) / height;
-
-			if (std::isfinite(x) && std::isfinite(y) && x >= 0.0f && x < 1.0f &&
-			    y >= 0.0f && y < 1.0f) {
-				input.imagePositionValid = true;
-				input.imageX = x;
-				input.imageY = y;
-			}
-		}
-	}
+	ReadViewportImagePosition(input);
 
 	// フレーム末尾の処理を待たず、クリックした画像のウィンドウへ
 	// フォーカスを移してからカメラの開始条件を判定できるようにする
