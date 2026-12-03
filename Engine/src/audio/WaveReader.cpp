@@ -44,6 +44,49 @@ bool HasId(std::span<const std::uint8_t> bytes, std::size_t offset,
 	return std::equal(id.begin(), id.end(), bytes.begin() + offset);
 }
 
+std::uint16_t ReadExtensibleTag(std::span<const std::uint8_t> format,
+                                std::uint16_t bits, unsigned channels) {
+	// EXTENSIBLEでは、コンテナと有効ビット数が同じ標準PCM/floatだけを受け入れる。
+	constexpr std::array<std::uint8_t, 12> guidTail{
+	    0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71};
+	if (format.size() < 40 || Read16(format, 16) < 22 ||
+	    Read16(format, 18) != bits ||
+	    !std::equal(guidTail.begin(), guidTail.end(),
+	                format.begin() + 28) ||
+	    Read16(format, 26) != 0) {
+		throw std::runtime_error(
+		    "The extensible WAV format is unsupported or incomplete.");
+	}
+
+	const auto mask = Read32(format, 20);
+
+	if (mask != 0 && mask != (channels == 1 ? 4u : 3u)) {
+		throw std::runtime_error("Only mono-center or stereo-left/right "
+		                         "WAV channel layouts are supported.");
+	}
+
+	return Read16(format, 24);
+}
+
+WaveSampleFormat ReadSampleFormat(std::uint16_t tag, std::uint16_t bits) {
+	if (tag == 1) {
+		switch (bits) {
+		case 8:
+			return WaveSampleFormat::PCM8;
+		case 16:
+			return WaveSampleFormat::PCM16;
+		case 24:
+			return WaveSampleFormat::PCM24;
+		case 32:
+			return WaveSampleFormat::PCM32;
+		}
+	}
+	if (tag == 3 && bits == 32)
+		return WaveSampleFormat::FLOAT32;
+	throw std::runtime_error(
+	    "Use uncompressed PCM 8/16/24/32-bit or IEEE float32 WAV audio.");
+}
+
 /// <summary>
 /// fmtチャンクの非圧縮形式とフレーム境界を検証する
 /// </summary>
@@ -60,42 +103,10 @@ void ReadFormat(std::span<const std::uint8_t> format, WaveData &data) {
 	data.sampleRate = Read32(format, 4);
 	const auto bits = Read16(format, 14);
 
-	if (tag == 0xfffe) {
-		// EXTENSIBLEでは、コンテナと有効ビット数が同じ標準PCM/floatだけを受け入れる。
-		constexpr std::array<std::uint8_t, 12> guidTail{
-		    0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71};
-		if (format.size() < 40 || Read16(format, 16) < 22 ||
-		    Read16(format, 18) != bits ||
-		    !std::equal(guidTail.begin(), guidTail.end(),
-		                format.begin() + 28) ||
-		    Read16(format, 26) != 0) {
-			throw std::runtime_error(
-			    "The extensible WAV format is unsupported or incomplete.");
-		}
+	if (tag == 0xfffe)
+		tag = ReadExtensibleTag(format, bits, data.channels);
 
-		const auto mask = Read32(format, 20);
-
-		if (mask != 0 && mask != (data.channels == 1 ? 4u : 3u)) {
-			throw std::runtime_error("Only mono-center or stereo-left/right "
-			                         "WAV channel layouts are supported.");
-		}
-
-		tag = Read16(format, 24);
-	}
-
-	if (tag == 1 && bits == 8)
-		data.format = WaveSampleFormat::PCM8;
-	else if (tag == 1 && bits == 16)
-		data.format = WaveSampleFormat::PCM16;
-	else if (tag == 1 && bits == 24)
-		data.format = WaveSampleFormat::PCM24;
-	else if (tag == 1 && bits == 32)
-		data.format = WaveSampleFormat::PCM32;
-	else if (tag == 3 && bits == 32)
-		data.format = WaveSampleFormat::FLOAT32;
-	else
-		throw std::runtime_error(
-		    "Use uncompressed PCM 8/16/24/32-bit or IEEE float32 WAV audio.");
+	data.format = ReadSampleFormat(tag, bits);
 	const auto block = data.GetBytesPerSample() * data.channels;
 	if ((data.channels != 1 && data.channels != 2) || data.sampleRate < 8000 ||
 	    data.sampleRate > 192000 || Read16(format, 12) != block ||
