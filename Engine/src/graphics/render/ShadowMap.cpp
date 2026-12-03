@@ -3,6 +3,53 @@
 #include "graphics/render/D3D12Graphics.h"
 #include "math/MathUtils.h"
 #include <limits>
+#include <unordered_map>
+
+namespace {
+Microsoft::WRL::ComPtr<ID3D12Resource>
+CreateShadowDepthTexture(ID3D12Device &device, UINT size) {
+	D3D12_HEAP_PROPERTIES heap{};
+	heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+	D3D12_RESOURCE_DESC desc{};
+	desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+	desc.Width = size;
+	desc.Height = size;
+	desc.DepthOrArraySize = 1;
+	desc.MipLevels = 1;
+	desc.Format = DXGI_FORMAT_R32_TYPELESS;
+	desc.SampleDesc.Count = 1;
+	desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+	D3D12_CLEAR_VALUE clear{};
+	clear.Format = DXGI_FORMAT_D32_FLOAT;
+	clear.DepthStencil.Depth = 1;
+	Microsoft::WRL::ComPtr<ID3D12Resource> candidate;
+	if (FAILED(device.CreateCommittedResource(
+	        &heap, D3D12_HEAP_FLAG_NONE, &desc,
+	        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &clear,
+	        IID_PPV_ARGS(candidate.GetAddressOf()))))
+		return {};
+	return candidate;
+}
+
+bool BuildMaterialSlots(std::span<const MaterialResource *const> materials,
+                        std::unordered_map<const MaterialResource *, UINT> &slots) {
+	slots.clear();
+
+	for (const auto *material : materials) {
+		if (!material)
+			return false;
+		if (slots.size() >=
+		    D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_1 - 1) {
+			if (!slots.contains(material))
+				return false;
+			continue;
+		}
+		slots.try_emplace(material,
+		                       static_cast<UINT>(slots.size()) + 1);
+	}
+	return true;
+}
+} // namespace
 
 bool ShadowMap::Initialize(D3D12Graphics &graphics) {
 	auto *device = graphics.GetDevice();
@@ -33,25 +80,8 @@ bool ShadowMap::Update(const DirectX::XMFLOAT4X4 &lightViewProjection,
 	const UINT size =
 	    settings.enabled ? static_cast<UINT>(settings.resolution) : 1;
 	if (size != resolution_) {
-		D3D12_HEAP_PROPERTIES heap{};
-		heap.Type = D3D12_HEAP_TYPE_DEFAULT;
-		D3D12_RESOURCE_DESC desc{};
-		desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-		desc.Width = size;
-		desc.Height = size;
-		desc.DepthOrArraySize = 1;
-		desc.MipLevels = 1;
-		desc.Format = DXGI_FORMAT_R32_TYPELESS;
-		desc.SampleDesc.Count = 1;
-		desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
-		D3D12_CLEAR_VALUE clear{};
-		clear.Format = DXGI_FORMAT_D32_FLOAT;
-		clear.DepthStencil.Depth = 1;
-		Microsoft::WRL::ComPtr<ID3D12Resource> candidate;
-		if (FAILED(device_->CreateCommittedResource(
-		        &heap, D3D12_HEAP_FLAG_NONE, &desc,
-		        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &clear,
-		        IID_PPV_ARGS(candidate.GetAddressOf()))))
+		auto candidate = CreateShadowDepthTexture(*device_, size);
+		if (!candidate)
 			return false;
 		D3D12_DEPTH_STENCIL_VIEW_DESC dsv{};
 		dsv.Format = DXGI_FORMAT_D32_FLOAT;
@@ -62,20 +92,8 @@ bool ShadowMap::Update(const DirectX::XMFLOAT4X4 &lightViewProjection,
 		resolution_ = size;
 	}
 
-	materials_.clear();
-
-	for (const auto *material : materials) {
-		if (!material)
-			return false;
-		if (materials_.size() >=
-		    D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_1 - 1) {
-			if (!materials_.contains(material))
-				return false;
-			continue;
-		}
-		materials_.try_emplace(material,
-		                       static_cast<UINT>(materials_.size()) + 1);
-	}
+	if (!BuildMaterialSlots(materials, materials_))
+		return false;
 
 	const auto required = static_cast<UINT>(materials_.size()) + 1;
 

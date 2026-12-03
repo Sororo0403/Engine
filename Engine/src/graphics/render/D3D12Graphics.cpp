@@ -6,9 +6,15 @@
 #include <d3d12sdklayers.h>
 #include <format>
 
+namespace {
+bool HasValidRenderTarget(HWND hwnd, int width, int height) {
+	return hwnd && width > 0 && height > 0;
+}
+} // namespace
+
 bool D3D12Graphics::Initialize(HWND hwnd, int width, int height,
                                bool verticalSync) {
-	if (!hwnd || width <= 0 || height <= 0 || factory_ || device_ ||
+	if (!HasValidRenderTarget(hwnd, width, height) || factory_ || device_ ||
 	    commandQueue_ || swapChain_) {
 		Logger::Error(
 		    std::format("D3D12Graphics::Initialize: "
