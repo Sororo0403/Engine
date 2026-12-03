@@ -199,6 +199,193 @@ void PreservePrimaryCamera(Scene &scene, const std::set<SceneObjectId> &affected
 	}
 }
 
+struct RefreshMappings {
+	IdMap current;
+	std::set<SceneObjectId> originalMembers;
+	IdMap mappings;
+};
+
+RefreshMappings PrepareRefreshMappings(const Scene &scene, SceneObjectId root,
+                                       const Scene &next, const Scene &base,
+                                       const IdMap &baselineMap, bool revert,
+                                       const IdMap &adopt) {
+	IdMap current;
+	std::set<SceneObjectId> originalMembers;
+
+	for (const auto &[id, object] : scene.GetObjects()) {
+		if (object.prefabLink && object.prefabLink->root == root) {
+			if (current.try_emplace(object.prefabLink->source, id).second)
+				originalMembers.insert(id);
+		}
+	}
+
+	IdMap mappings;
+
+	for (const auto &[source, value] : next.GetObjects()) {
+		(void)value;
+
+		if (const auto found = current.find(source); found != current.end()) {
+			mappings[source] = found->second;
+		} else if (const auto adopted = adopt.find(source);
+		           adopted != adopt.end() && scene.Contains(adopted->second)) {
+			mappings[source] = adopted->second;
+			current[source] = adopted->second;
+		} else {
+			// 元の対応は、更新で保持する個別削除の記録にも使う。
+			const auto original = baselineMap.find(source);
+			mappings[source] = !revert && base.Contains(source) && original != baselineMap.end()
+			                       ? original->second : 0;
+		}
+	}
+	return {std::move(current), std::move(originalMembers), std::move(mappings)};
+}
+
+std::set<SceneObjectId> PlaceRefreshMembers(Scene &scene, const Scene &next, const Scene &base,
+                                            const IdMap &current, bool revert, IdMap &mappings) {
+	std::vector<SceneObjectId> order;
+
+	if (!SceneHierarchy::GetEvaluationOrder(next, order)) {
+		throw std::runtime_error("The asset hierarchy is invalid.");
+	}
+
+	std::set<SceneObjectId> placedSources;
+
+	for (const auto source : order) {
+		if (current.contains(source)) {
+			placedSources.insert(source);
+			continue;
+		}
+
+		if (!revert && base.Contains(source)) {
+			continue;
+		}
+
+		const auto parent = next.FindObject(source)->GetParentId();
+
+		if (parent && !placedSources.contains(parent)) {
+			continue;
+		}
+
+		mappings[source] = scene.CreateObject("Prefab Object");
+		placedSources.insert(source);
+	}
+	return placedSources;
+}
+
+std::set<SceneObjectId> FindRemovedMembers(
+    const Scene &scene, const Scene &next, const Scene &base, const IdMap &current,
+    const IdMap &baselineMap, const std::set<SceneObjectId> &originalMembers,
+    const std::map<SceneObjectId, Json> &objects, bool revert) {
+	std::set<SceneObjectId> remove;
+
+	for (const auto &[source, id] : current) {
+		if (next.Contains(source)) {
+			continue;
+		}
+
+		if (revert || (base.Contains(source) &&
+		               objects.at(id) == Mapped(*base.FindObject(source),
+		                                        source, baselineMap))) {
+			remove.insert(id);
+		}
+	}
+
+	if (revert) {
+		for (const auto id : originalMembers) {
+			std::vector<SceneObjectId> subtree;
+
+			if (!SceneHierarchy::GetSubtree(scene, id, subtree)) {
+				throw std::runtime_error(
+				    "The current instance hierarchy is invalid.");
+			}
+
+			for (const auto child : subtree) {
+				if (!originalMembers.contains(child)) {
+					remove.insert(child);
+				}
+			}
+		}
+	}
+	return remove;
+}
+
+std::set<SceneObjectId> MergeRefreshMembers(
+    const Scene &next, const Scene &base, const IdMap &current, const IdMap &baselineMap,
+    const IdMap &mappings, const IdMap &references, const std::set<SceneObjectId> &placedSources,
+    SceneObjectId rootSource, SceneObjectId root, SceneObjectId parent, bool revert,
+    std::map<SceneObjectId, Json> &objects, std::set<SceneObjectId> &remove) {
+	std::set<SceneObjectId> affected;
+
+	for (const auto source : placedSources) {
+		const auto id = mappings.at(source);
+		auto latestObject = Mapped(*next.FindObject(source), source, references);
+		Json merged;
+
+		if (!revert && current.contains(source) && base.Contains(source)) {
+			const auto previous = Mapped(*base.FindObject(source), source, baselineMap);
+			merged = *MergePrefabOverrides(&previous, &objects.at(id), &latestObject);
+		} else {
+			merged = std::move(latestObject);
+		}
+
+		if (source == rootSource) {
+			merged["parent"] = parent;
+			merged["transform"] = objects.at(root).at("transform");
+		}
+
+		objects[id] = std::move(merged);
+		remove.erase(id);
+		affected.insert(id);
+	}
+	return affected;
+}
+
+void PreserveLocalAncestors(const std::map<SceneObjectId, Json> &objects,
+                            std::set<SceneObjectId> &remove) {
+	// 残すローカル子を持つ古い親は、通常物体として残して階層を壊さない。
+	for (const auto &[id, object] : objects) {
+		if (remove.contains(id))
+			continue;
+
+		auto parent = object.at("parent").get<SceneObjectId>();
+		while (remove.erase(parent) != 0) {
+			const auto ancestor = objects.find(parent);
+			if (ancestor == objects.end())
+				break;
+			parent = ancestor->second.at("parent").get<SceneObjectId>();
+		}
+	}
+}
+
+void RestoreRefreshLinks(
+    const Scene &scene, const Scene &next, Scene &result, SceneObjectId root,
+    const PrefabLinkComponent &link, const IdMap &mappings,
+    const std::set<SceneObjectId> &placedSources, const std::set<SceneObjectId> &remove) {
+	// 別の配置のリンクは、物体とそのルートが更新後も残る場合に引き継ぐ。
+	for (const auto &[id, original] : scene.GetObjects()) {
+		const auto &previous = original.prefabLink;
+		if (!previous || previous->root == root || !result.Contains(previous->root))
+			continue;
+		if (auto *object = result.FindObject(id))
+			object->prefabLink = previous;
+	}
+
+	for (const auto source : placedSources) {
+		const auto id = mappings.at(source);
+		result.FindObject(id)->prefabLink =
+		    PrefabLinkComponent{root, source, {}, {}, {}};
+	}
+
+	SetPrefabRootData(*result.FindObject(root)->prefabLink,
+	                  link.asset, Document(next).dump(2), mappings);
+	if (!remove.empty()) {
+		const std::vector<SceneObjectId> removed(remove.begin(), remove.end());
+		for (const auto id : result.GetObjects() | std::views::keys) {
+			SceneObjectReferences::ClearTargets(*result.FindObject(id), removed);
+		}
+	}
+}
+
 /// <summary>
 /// 1配置を更新し、個別削除・追加とアセット側の構造変更をまとめて扱う
 /// </summary>
@@ -235,62 +422,10 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 
 	AlignPrefabToPosition(next, link.source, anchor);
 
-	IdMap current;
-	std::set<SceneObjectId> originalMembers;
+	auto [current, originalMembers, mappings] =
+	    PrepareRefreshMappings(scene, root, next, base, baselineMap, revert, adopt);
 
-	for (const auto &[id, object] : scene.GetObjects()) {
-		if (object.prefabLink && object.prefabLink->root == root) {
-			if (current.try_emplace(object.prefabLink->source, id).second)
-				originalMembers.insert(id);
-		}
-	}
-
-	IdMap mappings;
-
-	for (const auto &[source, value] : next.GetObjects()) {
-		(void)value;
-
-		if (const auto found = current.find(source); found != current.end()) {
-			mappings[source] = found->second;
-		} else if (const auto adopted = adopt.find(source);
-		           adopted != adopt.end() && scene.Contains(adopted->second)) {
-			mappings[source] = adopted->second;
-			current[source] = adopted->second;
-		} else {
-			// 元の対応は、更新で保持する個別削除の記録にも使う。
-			const auto original = baselineMap.find(source);
-			mappings[source] = !revert && base.Contains(source) && original != baselineMap.end()
-			                       ? original->second : 0;
-		}
-	}
-
-	std::vector<SceneObjectId> order;
-
-	if (!SceneHierarchy::GetEvaluationOrder(next, order)) {
-		throw std::runtime_error("The asset hierarchy is invalid.");
-	}
-
-	std::set<SceneObjectId> placedSources;
-
-	for (const auto source : order) {
-		if (current.contains(source)) {
-			placedSources.insert(source);
-			continue;
-		}
-
-		if (!revert && base.Contains(source)) {
-			continue;
-		}
-
-		const auto parent = next.FindObject(source)->GetParentId();
-
-		if (parent && !placedSources.contains(parent)) {
-			continue;
-		}
-
-		mappings[source] = scene.CreateObject("Prefab Object");
-		placedSources.insert(source);
-	}
+	const auto placedSources = PlaceRefreshMembers(scene, next, base, current, revert, mappings);
 
 	// 対応表には個別に削除した物体のIDも残す。参照の付け替えではそのIDを使わない。
 	IdMap references = mappings;
@@ -311,76 +446,15 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		objects.emplace(id, std::move(object));
 	}
 
-	std::set<SceneObjectId> remove;
+	auto remove = FindRemovedMembers(scene, next, base, current, baselineMap,
+	                                 originalMembers, objects, revert);
 
-	for (const auto &[source, id] : current) {
-		if (next.Contains(source)) {
-			continue;
-		}
+	const auto affected = MergeRefreshMembers(next, base, current, baselineMap, mappings,
+	                                         references, placedSources, link.source, root,
+	                                         originalRoot.GetParentId(), revert, objects, remove);
 
-		if (revert || (base.Contains(source) &&
-		               objects.at(id) == Mapped(*base.FindObject(source),
-		                                        source, baselineMap))) {
-			remove.insert(id);
-		}
-	}
-
-	if (revert) {
-		for (const auto id : originalMembers) {
-			std::vector<SceneObjectId> subtree;
-
-			if (!SceneHierarchy::GetSubtree(scene, id, subtree)) {
-				throw std::runtime_error(
-				    "The current instance hierarchy is invalid.");
-			}
-
-			for (const auto child : subtree) {
-				if (!originalMembers.contains(child)) {
-					remove.insert(child);
-				}
-			}
-		}
-	}
-
-	std::set<SceneObjectId> affected;
-
-	for (const auto source : placedSources) {
-		const auto id = mappings.at(source);
-		auto latestObject = Mapped(*next.FindObject(source), source, references);
-		Json merged;
-
-		if (!revert && current.contains(source) && base.Contains(source)) {
-			const auto previous = Mapped(*base.FindObject(source), source, baselineMap);
-			merged = *MergePrefabOverrides(&previous, &objects.at(id), &latestObject);
-		} else {
-			merged = std::move(latestObject);
-		}
-
-		if (source == link.source) {
-			merged["parent"] = originalRoot.GetParentId();
-			merged["transform"] = objects.at(root).at("transform");
-		}
-
-		objects[id] = std::move(merged);
-		remove.erase(id);
-		affected.insert(id);
-	}
-
-	if (!revert) {
-		// 残すローカル子を持つ古い親は、通常物体として残して階層を壊さない。
-		for (const auto &[id, object] : objects) {
-			if (remove.contains(id))
-				continue;
-
-			auto parent = object.at("parent").get<SceneObjectId>();
-			while (remove.erase(parent) != 0) {
-				const auto ancestor = objects.find(parent);
-				if (ancestor == objects.end())
-					break;
-				parent = ancestor->second.at("parent").get<SceneObjectId>();
-			}
-		}
-	}
+	if (!revert)
+		PreserveLocalAncestors(objects, remove);
 
 	for (const auto id : remove) {
 		objects.erase(id);
@@ -400,29 +474,7 @@ void RefreshOne(Scene &scene, SceneObjectId root, const Scene &latest,
 		    "The scene was kept.");
 	}
 
-	// 別の配置のリンクは、物体とそのルートが更新後も残る場合に引き継ぐ。
-	for (const auto &[id, original] : scene.GetObjects()) {
-		const auto &previous = original.prefabLink;
-		if (!previous || previous->root == root || !result.Contains(previous->root))
-			continue;
-		if (auto *object = result.FindObject(id))
-			object->prefabLink = previous;
-	}
-
-	for (const auto source : placedSources) {
-		const auto id = mappings.at(source);
-		result.FindObject(id)->prefabLink =
-		    PrefabLinkComponent{root, source, {}, {}, {}};
-	}
-
-	SetPrefabRootData(*result.FindObject(root)->prefabLink,
-	                  link.asset, Document(next).dump(2), mappings);
-	if (!remove.empty()) {
-		const std::vector<SceneObjectId> removed(remove.begin(), remove.end());
-		for (const auto id : result.GetObjects() | std::views::keys) {
-			SceneObjectReferences::ClearTargets(*result.FindObject(id), removed);
-		}
-	}
+	RestoreRefreshLinks(scene, next, result, root, link, mappings, placedSources, remove);
 
 	PreservePrimaryCamera(result, affected);
 	if (!SceneSerializer::Validate(result))
