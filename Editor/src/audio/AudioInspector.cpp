@@ -35,6 +35,114 @@ bool ValidateClip(const AudioSourceComponent &source, std::string &error) {
 
 	return true;
 }
+
+void DrawClipActions(const ImGuiSystem &ui, const std::filesystem::path &clipPath,
+                     bool hasChoices, std::filesystem::path &revealPath) {
+	if (!clipPath.empty()) {
+		ImGui::SetItemTooltip("Drop audio here or right-click to show the clip in Assets.");
+		if (ImGui::BeginPopupContextItem("AudioClipActions")) {
+			if (ui.MenuItem("Show in Assets"))
+				revealPath = clipPath;
+			ImGui::EndPopup();
+		}
+	} else if (hasChoices) {
+		ImGui::SetItemTooltip("Drop audio here or choose a clip from the list.");
+	}
+}
+
+bool DrawClipField(const ImGuiSystem &ui, SceneObjectId id,
+                   SceneObject &object, EditorHistory &history,
+                   const AssetDatabase *assets,
+                   std::filesystem::path &revealPath, std::string &error) {
+	bool changed = false;
+	const auto clips = assets ? std::span<const std::filesystem::path>{assets->GetAudioClips()}
+	                          : std::span<const std::filesystem::path>{};
+	const auto assign = [&](const std::filesystem::path &path) {
+		auto value = *object.audioSource;
+		value.clipPath = path;
+		if (ValidateClip(value, error))
+			changed |= history.SetAudioSource(id, std::move(value));
+	};
+	const bool showClipField = !object.audioSource->clipPath.empty() || !clips.empty();
+	if (showClipField && ImGui::BeginCombo(
+	        "Audio Clip",
+	        object.audioSource->clipPath.empty()
+	            ? "None"
+	            : PathUtils::ToUtf8(object.audioSource->clipPath.filename()).c_str())) {
+		if (ImGui::Selectable("None", object.audioSource->clipPath.empty()))
+			assign({});
+		for (const auto &path : clips) {
+			const auto text = PathUtils::ToUtf8(
+			    path.lexically_relative(assets->GetRootDirectory()));
+			if (ImGui::Selectable(text.c_str(), path == object.audioSource->clipPath))
+				assign(path);
+		}
+
+		ImGui::EndCombo();
+	}
+	if (showClipField) {
+		if (const auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::AUDIO);
+		    !dropped.empty()) {
+			assign(dropped);
+		}
+	}
+	DrawClipActions(ui, object.audioSource->clipPath, !clips.empty(), revealPath);
+	return changed;
+}
+
+void ApplyPlaybackField(SceneObjectId id, SceneObject &object,
+                        EditorHistory &history, const AudioSourceComponent &edited,
+                        bool valueChanged, bool &changed) {
+	const bool begin =
+	    !ImGui::IsItemActivated() || history.BeginAudioSource(id);
+	if (begin && valueChanged && edited.IsValid() &&
+	    edited != *object.audioSource &&
+	    (history.IsEditing() || history.BeginAudioSource(id))) {
+		object.audioSource = edited;
+		changed = true;
+	}
+	if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
+		history.CommitEdit();
+}
+
+bool DrawPlaybackFields(SceneObjectId id, SceneObject &object,
+                        EditorHistory &history, std::string &error) {
+	bool changed = false;
+	auto edited = *object.audioSource;
+	const auto continuous = [&](bool valueChanged) {
+		ApplyPlaybackField(id, object, history, edited, valueChanged, changed);
+	};
+	continuous(ImGui::DragFloat("Volume", &edited.volume, .01f, 0,
+	                            AudioPlaybackSettings::kMaximumVolume,
+	                            "%.2f", ImGuiSliderFlags_AlwaysClamp));
+	if (!edited.clipPath.empty()) {
+		if (ImGui::Checkbox("Loop", &edited.loop))
+			changed |= history.SetAudioSource(id, edited);
+		if (ImGui::Checkbox("Play on Start", &edited.playOnStart))
+			changed |= history.SetAudioSource(id, edited);
+	}
+	if (ImGui::Checkbox("Spatial", &edited.spatial)) {
+		if (!edited.spatial || ValidateClip(edited, error))
+			changed |= history.SetAudioSource(id, edited);
+		else
+			edited = *object.audioSource;
+	}
+
+	if (edited.spatial && ImGui::TreeNode("Attenuation Distances")) {
+		continuous(ImGui::DragFloat("Min Distance", &edited.minDistance, .05f,
+		                            0, std::nextafter(edited.maxDistance, 0.f),
+		                            "%.3f", ImGuiSliderFlags_AlwaysClamp));
+		continuous(ImGui::DragFloat(
+		    "Max Distance", &edited.maxDistance, .1f,
+		    (std::max)(.001f, std::nextafter(
+		                          edited.minDistance,
+		                          (std::numeric_limits<float>::infinity)())),
+		    AudioEmitterSettings::kMaximumDistance, "%.3f",
+		    ImGuiSliderFlags_AlwaysClamp));
+		ImGui::TreePop();
+	}
+	return changed;
+}
 } // namespace
 
 bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
@@ -66,89 +174,8 @@ bool AudioInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 		}
 	}
 	if (sourceOpen) {
-		const auto clips = assets ? std::span<const std::filesystem::path>{assets->GetAudioClips()}
-		                          : std::span<const std::filesystem::path>{};
-		const auto assign = [&](const std::filesystem::path &path) {
-			auto value = *object.audioSource;
-			value.clipPath = path;
-			if (ValidateClip(value, error_))
-				changed |= history.SetAudioSource(id, std::move(value));
-		};
-		const bool showClipField = !object.audioSource->clipPath.empty() || !clips.empty();
-		if (showClipField && ImGui::BeginCombo(
-		        "Audio Clip",
-		        object.audioSource->clipPath.empty()
-		            ? "None"
-		            : PathUtils::ToUtf8(object.audioSource->clipPath.filename()).c_str())) {
-			if (ImGui::Selectable("None", object.audioSource->clipPath.empty()))
-				assign({});
-			for (const auto &path : clips) {
-				const auto text = PathUtils::ToUtf8(
-				    path.lexically_relative(assets->GetRootDirectory()));
-				if (ImGui::Selectable(text.c_str(), path == object.audioSource->clipPath))
-					assign(path);
-			}
-
-			ImGui::EndCombo();
-		}
-		if (showClipField) {
-			if (const auto dropped = AssetDragDrop::AcceptTarget(AssetDragDrop::Kind::AUDIO);
-			    !dropped.empty()) {
-				assign(dropped);
-			}
-		}
-		if (!object.audioSource->clipPath.empty()) {
-			ImGui::SetItemTooltip("Drop audio here or right-click to show the clip in Assets.");
-			if (ImGui::BeginPopupContextItem("AudioClipActions")) {
-				if (ui.MenuItem("Show in Assets"))
-					revealPath = object.audioSource->clipPath;
-				ImGui::EndPopup();
-			}
-		} else if (!clips.empty()) {
-			ImGui::SetItemTooltip("Drop audio here or choose a clip from the list.");
-		}
-		auto edited = *object.audioSource;
-		const auto continuous = [&](bool valueChanged) {
-			const bool begin =
-			    !ImGui::IsItemActivated() || history.BeginAudioSource(id);
-			if (begin && valueChanged && edited.IsValid() &&
-			    edited != *object.audioSource &&
-			    (history.IsEditing() || history.BeginAudioSource(id))) {
-				object.audioSource = edited;
-				changed = true;
-			}
-			if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
-				history.CommitEdit();
-		};
-		continuous(ImGui::DragFloat("Volume", &edited.volume, .01f, 0,
-		                            AudioPlaybackSettings::kMaximumVolume,
-		                            "%.2f", ImGuiSliderFlags_AlwaysClamp));
-		if (!edited.clipPath.empty()) {
-			if (ImGui::Checkbox("Loop", &edited.loop))
-				changed |= history.SetAudioSource(id, edited);
-			if (ImGui::Checkbox("Play on Start", &edited.playOnStart))
-				changed |= history.SetAudioSource(id, edited);
-		}
-		if (ImGui::Checkbox("Spatial", &edited.spatial)) {
-			if (!edited.spatial || ValidateClip(edited, error_))
-				changed |= history.SetAudioSource(id, edited);
-			else
-				edited = *object.audioSource;
-		}
-
-		if (edited.spatial && ImGui::TreeNode("Attenuation Distances")) {
-			continuous(ImGui::DragFloat("Min Distance", &edited.minDistance, .05f,
-			                            0, std::nextafter(edited.maxDistance, 0.f),
-			                            "%.3f", ImGuiSliderFlags_AlwaysClamp));
-			continuous(ImGui::DragFloat(
-			    "Max Distance", &edited.maxDistance, .1f,
-			    (std::max)(.001f, std::nextafter(
-			                          edited.minDistance,
-			                          (std::numeric_limits<float>::infinity)())),
-			    AudioEmitterSettings::kMaximumDistance, "%.3f",
-			    ImGuiSliderFlags_AlwaysClamp));
-			ImGui::TreePop();
-		}
+		changed |= DrawClipField(ui, id, object, history, assets, revealPath, error_);
+		changed |= DrawPlaybackFields(id, object, history, error_);
 		if (!error_.empty())
 			ImGui::TextWrapped("%s", error_.c_str());
 	}
