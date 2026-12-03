@@ -2,6 +2,7 @@
 #include "math/TransformUtils.h"
 #include "scene/ObjectTag.h"
 
+#include <tuple>
 #include <utility>
 
 bool SceneObject::IsValidTag(std::string_view tag) {
@@ -19,23 +20,21 @@ bool SceneObject::operator==(const SceneObject &other) const {
 }
 
 bool SceneObject::HasSameSimulationSettings(const SceneObject &other) const {
+	const auto components = [](const SceneObject &object) {
+		return std::tie(
+		    object.mesh, object.collider, object.rigidBody, object.character,
+		    object.camera, object.followCamera, object.respawn, object.triggerActions,
+		    object.pointLight, object.spotLight, object.directionalLight,
+		    object.animationClip, object.audioSource, object.audioListener,
+		    object.prefabLink, object.motionPath, object.transformAnimation,
+		    object.animator, object.particleEmitter, object.script, object.canvas,
+		    object.rectTransform, object.text, object.image, object.button);
+	};
+
 	return name == other.name && tag == other.tag && active == other.active &&
 	       parentId_ == other.parentId_ &&
 	       TransformUtils::AreEqual(transform, other.transform) &&
-	       mesh == other.mesh && collider == other.collider &&
-	       rigidBody == other.rigidBody && character == other.character &&
-	       camera == other.camera && followCamera == other.followCamera &&
-	       respawn == other.respawn && triggerActions == other.triggerActions &&
-	       pointLight == other.pointLight && spotLight == other.spotLight &&
-	       directionalLight == other.directionalLight && animationClip == other.animationClip &&
-	       audioSource == other.audioSource &&
-	       audioListener == other.audioListener &&
-	       prefabLink == other.prefabLink && motionPath == other.motionPath &&
-	       transformAnimation == other.transformAnimation &&
-	       animator == other.animator &&
-	       particleEmitter == other.particleEmitter && script == other.script &&
-	       canvas == other.canvas && rectTransform == other.rectTransform &&
-	       text == other.text && image == other.image && button == other.button;
+	       components(*this) == components(other);
 }
 
 bool SceneObject::CanAnimate(const AnimationClipTrack &track) const {
