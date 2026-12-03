@@ -381,13 +381,10 @@ bool EditorHistory::BeginTransforms(std::span<const SceneObjectId> objectIds) {
 	return true;
 }
 
-bool EditorHistory::UpdateTransforms(const Transform &beforePivot,
-                                     const Transform &afterPivot) {
-	if (!pendingTransforms_ || !TransformUtils::IsValid(beforePivot) ||
-	    !TransformUtils::IsValid(afterPivot)) {
-		return false;
-	}
+namespace {
 
+bool GetPivotScaleRatio(const Transform &beforePivot, const Transform &afterPivot,
+                        float &scaleRatio) {
 	// ピボットの各軸の倍率を確認し、軸別の拡縮や符号反転を受け入れない
 	if (beforePivot.scale.x <= 0.0f || beforePivot.scale.y <= 0.0f ||
 	    beforePivot.scale.z <= 0.0f || afterPivot.scale.x <= 0.0f ||
@@ -401,7 +398,7 @@ bool EditorHistory::UpdateTransforms(const Transform &beforePivot,
 	    static_cast<double>(afterPivot.scale.y) / beforePivot.scale.y;
 	const double ratioZ =
 	    static_cast<double>(afterPivot.scale.z) / beforePivot.scale.z;
-	const float scaleRatio = static_cast<float>(ratioX);
+	scaleRatio = static_cast<float>(ratioX);
 	const double tolerance = 0.00001 * ratioX;
 
 	if (!std::isfinite(scaleRatio) || scaleRatio <= 0.0f ||
@@ -409,6 +406,70 @@ bool EditorHistory::UpdateTransforms(const Transform &beforePivot,
 	    std::abs(ratioZ - ratioX) > tolerance) {
 		return false;
 	}
+	return true;
+}
+
+bool ApplyPivotTransforms(Scene &working, const auto &snapshots,
+                          const Transform &beforePivot, const Transform &afterPivot,
+                          bool translationOnly, const auto &makeEdited) {
+	using namespace DirectX;
+	XMFLOAT4X4 beforeMatrix;
+	XMStoreFloat4x4(&beforeMatrix,
+	                TransformUtils::MakeWorldMatrix(beforePivot));
+	XMFLOAT4X4 inverse;
+	if (!TransformUtils::TryInverseWorldMatrix(beforeMatrix, inverse))
+		return false;
+	const auto delta =
+	    XMLoadFloat4x4(&inverse) * TransformUtils::MakeWorldMatrix(afterPivot);
+	for (const auto &snapshot : snapshots) {
+		auto *object = working.FindObject(snapshot.objectId);
+		if (!object || object->GetParentId() != snapshot.parentId)
+			return false;
+		object->transform = snapshot.before;
+
+		if (snapshot.parentId == 0) {
+			object->transform = makeEdited(snapshot);
+			if (!TransformUtils::IsValid(object->transform))
+				return false;
+		} else if (translationOnly) {
+			const auto original = snapshot.world.GetPosition();
+			const XMFLOAT3 position{original.x + (afterPivot.translation.x -
+			                                      beforePivot.translation.x),
+			                        original.y + (afterPivot.translation.y -
+			                                      beforePivot.translation.y),
+			                        original.z + (afterPivot.translation.z -
+			                                      beforePivot.translation.z)};
+			if (!SceneHierarchy::SetWorldPosition(working, snapshot.objectId,
+			                                      position))
+				return false;
+		} else {
+			XMFLOAT4X4 matrix;
+			XMStoreFloat4x4(&matrix,
+			                XMLoadFloat4x4(&snapshot.world.matrix) * delta);
+			if (!SceneHierarchy::SetWorldTransform(working, snapshot.objectId,
+			                                       matrix))
+				return false;
+		}
+	}
+
+	SceneHierarchy::WorldTransforms transforms;
+	if (!SceneHierarchy::BuildWorldTransforms(working, transforms))
+		return false;
+	return true;
+}
+
+} // namespace
+
+bool EditorHistory::UpdateTransforms(const Transform &beforePivot,
+                                     const Transform &afterPivot) {
+	if (!pendingTransforms_ || !TransformUtils::IsValid(beforePivot) ||
+	    !TransformUtils::IsValid(afterPivot)) {
+		return false;
+	}
+
+	float scaleRatio;
+	if (!GetPivotScaleRatio(beforePivot, afterPivot, scaleRatio))
+		return false;
 
 	const bool scaled = scaleRatio != 1.0f;
 
@@ -484,47 +545,8 @@ bool EditorHistory::UpdateTransforms(const Transform &beforePivot,
 	// 選択された祖先の子を二重に動かさず、全件の検証後にローカル変形を反映する。
 	Scene working;
 	working.ReplaceObjects(scene_.GetObjects());
-	XMFLOAT4X4 beforeMatrix;
-	XMStoreFloat4x4(&beforeMatrix,
-	                TransformUtils::MakeWorldMatrix(beforePivot));
-	XMFLOAT4X4 inverse;
-	if (!TransformUtils::TryInverseWorldMatrix(beforeMatrix, inverse))
-		return false;
-	const auto delta =
-	    XMLoadFloat4x4(&inverse) * TransformUtils::MakeWorldMatrix(afterPivot);
-	for (const auto &snapshot : *pendingTransforms_) {
-		auto *object = working.FindObject(snapshot.objectId);
-		if (!object || object->GetParentId() != snapshot.parentId)
-			return false;
-		object->transform = snapshot.before;
-
-		if (snapshot.parentId == 0) {
-			object->transform = makeEdited(snapshot);
-			if (!TransformUtils::IsValid(object->transform))
-				return false;
-		} else if (!rotated && !scaled) {
-			const auto original = snapshot.world.GetPosition();
-			const XMFLOAT3 position{original.x + (afterPivot.translation.x -
-			                                      beforePivot.translation.x),
-			                        original.y + (afterPivot.translation.y -
-			                                      beforePivot.translation.y),
-			                        original.z + (afterPivot.translation.z -
-			                                      beforePivot.translation.z)};
-			if (!SceneHierarchy::SetWorldPosition(working, snapshot.objectId,
-			                                      position))
-				return false;
-		} else {
-			XMFLOAT4X4 matrix;
-			XMStoreFloat4x4(&matrix,
-			                XMLoadFloat4x4(&snapshot.world.matrix) * delta);
-			if (!SceneHierarchy::SetWorldTransform(working, snapshot.objectId,
-			                                       matrix))
-				return false;
-		}
-	}
-
-	SceneHierarchy::WorldTransforms transforms;
-	if (!SceneHierarchy::BuildWorldTransforms(working, transforms))
+	if (!ApplyPivotTransforms(working, *pendingTransforms_, beforePivot, afterPivot,
+	                          !rotated && !scaled, makeEdited))
 		return false;
 	for (const auto &snapshot : *pendingTransforms_) {
 		scene_.FindObject(snapshot.objectId)->transform =
