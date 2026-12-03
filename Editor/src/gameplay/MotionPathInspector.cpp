@@ -7,38 +7,19 @@
 #include <imgui.h>
 #include <string>
 
-bool MotionPathInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
-                               SceneObject &object,
-                               EditorHistory &history) const {
-	if (!object.motionPath)
+namespace {
+
+bool DrawRemoveMotionPathMenu(const ImGuiSystem &ui) {
+	if (!ImGui::BeginPopupContextItem("MotionPathActions"))
 		return false;
-	const bool open = ui.CollapsingHeader("Motion Path");
-	ImGui::SetItemTooltip("Right-click to remove Motion Path.");
-	if (ImGui::BeginPopupContextItem("MotionPathActions")) {
-		const bool remove = ui.MenuItem("Remove Motion Path");
-		ImGui::EndPopup();
-		if (remove)
-			return history.SetMotionPath(id, std::nullopt);
-	}
-	if (!open)
-		return false;
-	const auto scope = std::to_string(id);
-	ImGui::PushID(scope.c_str());
-	ImGui::PushID("MotionPathInspector");
+	const bool remove = ui.MenuItem("Remove Motion Path");
+	ImGui::EndPopup();
+	return remove;
+}
+
+bool DrawPlaybackMode(SceneObjectId id, MotionPathComponent &edited,
+                      EditorHistory &history) {
 	bool changed = false;
-	auto edited = *object.motionPath;
-	const auto apply = [&](bool valueChanged) {
-		const bool begin =
-		    !ImGui::IsItemActivated() || history.BeginMotionPath(id);
-		if (begin && valueChanged && edited.IsValid() &&
-		    edited != *object.motionPath &&
-		    (history.IsEditing() || history.BeginMotionPath(id))) {
-			object.motionPath = edited;
-			changed = true;
-		}
-		if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
-			history.CommitEdit();
-	};
 	const char *modes[]{"Once", "Loop", "Ping Pong"};
 	const int current = static_cast<int>(edited.mode);
 	if (ImGui::BeginCombo("Playback", current >= 0 && current < 3
@@ -51,18 +32,12 @@ bool MotionPathInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 			}
 		ImGui::EndCombo();
 	}
-	apply(ImGui::DragFloat("Segment Seconds", &edited.segmentSeconds, .01f,
-	                       MotionPathComponent::kMinimumSegmentSeconds,
-	                       MotionPathComponent::kMaximumSegmentSeconds, "%.3f",
-	                       ImGuiSliderFlags_AlwaysClamp));
-	apply(ImGui::DragFloat("Waypoint Wait (s)", &edited.waypointWaitSeconds,
-	                       .01f, 0,
-	                       MotionPathComponent::kMaximumWaypointWaitSeconds,
-	                       "%.3f", ImGuiSliderFlags_AlwaysClamp));
-	if (ImGui::Checkbox("Play on Start", &edited.playOnStart))
-		changed |= history.SetMotionPath(id, edited);
-	if (ImGui::Checkbox("Smooth", &edited.smooth))
-		changed |= history.SetMotionPath(id, edited);
+	return changed;
+}
+
+void DrawWaypoints(const ImGuiSystem &ui, SceneObjectId id,
+                   MotionPathComponent &edited, EditorHistory &history,
+                   const auto &apply, bool &changed) {
 	std::size_t remove = edited.points.size();
 
 	for (std::size_t i = 1; i < edited.points.size(); ++i) {
@@ -98,6 +73,52 @@ bool MotionPathInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
 	}
 
 	ImGui::EndDisabled();
+}
+
+} // namespace
+
+bool MotionPathInspector::Draw(const ImGuiSystem &ui, SceneObjectId id,
+                               SceneObject &object,
+                               EditorHistory &history) const {
+	if (!object.motionPath)
+		return false;
+	const bool open = ui.CollapsingHeader("Motion Path");
+	ImGui::SetItemTooltip("Right-click to remove Motion Path.");
+	if (DrawRemoveMotionPathMenu(ui))
+		return history.SetMotionPath(id, std::nullopt);
+	if (!open)
+		return false;
+	const auto scope = std::to_string(id);
+	ImGui::PushID(scope.c_str());
+	ImGui::PushID("MotionPathInspector");
+	bool changed = false;
+	auto edited = *object.motionPath;
+	const auto apply = [&](bool valueChanged) {
+		const bool begin =
+		    !ImGui::IsItemActivated() || history.BeginMotionPath(id);
+		if (begin && valueChanged && edited.IsValid() &&
+		    edited != *object.motionPath &&
+		    (history.IsEditing() || history.BeginMotionPath(id))) {
+			object.motionPath = edited;
+			changed = true;
+		}
+		if (ImGui::IsItemDeactivated() && !ImGui::IsAnyItemActive())
+			history.CommitEdit();
+	};
+	changed |= DrawPlaybackMode(id, edited, history);
+	apply(ImGui::DragFloat("Segment Seconds", &edited.segmentSeconds, .01f,
+	                       MotionPathComponent::kMinimumSegmentSeconds,
+	                       MotionPathComponent::kMaximumSegmentSeconds, "%.3f",
+	                       ImGuiSliderFlags_AlwaysClamp));
+	apply(ImGui::DragFloat("Waypoint Wait (s)", &edited.waypointWaitSeconds,
+	                       .01f, 0,
+	                       MotionPathComponent::kMaximumWaypointWaitSeconds,
+	                       "%.3f", ImGuiSliderFlags_AlwaysClamp));
+	if (ImGui::Checkbox("Play on Start", &edited.playOnStart))
+		changed |= history.SetMotionPath(id, edited);
+	if (ImGui::Checkbox("Smooth", &edited.smooth))
+		changed |= history.SetMotionPath(id, edited);
+	DrawWaypoints(ui, id, edited, history, apply, changed);
 	ImGui::PopID();
 	ImGui::PopID();
 	return changed;
