@@ -348,6 +348,169 @@ bool SceneRenderer::ApplyAnimationPose(SceneObjectId id, const SceneObject &obje
 	return world_->SetAnimationPose(renderObject.handle, skin);
 }
 
+struct SceneRenderer::FrameAssets {
+	explicit FrameAssets(SceneRenderer &owner) : renderer(owner) {}
+	SceneRenderer &renderer;
+
+	// 同じ更新内のモデル参照を共有し、ファイルパスの解決を繰り返さない。
+	std::map<std::filesystem::path, ModelHandle> loadedModels;
+	ModelHandle LoadModel(const std::filesystem::path &path) {
+		if (const auto found = loadedModels.find(path); found != loadedModels.end()) {
+			return found->second;
+		}
+		auto model = renderer.models_.Load(path);
+		if (model) {
+			loadedModels.emplace(path, model);
+		}
+		return model;
+	}
+
+	// ファイルの更新確認は描画更新ごとに同じ画像につき一度だけ行う。
+	std::map<std::filesystem::path, MaterialHandle> materials;
+	MaterialHandle LoadMaterial(const std::filesystem::path &path) {
+		auto [entry, inserted] = materials.try_emplace(path);
+		if (inserted)
+			entry->second = renderer.render_.GetMaterials().LoadTexture(path);
+		return entry->second;
+	}
+
+	std::map<std::filesystem::path, const MaterialAsset *> sharedMaterials;
+	const MaterialAsset *LoadShared(const std::filesystem::path &path) {
+		const auto file = PathUtils::ResolveFromExecutable(path).lexically_normal();
+		auto [entry, inserted] = sharedMaterials.try_emplace(file, nullptr);
+		if (!inserted)
+			return entry->second;
+		entry->second = renderer.LoadSharedMaterialFile(file);
+		return entry->second;
+	}
+};
+
+bool SceneRenderer::ApplyMaterials(const MeshRendererComponent &meshRenderer,
+                                   const Object &renderObject, FrameAssets &cache) {
+	const auto materialCount = models_.GetMaterialCount(renderObject.model);
+	for (std::size_t slot = 0; slot < materialCount; ++slot) {
+		const auto *overridePath = meshRenderer.textures.FindPath(slot);
+		const auto *materialPath = meshRenderer.materials.FindPath(slot);
+		const auto *shared = materialPath ? cache.LoadShared(*materialPath) : nullptr;
+		MaterialHandle material;
+		if (overridePath) {
+			material = cache.LoadMaterial(*overridePath);
+		} else if (shared) {
+			const auto texture = shared->GetBaseColorTexturePath(*materialPath).lexically_normal();
+			material = cache.LoadMaterial(texture);
+		}
+
+		// 上書きがない場合は、モデルの既定の材質へ戻す。
+		auto *slotData = world_->SetMaterial(renderObject.handle, slot, material);
+		if (!slotData) {
+			return false;
+		}
+
+		auto &data = *slotData;
+		if (shared && material) {
+			data.baseColor = shared->data.baseColor;
+			data.shadingMode = shared->data.shadingMode;
+		} else if (overridePath && material) {
+			data.baseColor = {1, 1, 1, 1};
+			data.shadingMode = MaterialData::ShadingMode::LIT;
+		}
+		const auto scale = shared ? shared->data.uvScale : DirectX::XMFLOAT2{1, 1};
+		const auto offset = shared ? shared->data.uvOffset : DirectX::XMFLOAT2{0, 0};
+		data.uvScale = {meshRenderer.uvScale[0] * scale.x, meshRenderer.uvScale[1] * scale.y};
+		data.uvOffset = {meshRenderer.uvOffset[0] * scale.x + offset.x,
+		                 meshRenderer.uvOffset[1] * scale.y + offset.y};
+	}
+	return true;
+}
+
+SceneRenderer::ObjectUpdate SceneRenderer::PrepareRenderObject(
+    SceneObjectId id, const std::filesystem::path &modelPath, Object &renderObject,
+    bool modelsChanged, FrameAssets &cache) {
+	const bool modelPathChanged = renderObject.modelPath != modelPath;
+
+	if (renderObject.unavailable &&
+	    !modelPathChanged &&
+	    renderObject.failedCacheRevision == models_.GetCacheRevision()) {
+		return ObjectUpdate::SKIP;
+	}
+
+	bool needsCreate = !world_->Contains(renderObject.handle) || modelPathChanged;
+	ModelHandle model;
+
+	if (needsCreate || modelsChanged) {
+		model = cache.LoadModel(modelPath);
+
+		if (!model && !needsCreate) {
+			// 他のモデルの更新時にも、以前の有効な描画を保持する。
+			model = renderObject.model;
+		}
+
+		if (!model) {
+			if (modelLoadFailure_ == ModelLoadFailure::SKIP) {
+				// 参照とシーンの値は保持し、古い形状を描き続けない。
+				auto path = modelPath;
+				world_->DestroyObject(renderObject.handle);
+				renderObject = Object{
+				    .modelPath = std::move(path),
+				    .unavailable = true,
+				    .failedCacheRevision = models_.GetCacheRevision(),
+				};
+				return ObjectUpdate::SKIP;
+			}
+
+			Logger::Error(std::format(
+			    "SceneRenderer: 物体{}のモデル読み込みに失敗しました。",
+			    id));
+			return ObjectUpdate::FAILED;
+		}
+
+		needsCreate |= renderObject.model != model;
+	}
+
+	if (needsCreate) {
+		auto newModelPath = modelPath;
+
+		const auto handle = world_->CreateObject(model);
+
+		if (!world_->Contains(handle)) {
+			Logger::Error(std::format(
+			    "SceneRenderer: 物体{}の描画物体作成に失敗しました。", id));
+			return ObjectUpdate::FAILED;
+		}
+
+		// 新しい描画物体の作成に成功してから、以前の物体を削除する
+		world_->DestroyObject(renderObject.handle);
+
+		renderObject = Object{
+		    .modelPath = std::move(newModelPath),
+		    .handle = handle,
+		    .model = model,
+		};
+	}
+	return ObjectUpdate::READY;
+}
+
+bool SceneRenderer::ApplyObjectAppearance(SceneObjectId id, const SceneObject &object,
+                                          const Object &renderObject,
+                                          const DirectX::XMFLOAT4X4 &matrix) {
+	if (!ApplyAnimationPose(id, object, renderObject))
+		return false;
+	// 親子の合成結果を、描画・選択・外接ボックスで共通に使用する。
+	if (!world_->SetWorldMatrix(renderObject.handle, matrix)) {
+		Logger::Error(
+		    std::format("SceneRenderer: 物体{}のワールド変形を反映できませんでした。", id));
+		return false;
+	}
+
+	if (!world_->SetColorTint(renderObject.handle,
+	                          object.colorTint.value_or(ColorTint{}))) {
+		Logger::Error(
+		    std::format("SceneRenderer: 物体{}の色の設定が無効です。", id));
+		return false;
+	}
+	return true;
+}
+
 bool SceneRenderer::SynchronizeObjects() {
 	SceneHierarchy::WorldTransforms transforms;
 	SceneActivity::States active;
@@ -357,75 +520,7 @@ bool SceneRenderer::SynchronizeObjects() {
 		return false;
 	}
 
-	// 同じ更新内のモデル参照を共有し、ファイルパスの解決を繰り返さない。
-	std::map<std::filesystem::path, ModelHandle> loadedModels;
-	const auto loadModel = [&](const std::filesystem::path &path) {
-		if (const auto found = loadedModels.find(path); found != loadedModels.end()) {
-			return found->second;
-		}
-		auto model = models_.Load(path);
-		if (model) {
-			loadedModels.emplace(path, model);
-		}
-		return model;
-	};
-
-	// ファイルの更新確認は描画更新ごとに同じ画像につき一度だけ行う。
-	std::map<std::filesystem::path, MaterialHandle> materials;
-	const auto loadMaterial = [&](const std::filesystem::path &path) {
-		auto [entry, inserted] = materials.try_emplace(path);
-		if (inserted)
-			entry->second = render_.GetMaterials().LoadTexture(path);
-		return entry->second;
-	};
-
-	std::map<std::filesystem::path, const MaterialAsset *> sharedMaterials;
-	const auto loadShared = [&](const std::filesystem::path &path) -> const MaterialAsset * {
-		const auto file = PathUtils::ResolveFromExecutable(path).lexically_normal();
-		auto [entry, inserted] = sharedMaterials.try_emplace(file, nullptr);
-		if (!inserted)
-			return entry->second;
-		entry->second = LoadSharedMaterialFile(file);
-		return entry->second;
-	};
-
-	const auto applyMaterials = [&](const MeshRendererComponent &meshRenderer,
-	                                const Object &renderObject) {
-		const auto materialCount = models_.GetMaterialCount(renderObject.model);
-		for (std::size_t slot = 0; slot < materialCount; ++slot) {
-			const auto *overridePath = meshRenderer.textures.FindPath(slot);
-			const auto *materialPath = meshRenderer.materials.FindPath(slot);
-			const auto *shared = materialPath ? loadShared(*materialPath) : nullptr;
-			MaterialHandle material;
-			if (overridePath) {
-				material = loadMaterial(*overridePath);
-			} else if (shared) {
-				const auto texture = shared->GetBaseColorTexturePath(*materialPath).lexically_normal();
-				material = loadMaterial(texture);
-			}
-
-			// 上書きがない場合は、モデルの既定の材質へ戻す。
-			auto *slotData = world_->SetMaterial(renderObject.handle, slot, material);
-			if (!slotData) {
-				return false;
-			}
-
-			auto &data = *slotData;
-			if (shared && material) {
-				data.baseColor = shared->data.baseColor;
-				data.shadingMode = shared->data.shadingMode;
-			} else if (overridePath && material) {
-				data.baseColor = {1, 1, 1, 1};
-				data.shadingMode = MaterialData::ShadingMode::LIT;
-			}
-			const auto scale = shared ? shared->data.uvScale : DirectX::XMFLOAT2{1, 1};
-			const auto offset = shared ? shared->data.uvOffset : DirectX::XMFLOAT2{0, 0};
-			data.uvScale = {meshRenderer.uvScale[0] * scale.x, meshRenderer.uvScale[1] * scale.y};
-			data.uvOffset = {meshRenderer.uvOffset[0] * scale.x + offset.x,
-			                 meshRenderer.uvOffset[1] * scale.y + offset.y};
-		}
-		return true;
-	};
+	FrameAssets cache(*this);
 
 	if (!SynchronizeLighting(scene_, transforms, active, fallbackAmbient_, *world_)) {
 		return false;
@@ -461,88 +556,19 @@ bool SceneRenderer::SynchronizeObjects() {
 		// 描画物体を作る前に、対応情報の格納先を確保する
 		auto it = objects_.try_emplace(id).first;
 		Object &renderObject = it->second;
-		const auto &modelPath = object.mesh->modelPath;
-		const bool modelPathChanged = renderObject.modelPath != modelPath;
-
-		if (renderObject.unavailable &&
-		    !modelPathChanged &&
-		    renderObject.failedCacheRevision == models_.GetCacheRevision()) {
+		const auto update = PrepareRenderObject(
+		    id, object.mesh->modelPath, renderObject, modelsChanged, cache);
+		if (update == ObjectUpdate::SKIP)
 			continue;
-		}
+		if (update == ObjectUpdate::FAILED)
+			return false;
 
-		bool needsCreate = !world_->Contains(renderObject.handle) || modelPathChanged;
-		ModelHandle model;
-
-		if (needsCreate || modelsChanged) {
-			model = loadModel(modelPath);
-
-			if (!model && !needsCreate) {
-				// 他のモデルの更新時にも、以前の有効な描画を保持する。
-				model = renderObject.model;
-			}
-
-			if (!model) {
-				if (modelLoadFailure_ == ModelLoadFailure::SKIP) {
-					// 参照とシーンの値は保持し、古い形状を描き続けない。
-					auto path = modelPath;
-					world_->DestroyObject(renderObject.handle);
-					renderObject = Object{
-					    .modelPath = std::move(path),
-					    .unavailable = true,
-					    .failedCacheRevision = models_.GetCacheRevision(),
-					};
-					continue;
-				}
-
-				Logger::Error(std::format(
-				    "SceneRenderer: 物体{}のモデル読み込みに失敗しました。",
-				    id));
-				return false;
-			}
-
-			needsCreate |= renderObject.model != model;
-		}
-
-		if (needsCreate) {
-			auto newModelPath = modelPath;
-
-			const auto handle = world_->CreateObject(model);
-
-			if (!world_->Contains(handle)) {
-				Logger::Error(std::format(
-				    "SceneRenderer: 物体{}の描画物体作成に失敗しました。", id));
-				return false;
-			}
-
-			// 新しい描画物体の作成に成功してから、以前の物体を削除する
-			world_->DestroyObject(renderObject.handle);
-
-			renderObject = Object{
-			    .modelPath = std::move(newModelPath),
-			    .handle = handle,
-			    .model = model,
-			};
-		}
-
-		if (!applyMaterials(meshRenderer, renderObject)) {
+		if (!ApplyMaterials(meshRenderer, renderObject, cache)) {
 			return false;
 		}
 
-		if (!ApplyAnimationPose(id, object, renderObject))
+		if (!ApplyObjectAppearance(id, object, renderObject, transforms.at(id).matrix))
 			return false;
-		// 親子の合成結果を、描画・選択・外接ボックスで共通に使用する。
-		if (!world_->SetWorldMatrix(renderObject.handle, transforms.at(id).matrix)) {
-			Logger::Error(
-			    std::format("SceneRenderer: 物体{}のワールド変形を反映できませんでした。", id));
-			return false;
-		}
-
-		if (!world_->SetColorTint(renderObject.handle,
-		                          object.colorTint.value_or(ColorTint{}))) {
-			Logger::Error(
-			    std::format("SceneRenderer: 物体{}の色の設定が無効です。", id));
-			return false;
-		}
 	}
 
 	modelRevision_ = revision;

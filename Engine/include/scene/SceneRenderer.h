@@ -31,6 +31,7 @@ class RenderSystem;
 class RenderWorld;
 class Scene;
 struct SceneObject;
+struct MeshRendererComponent;
 class SceneSimulation;
 class RenderTexture;
 class CanvasRenderer;
@@ -256,6 +257,15 @@ class SceneRenderer {
 	/// 描画物体の追加・削除・モデル変更・変形情報を反映する
 	/// </summary>
 	/// <returns>true:成功 false:モデル読み込み、または物体作成失敗</returns>
+	struct FrameAssets;
+	enum class ObjectUpdate { READY, SKIP, FAILED };
+	ObjectUpdate PrepareRenderObject(SceneObjectId id, const std::filesystem::path &modelPath,
+	                                 Object &renderObject, bool modelsChanged,
+	                                 FrameAssets &cache);
+	bool ApplyMaterials(const MeshRendererComponent &meshRenderer,
+	                    const Object &renderObject, FrameAssets &cache);
+	bool ApplyObjectAppearance(SceneObjectId id, const SceneObject &object,
+	                           const Object &renderObject, const DirectX::XMFLOAT4X4 &matrix);
 	bool SynchronizeObjects();
 	bool ApplyAnimationPose(SceneObjectId id, const SceneObject &object,
 	                        const Object &renderObject);
