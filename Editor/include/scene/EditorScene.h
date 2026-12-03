@@ -408,6 +408,16 @@ class EditorScene final : public IScene {
 	/// 素材の移動確認または参照元一覧を描画する
 	/// </summary>
 	void DrawAssetReferences(bool recycle);
+	void DrawAssetReferenceSelection(bool recycle);
+	void DrawAssetReferenceRow(std::size_t i, const AssetUsage::Reference &source,
+	                           std::optional<AssetUsage::Reference> &destination,
+	                           std::filesystem::path &sourceToReveal);
+	void DrawAssetReferenceList(bool recycle,
+	                            std::optional<AssetUsage::Reference> &destination,
+	                            std::filesystem::path &sourceToReveal);
+	bool RecycleUnreferencedAssets();
+	void NavigateToAssetReference(std::optional<AssetUsage::Reference> &destination,
+	                              const std::filesystem::path &sourceToReveal);
 
 	/// <summary>
 	/// 参照元の物体をHierarchyとInspectorに表示する

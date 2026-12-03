@@ -3379,18 +3379,7 @@ EditorScene::CheckAssetReferences(bool recycle) {
 	}
 }
 
-void EditorScene::DrawAssetReferences(bool recycle) {
-	const char *title =
-	    recycle ? "Move Asset to Recycle Bin" : "Asset References";
-
-	if (!ImGui::IsPopupOpen(title)) {
-		ui_.OpenPopup(title);
-	}
-
-	if (!ui_.BeginPopupModal(title)) {
-		return;
-	}
-
+void EditorScene::DrawAssetReferenceSelection(bool recycle) {
 	ui_.Text(std::format("{} item(s) selected", pendingAssetPaths_.size()));
 	if (!recycle || !assetReferences_.empty()) {
 		ui_.SameLine();
@@ -3417,9 +3406,43 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 		}
 		ui_.EndChild();
 	}
+}
 
-	std::optional<AssetUsage::Reference> destination;
-	std::filesystem::path sourceToReveal;
+void EditorScene::DrawAssetReferenceRow(
+    std::size_t i, const AssetUsage::Reference &source,
+    std::optional<AssetUsage::Reference> &destination,
+    std::filesystem::path &sourceToReveal) {
+	ImGui::TextWrapped("%s", source.message.c_str());
+	ImGui::PushID(static_cast<int>(i));
+	const bool canShowObject = source.editingScene || !source.scenePath.empty();
+	if (canShowObject) {
+		if (ui_.Button(source.editingScene ? "Show Object"
+		                                  : "Open Scene and Show Object")) {
+			destination = source;
+		}
+	}
+	if (!source.sourcePath.empty()) {
+		if (canShowObject) {
+			ImGui::SetItemTooltip("Right-click to show the source file in Assets.");
+			if (ImGui::BeginPopupContextItem("ReferenceActions")) {
+				if (ui_.MenuItem("Show Source in Assets"))
+					sourceToReveal = source.sourcePath;
+				ImGui::EndPopup();
+			}
+		} else if (ui_.Button("Show Source in Assets")) {
+			sourceToReveal = source.sourcePath;
+		}
+		const auto sourcePath = PathUtils::ToUtf8(source.sourcePath);
+		if (source.message.find(sourcePath) == std::string::npos) {
+			ImGui::TextWrapped("Source: %s", sourcePath.c_str());
+		}
+	}
+	ImGui::PopID();
+}
+
+void EditorScene::DrawAssetReferenceList(
+    bool recycle, std::optional<AssetUsage::Reference> &destination,
+    std::filesystem::path &sourceToReveal) {
 	if (!assetReferences_.empty()) {
 		ui_.Text(recycle ? "The selection could not be moved. References or errors:"
 		                 : "External references or items that could not be checked:");
@@ -3446,32 +3469,7 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 					continue;
 				}
 				hasMatches = true;
-				ImGui::TextWrapped("%s", source.message.c_str());
-				ImGui::PushID(static_cast<int>(i));
-				const bool canShowObject = source.editingScene || !source.scenePath.empty();
-				if (canShowObject) {
-					if (ui_.Button(source.editingScene ? "Show Object"
-					                                  : "Open Scene and Show Object")) {
-						destination = source;
-					}
-				}
-				if (!source.sourcePath.empty()) {
-					if (canShowObject) {
-						ImGui::SetItemTooltip("Right-click to show the source file in Assets.");
-						if (ImGui::BeginPopupContextItem("ReferenceActions")) {
-							if (ui_.MenuItem("Show Source in Assets"))
-								sourceToReveal = source.sourcePath;
-							ImGui::EndPopup();
-						}
-					} else if (ui_.Button("Show Source in Assets")) {
-						sourceToReveal = source.sourcePath;
-					}
-					const auto sourcePath = PathUtils::ToUtf8(source.sourcePath);
-					if (source.message.find(sourcePath) == std::string::npos) {
-						ImGui::TextWrapped("Source: %s", sourcePath.c_str());
-					}
-				}
-				ImGui::PopID();
+				DrawAssetReferenceRow(i, source, destination, sourceToReveal);
 			}
 			if (!hasMatches)
 				ui_.Text("No references match the search.");
@@ -3480,40 +3478,79 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 	} else if (!recycle) {
 		ui_.Text("No external references found.");
 	}
+}
+
+bool EditorScene::RecycleUnreferencedAssets() {
+	auto targets = CheckAssetReferences(true);
+
+	if (!targets.empty() && assetReferences_.empty()) {
+		std::size_t completed = 0;
+		std::string error;
+
+		for (const auto &target : targets) {
+			if (!ShellUtils::RecycleAsset(target, error)) {
+				assetReferences_ = {{
+				    std::format("{} of {} items moved.\n{}\n{}", completed,
+				                targets.size(), PathUtils::ToUtf8(target), error)}};
+				break;
+			}
+			++completed;
+		}
+
+		if (completed != 0) {
+			assets_.Refresh();
+			assetsPanel_.RemoveMissingPaths();
+		}
+
+		const bool close = completed == targets.size();
+		if (!close && completed != 0) {
+			// 移動済みの項目は除き、残りだけを次の参照検査の対象にする。
+			targets.erase(targets.begin(), targets.begin() + completed);
+			pendingAssetPaths_ = std::move(targets);
+		}
+		return close;
+	}
+	return false;
+}
+
+void EditorScene::NavigateToAssetReference(
+    std::optional<AssetUsage::Reference> &destination,
+    const std::filesystem::path &sourceToReveal) {
+	if (!sourceToReveal.empty()) {
+		assetsPanel_.RequestReveal(sourceToReveal);
+	} else if (destination) {
+		if (destination->editingScene) {
+			RevealReferenceObject(destination->objectId);
+		} else {
+			pendingOpenPath_ = std::move(destination->scenePath);
+			StartAction(EditorAction::OPEN_PATH, destination->objectId);
+		}
+	}
+}
+
+void EditorScene::DrawAssetReferences(bool recycle) {
+	const char *title =
+	    recycle ? "Move Asset to Recycle Bin" : "Asset References";
+
+	if (!ImGui::IsPopupOpen(title)) {
+		ui_.OpenPopup(title);
+	}
+
+	if (!ui_.BeginPopupModal(title)) {
+		return;
+	}
+
+	DrawAssetReferenceSelection(recycle);
+
+	std::optional<AssetUsage::Reference> destination;
+	std::filesystem::path sourceToReveal;
+	DrawAssetReferenceList(recycle, destination, sourceToReveal);
 
 	bool close = false;
 
 	if (recycle && assetReferences_.empty() &&
 	    ui_.Button("Move to Recycle Bin")) {
-		auto targets = CheckAssetReferences(true);
-
-		if (!targets.empty() && assetReferences_.empty()) {
-			std::size_t completed = 0;
-			std::string error;
-
-			for (const auto &target : targets) {
-				if (!ShellUtils::RecycleAsset(target, error)) {
-					assetReferences_ = {{
-					    std::format("{} of {} items moved.\n{}\n{}", completed,
-					                targets.size(), PathUtils::ToUtf8(target), error)}};
-					break;
-				}
-				++completed;
-			}
-
-			if (completed != 0) {
-				assets_.Refresh();
-				assetsPanel_.RemoveMissingPaths();
-			}
-
-			close = completed == targets.size();
-			if (!close && completed != 0) {
-				// 移動済みの項目は除き、残りだけを次の参照検査の対象にする。
-				targets.erase(targets.begin(), targets.begin() + completed);
-				pendingAssetPaths_ = std::move(targets);
-			}
-		}
-
+		close = RecycleUnreferencedAssets();
 		ui_.SameLine();
 	}
 
@@ -3529,16 +3566,7 @@ void EditorScene::DrawAssetReferences(bool recycle) {
 
 	ui_.EndPopup();
 
-	if (!sourceToReveal.empty()) {
-		assetsPanel_.RequestReveal(sourceToReveal);
-	} else if (destination) {
-		if (destination->editingScene) {
-			RevealReferenceObject(destination->objectId);
-		} else {
-			pendingOpenPath_ = std::move(destination->scenePath);
-			StartAction(EditorAction::OPEN_PATH, destination->objectId);
-		}
-	}
+	NavigateToAssetReference(destination, sourceToReveal);
 }
 
 void EditorScene::RevealReferenceObject(SceneObjectId id) {
