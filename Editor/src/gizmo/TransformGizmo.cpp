@@ -173,6 +173,138 @@ void TransformGizmo::DrawSettingsPopup(bool multiple) {
 	}
 }
 
+namespace {
+bool CanDrawGizmo(const Transform *transform, const DirectX::XMFLOAT2 &imageMinimum,
+                  const DirectX::XMFLOAT2 &imageSize,
+                  TransformGizmo::SelectionMode selectionMode) {
+	if (!transform || !TransformUtils::IsValid(*transform) ||
+	    !MathUtils::IsFinite(imageMinimum) || !MathUtils::IsFinite(imageSize) ||
+	    imageSize.x <= 0.0f || imageSize.y <= 0.0f) {
+		return false;
+	}
+
+	// 複数選択の共有ピボットには、正の拡大率を使用する。
+	return selectionMode != TransformGizmo::SelectionMode::MULTIPLE ||
+	       (transform->scale.x > 0.0f && transform->scale.y > 0.0f &&
+	        transform->scale.z > 0.0f);
+}
+
+ImGuizmo::OPERATION ToImGuizmoOperation(TransformGizmo::Operation operation) {
+	using Operation = TransformGizmo::Operation;
+	switch (operation) {
+	case Operation::ROTATE:
+		return ImGuizmo::ROTATE;
+	case Operation::SCALE:
+		return ImGuizmo::SCALE;
+	default:
+		return ImGuizmo::TRANSLATE;
+	}
+}
+
+bool ApplyManipulation(const DirectX::XMFLOAT4X4 &matrix,
+                       TransformGizmo::Operation effectiveOperation,
+                       bool uniformScale, Transform &transform) {
+	using Operation = TransformGizmo::Operation;
+	using DirectX::XMFLOAT3;
+	Transform decomposed;
+
+	if (!TransformUtils::TryFromWorldMatrix(matrix, decomposed) ||
+	    decomposed.scale.x <= 0.0f || decomposed.scale.y <= 0.0f ||
+	    decomposed.scale.z <= 0.0f) {
+		return false;
+	}
+
+	Transform edited = transform;
+
+	// 操作対象以外の成分へ、分解による誤差を蓄積させない
+	switch (effectiveOperation) {
+	case Operation::TRANSLATE:
+		edited.translation = decomposed.translation;
+		break;
+
+	case Operation::ROTATE:
+		edited.rotation = decomposed.rotation;
+		break;
+
+	case Operation::SCALE:
+		// 行列分解の誤差で、複数選択の各軸に異なる倍率を蓄積させない
+		edited.scale =
+		    uniformScale
+		        ? XMFLOAT3{decomposed.scale.x, decomposed.scale.x,
+		                   decomposed.scale.x}
+		        : XMFLOAT3{
+		              std::copysign(decomposed.scale.x, transform.scale.x),
+		              std::copysign(decomposed.scale.y, transform.scale.y),
+		              std::copysign(decomposed.scale.z, transform.scale.z)};
+		break;
+	}
+
+	if (!TransformUtils::IsValid(edited)) {
+		return false;
+	}
+
+	transform = edited;
+	return true;
+}
+} // namespace
+
+const float *TransformGizmo::GetSnapValues() const {
+	const float *snap = nullptr;
+
+	if (snapping_) {
+		switch (operation_) {
+		case Operation::TRANSLATE:
+			snap = &snapSettings_.translation.x;
+			break;
+		case Operation::ROTATE:
+			snap = &snapSettings_.rotationDegrees;
+			break;
+		case Operation::SCALE:
+			snap = &snapSettings_.scaleRatio;
+			break;
+		}
+	}
+
+	return snap;
+}
+
+bool TransformGizmo::Manipulate(
+    const DirectX::XMFLOAT4X4 &view, const DirectX::XMFLOAT4X4 &projection,
+    const DirectX::XMFLOAT2 &imageMinimum, const DirectX::XMFLOAT2 &imageSize,
+    SelectionMode selectionMode, bool uniformScale, DirectX::XMFLOAT4X4 &matrix,
+    bool &blocksSelection) {
+	const auto operation = ToImGuizmoOperation(operation_);
+
+	const bool wasUsing = using_;
+
+	ImGuizmo::Enable(true);
+	ImGuizmo::SetOrthographic(false);
+	ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+
+	// ウィンドウ全体ではなく、Scene画像の範囲を指定する
+	ImGuizmo::SetRect(imageMinimum.x, imageMinimum.y, imageSize.x, imageSize.y);
+
+	const bool world =
+	    selectionMode == SelectionMode::MULTIPLE ||
+	    (operation_ != Operation::SCALE && space_ == Space::WORLD);
+	const ImGuizmo::MODE mode = world ? ImGuizmo::WORLD : ImGuizmo::LOCAL;
+	// 複数選択の拡縮は軸を隠し、均等拡縮用の中央ハンドルだけを使用する
+	ImGuizmo::SetAxisMask(uniformScale, uniformScale, uniformScale);
+	const float *snap = GetSnapValues();
+
+	const bool manipulated =
+	    ImGuizmo::Manipulate(&view._11, &projection._11, operation, mode,
+	                         &matrix._11, nullptr, snap);
+
+	using_ = ImGuizmo::IsUsing();
+
+	// 引数ありのIsOverで、現在の操作に対する当たり判定を取得する
+	blocksSelection = wasUsing || using_ || ImGuizmo::IsOver(operation);
+	ImGuizmo::SetAxisMask(false, false, false);
+
+	return manipulated;
+}
+
 TransformGizmo::Result TransformGizmo::Draw(
     const DirectX::XMFLOAT4X4 &view, const DirectX::XMFLOAT4X4 &projection,
     const DirectX::XMFLOAT2 &imageMinimum, const DirectX::XMFLOAT2 &imageSize,
@@ -180,21 +312,12 @@ TransformGizmo::Result TransformGizmo::Draw(
     SelectionMode selectionMode) {
 	Result result;
 
-	if (!enabled || objectId == 0 || !transform ||
-	    !TransformUtils::IsValid(*transform) ||
-	    !MathUtils::IsFinite(imageMinimum) || !MathUtils::IsFinite(imageSize) ||
-	    imageSize.x <= 0.0f || imageSize.y <= 0.0f) {
+	if (!enabled || objectId == 0 ||
+	    !CanDrawGizmo(transform, imageMinimum, imageSize, selectionMode)) {
 		Cancel();
 		return result;
 	}
 
-	// 複数選択の共有ピボットには、引き続き正の拡大率を使用する。
-	if (selectionMode == SelectionMode::MULTIPLE &&
-	    (transform->scale.x <= 0.0f || transform->scale.y <= 0.0f ||
-	     transform->scale.z <= 0.0f)) {
-		Cancel();
-		return result;
-	}
 
 	if (objectId_ != objectId || selectionMode_ != selectionMode) {
 		Cancel();
@@ -224,109 +347,17 @@ TransformGizmo::Result TransformGizmo::Draw(
 		return result;
 	}
 
-	const Operation effectiveOperation = operation_;
 	const bool uniformScale = selectionMode == SelectionMode::MULTIPLE &&
-	                          effectiveOperation == Operation::SCALE;
-	ImGuizmo::OPERATION operation = ImGuizmo::TRANSLATE;
-
-	switch (effectiveOperation) {
-	case Operation::TRANSLATE:
-		operation = ImGuizmo::TRANSLATE;
-		break;
-
-	case Operation::ROTATE:
-		operation = ImGuizmo::ROTATE;
-		break;
-
-	case Operation::SCALE:
-		operation = ImGuizmo::SCALE;
-		break;
-	}
-
-	const bool wasUsing = using_;
-
-	ImGuizmo::Enable(true);
-	ImGuizmo::SetOrthographic(false);
-	ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
-
-	// ウィンドウ全体ではなく、Scene画像の範囲を指定する
-	ImGuizmo::SetRect(imageMinimum.x, imageMinimum.y, imageSize.x, imageSize.y);
-
-	const bool world =
-	    selectionMode == SelectionMode::MULTIPLE ||
-	    (effectiveOperation != Operation::SCALE && space_ == Space::WORLD);
-	const ImGuizmo::MODE mode = world ? ImGuizmo::WORLD : ImGuizmo::LOCAL;
-	// 複数選択の拡縮は軸を隠し、均等拡縮用の中央ハンドルだけを使用する
-	ImGuizmo::SetAxisMask(uniformScale, uniformScale, uniformScale);
-	const float *snap = nullptr;
-
-	if (snapping_) {
-		switch (effectiveOperation) {
-		case Operation::TRANSLATE:
-			snap = &snapSettings_.translation.x;
-			break;
-		case Operation::ROTATE:
-			snap = &snapSettings_.rotationDegrees;
-			break;
-		case Operation::SCALE:
-			snap = &snapSettings_.scaleRatio;
-			break;
-		}
-	}
-
-	const bool manipulated =
-	    ImGuizmo::Manipulate(&view._11, &projection._11, operation, mode,
-	                         &matrix._11, nullptr, snap);
-
-	using_ = ImGuizmo::IsUsing();
-
-	// 引数ありのIsOverで、現在の操作に対する当たり判定を取得する
-	result.blocksSelection = wasUsing || using_ || ImGuizmo::IsOver(operation);
-	ImGuizmo::SetAxisMask(false, false, false);
+	                          operation_ == Operation::SCALE;
+	const bool manipulated = Manipulate(view, projection, imageMinimum, imageSize,
+	                                    selectionMode, uniformScale, matrix,
+	                                    result.blocksSelection);
 
 	if (!manipulated) {
 		return result;
 	}
 
-	Transform decomposed;
-
-	if (!TransformUtils::TryFromWorldMatrix(matrix, decomposed) ||
-	    decomposed.scale.x <= 0.0f || decomposed.scale.y <= 0.0f ||
-	    decomposed.scale.z <= 0.0f) {
-		return result;
-	}
-
-	Transform edited = *transform;
-
-	// 操作対象以外の成分へ、分解による誤差を蓄積させない
-	switch (effectiveOperation) {
-	case Operation::TRANSLATE:
-		edited.translation = decomposed.translation;
-		break;
-
-	case Operation::ROTATE:
-		edited.rotation = decomposed.rotation;
-		break;
-
-	case Operation::SCALE:
-		// 行列分解の誤差で、複数選択の各軸に異なる倍率を蓄積させない
-		edited.scale =
-		    uniformScale
-		        ? XMFLOAT3{decomposed.scale.x, decomposed.scale.x,
-		                   decomposed.scale.x}
-		        : XMFLOAT3{
-		              std::copysign(decomposed.scale.x, transform->scale.x),
-		              std::copysign(decomposed.scale.y, transform->scale.y),
-		              std::copysign(decomposed.scale.z, transform->scale.z)};
-		break;
-	}
-
-	if (!TransformUtils::IsValid(edited)) {
-		return result;
-	}
-
-	*transform = edited;
-	result.changed = true;
+	result.changed = ApplyManipulation(matrix, operation_, uniformScale, *transform);
 
 	return result;
 }

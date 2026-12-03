@@ -162,6 +162,14 @@ class TransformGizmo {
 	void Cancel();
 
   private:
+	const float *GetSnapValues() const;
+	bool Manipulate(const DirectX::XMFLOAT4X4 &view,
+	                const DirectX::XMFLOAT4X4 &projection,
+	                const DirectX::XMFLOAT2 &imageMinimum,
+	                const DirectX::XMFLOAT2 &imageSize, SelectionMode selectionMode,
+	                bool uniformScale, DirectX::XMFLOAT4X4 &matrix,
+	                bool &blocksSelection);
+
 	void DrawSettingsPopup(bool multiple);
 
 	Operation operation_ = Operation::TRANSLATE;
