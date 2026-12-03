@@ -22,6 +22,58 @@ enum class Op {
 	DYNAMIC
 };
 
+void ConsumePhysicsOperation(LuaInternal::Call &call, Op op) {
+	const bool mutation = op == Op::SET_VELOCITY ||
+	                      op == Op::SET_ANGULAR_VELOCITY ||
+	                      op == Op::IMPULSE;
+	if (mutation && !call.executing)
+		throw std::runtime_error("Change Rigid Body values inside "
+		                         "callbacks, not at module scope.");
+	if (++call.physicsOperations > LuaScript::kMaximumPhysicsOperations ||
+	    (call.remainingPhysicsOperations &&
+	     *call.remainingPhysicsOperations <= 0))
+		throw std::runtime_error("Script physics API call limit exceeded.");
+	if (call.remainingPhysicsOperations)
+		--*call.remainingPhysicsOperations;
+}
+
+RigidBodyState ReadRigidBodyState(LuaInternal::Call &call, SceneObjectId id,
+                                  const SceneObject &object, std::string &error) {
+	if (!call.physics)
+		throw std::runtime_error(
+		    "Rigid Body APIs require a physical runtime.");
+	if (!object.rigidBody || !object.rigidBody->enabled ||
+	    !SceneActivity::IsActive(*call.scene, id))
+		throw std::runtime_error(
+		    "This object needs an active, enabled Rigid Body.");
+
+	if (call.physicsDirty) {
+		if (!call.physics->Configure(*call.scene, true, error))
+			throw std::runtime_error(error);
+		call.physicsDirty = false;
+	}
+
+	const auto *world = call.physics->GetWorld();
+	const auto state = world ? world->GetState(id) : std::nullopt;
+	if (!state)
+		throw std::runtime_error(
+		    "The Rigid Body runtime no longer exists.");
+	return *state;
+}
+
+void ApplyRigidBodyChange(ScenePhysics &physics, Op op, SceneObjectId id,
+                          const float *numbers, std::string &error) {
+	const DirectX::XMFLOAT3 value{numbers[0], numbers[1], numbers[2]};
+	const bool applied =
+	    op == Op::SET_VELOCITY
+	        ? physics.SetLinearVelocity(id, value, error)
+	    : op == Op::SET_ANGULAR_VELOCITY
+	        ? physics.SetAngularVelocity(id, value, error)
+	        : physics.AddImpulse(id, value, error);
+	if (!applied)
+		throw std::runtime_error(error);
+}
+
 /// <summary>
 /// Lua APIを呼ばずに候補の物理状態を読み書きし、所有するC++値をここで破棄する
 /// </summary>
@@ -33,18 +85,7 @@ enum class Op {
 bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id,
              float *numbers) noexcept {
 	try {
-		const bool mutation = op == Op::SET_VELOCITY ||
-		                      op == Op::SET_ANGULAR_VELOCITY ||
-		                      op == Op::IMPULSE;
-		if (mutation && !call.executing)
-			throw std::runtime_error("Change Rigid Body values inside "
-			                         "callbacks, not at module scope.");
-		if (++call.physicsOperations > LuaScript::kMaximumPhysicsOperations ||
-		    (call.remainingPhysicsOperations &&
-		     *call.remainingPhysicsOperations <= 0))
-			throw std::runtime_error("Script physics API call limit exceeded.");
-		if (call.remainingPhysicsOperations)
-			--*call.remainingPhysicsOperations;
+		ConsumePhysicsOperation(call, op);
 		if (!call.scene)
 			throw std::runtime_error("Rigid Body APIs require a scene.");
 		const auto *object = call.scene->FindObject(id);
@@ -59,44 +100,18 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id,
 			return true;
 		}
 
-		if (!call.physics)
-			throw std::runtime_error(
-			    "Rigid Body APIs require a physical runtime.");
-		if (!object->rigidBody || !object->rigidBody->enabled ||
-		    !SceneActivity::IsActive(*call.scene, id))
-			throw std::runtime_error(
-			    "This object needs an active, enabled Rigid Body.");
 		std::string error;
-
-		if (call.physicsDirty) {
-			if (!call.physics->Configure(*call.scene, true, error))
-				throw std::runtime_error(error);
-			call.physicsDirty = false;
-		}
-
-		const auto *world = call.physics->GetWorld();
-		const auto state = world ? world->GetState(id) : std::nullopt;
-		if (!state)
-			throw std::runtime_error(
-			    "The Rigid Body runtime no longer exists.");
+		const auto state = ReadRigidBodyState(call, id, *object, error);
 		if (op == Op::SLEEPING)
-			numbers[0] = state->active ? 0.0f : 1.0f;
+			numbers[0] = state.active ? 0.0f : 1.0f;
 		else if (op == Op::VELOCITY || op == Op::ANGULAR_VELOCITY) {
-			const auto &value = op == Op::VELOCITY ? state->linearVelocity
-			                                       : state->angularVelocity;
+			const auto &value = op == Op::VELOCITY ? state.linearVelocity
+			                                       : state.angularVelocity;
 			numbers[0] = value.x;
 			numbers[1] = value.y;
 			numbers[2] = value.z;
 		} else {
-			const DirectX::XMFLOAT3 value{numbers[0], numbers[1], numbers[2]};
-			const bool applied =
-			    op == Op::SET_VELOCITY
-			        ? call.physics->SetLinearVelocity(id, value, error)
-			    : op == Op::SET_ANGULAR_VELOCITY
-			        ? call.physics->SetAngularVelocity(id, value, error)
-			        : call.physics->AddImpulse(id, value, error);
-			if (!applied)
-				throw std::runtime_error(error);
+			ApplyRigidBodyChange(*call.physics, op, id, numbers, error);
 		}
 
 		return true;
