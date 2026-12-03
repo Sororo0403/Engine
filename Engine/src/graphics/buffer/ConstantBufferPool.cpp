@@ -5,6 +5,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <exception>
 #include <format>
@@ -28,7 +29,8 @@ struct ConstantBufferPool::Page {
 	D3D12_GPU_VIRTUAL_ADDRESS address = 0;
 	std::size_t slotSize = 0;
 	std::vector<std::size_t> available;
-	std::vector<std::size_t> retired;
+	std::array<std::vector<std::size_t>, kFramesInFlight> retired;
+	unsigned frameIndex = 0;
 };
 
 ConstantBufferPool::Allocation::Allocation(std::shared_ptr<Page> page,
@@ -61,7 +63,7 @@ ConstantBufferPool::Allocation::GetGPUVirtualAddress() const noexcept {
 
 void ConstantBufferPool::Allocation::Reset() noexcept {
 	if (page_) {
-		page_->retired.push_back(slot_);
+		page_->retired[page_->frameIndex].push_back(slot_);
 		page_.reset();
 	}
 }
@@ -81,7 +83,9 @@ ConstantBufferPool::Allocation ConstantBufferPool::Allocate(std::size_t bytes) {
 			page->slotSize = slotSize;
 			const auto slots = kPageBytes / slotSize;
 			page->available.reserve(slots);
-			page->retired.reserve(slots);
+			for (auto &retired : page->retired)
+				retired.reserve(slots);
+			page->frameIndex = frameIndex_;
 
 			// 各領域は使用中・再利用待ち・空きのいずれか一つに属する。
 			// 両リストを先に確保して、解放と再利用でメモリ確保を発生させない。
@@ -121,15 +125,18 @@ ConstantBufferPool::Allocation ConstantBufferPool::Allocate(std::size_t bytes) {
 	}
 }
 
-void ConstantBufferPool::ReclaimCompletedFrame() noexcept {
+void ConstantBufferPool::BeginFrame(unsigned index) noexcept {
+	frameIndex_ = index;
 	for (const auto &page : pages_) {
-		page->available.insert(page->available.end(), page->retired.begin(),
-		                       page->retired.end());
-		page->retired.clear();
+		page->frameIndex = index;
+		auto &retired = page->retired[index];
+		page->available.insert(page->available.end(), retired.begin(), retired.end());
+		retired.clear();
 	}
 }
 
 void ConstantBufferPool::Finalize() noexcept {
 	pages_.clear();
 	device_ = nullptr;
+	frameIndex_ = 0;
 }

@@ -173,6 +173,10 @@ bool RenderTexture::Begin(const float (&clearColor)[4]) {
 		return false;
 	}
 
+	impl_->graphics.RetainForFrame(impl_->color.Get());
+	impl_->graphics.RetainForFrame(impl_->depth.Get());
+	impl_->graphics.RetainForFrame(impl_->rtvHeap.Get());
+	impl_->graphics.RetainForFrame(impl_->dsvHeap.Get());
 	D3D12Helpers::TransitionResource(commandList, impl_->color.Get(),
 	                                 D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
 	                                 D3D12_RESOURCE_STATE_RENDER_TARGET);

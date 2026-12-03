@@ -61,7 +61,8 @@ class ModelInstance {
 	/// <param name="light">更新済みの平行光源</param>
 	void Draw(ID3D12GraphicsCommandList *commandList, MeshRenderer &renderer,
 	          const DirectionalLight &light, const PointLights &pointLights,
-	          const SpotLights &spotLights, const ShadowMap &shadows) const;
+	          const SpotLights &spotLights, const ShadowMap &shadows,
+	          ID3D12PipelineState *&currentPipeline) const;
 
 	/// <summary>
 	/// 物体ごとのリソースを解放する。GPUの利用完了後、共有モデルより先に呼び出す

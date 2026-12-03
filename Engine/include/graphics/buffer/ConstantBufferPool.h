@@ -16,6 +16,8 @@ class ConstantBufferPool {
 	struct Page;
 
   public:
+	static constexpr unsigned kFramesInFlight = 2;
+	unsigned GetFrameIndex() const noexcept { return frameIndex_; }
 	ConstantBufferPool() = default;
 	ConstantBufferPool(const ConstantBufferPool &) = delete;
 	ConstantBufferPool &operator=(const ConstantBufferPool &) = delete;
@@ -51,7 +53,8 @@ class ConstantBufferPool {
 
   private:
 	friend class D3D12Graphics;
-	void ReclaimCompletedFrame() noexcept;
+	void BeginFrame(unsigned index) noexcept;
+	unsigned frameIndex_ = 0;
 	void Finalize() noexcept;
 
 	ID3D12Device *device_ = nullptr;

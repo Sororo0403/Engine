@@ -3,6 +3,7 @@
 #include "core/Logger.h"
 #include "graphics/buffer/ConstantBufferPool.h"
 
+#include <array>
 #include <cstring>
 #include <type_traits>
 
@@ -35,16 +36,22 @@ template <typename T> class ConstantBuffer {
 			return false;
 		}
 
-		allocation_ = pool.Allocate(sizeof(T));
-		if (!IsInitialized())
-			return false;
-
-		std::memcpy(allocation_.GetMappedData(), &initialValue, sizeof(T));
+		for (auto &allocation : allocations_) {
+			allocation = pool.Allocate(sizeof(T));
+			if (!allocation.GetMappedData()) {
+				Finalize();
+				return false;
+			}
+			std::memcpy(allocation.GetMappedData(), &initialValue, sizeof(T));
+		}
+		pool_ = &pool;
+		std::memcpy(&value_, &initialValue, sizeof(T));
+		dirty_.fill(false);
 		return true;
 	}
 
 	/// <summary>
-	/// 定数バッファへ値を書き込む。前回のGPU利用完了後に呼び出す
+	/// 次の描画に使用する定数を更新する
 	/// </summary>
 	/// <param name="value">書き込む値。値の検証は呼び出し元で行う</param>
 	/// <returns>true:成功 false:未初期化</returns>
@@ -54,7 +61,8 @@ template <typename T> class ConstantBuffer {
 			return false;
 		}
 
-		std::memcpy(allocation_.GetMappedData(), &value, sizeof(T));
+		std::memcpy(&value_, &value, sizeof(T));
+		dirty_.fill(true);
 		return true;
 	}
 
@@ -63,7 +71,7 @@ template <typename T> class ConstantBuffer {
 	/// </summary>
 	/// <returns>true:初期化済み false:未初期化</returns>
 	bool IsInitialized() const {
-		return allocation_.GetMappedData() != nullptr;
+		return allocations_[0].GetMappedData() != nullptr;
 	}
 
 	/// <summary>
@@ -71,16 +79,30 @@ template <typename T> class ConstantBuffer {
 	/// </summary>
 	/// <returns>GPUアドレス。未初期化の場合は0</returns>
 	D3D12_GPU_VIRTUAL_ADDRESS GetGPUVirtualAddress() const {
-		return allocation_.GetGPUVirtualAddress();
+		if (!IsInitialized())
+			return 0;
+
+		const auto index = pool_->GetFrameIndex();
+		const auto &allocation = allocations_[index];
+		if (dirty_[index]) {
+			std::memcpy(allocation.GetMappedData(), &value_, sizeof(T));
+			dirty_[index] = false;
+		}
+		return allocation.GetGPUVirtualAddress();
 	}
 
 	/// <summary>
 	/// 領域を解放する。GPUの利用完了後にプールへ戻る
 	/// </summary>
 	void Finalize() {
-		allocation_.Reset();
+		for (auto &allocation : allocations_)
+			allocation.Reset();
+		pool_ = nullptr;
 	}
 
   private:
-	ConstantBufferPool::Allocation allocation_;
+	std::array<ConstantBufferPool::Allocation, ConstantBufferPool::kFramesInFlight> allocations_;
+	ConstantBufferPool *pool_ = nullptr;
+	T value_{};
+	mutable std::array<bool, ConstantBufferPool::kFramesInFlight> dirty_{};
 };

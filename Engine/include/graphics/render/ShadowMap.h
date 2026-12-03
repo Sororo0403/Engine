@@ -55,6 +55,7 @@ class ShadowMap {
 	/// </summary>
 	/// <returns>次のUpdateまたは破棄まで有効な借用ポインター</returns>
 	ID3D12DescriptorHeap *GetHeap() const;
+	void RetainForFrame(D3D12Graphics &graphics) const;
 
 	/// <summary>
 	/// 描画に使用する材質画像のGPU側SRVを取得する

@@ -46,6 +46,7 @@ class DebugLineBatch {
 	/// </summary>
 	/// <returns>頂点数。線がない場合は0</returns>
 	UINT GetVertexCount() const;
+	ID3D12Resource *GetResource() const { return vertexBuffer_.Get(); }
 
 	/// <summary>
 	/// 線の頂点バッファビューを取得する

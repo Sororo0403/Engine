@@ -14,6 +14,7 @@
 #include <imgui_internal.h>
 
 #include <Windows.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -39,7 +40,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd,
 /// UIのコンテキストと描画用リソースを保持する
 /// </summary>
 struct ImGuiSystem::Impl {
-	static constexpr UINT kDescriptorCount = 128;
+	static constexpr UINT kDescriptorCount = 128 * D3D12Graphics::kFramesInFlight;
 
 	// 現在の構成では、同時に使用するUIコンテキストは1つ
 	static Impl *active_;
@@ -148,8 +149,9 @@ struct ImGuiSystem::Impl {
 		const UINT index = FindFreeDescriptor();
 
 		// 配列の確保に成功してから、SRVを使用中にする
-		imageResources_.emplace_back(resource);
-		imageDescriptors_.push_back(index);
+		auto &images = frameImages_[graphics_->GetFrameIndex()];
+		images.resources.emplace_back(resource);
+		images.descriptors.push_back(index);
 		descriptorUsed_[index] = true;
 
 		D3D12_SHADER_RESOURCE_VIEW_DESC desc{};
@@ -181,16 +183,19 @@ struct ImGuiSystem::Impl {
 	std::string iniFilePath_;
 
 	// このフレームの画像表示に使用しているSRVの格納位置
-	std::vector<UINT> imageDescriptors_;
-	std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> imageResources_;
+	struct FrameImages {
+		std::vector<UINT> descriptors;
+		std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> resources;
+	};
+	FrameImages frameImages_[D3D12Graphics::kFramesInFlight];
 };
+
+ImGuiSystem::Impl *ImGuiSystem::Impl::active_ = nullptr;
 
 ImGuiSystem::ImGuiSystem() : impl_(std::make_unique<Impl>()) {
 }
 
 ImGuiSystem::~ImGuiSystem() {
-ImGuiSystem::Impl *ImGuiSystem::Impl::active_ = nullptr;
-
 	// 呼び出し側でGPUの利用完了を保証してから破棄する
 	Finalize();
 }
@@ -259,8 +264,6 @@ bool ImGuiSystem::Initialize(const WinApp &app, D3D12Graphics &graphics) {
 		    device, Impl::kDescriptorCount);
 
 		impl_->descriptorUsed_.fill(false);
-		impl_->imageDescriptors_.clear();
-		impl_->imageResources_.clear();
 
 		IMGUI_CHECKVERSION();
 		impl_->context_ = ImGui::CreateContext();
@@ -308,7 +311,7 @@ bool ImGuiSystem::Initialize(const WinApp &app, D3D12Graphics &graphics) {
 		ImGui_ImplDX12_InitInfo info{};
 		info.Device = impl_->device_.Get();
 		info.CommandQueue = impl_->commandQueue_.Get();
-		info.NumFramesInFlight = static_cast<int>(graphics.GetBufferCount());
+		info.NumFramesInFlight = static_cast<int>(D3D12Graphics::kFramesInFlight);
 
 		// 現在のD3D12Graphicsの描画形式に合わせる
 		info.RTVFormat = graphics.GetRenderTargetFormat();
@@ -352,14 +355,13 @@ bool ImGuiSystem::BeginFrame() {
 		return false;
 	}
 
-	// 前フレームのGPU処理完了後なので、
-	// 画像表示に使用したSRVを再利用できる
-	for (const UINT index : impl_->imageDescriptors_) {
+	// 再利用するフレームのGPU処理はPrepareFrameで完了している。
+	auto &images = impl_->frameImages_[impl_->graphics_->GetFrameIndex()];
+	for (const UINT index : images.descriptors)
 		impl_->descriptorUsed_[index] = false;
-	}
 
-	impl_->imageDescriptors_.clear();
-	impl_->imageResources_.clear();
+	images.descriptors.clear();
+	images.resources.clear();
 
 	ImGui::SetCurrentContext(impl_->context_);
 
@@ -946,8 +948,7 @@ void ImGuiSystem::Finalize() {
 	impl_->iniFilePath_.clear();
 
 	impl_->srvHeap_.reset();
-	impl_->imageDescriptors_.clear();
-	impl_->imageResources_.clear();
+	std::ranges::generate(impl_->frameImages_, [] { return Impl::FrameImages{}; });
 	impl_->descriptorUsed_.fill(false);
 
 	impl_->commandQueue_.Reset();

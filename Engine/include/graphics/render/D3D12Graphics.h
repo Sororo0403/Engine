@@ -8,6 +8,9 @@
 #include <wrl/client.h>
 
 class D3D12Graphics {
+  public:
+	static constexpr UINT kFramesInFlight = ConstantBufferPool::kFramesInFlight;
+
   private:
 	static constexpr UINT kBufferCount = 2;
 	static constexpr DXGI_FORMAT kRenderTargetFormat =
@@ -26,6 +29,14 @@ class D3D12Graphics {
 	bool Initialize(HWND hwnd, int width, int height,
 	                bool verticalSync);
 
+	// 再利用するフレームのフェンスを確認する。更新処理を始める前に呼ぶ。
+	bool PrepareFrame();
+	UINT GetFrameIndex() const { return frameIndex_; }
+
+	// 記録した命令が参照するリソースを、このフレームの完了まで保持する。
+	void RetainForFrame(IUnknown *resource);
+	void RetainForFrame(std::shared_ptr<const void> resource);
+
 	/// <summary>
 	/// フレームの記録を開始し、指定した色で画面をクリアする
 	/// </summary>
@@ -34,7 +45,7 @@ class D3D12Graphics {
 	bool BeginFrame(const float (&clearColor)[4]);
 
 	/// <summary>
-	/// 描画命令を実行して表示し、GPUの完了を待機する
+	/// 描画命令を実行して表示し、完了を示すフェンスを登録する
 	/// </summary>
 	/// <returns>true:成功 false:失敗</returns>
 	bool EndFrame();
@@ -180,8 +191,19 @@ class D3D12Graphics {
 	ConstantBufferPool constantBuffers_;
 
 	Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue_;
-	Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commandAllocator_;
-	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList_;
+	struct Frame {
+		Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
+		Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commands;
+		std::vector<Microsoft::WRL::ComPtr<IUnknown>> resources;
+		std::vector<std::shared_ptr<const void>> owners;
+		UINT64 fence = 0;
+	};
+	Frame frames_[kFramesInFlight];
+	UINT frameIndex_ = kFramesInFlight - 1;
+	ID3D12GraphicsCommandList *commandList_ = nullptr;
+
+	bool SignalGpu(UINT64 &value);
+	bool WaitForFence(UINT64 value);
 
 	Microsoft::WRL::ComPtr<IDXGISwapChain3> swapChain_;
 	Microsoft::WRL::ComPtr<ID3D12Resource> backBuffers_[kBufferCount];

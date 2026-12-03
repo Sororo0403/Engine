@@ -83,7 +83,8 @@ void MeshRenderer::Draw(ID3D12GraphicsCommandList *commandList,
                         const DirectionalLight &light,
                         const PointLights &pointLights,
                         const SpotLights &spotLights,
-                        const ShadowMap &shadows) {
+                        const ShadowMap &shadows,
+                        ID3D12PipelineState *&currentPipeline) {
 	const Mesh *mesh = instance.GetMesh();
 	const Material *material = instance.GetMaterial();
 
@@ -120,8 +121,11 @@ void MeshRenderer::Draw(ID3D12GraphicsCommandList *commandList,
 		return;
 	}
 
-	commandList->SetPipelineState(skinned ? skinnedPipeline_.Get()
-	                                      : pipelineState_.Get());
+	auto *pipeline = skinned ? skinnedPipeline_.Get() : pipelineState_.Get();
+	if (pipeline != currentPipeline) {
+		commandList->SetPipelineState(pipeline);
+		currentPipeline = pipeline;
+	}
 
 	// VSのb0：物体の変換行列
 	commandList->SetGraphicsRootConstantBufferView(0, objectAddress);
@@ -440,7 +444,8 @@ bool MeshRenderer::CreateShadowPipeline(ID3D12Device *device, IDxcBlob *shader,
 
 void MeshRenderer::DrawShadow(ID3D12GraphicsCommandList *commands,
                               const MeshInstance &instance,
-                              const ShadowMap &shadows) {
+                              const ShadowMap &shadows,
+                              ID3D12PipelineState *&currentPipeline) {
 	const auto *mesh = instance.GetMesh();
 	if (!commands || !shadowPipeline_ || !mesh)
 		return;
@@ -453,8 +458,12 @@ void MeshRenderer::DrawShadow(ID3D12GraphicsCommandList *commands,
 		return;
 	}
 
-	commands->SetPipelineState(skinned ? skinnedShadowPipeline_.Get()
-	                                   : shadowPipeline_.Get());
+	auto *pipeline =
+	    skinned ? skinnedShadowPipeline_.Get() : shadowPipeline_.Get();
+	if (pipeline != currentPipeline) {
+		commands->SetPipelineState(pipeline);
+		currentPipeline = pipeline;
+	}
 	commands->SetGraphicsRootConstantBufferView(
 	    0, instance.GetConstantBufferAddress());
 	commands->SetGraphicsRootConstantBufferView(

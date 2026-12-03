@@ -42,10 +42,12 @@ class MeshRenderer {
 	/// <param name="shadows">このワールド専用の影と材質画像の参照</param>
 	/// <param name="spotLights">更新済みのスポットライト配列</param>
 	/// <param name="light">初期化・更新済みの平行光源</param>
+	/// <param name="currentPipeline">パス内で最後に設定したPSO。パス開始時はnullptr</param>
 	void Draw(ID3D12GraphicsCommandList *commandList,
 	          const MeshInstance &instance, const DirectionalLight &light,
 	          const PointLights &pointLights, const SpotLights &spotLights,
-	          const ShadowMap &shadows);
+	          const ShadowMap &shadows,
+	          ID3D12PipelineState *&currentPipeline);
 
 	/// <summary>
 	/// 描画用オブジェクトを解放する。GPUの利用完了後に呼び出す
@@ -59,8 +61,10 @@ class MeshRenderer {
 	/// <param name="commands">影の描画先を設定したコマンドリスト</param>
 	/// <param name="instance">更新済みの物体行列と形状</param>
 	/// <param name="shadows">更新済みの光源行列</param>
+	/// <param name="currentPipeline">影パス内で最後に設定したPSO。パス開始時はnullptr</param>
 	void DrawShadow(ID3D12GraphicsCommandList *commands,
-	                const MeshInstance &instance, const ShadowMap &shadows);
+	                const MeshInstance &instance, const ShadowMap &shadows,
+	                ID3D12PipelineState *&currentPipeline);
 
   private:
 	/// <summary>

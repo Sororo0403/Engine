@@ -136,6 +136,12 @@ bool ShadowMap::Update(const DirectX::XMFLOAT4X4 &lightViewProjection,
 	return true;
 }
 
+void ShadowMap::RetainForFrame(D3D12Graphics &graphics) const {
+	graphics.RetainForFrame(depth_.Get());
+	graphics.RetainForFrame(dsv_.Get());
+	graphics.RetainForFrame(views_.Get());
+}
+
 bool ShadowMap::Begin(ID3D12GraphicsCommandList *commands) const {
 	if (!commands || !enabled_ || !depth_)
 		return false;

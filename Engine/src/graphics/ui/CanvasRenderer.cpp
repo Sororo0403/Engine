@@ -284,7 +284,7 @@ struct CanvasRenderer::Impl {
 		if (!frameCommands.empty()) {
 			Initialize();
 			auto *device = graphics.GetDevice();
-			auto descriptor = heap->GetCPUDescriptorHandleForHeapStart();
+			auto descriptor = GetHeap()->GetCPUDescriptorHandleForHeapStart();
 			const UINT stride = device->GetDescriptorHandleIncrementSize(
 			    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 			for (const auto &command : frameCommands) {
@@ -307,7 +307,10 @@ struct CanvasRenderer::Impl {
 	ComPtr<IWICImagingFactory> imaging;
 	ComPtr<ID3D12RootSignature> root;
 	ComPtr<ID3D12PipelineState> pipeline;
-	ComPtr<ID3D12DescriptorHeap> heap;
+	ComPtr<ID3D12DescriptorHeap> heaps[D3D12Graphics::kFramesInFlight];
+	ID3D12DescriptorHeap *GetHeap() const {
+		return heaps[graphics.GetFrameIndex()].Get();
+	}
 	std::shared_ptr<Texture> white;
 	std::map<SceneObjectId, TextEntry> texts;
 	std::map<std::filesystem::path, ImageEntry> images;
@@ -403,13 +406,15 @@ struct CanvasRenderer::Impl {
 		heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
 		heapDesc.NumDescriptors = kDescriptorCount;
 		heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-		ComPtr<ID3D12DescriptorHeap> nextHeap;
-		Require(device->CreateDescriptorHeap(
-		            &heapDesc, IID_PPV_ARGS(nextHeap.GetAddressOf())),
-		        "Create Canvas image heap");
+		ComPtr<ID3D12DescriptorHeap> nextHeaps[D3D12Graphics::kFramesInFlight];
+		for (auto &heap : nextHeaps)
+			Require(device->CreateDescriptorHeap(
+			            &heapDesc, IID_PPV_ARGS(heap.GetAddressOf())),
+			        "Create Canvas image heap");
 		root = std::move(nextRoot);
 		pipeline = std::move(nextPipeline);
-		heap = std::move(nextHeap);
+		for (UINT i = 0; i < D3D12Graphics::kFramesInFlight; ++i)
+			heaps[i] = std::move(nextHeaps[i]);
 	}
 
 	/// <summary>
@@ -630,12 +635,15 @@ void CanvasRenderer::Draw(bool background) const {
 	auto *list = p.graphics.GetCommandList();
 	if (!list)
 		return;
-	ID3D12DescriptorHeap *heaps[]{p.heap.Get()};
+	p.graphics.RetainForFrame(p.root.Get());
+	p.graphics.RetainForFrame(p.pipeline.Get());
+	p.graphics.RetainForFrame(p.GetHeap());
+	ID3D12DescriptorHeap *heaps[]{p.GetHeap()};
 	list->SetDescriptorHeaps(1, heaps);
 	list->SetGraphicsRootSignature(p.root.Get());
 	list->SetPipelineState(p.pipeline.Get());
 	list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	auto descriptor = p.heap->GetGPUDescriptorHandleForHeapStart();
+	auto descriptor = p.GetHeap()->GetGPUDescriptorHandleForHeapStart();
 	const UINT stride =
 	    p.graphics.GetDevice()->GetDescriptorHandleIncrementSize(
 	        D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -644,6 +652,7 @@ void CanvasRenderer::Draw(bool background) const {
 			descriptor.ptr += stride;
 			continue;
 		}
+		p.graphics.RetainForFrame(command.texture);
 		const auto &r = command.rect;
 		const auto &transform = command.transform;
 		const auto &color = command.color;

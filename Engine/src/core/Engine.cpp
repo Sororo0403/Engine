@@ -178,7 +178,7 @@ struct Engine::Impl {
 				continue;
 			}
 
-			if (!graphics_.Resize(width, height)) {
+			if (!graphics_.Resize(width, height) || !graphics_.PrepareFrame()) {
 				return -1;
 			}
 

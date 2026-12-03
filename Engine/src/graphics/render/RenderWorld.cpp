@@ -1,4 +1,5 @@
 #include "graphics/render/RenderWorld.h"
+#include "graphics/material/Material.h"
 #include "core/Logger.h"
 #include "graphics/lighting/DirectionalLight.h"
 #include "graphics/lighting/PointLights.h"
@@ -24,8 +25,8 @@
 #include <cstdint>
 #include <exception>
 #include <format>
-#include <limits>
 #include <iterator>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -200,7 +201,10 @@ struct RenderWorld::Impl {
 	std::vector<Slot> slots_;
 
 	std::vector<DebugLine> debugLines_;
-	DebugLineBatch debugLineBatch_;
+	DebugLineBatch debugLineBatches_[D3D12Graphics::kFramesInFlight];
+	DebugLineBatch &DebugLines() {
+		return debugLineBatches_[graphics_.GetFrameIndex()];
+	}
 	bool debugLinesUpdated_ = true;
 
 	Camera camera_;
@@ -211,7 +215,10 @@ struct RenderWorld::Impl {
 	std::vector<SpotLightData> spotLightData_;
 	DirectionalLightsData lightData_{};
 	ShadowSettings shadowSettings_;
-	ShadowMap shadows_;
+	ShadowMap shadowMaps_[D3D12Graphics::kFramesInFlight];
+	ShadowMap &Shadows() {
+		return shadowMaps_[graphics_.GetFrameIndex()];
+	}
 
 	bool initialized_ = false;
 	bool prepared_ = false;
@@ -292,7 +299,7 @@ bool RenderWorld::UpdateDebugLines() {
 		return true;
 	}
 
-	if (!impl_->debugLineBatch_.Update(impl_->graphics_.GetDevice(),
+	if (!impl_->DebugLines().Update(impl_->graphics_.GetDevice(),
 	                                   impl_->debugLines_)) {
 		return false;
 	}
@@ -307,7 +314,7 @@ RenderWorld::RenderWorld(D3D12Graphics &graphics)
 
 RenderWorld::~RenderWorld() {
 	// 呼び出し側でGPUの利用完了を保証してから破棄する
-	impl_->debugLineBatch_.Clear();
+	impl_->DebugLines().Clear();
 	impl_->slots_.clear();
 	impl_->light_.Finalize();
 	impl_->pointLights_.Finalize();
@@ -328,11 +335,14 @@ bool RenderWorld::Initialize() {
 	auto &constantBuffers = impl_->graphics_.GetConstantBuffers();
 	if (!impl_->light_.Initialize(constantBuffers) ||
 	    !impl_->pointLights_.Initialize(constantBuffers) ||
-	    !impl_->spotLights_.Initialize(constantBuffers) ||
-	    !impl_->shadows_.Initialize(impl_->graphics_)) {
+	    !impl_->spotLights_.Initialize(constantBuffers)) {
 		return false;
 	}
 
+	for (auto &shadows : impl_->shadowMaps_) {
+		if (!shadows.Initialize(impl_->graphics_))
+			return false;
+	}
 	impl_->initialized_ = true;
 	return true;
 }
@@ -454,7 +464,7 @@ bool RenderWorld::Update(int width, int height) {
 	impl_->prepared_ = false;
 
 	impl_->debugLines_.clear();
-	impl_->debugLineBatch_.Clear();
+	impl_->DebugLines().Clear();
 	impl_->debugLinesUpdated_ = true;
 
 	if (!impl_->initialized_) {
@@ -495,7 +505,7 @@ bool RenderWorld::Update(int width, int height) {
 	if (!impl_->UpdateVisibleObjects(view, projection, lightClip, materials))
 		return false;
 
-	if (!impl_->shadows_.Update(lightViewProjection, impl_->shadowSettings_,
+	if (!impl_->Shadows().Update(lightViewProjection, impl_->shadowSettings_,
 	                            materials))
 		return false;
 	impl_->prepared_ = true;
@@ -520,19 +530,26 @@ void RenderWorld::Draw(MeshRenderer &renderer,
 		return;
 	}
 
+	ID3D12PipelineState *currentPipeline = nullptr;
 	for (const auto &slot : impl_->slots_) {
 		if (!slot.object_ || !slot.object_->visibleInCamera_) {
 			continue;
 		}
 
+		impl_->graphics_.RetainForFrame(slot.object_->model_.model_);
+		for (const auto &mesh : slot.object_->instance_.GetMeshes()) {
+			if (const auto *material = mesh.GetMaterial())
+				impl_->graphics_.RetainForFrame(material->GetResource());
+		}
 		slot.object_->instance_.Draw(commandList, renderer, impl_->light_,
 		                             impl_->pointLights_, impl_->spotLights_,
-		                             impl_->shadows_);
+		                             impl_->Shadows(), currentPipeline);
 	}
 
 	// モデルの深度を使い、登録された線をまとめて描画する
-	if (impl_->debugLineBatch_.GetVertexCount() != 0) {
-		debugRenderer.Draw(commandList, impl_->debugLineBatch_,
+	if (impl_->DebugLines().GetVertexCount() != 0) {
+		impl_->graphics_.RetainForFrame(impl_->DebugLines().GetResource());
+		debugRenderer.Draw(commandList, impl_->DebugLines(),
 		                   impl_->camera_.GetViewMatrix(),
 		                   impl_->camera_.GetProjectionMatrix());
 	}
@@ -698,15 +715,20 @@ void RenderWorld::DrawShadows(MeshRenderer &renderer) const {
 	if (!impl_->prepared_)
 		return;
 	auto *commands = impl_->graphics_.GetCommandList();
-	if (!impl_->shadows_.Begin(commands))
+	impl_->Shadows().RetainForFrame(impl_->graphics_);
+	if (!impl_->Shadows().Begin(commands))
 		return;
+	ID3D12PipelineState *currentPipeline = nullptr;
 	for (const auto &slot : impl_->slots_) {
-		if (slot.object_ && slot.object_->visibleInShadow_)
+		if (slot.object_ && slot.object_->visibleInShadow_) {
+			impl_->graphics_.RetainForFrame(slot.object_->model_.model_);
 			for (const auto &mesh : slot.object_->instance_.GetMeshes())
-				renderer.DrawShadow(commands, mesh, impl_->shadows_);
+				renderer.DrawShadow(commands, mesh, impl_->Shadows(),
+				                    currentPipeline);
+		}
 	}
 
-	impl_->shadows_.End(*commands);
+	impl_->Shadows().End(*commands);
 }
 
 bool RenderWorld::SetAnimationPose(const RenderObjectHandle &handle,

@@ -3,6 +3,7 @@
 #include "graphics/render/D3D12Helpers.h"
 #include "platform/windows/StringConversion.h"
 
+#include <algorithm>
 #include <d3d12sdklayers.h>
 #include <format>
 
@@ -43,11 +44,35 @@ bool D3D12Graphics::Initialize(HWND hwnd, int width, int height,
 	return true;
 }
 
+bool D3D12Graphics::PrepareFrame() {
+	const UINT next = (frameIndex_ + 1) % kFramesInFlight;
+	auto &frame = frames_[next];
+	if (frame.fence && !WaitForFence(frame.fence))
+		return false;
+
+	frame.resources.clear();
+	frame.owners.clear();
+	constantBuffers_.BeginFrame(next);
+	frameIndex_ = next;
+	return true;
+}
+
+void D3D12Graphics::RetainForFrame(IUnknown *resource) {
+	if (resource)
+		frames_[frameIndex_].resources.emplace_back(resource);
+}
+
+void D3D12Graphics::RetainForFrame(std::shared_ptr<const void> resource) {
+	if (resource)
+		frames_[frameIndex_].owners.push_back(std::move(resource));
+}
+
 bool D3D12Graphics::BeginFrame(const float (&clearColor)[4]) {
 	bufferIndex_ = swapChain_->GetCurrentBackBufferIndex();
 
-	// 前フレームのGPU処理はEndFrameで完了を待っている
-	HRESULT hr = commandAllocator_->Reset();
+	auto &frame = frames_[frameIndex_];
+	commandList_ = frame.commands.Get();
+	HRESULT hr = frame.allocator->Reset();
 
 	if (FAILED(hr)) {
 		Logger::Error(std::format(
@@ -57,7 +82,7 @@ bool D3D12Graphics::BeginFrame(const float (&clearColor)[4]) {
 	}
 
 	// コマンドの記録を開始する
-	hr = commandList_->Reset(commandAllocator_.Get(), nullptr);
+	hr = commandList_->Reset(frame.allocator.Get(), nullptr);
 
 	if (FAILED(hr)) {
 		Logger::Error(
@@ -68,7 +93,7 @@ bool D3D12Graphics::BeginFrame(const float (&clearColor)[4]) {
 
 	// バックバッファを表示用から描画用に切り替える
 	D3D12Helpers::TransitionResource(
-	    commandList_.Get(), backBuffers_[bufferIndex_].Get(),
+	    commandList_, backBuffers_[bufferIndex_].Get(),
 	    D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
 	// 今回使うRTVを取得する
@@ -99,7 +124,7 @@ bool D3D12Graphics::BeginFrame(const float (&clearColor)[4]) {
 bool D3D12Graphics::EndFrame() {
 	// バックバッファを描画用から表示用に戻す
 	D3D12Helpers::TransitionResource(
-	    commandList_.Get(), backBuffers_[bufferIndex_].Get(),
+	    commandList_, backBuffers_[bufferIndex_].Get(),
 	    D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
 
 	// 記録を終了する
@@ -113,7 +138,7 @@ bool D3D12Graphics::EndFrame() {
 	}
 
 	// GPUへ命令を送る
-	ID3D12CommandList *lists[] = {commandList_.Get()};
+	ID3D12CommandList *lists[] = {commandList_};
 	commandQueue_->ExecuteCommandLists(1, lists);
 
 	// 描画した画像を表示する
@@ -126,12 +151,10 @@ bool D3D12Graphics::EndFrame() {
 		    static_cast<unsigned long>(presentResult)));
 	}
 
-	// 表示に失敗した場合も、送信済みのGPU処理の完了を確認する
-	const bool gpuCompleted = WaitForGpu();
-	if (gpuCompleted)
-		constantBuffers_.ReclaimCompletedFrame();
-
-	return SUCCEEDED(presentResult) && gpuCompleted;
+	// 表示に失敗した場合も、送信済みのGPU処理にフェンスを付ける。
+	const bool signaled = SignalGpu(frames_[frameIndex_].fence);
+	commandList_ = nullptr;
+	return SUCCEEDED(presentResult) && signaled;
 }
 
 bool D3D12Graphics::Resize(int width, int height) {
@@ -209,8 +232,9 @@ void D3D12Graphics::Finalize() {
 	fence_.Reset();
 	fenceValue_ = 0;
 
-	commandList_.Reset();
-	commandAllocator_.Reset();
+	commandList_ = nullptr;
+	std::ranges::generate(frames_, [] { return Frame{}; });
+	frameIndex_ = kFramesInFlight - 1;
 
 	for (auto &buffer : backBuffers_) {
 		buffer.Reset();
@@ -234,7 +258,7 @@ ID3D12Device *D3D12Graphics::GetDevice() const {
 }
 
 ID3D12GraphicsCommandList *D3D12Graphics::GetCommandList() const {
-	return commandList_.Get();
+	return commandList_;
 }
 
 ID3D12CommandQueue *D3D12Graphics::GetCommandQueue() const {
@@ -432,38 +456,39 @@ bool D3D12Graphics::CreateRenderTargets() {
 }
 
 bool D3D12Graphics::CreateCommandObjects() {
-	HRESULT hr = device_->CreateCommandAllocator(
-	    D3D12_COMMAND_LIST_TYPE_DIRECT,
-	    IID_PPV_ARGS(commandAllocator_.GetAddressOf()));
+	for (auto &frame : frames_) {
+		HRESULT hr = device_->CreateCommandAllocator(
+		    D3D12_COMMAND_LIST_TYPE_DIRECT,
+		    IID_PPV_ARGS(frame.allocator.GetAddressOf()));
 
-	if (FAILED(hr)) {
-		Logger::Error(std::format(
-		    "CreateCommandAllocatorに失敗しました。HRESULT=0x{:08X}",
-		    static_cast<unsigned long>(hr)));
-		return false;
+		if (FAILED(hr)) {
+			Logger::Error(std::format(
+			    "CreateCommandAllocatorに失敗しました。HRESULT=0x{:08X}",
+			    static_cast<unsigned long>(hr)));
+			return false;
+		}
+
+		hr = device_->CreateCommandList(
+		    0, D3D12_COMMAND_LIST_TYPE_DIRECT, frame.allocator.Get(), nullptr,
+		    IID_PPV_ARGS(frame.commands.GetAddressOf()));
+
+		if (FAILED(hr)) {
+			Logger::Error(
+			    std::format("CreateCommandListに失敗しました。HRESULT=0x{:08X}",
+			                static_cast<unsigned long>(hr)));
+			return false;
+		}
+
+		// 作成直後は記録中なので、いったん閉じる
+		hr = frame.commands->Close();
+
+		if (FAILED(hr)) {
+			Logger::Error(std::format(
+			    "作成直後のコマンドリストを閉じられませんでした。HRESULT=0x{:08X}",
+			    static_cast<unsigned long>(hr)));
+			return false;
+		}
 	}
-
-	hr = device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT,
-	                                commandAllocator_.Get(), nullptr,
-	                                IID_PPV_ARGS(commandList_.GetAddressOf()));
-
-	if (FAILED(hr)) {
-		Logger::Error(
-		    std::format("CreateCommandListに失敗しました。HRESULT=0x{:08X}",
-		                static_cast<unsigned long>(hr)));
-		return false;
-	}
-
-	// 作成直後は記録中なので、いったん閉じる
-	hr = commandList_->Close();
-
-	if (FAILED(hr)) {
-		Logger::Error(std::format(
-		    "作成直後のコマンドリストを閉じられませんでした。HRESULT=0x{:08X}",
-		    static_cast<unsigned long>(hr)));
-		return false;
-	}
-
 	return true;
 }
 
@@ -499,6 +524,11 @@ bool D3D12Graphics::WaitForGpu() {
 		return false;
 	}
 
+	UINT64 value = 0;
+	return SignalGpu(value) && WaitForFence(value);
+}
+
+bool D3D12Graphics::SignalGpu(UINT64 &value) {
 	const UINT64 targetValue = ++fenceValue_;
 
 	// 先に送った命令の実行後、フェンスをこの値に更新させる
@@ -519,9 +549,17 @@ bool D3D12Graphics::WaitForGpu() {
 		return false;
 	}
 
-	// まだ完了していなければ、イベントを使って待つ
-	if (fence_->GetCompletedValue() < targetValue) {
-		hr = fence_->SetEventOnCompletion(targetValue, fenceEvent_);
+	value = targetValue;
+	return true;
+}
+
+bool D3D12Graphics::WaitForFence(UINT64 targetValue) {
+	const UINT64 completed = fence_->GetCompletedValue();
+	if (completed >= targetValue && completed != UINT64_MAX)
+		return true;
+
+	if (completed < targetValue) {
+		const HRESULT hr = fence_->SetEventOnCompletion(targetValue, fenceEvent_);
 
 		if (FAILED(hr)) {
 			Logger::Error(std::format("SetEventOnCompletionに失敗しました。fenc"
@@ -549,7 +587,7 @@ bool D3D12Graphics::WaitForGpu() {
 	}
 
 	// GPUの異常による待機解除も確認する
-	hr = device_->GetDeviceRemovedReason();
+	const HRESULT hr = device_->GetDeviceRemovedReason();
 
 	if (FAILED(hr)) {
 		Logger::Error(
