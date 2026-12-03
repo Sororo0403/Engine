@@ -178,17 +178,91 @@ bool IsSceneFile(const fs::path &path) {
 	return data.is_object() && data.contains("format") &&
 	       data.at("format") == "EngineScene";
 }
-std::vector<AssetUsage::Reference> Scan(
-    const PathMatch &matches, const std::filesystem::path &searchRoot,
-    const Scene &scene, const std::filesystem::path &scenePath,
-    const std::filesystem::path &startup, const DocumentVisitor &visit = {},
-    const ModelVisitor &visitModel = {}, const ReferenceEdge &recordEdge = {},
-    const EditorHistory *history = nullptr, fs::path *failurePath = nullptr) {
+class ReferenceScanner {
+	using Kind = SceneAssetReferences::Kind;
+
+  public:
+	ReferenceScanner(const PathMatch &match, const DocumentVisitor &documentVisitor,
+	                 const ModelVisitor &modelVisitor, const ReferenceEdge &edgeVisitor,
+	                 fs::path *failure)
+	    : matches(match), visit(documentVisitor), visitModel(modelVisitor),
+	      recordEdge(edgeVisitor), failurePath(failure) {}
+
+	void InspectOpenScene(const Scene &scene, const fs::path &scenePath,
+	                      const fs::path &startup, const EditorHistory *history) {
+		if (!visit && matches(scenePath)) {
+			usages.push_back({"Open scene: " + PathUtils::ToUtf8(scenePath)});
+		}
+
+		if (!visit && matches(startup)) {
+			usages.push_back({"Project startup scene (project.json): " +
+			                  PathUtils::ToUtf8(startup)});
+		}
+
+		const auto openLabel = scenePath.empty()
+		                           ? "Open scene (unsaved)"
+		                           : "Open scene: " + PathUtils::ToUtf8(scenePath);
+		Check(openLabel, [&] { Inspect(scene, openLabel, {}, {}); }, scenePath);
+		InspectHistory(history);
+		if (!scenePath.empty()) {
+			Check(openLabel, [&] { Schedule(scenePath, Source::SCENE); }, scenePath);
+		}
+	}
+
+	void SearchDirectory(const fs::path &searchRoot) {
+		Check(PathUtils::ToUtf8(searchRoot), [&] {
+			const fs::recursive_directory_iterator end;
+
+			for (fs::recursive_directory_iterator it(searchRoot); it != end; ++it) {
+				const auto &path = it->path();
+
+				if (!visit && !recordEdge && it->is_directory() && matches(path)) {
+					it.disable_recursion_pending();
+					continue;
+				}
+
+				if (!it->is_regular_file() || (!visit && !recordEdge && matches(path))) {
+					continue;
+				}
+
+				Check(PathUtils::ToUtf8(path), [&] { ScheduleFile(path); }, path);
+			}
+		}, searchRoot);
+	}
+
+	void InspectPending(const fs::path &scenePath) {
+		for (std::size_t i = 0; i < pending.size(); ++i) {
+			const auto [path, source] = pending[i];
+			const auto label = PathUtils::ToUtf8(path);
+
+			Check(label, [&] {
+				if (source == Source::MODEL || source == Source::MATERIAL)
+					InspectFileDependencies(path, source, label);
+				else
+					InspectDocument(path, source, label, scenePath);
+			}, path);
+		}
+	}
+
+	std::vector<AssetUsage::Reference> TakeReferences() {
+		std::ranges::sort(usages, {}, &AssetUsage::Reference::message);
+		const auto duplicates =
+		    std::ranges::unique(usages, {}, &AssetUsage::Reference::message);
+		usages.erase(duplicates.begin(), duplicates.end());
+		return std::move(usages);
+	}
+
+  private:
+	const PathMatch &matches;
+	const DocumentVisitor &visit;
+	const ModelVisitor &visitModel;
+	const ReferenceEdge &recordEdge;
+	fs::path *failurePath;
 	std::vector<AssetUsage::Reference> usages;
 	std::set<std::pair<fs::path, Source>> scheduled;
 	std::vector<std::pair<fs::path, Source>> pending;
-	const auto check = [&](const std::string &label, const auto &operation,
-	                       const fs::path &location = {}) {
+
+	void Check(const std::string &label, const auto &operation, const fs::path &location = {}) {
 		try {
 			operation();
 		} catch (const std::exception &error) {
@@ -198,9 +272,9 @@ std::vector<AssetUsage::Reference> Scan(
 				*failurePath = location;
 			}
 		}
-	};
+	}
 
-	const auto schedule = [&](const fs::path &path, Source source) {
+	void Schedule(const fs::path &path, Source source) {
 		if (!recordEdge && matches(path) && (!visit || source == Source::MODEL)) {
 			return;
 		}
@@ -216,30 +290,30 @@ std::vector<AssetUsage::Reference> Scan(
 		if (scheduled.emplace(file, source).second) {
 			pending.emplace_back(std::move(file), source);
 		}
-	};
-	using Kind = SceneAssetReferences::Kind;
-	const auto scheduleReference = [&](const fs::path &path, Kind kind) {
+	}
+
+	void ScheduleReference(const fs::path &path, Kind kind) {
 		switch (kind) {
 		case Kind::PREFAB:
-			schedule(path, Source::PREFAB);
+			Schedule(path, Source::PREFAB);
 			break;
 		case Kind::SCENE:
-			schedule(path, Source::SCENE);
+			Schedule(path, Source::SCENE);
 			break;
 		case Kind::MODEL:
 			if (PathUtils::IsModelFile(path)) {
-				schedule(path, Source::MODEL);
+				Schedule(path, Source::MODEL);
 			}
 			break;
 		case Kind::ASSET:
 			if (MaterialSerializer::IsPath(path))
-				schedule(path, Source::MATERIAL);
+				Schedule(path, Source::MATERIAL);
 			break;
 		}
-	};
+	}
 
-	const auto inspectObject = [](const SceneObject &object, const std::string &label,
-	                              const auto &reference) {
+	static void InspectObject(const SceneObject &object, const std::string &label,
+	                          const auto &reference) {
 		SceneAssetReferences::Visit(object, reference);
 		if (object.prefabLink && !object.prefabLink->asset.empty()) {
 			reference(object.prefabLink->asset, Kind::PREFAB);
@@ -252,11 +326,10 @@ std::vector<AssetUsage::Reference> Scan(
 				SceneAssetReferences::Visit(original, reference);
 			}
 		}
-	};
+	}
 
-	const auto inspect = [&](const Scene &document, const std::string &label,
-	                         const fs::path &source, const fs::path &openPath,
-	                         const fs::path &sourcePath = {}) {
+	void Inspect(const Scene &document, const std::string &label, const fs::path &source,
+	             const fs::path &openPath, const fs::path &sourcePath = {}) {
 		for (const auto &[id, object] : document.GetObjects()) {
 			const auto reference = [&](const fs::path &path, Kind kind) {
 				if (matches(path)) {
@@ -267,140 +340,109 @@ std::vector<AssetUsage::Reference> Scan(
 						    openPath, id, source.empty(), sourcePath});
 					}
 				} else {
-					scheduleReference(path, kind);
+					ScheduleReference(path, kind);
 				}
 			};
-			inspectObject(object, label, reference);
+			InspectObject(object, label, reference);
 		}
-	};
-
-	if (!visit && matches(scenePath)) {
-		usages.push_back({"Open scene: " + PathUtils::ToUtf8(scenePath)});
 	}
 
-	if (!visit && matches(startup)) {
-		usages.push_back({"Project startup scene (project.json): " +
-		                  PathUtils::ToUtf8(startup)});
-	}
-
-	const auto openLabel = scenePath.empty()
-	                           ? "Open scene (unsaved)"
-	                           : "Open scene: " + PathUtils::ToUtf8(scenePath);
-	check(openLabel, [&] { inspect(scene, openLabel, {}, {}); }, scenePath);
-	if (history) {
-		const std::string label = "Undo / Redo history";
-		check(label, [&] {
-			std::set<std::pair<fs::path, Kind>> seen;
-			history->VisitStoredObjects([&](const SceneObject &object) {
-				inspectObject(object, label, [&](const auto &path, Kind kind) {
-					if (!seen.emplace(path, kind).second) {
-						return;
-					}
-					if (matches(path)) {
-						usages.push_back({label + " -> " + PathUtils::ToUtf8(path)});
-					} else {
-						scheduleReference(path, kind);
-					}
+	void InspectHistory(const EditorHistory *history) {
+		if (history) {
+			const std::string label = "Undo / Redo history";
+			Check(label, [&] {
+				std::set<std::pair<fs::path, Kind>> seen;
+				history->VisitStoredObjects([&](const SceneObject &object) {
+					InspectObject(object, label, [&](const auto &path, Kind kind) {
+						if (!seen.emplace(path, kind).second) {
+							return;
+						}
+						if (matches(path)) {
+							usages.push_back({label + " -> " + PathUtils::ToUtf8(path)});
+						} else {
+							ScheduleReference(path, kind);
+						}
+					});
 				});
 			});
-		});
-	}
-
-	if (!scenePath.empty()) {
-		check(openLabel, [&] { schedule(scenePath, Source::SCENE); }, scenePath);
-	}
-
-	check(PathUtils::ToUtf8(searchRoot), [&] {
-		const fs::recursive_directory_iterator end;
-
-		for (fs::recursive_directory_iterator it(searchRoot); it != end; ++it) {
-			const auto &path = it->path();
-
-			if (!visit && !recordEdge && it->is_directory() && matches(path)) {
-				it.disable_recursion_pending();
-				continue;
-			}
-
-			if (!it->is_regular_file() || (!visit && !recordEdge && matches(path))) {
-				continue;
-			}
-
-			check(PathUtils::ToUtf8(path), [&] {
-				if (PrefabSerializer::IsPrefabPath(path)) {
-					schedule(path, Source::PREFAB);
-				} else if (PathUtils::IsModelFile(path)) {
-					schedule(path, Source::MODEL);
-				} else if (MaterialSerializer::IsPath(path)) {
-					schedule(path, Source::MATERIAL);
-				} else if (PathUtils::HasExtension(path, ".json") &&
-				           IsSceneFile(path)) {
-					schedule(path, Source::SCENE);
-				}
-			}, path);
 		}
-	}, searchRoot);
-
-	for (std::size_t i = 0; i < pending.size(); ++i) {
-		const auto [path, source] = pending[i];
-		const auto label = PathUtils::ToUtf8(path);
-
-		check(label, [&] {
-			if (source == Source::MODEL || source == Source::MATERIAL) {
-				if (visitModel) {
-					visitModel(path);
-					return;
-				}
-
-				const auto files = source == Source::MATERIAL
-				    ? AssetDependencies::MaterialFiles(path)
-				    : AssetDependencies::ModelFiles(path);
-				for (const auto &file : files) {
-					if (matches(file) && !PathUtils::IsSameFile(path, file) &&
-					    (!recordEdge || !recordEdge(path, file))) {
-						usages.push_back({(source == Source::MATERIAL ? "Material: " : "Model: ") + label + " -> " +
-						                  PathUtils::ToUtf8(file), {}, 0, false,
-						                  path});
-					}
-				}
-
-				return;
-			}
-
-			Scene document;
-			std::string error;
-			auto original = ReadText(path);
-			SceneObjectId nextSourceId = 0;
-			fs::path projectRoot;
-			const bool loaded = source == Source::PREFAB
-			                        ? PrefabSerializer::Deserialize(
-			                              original, path, document, error,
-			                              &nextSourceId)
-			                        : SceneSerializer::Deserialize(
-			                              document, original, path, &projectRoot, &error);
-
-			if (!loaded) {
-				throw std::runtime_error(
-				    error.empty() ? "Could not read the scene." : error);
-			}
-
-			const bool canOpen =
-			    !visit && source == Source::SCENE &&
-			    (scenePath.empty() || !PathUtils::IsSameFile(path, scenePath));
-			inspect(document, label, path, canOpen ? path : fs::path{},
-			        source == Source::PREFAB ? path : fs::path{});
-
-			if (visit) {
-				visit(path, source, document, nextSourceId, std::move(original),
-				      projectRoot);
-			}
-		}, path);
 	}
 
-	std::ranges::sort(usages, {}, &AssetUsage::Reference::message);
-	const auto duplicates =
-	    std::ranges::unique(usages, {}, &AssetUsage::Reference::message);
-	usages.erase(duplicates.begin(), duplicates.end());
-	return usages;
+	void ScheduleFile(const fs::path &path) {
+		if (PrefabSerializer::IsPrefabPath(path)) {
+			Schedule(path, Source::PREFAB);
+		} else if (PathUtils::IsModelFile(path)) {
+			Schedule(path, Source::MODEL);
+		} else if (MaterialSerializer::IsPath(path)) {
+			Schedule(path, Source::MATERIAL);
+		} else if (PathUtils::HasExtension(path, ".json") &&
+		           IsSceneFile(path)) {
+			Schedule(path, Source::SCENE);
+		}
+	}
+
+	void InspectFileDependencies(const fs::path &path, Source source, const std::string &label) {
+		if (visitModel) {
+			visitModel(path);
+			return;
+		}
+
+		const auto files = source == Source::MATERIAL
+		    ? AssetDependencies::MaterialFiles(path)
+		    : AssetDependencies::ModelFiles(path);
+		for (const auto &file : files) {
+			if (matches(file) && !PathUtils::IsSameFile(path, file) &&
+			    (!recordEdge || !recordEdge(path, file))) {
+				usages.push_back({(source == Source::MATERIAL ? "Material: " : "Model: ") + label + " -> " +
+				                  PathUtils::ToUtf8(file), {}, 0, false,
+				                  path});
+			}
+		}
+	}
+
+	void InspectDocument(const fs::path &path, Source source, const std::string &label,
+	                     const fs::path &scenePath) {
+		Scene document;
+		std::string error;
+		auto original = ReadText(path);
+		SceneObjectId nextSourceId = 0;
+		fs::path projectRoot;
+		const bool loaded = source == Source::PREFAB
+		                        ? PrefabSerializer::Deserialize(
+		                              original, path, document, error,
+		                              &nextSourceId)
+		                        : SceneSerializer::Deserialize(
+		                              document, original, path, &projectRoot, &error);
+
+		if (!loaded) {
+			throw std::runtime_error(
+			    error.empty() ? "Could not read the scene." : error);
+		}
+
+		const bool canOpen =
+		    !visit && source == Source::SCENE &&
+		    (scenePath.empty() || !PathUtils::IsSameFile(path, scenePath));
+		Inspect(document, label, path, canOpen ? path : fs::path{},
+		        source == Source::PREFAB ? path : fs::path{});
+
+		if (visit) {
+			visit(path, source, document, nextSourceId, std::move(original),
+			      projectRoot);
+		}
+	}
+};
+
+std::vector<AssetUsage::Reference> Scan(
+    const PathMatch &matches, const std::filesystem::path &searchRoot,
+    const Scene &scene, const std::filesystem::path &scenePath,
+    const std::filesystem::path &startup, const DocumentVisitor &visit = {},
+    const ModelVisitor &visitModel = {}, const ReferenceEdge &recordEdge = {},
+    const EditorHistory *history = nullptr, fs::path *failurePath = nullptr) {
+	ReferenceScanner scanner(matches, visit, visitModel, recordEdge, failurePath);
+	scanner.InspectOpenScene(scene, scenePath, startup, history);
+	scanner.SearchDirectory(searchRoot);
+	scanner.InspectPending(scenePath);
+	return scanner.TakeReferences();
 }
 
 struct ReferenceRewrite {
