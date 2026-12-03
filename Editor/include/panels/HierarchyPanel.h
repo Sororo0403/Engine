@@ -98,6 +98,38 @@ class HierarchyPanel {
 		bool active;
 	};
 
+	struct SelectionMenuState {
+		bool canDisablePicking = false;
+		bool canEnablePicking = false;
+		bool canHide = false;
+		bool canShow = false;
+	};
+
+	void DrawFilters(const Scene &scene);
+	void DrawToolbar(const ImGuiSystem &ui, const Scene &scene,
+	                 const EditorSelection &selection, bool editable, Result &result);
+	void AcceptParent(SceneObjectId parent, bool editable, Result &result);
+	SelectionMenuState GetSelectionMenuState(const Scene &scene, const EditorSelection &selection) const;
+	SelectionMenuState DrawPickingOptions(const ImGuiSystem &ui, const Scene &scene,
+	                                      EditorSelection &selection, Result &result);
+	void ScrollToRow(SceneObjectId id);
+	void DrawRowMenu(const ImGuiSystem &ui, const Scene &scene, SceneObjectId id,
+	                 EditorSelection &selection, bool editable, Result &result);
+	void HandleRowSelection(SceneObjectId id, const SceneObject &object,
+	                        std::span<const SceneObjectId> visibleIds, SceneObjectId keyboardFocusId,
+	                        EditorSelection &selection, Result &result);
+	std::string MakeRowLabel(SceneObjectId id, const SceneObject &object, std::string_view name,
+	                         bool active, const EditorSelection &selection) const;
+	void DrawRowNode(const std::string &label, SceneObjectId id, bool branch,
+	                 const EditorSelection &selection);
+	void DrawObjectRow(const ImGuiSystem &ui, const Scene &scene, SceneObjectId id,
+	                   const RowState *rowState, bool filtered, bool hasChildren,
+	                   std::span<const SceneObjectId> visibleIds, SceneObjectId keyboardFocusId,
+	                   EditorSelection &selection, bool editable, Result &result);
+	void DrawObjects(const ImGuiSystem &ui, const Scene &scene,
+	                 EditorSelection &selection, bool editable, Result &result);
+
+
 	std::size_t CollectVisibleTreeRows(
 	    const Scene &scene, std::set<SceneObjectId> *hasChildren,
 	    std::vector<RowState> *rows, std::vector<SceneObjectId> &ids) const;

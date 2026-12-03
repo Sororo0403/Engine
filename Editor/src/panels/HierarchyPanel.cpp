@@ -19,6 +19,390 @@ void HierarchyPanel::RequestReveal(SceneObjectId objectId) {
 	revealRequested_ = objectId != 0;
 }
 
+void HierarchyPanel::DrawFilters(const Scene &scene) {
+	ImGui::Checkbox("Hidden only", &filter_.hiddenOnly);
+	using Component = HierarchyFilter::Component;
+	struct ComponentOption {
+		Component component;
+		const char *label{};
+	};
+	constexpr ComponentOption options[] = {
+	    {Component::ALL, "All objects"},
+	    {Component::ANIMATION_PLAYER, "Animation Player"},
+	    {Component::ANIMATOR, "Animator"},
+	    {Component::AUDIO_LISTENER, "Audio Listener"},
+	    {Component::AUDIO_SOURCE, "Audio Source"},
+	    {Component::CAMERA, "Camera"},
+	    {Component::CANVAS, "Canvas"},
+	    {Component::CHARACTER, "Character Controller"},
+	    {Component::COLLIDER, "Collider"},
+	    {Component::COLOR_TINT, "Color Tint"},
+	    {Component::DIRECTIONAL_LIGHT, "Directional Light"},
+	    {Component::FOLLOW_CAMERA, "Follow Camera"},
+	    {Component::LUA_SCRIPT, "Lua Script"},
+	    {Component::MESH, "Mesh"},
+	    {Component::MESH_RENDERER, "Mesh Renderer"},
+	    {Component::MOTION_PATH, "Motion Path"},
+	    {Component::PARTICLE_EMITTER, "Particle Emitter"},
+	    {Component::POINT_LIGHT, "Point Light"},
+	    {Component::PREFAB_INSTANCE, "Prefab Instance"},
+	    {Component::RECT_TRANSFORM, "Rect Transform"},
+	    {Component::RESPAWN, "Respawn"},
+	    {Component::RIGID_BODY, "Rigid Body"},
+	    {Component::SPOT_LIGHT, "Spot Light"},
+	    {Component::TRANSFORM_ANIMATION, "Transform Animation"},
+	    {Component::TRIGGER_ACTIONS, "Trigger Actions"},
+	    {Component::UI_BUTTON, "UI Button"},
+	    {Component::UI_IMAGE, "UI Image"},
+	    {Component::UI_TEXT, "UI Text"},
+	};
+	const auto current = std::ranges::find(options, filter_.component,
+	                                       &ComponentOption::component);
+	const char *componentLabel =
+	    current == std::ranges::end(options) ? options[0].label : current->label;
+
+	ImGui::SetNextItemWidth(185.f);
+	if (ImGui::BeginCombo("Component", componentLabel, ImGuiComboFlags_HeightLarge)) {
+		for (const auto &option : options) {
+			const bool selected = option.component == filter_.component;
+			if (!selected && option.component != Component::ALL) {
+				HierarchyFilter::Prepared componentFilter;
+				componentFilter.component = option.component;
+				if (!std::ranges::any_of(scene.GetObjects(), [&](const auto &entry) {
+					    return componentFilter.Matches(entry.first, entry.second);
+				    })) {
+					continue;
+				}
+			}
+			if (ImGui::Selectable(option.label, selected)) {
+				filter_.component = option.component;
+			}
+			if (selected) {
+				ImGui::SetItemDefaultFocus();
+			}
+		}
+		ImGui::EndCombo();
+	}
+}
+
+void HierarchyPanel::DrawToolbar(const ImGuiSystem &ui, const Scene &scene,
+                                   const EditorSelection &selection, bool editable,
+                                   Result &result) {
+	if (editable) {
+		if (ui.Button("+ Empty"))
+			result.action = Action::CREATE_EMPTY;
+		ImGui::SetItemTooltip("Create Empty");
+		ui.SameLine();
+	}
+
+	const bool filtersActive = filter_.hiddenOnly ||
+	                           filter_.component != HierarchyFilter::Component::ALL;
+	if (ui.Button(filtersActive ? "Options*###HierarchyOptionsButton"
+	                            : "Options###HierarchyOptionsButton"))
+		ImGui::OpenPopup("HierarchyOptions");
+	ImGui::SetItemTooltip("%zu selected. Filters.",
+	                      selection.GetCount());
+	if (ImGui::GetContentRegionAvail().x >= 240.f)
+		ui.SameLine();
+	ImGui::SetNextItemWidth(-1.f);
+	ImGui::InputTextWithHint("##HierarchySearch", "Search", &filter_.text);
+	ImGui::SetItemTooltip(
+	    "Search by name, tag:Player for an exact tag, or id:42 for an exact ID.");
+
+	if (ImGui::BeginPopup("HierarchyOptions")) {
+		DrawFilters(scene);
+
+		ImGui::EndPopup();
+	}
+}
+
+void HierarchyPanel::AcceptParent(SceneObjectId parent, bool editable, Result &result) {
+	if (!editable || !ImGui::BeginDragDropTarget())
+		return;
+	if (const auto *payload =
+	        ImGui::AcceptDragDropPayload("EDITOR_HIERARCHY_OBJECTS")) {
+		if (payload->Data && payload->DataSize > 0 &&
+		    payload->DataSize % sizeof(SceneObjectId) == 0) {
+			const auto *ids =
+			    static_cast<const SceneObjectId *>(payload->Data);
+			result.parentObjects.assign(
+			    ids, ids + payload->DataSize / sizeof(SceneObjectId));
+			result.parentId = parent;
+			result.keepWorld = !ImGui::GetIO().KeyAlt;
+			result.action = Action::REPARENT_OBJECTS;
+		}
+	}
+
+	ImGui::EndDragDropTarget();
+}
+
+HierarchyPanel::SelectionMenuState HierarchyPanel::GetSelectionMenuState(
+    const Scene &scene, const EditorSelection &selection) const {
+	SelectionMenuState state;
+
+	for (const auto selectedId : selection.GetIds()) {
+		const bool disabled =
+		    IsScenePickingDisabled(selectedId);
+		state.canDisablePicking |= !disabled;
+		state.canEnablePicking |= disabled;
+		if (const auto *selected = scene.FindObject(selectedId)) {
+			const bool hidden = selected->IsHidden();
+			state.canHide |= selected->meshRenderer && !hidden;
+			state.canShow |= hidden;
+		}
+		if (state.canDisablePicking && state.canEnablePicking && state.canHide && state.canShow)
+			break;
+	}
+	return state;
+}
+
+HierarchyPanel::SelectionMenuState HierarchyPanel::DrawPickingOptions(
+    const ImGuiSystem &ui, const Scene &scene, EditorSelection &selection, Result &result) {
+	auto state = GetSelectionMenuState(scene, selection);
+
+	if (state.canDisablePicking &&
+	    ui.MenuItem("Disable Scene Picking") &&
+	    SetScenePickingDisabled(scene, selection.GetIds(), true)) {
+		result.selectionChanged |= selection.Clear();
+		state.canHide = state.canShow = false;
+		rangeAnchorId_ = 0;
+		scrollToId_ = 0;
+	}
+
+	if (state.canEnablePicking &&
+	    ui.MenuItem("Enable Scene Picking")) {
+		SetScenePickingDisabled(scene, selection.GetIds(), false);
+	}
+	return state;
+}
+
+void HierarchyPanel::DrawRowMenu(const ImGuiSystem &ui, const Scene &scene, SceneObjectId id,
+                                   EditorSelection &selection, bool editable, Result &result) {
+	if (editable && ImGui::BeginPopupContextItem()) {
+		// 選択済みの項目ではグループを保ち、未選択の項目だけ選び直す
+		if (!selection.Contains(id)) {
+			result.selectionChanged |= selection.SelectOnly(id);
+			rangeAnchorId_ = id;
+			scrollToId_ = 0;
+		}
+
+		if (ui.MenuItem("Copy", "Ctrl+C")) {
+			result.action = Action::COPY_OBJECTS;
+		}
+
+		const auto menu = DrawPickingOptions(ui, scene, selection, result);
+
+		if (selection.GetCount() == 1 && ui.MenuItem("Rename", "F2")) {
+			result.action = Action::RENAME_OBJECT;
+		}
+
+		if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
+			result.action = Action::DUPLICATE_OBJECTS;
+		}
+
+		if (menu.canHide && ui.MenuItem("Hide Selected")) {
+			result.action = Action::HIDE_OBJECTS;
+		}
+
+		if (menu.canShow && ui.MenuItem("Show Selected")) {
+			result.action = Action::SHOW_OBJECTS;
+		}
+
+		ui.Separator();
+
+		if (ui.MenuItem("Delete", "Delete", true)) {
+			result.action = Action::DELETE_OBJECTS;
+		}
+		ImGui::EndPopup();
+	}
+}
+
+void HierarchyPanel::ScrollToRow(SceneObjectId id) {
+	// マウス操作中の一覧を動かさず、表示対象の位置へスクロールする
+	if (scrollToId_ == id && !ImGui::IsAnyItemActive() &&
+	    !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
+	    !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
+	    !ImGui::IsMouseDown(ImGuiMouseButton_Middle)) {
+		ImGui::SetScrollHereY(0.5f);
+		scrollToId_ = 0;
+	}
+}
+
+void HierarchyPanel::HandleRowSelection(SceneObjectId id, const SceneObject &object,
+                                        std::span<const SceneObjectId> visibleIds,
+                                        SceneObjectId keyboardFocusId,
+                                        EditorSelection &selection, Result &result) {
+	const auto &io = ImGui::GetIO();
+	if (ImGui::IsItemClicked(ImGuiMouseButton_Left) &&
+	    !ImGui::IsItemToggledOpen()) {
+		const bool changed = SelectObject(id, visibleIds, io.KeyCtrl,
+		                                  io.KeyShift, selection);
+		scrollToId_ = 0;
+
+		if (changed) {
+			result.selectionChanged = true;
+		}
+	}
+
+	if (keyboardFocusId == id) {
+		ImGui::SetKeyboardFocusHere(-1);
+	}
+
+	ScrollToRow(id);
+
+	if ((!object.IsHidden() || !object.HasMesh()) &&
+	    ImGui::IsItemHovered() &&
+	    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
+	    !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) {
+		result.selectionChanged |=
+		    SelectObject(id, visibleIds, false, false, selection);
+		result.action = Action::FRAME_SELECTED;
+		scrollToId_ = 0;
+	}
+}
+
+static void DrawDragSource(const ImGuiSystem &ui, SceneObjectId id, std::string_view name,
+                           const EditorSelection &selection, bool editable) {
+	if (editable && ImGui::BeginDragDropSource()) {
+		const auto draggedIds = selection.Contains(id)
+		    ? selection.GetIds()
+		    : std::span<const SceneObjectId>{&id, 1};
+		ImGui::SetDragDropPayload("EDITOR_HIERARCHY_OBJECTS", draggedIds.data(),
+		                          draggedIds.size_bytes(), ImGuiCond_Once);
+
+		ui.Text(name);
+		ui.Text(ImGui::GetIO().KeyAlt
+		            ? "Keep Local Transform"
+		            : "Keep World Transform (Alt: Keep Local)");
+		ImGui::EndDragDropSource();
+	}
+}
+
+static float GetRowIndent(const Scene &scene, const SceneObject &object,
+                          const auto *rowState, bool filtered) {
+	float indent = 0;
+
+	if (rowState) {
+		indent = static_cast<float>(rowState->depth) * ImGui::GetStyle().IndentSpacing;
+	} else if (!filtered) {
+		auto parent = object.GetParentId();
+		for (std::size_t depth = 0;
+		     parent != 0 && depth < scene.GetObjects().size(); ++depth) {
+			const auto *ancestor = scene.FindObject(parent);
+			if (!ancestor)
+				break;
+			indent += ImGui::GetStyle().IndentSpacing;
+			parent = ancestor->GetParentId();
+		}
+	}
+	return indent;
+}
+
+std::string HierarchyPanel::MakeRowLabel(SceneObjectId id, const SceneObject &object,
+                                         std::string_view name, bool active,
+                                         const EditorSelection &selection) const {
+	// アクティブ物体に印を付けても、項目のIDは変えない
+	return std::format(
+	    "{}{}{}{}{}###SceneObject{}",
+	    selection.GetCount() > 1 && selection.GetActiveId() == id ? "> " : "",
+	    !active
+	        ? (object.active ? "[Inactive Parent] " : "[Inactive] ")
+	        : "",
+	    !object.IsHidden() ? "" : "[Hidden] ",
+	    IsScenePickingDisabled(id)
+	        ? "[No Scene Pick] "
+	        : "",
+	    name, id);
+}
+
+void HierarchyPanel::DrawRowNode(const std::string &label, SceneObjectId id, bool branch,
+                                 const EditorSelection &selection) {
+	auto flags = ImGuiTreeNodeFlags_NoTreePushOnOpen |
+	             ImGuiTreeNodeFlags_SpanAvailWidth |
+	             ImGuiTreeNodeFlags_OpenOnArrow;
+	if (!branch)
+		flags |= ImGuiTreeNodeFlags_Leaf;
+	if (selection.Contains(id))
+		flags |= ImGuiTreeNodeFlags_Selected;
+	if (branch) {
+		ImGui::SetNextItemOpen(!collapsed_.contains(id), ImGuiCond_Always);
+	}
+	const bool open = ImGui::TreeNodeEx(label.c_str(), flags);
+
+	if (branch && ImGui::IsItemToggledOpen()) {
+		if (open)
+			collapsed_.erase(id);
+		else
+			collapsed_.insert(id);
+	}
+}
+
+void HierarchyPanel::DrawObjectRow(
+    const ImGuiSystem &ui, const Scene &scene, SceneObjectId id, const RowState *rowState,
+    bool filtered, bool hasChildren, std::span<const SceneObjectId> visibleIds,
+    SceneObjectId keyboardFocusId, EditorSelection &selection, bool editable, Result &result) {
+	const SceneObject &object = rowState ? *rowState->object : scene.GetObjects().at(id);
+	const std::string_view name = object.name.empty()
+	                                  ? std::string_view{"Object"}
+	                                  : std::string_view{object.name};
+
+	const bool active = rowState ? rowState->active : SceneActivity::IsActive(scene, id);
+
+	const auto label = MakeRowLabel(id, object, name, active, selection);
+
+	const float indent = GetRowIndent(scene, object, rowState, filtered);
+
+	if (indent > 0)
+		ImGui::Indent(indent);
+	DrawRowNode(label, id, !filtered && hasChildren, selection);
+
+	HandleRowSelection(id, object, visibleIds, keyboardFocusId, selection, result);
+
+	DrawDragSource(ui, id, name, selection, editable);
+
+	AcceptParent(id, editable, result);
+
+	DrawRowMenu(ui, scene, id, selection, editable, result);
+
+	if (indent > 0)
+		ImGui::Unindent(indent);
+}
+
+void HierarchyPanel::DrawObjects(const ImGuiSystem &ui, const Scene &scene,
+                                 EditorSelection &selection, bool editable, Result &result) {
+	const bool drawObjects = ui.BeginChild("HierarchyObjects", 0.0f, 0.0f);
+
+	if (drawObjects) {
+		std::set<SceneObjectId> hasChildren;
+		std::vector<RowState> rows;
+		const auto visibleIds = GetVisibleIds(scene, &hasChildren, &rows);
+		const auto &objects = scene.GetObjects();
+
+
+		ui.Selectable("Scene Root###HierarchyRoot", false);
+		AcceptParent(0, editable, result);
+		const bool filtered = IsFiltered();
+		// 描画と範囲選択で同じ表示一覧を使用し、検索で隠れた項目を除く
+		SceneObjectId keyboardFocusId = 0;
+		result.selectionChanged |=
+		    NavigateSelection(visibleIds, selection, keyboardFocusId);
+
+		for (std::size_t row = 0; row < visibleIds.size(); ++row) {
+			const auto id = visibleIds[row];
+			const auto *rowState = rows.empty() ? nullptr : &rows[row];
+			DrawObjectRow(ui, scene, id, rowState, filtered, hasChildren.contains(id),
+			              visibleIds, keyboardFocusId, selection, editable, result);
+		}
+
+		if (visibleIds.empty()) {
+			ui.Text(objects.empty() ? "No objects." : "No matching objects.");
+		}
+
+	}
+
+	ui.EndChild();
+}
+
 HierarchyPanel::Result
 HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
                      EditorSelection &selection, bool editable) {
@@ -72,94 +456,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 
 	revealRequested_ = false;
 
-	if (editable) {
-		if (ui.Button("+ Empty"))
-			result.action = Action::CREATE_EMPTY;
-		ImGui::SetItemTooltip("Create Empty");
-		ui.SameLine();
-	}
-
-	const bool filtersActive = filter_.hiddenOnly ||
-	                           filter_.component != HierarchyFilter::Component::ALL;
-	if (ui.Button(filtersActive ? "Options*###HierarchyOptionsButton"
-	                            : "Options###HierarchyOptionsButton"))
-		ImGui::OpenPopup("HierarchyOptions");
-	ImGui::SetItemTooltip("%zu selected. Filters.",
-	                      selection.GetCount());
-	if (ImGui::GetContentRegionAvail().x >= 240.f)
-		ui.SameLine();
-	ImGui::SetNextItemWidth(-1.f);
-	ImGui::InputTextWithHint("##HierarchySearch", "Search", &filter_.text);
-	ImGui::SetItemTooltip(
-	    "Search by name, tag:Player for an exact tag, or id:42 for an exact ID.");
-
-	if (ImGui::BeginPopup("HierarchyOptions")) {
-		ImGui::Checkbox("Hidden only", &filter_.hiddenOnly);
-		using Component = HierarchyFilter::Component;
-		struct ComponentOption {
-			Component component;
-			const char *label{};
-		};
-		constexpr ComponentOption options[] = {
-		    {Component::ALL, "All objects"},
-		    {Component::ANIMATION_PLAYER, "Animation Player"},
-		    {Component::ANIMATOR, "Animator"},
-		    {Component::AUDIO_LISTENER, "Audio Listener"},
-		    {Component::AUDIO_SOURCE, "Audio Source"},
-		    {Component::CAMERA, "Camera"},
-		    {Component::CANVAS, "Canvas"},
-		    {Component::CHARACTER, "Character Controller"},
-		    {Component::COLLIDER, "Collider"},
-		    {Component::COLOR_TINT, "Color Tint"},
-		    {Component::DIRECTIONAL_LIGHT, "Directional Light"},
-		    {Component::FOLLOW_CAMERA, "Follow Camera"},
-		    {Component::LUA_SCRIPT, "Lua Script"},
-		    {Component::MESH, "Mesh"},
-		    {Component::MESH_RENDERER, "Mesh Renderer"},
-		    {Component::MOTION_PATH, "Motion Path"},
-		    {Component::PARTICLE_EMITTER, "Particle Emitter"},
-		    {Component::POINT_LIGHT, "Point Light"},
-		    {Component::PREFAB_INSTANCE, "Prefab Instance"},
-		    {Component::RECT_TRANSFORM, "Rect Transform"},
-		    {Component::RESPAWN, "Respawn"},
-		    {Component::RIGID_BODY, "Rigid Body"},
-		    {Component::SPOT_LIGHT, "Spot Light"},
-		    {Component::TRANSFORM_ANIMATION, "Transform Animation"},
-		    {Component::TRIGGER_ACTIONS, "Trigger Actions"},
-		    {Component::UI_BUTTON, "UI Button"},
-		    {Component::UI_IMAGE, "UI Image"},
-		    {Component::UI_TEXT, "UI Text"},
-		};
-		const auto current = std::ranges::find(options, filter_.component,
-		                                       &ComponentOption::component);
-		const char *componentLabel =
-		    current == std::ranges::end(options) ? options[0].label : current->label;
-
-		ImGui::SetNextItemWidth(185.f);
-		if (ImGui::BeginCombo("Component", componentLabel, ImGuiComboFlags_HeightLarge)) {
-			for (const auto &option : options) {
-				const bool selected = option.component == filter_.component;
-				if (!selected && option.component != Component::ALL) {
-					HierarchyFilter::Prepared componentFilter;
-					componentFilter.component = option.component;
-					if (!std::ranges::any_of(scene.GetObjects(), [&](const auto &entry) {
-						    return componentFilter.Matches(entry.first, entry.second);
-					    })) {
-						continue;
-					}
-				}
-				if (ImGui::Selectable(option.label, selected)) {
-					filter_.component = option.component;
-				}
-				if (selected) {
-					ImGui::SetItemDefaultFocus();
-				}
-			}
-			ImGui::EndCombo();
-		}
-
-		ImGui::EndPopup();
-	}
+	DrawToolbar(ui, scene, selection, editable, result);
 	// 外部から選ばれた子を表示するときは、祖先の折りたたみを解除する。
 	if (scrollObject) {
 		auto parent = scrollObject->GetParentId();
@@ -173,234 +470,7 @@ HierarchyPanel::Draw(const ImGuiSystem &ui, const Scene &scene,
 		}
 	}
 
-	const bool drawObjects = ui.BeginChild("HierarchyObjects", 0.0f, 0.0f);
-
-	if (drawObjects) {
-		std::set<SceneObjectId> hasChildren;
-		std::vector<RowState> rows;
-		const auto visibleIds = GetVisibleIds(scene, &hasChildren, &rows);
-		const auto &objects = scene.GetObjects();
-
-		const auto acceptParent = [&](SceneObjectId parent) {
-			if (!editable || !ImGui::BeginDragDropTarget())
-				return;
-			if (const auto *payload =
-			        ImGui::AcceptDragDropPayload("EDITOR_HIERARCHY_OBJECTS")) {
-				if (payload->Data && payload->DataSize > 0 &&
-				    payload->DataSize % sizeof(SceneObjectId) == 0) {
-					const auto *ids =
-					    static_cast<const SceneObjectId *>(payload->Data);
-					result.parentObjects.assign(
-					    ids, ids + payload->DataSize / sizeof(SceneObjectId));
-					result.parentId = parent;
-					result.keepWorld = !ImGui::GetIO().KeyAlt;
-					result.action = Action::REPARENT_OBJECTS;
-				}
-			}
-
-			ImGui::EndDragDropTarget();
-		};
-		ui.Selectable("Scene Root###HierarchyRoot", false);
-		acceptParent(0);
-		const bool filtered = IsFiltered();
-		// 描画と範囲選択で同じ表示一覧を使用し、検索で隠れた項目を除く
-		SceneObjectId keyboardFocusId = 0;
-		result.selectionChanged |=
-		    NavigateSelection(visibleIds, selection, keyboardFocusId);
-
-		for (std::size_t row = 0; row < visibleIds.size(); ++row) {
-			const auto id = visibleIds[row];
-			const SceneObject &object = rows.empty() ? objects.at(id) : *rows[row].object;
-			const std::string_view name = object.name.empty()
-			                                  ? std::string_view{"Object"}
-			                                  : std::string_view{object.name};
-
-			const bool active = rows.empty() ? SceneActivity::IsActive(scene, id)
-			                                 : rows[row].active;
-
-			// アクティブ物体に印を付けても、項目のIDは変えない
-			const auto label = std::format(
-			    "{}{}{}{}{}###SceneObject{}",
-			    selection.GetCount() > 1 && selection.GetActiveId() == id ? "> " : "",
-			    !active
-			        ? (object.active ? "[Inactive Parent] " : "[Inactive] ")
-			        : "",
-			    !object.IsHidden() ? "" : "[Hidden] ",
-			    IsScenePickingDisabled(id)
-			        ? "[No Scene Pick] "
-			        : "",
-			    name, id);
-
-			const auto &io = ImGui::GetIO();
-
-			float indent = 0;
-
-			if (!rows.empty()) {
-				indent = static_cast<float>(rows[row].depth) * ImGui::GetStyle().IndentSpacing;
-			} else if (!filtered) {
-				auto parent = object.GetParentId();
-				for (std::size_t depth = 0;
-				     parent != 0 && depth < objects.size(); ++depth) {
-					const auto *ancestor = scene.FindObject(parent);
-					if (!ancestor)
-						break;
-					indent += ImGui::GetStyle().IndentSpacing;
-					parent = ancestor->GetParentId();
-				}
-			}
-
-			if (indent > 0)
-				ImGui::Indent(indent);
-			const bool branch = !filtered && hasChildren.contains(id);
-			auto flags = ImGuiTreeNodeFlags_NoTreePushOnOpen |
-			             ImGuiTreeNodeFlags_SpanAvailWidth |
-			             ImGuiTreeNodeFlags_OpenOnArrow;
-			if (!branch)
-				flags |= ImGuiTreeNodeFlags_Leaf;
-			if (selection.Contains(id))
-				flags |= ImGuiTreeNodeFlags_Selected;
-			if (branch) {
-				ImGui::SetNextItemOpen(!collapsed_.contains(id), ImGuiCond_Always);
-			}
-			const bool open = ImGui::TreeNodeEx(label.c_str(), flags);
-
-			if (branch && ImGui::IsItemToggledOpen()) {
-				if (open)
-					collapsed_.erase(id);
-				else
-					collapsed_.insert(id);
-			}
-
-			if (ImGui::IsItemClicked(ImGuiMouseButton_Left) &&
-			    !ImGui::IsItemToggledOpen()) {
-				const bool changed = SelectObject(id, visibleIds, io.KeyCtrl,
-				                                  io.KeyShift, selection);
-				scrollToId_ = 0;
-
-				if (changed) {
-					result.selectionChanged = true;
-				}
-			}
-
-			if (keyboardFocusId == id) {
-				ImGui::SetKeyboardFocusHere(-1);
-			}
-
-			// マウス操作中の一覧を動かさず、表示対象の位置へスクロールする
-			if (scrollToId_ == id && !ImGui::IsAnyItemActive() &&
-			    !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
-			    !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
-			    !ImGui::IsMouseDown(ImGuiMouseButton_Middle)) {
-				ImGui::SetScrollHereY(0.5f);
-				scrollToId_ = 0;
-			}
-
-			if ((!object.IsHidden() || !object.HasMesh()) &&
-			    ImGui::IsItemHovered() &&
-			    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
-			    !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) {
-				result.selectionChanged |=
-				    SelectObject(id, visibleIds, false, false, selection);
-				result.action = Action::FRAME_SELECTED;
-				scrollToId_ = 0;
-			}
-
-			if (editable && ImGui::BeginDragDropSource()) {
-				const auto draggedIds = selection.Contains(id)
-				    ? selection.GetIds()
-				    : std::span<const SceneObjectId>{&id, 1};
-				ImGui::SetDragDropPayload("EDITOR_HIERARCHY_OBJECTS", draggedIds.data(),
-				                          draggedIds.size_bytes(), ImGuiCond_Once);
-
-				ui.Text(name);
-				ui.Text(ImGui::GetIO().KeyAlt
-				            ? "Keep Local Transform"
-				            : "Keep World Transform (Alt: Keep Local)");
-				ImGui::EndDragDropSource();
-			}
-
-			acceptParent(id);
-
-			if (editable && ImGui::BeginPopupContextItem()) {
-				// 選択済みの項目ではグループを保ち、未選択の項目だけ選び直す
-				if (!selection.Contains(id)) {
-					result.selectionChanged |= selection.SelectOnly(id);
-					rangeAnchorId_ = id;
-					scrollToId_ = 0;
-				}
-
-				if (ui.MenuItem("Copy", "Ctrl+C")) {
-					result.action = Action::COPY_OBJECTS;
-				}
-
-				bool canDisablePicking = false;
-				bool canEnablePicking = false;
-				bool canHide = false;
-				bool canShow = false;
-
-				for (const auto selectedId : selection.GetIds()) {
-					const bool disabled =
-					    IsScenePickingDisabled(selectedId);
-					canDisablePicking |= !disabled;
-					canEnablePicking |= disabled;
-					if (const auto *selected = scene.FindObject(selectedId)) {
-						const bool hidden = selected->IsHidden();
-						canHide |= selected->meshRenderer && !hidden;
-						canShow |= hidden;
-					}
-					if (canDisablePicking && canEnablePicking && canHide && canShow)
-						break;
-				}
-
-				if (canDisablePicking &&
-				    ui.MenuItem("Disable Scene Picking") &&
-				    SetScenePickingDisabled(scene, selection.GetIds(), true)) {
-					result.selectionChanged |= selection.Clear();
-					canHide = canShow = false;
-					rangeAnchorId_ = 0;
-					scrollToId_ = 0;
-				}
-
-				if (canEnablePicking &&
-				    ui.MenuItem("Enable Scene Picking")) {
-					SetScenePickingDisabled(scene, selection.GetIds(), false);
-				}
-
-				if (selection.GetCount() == 1 && ui.MenuItem("Rename", "F2")) {
-					result.action = Action::RENAME_OBJECT;
-				}
-
-				if (ui.MenuItem("Duplicate", "Ctrl+D", true)) {
-					result.action = Action::DUPLICATE_OBJECTS;
-				}
-
-				if (canHide && ui.MenuItem("Hide Selected")) {
-					result.action = Action::HIDE_OBJECTS;
-				}
-
-				if (canShow && ui.MenuItem("Show Selected")) {
-					result.action = Action::SHOW_OBJECTS;
-				}
-
-				ui.Separator();
-
-				if (ui.MenuItem("Delete", "Delete", true)) {
-					result.action = Action::DELETE_OBJECTS;
-				}
-				ImGui::EndPopup();
-			}
-
-			if (indent > 0)
-				ImGui::Unindent(indent);
-		}
-
-		if (visibleIds.empty()) {
-			ui.Text(objects.empty() ? "No objects." : "No matching objects.");
-		}
-
-	}
-
-	ui.EndChild();
+	DrawObjects(ui, scene, selection, editable, result);
 
 	result.windowFocused =
 	    ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows |
