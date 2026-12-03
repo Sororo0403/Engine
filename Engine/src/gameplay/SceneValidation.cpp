@@ -239,6 +239,250 @@ void InspectTriggerActions(const Scene &scene, SceneObjectId id,
 		}
 	}
 }
+void InspectScriptSettings(const Scene &scene, SceneObjectId id,
+                           const SceneObject &object, const auto &add) {
+	if (object.script && object.script->enabled) {
+		if (!object.script->IsValid())
+			add(id, "Lua Script settings are invalid.");
+		else if (!object.script->asset.empty())
+			for (const auto &[name, target] : object.script->references) {
+				(void)name;
+
+				if (target && !scene.Contains(target)) {
+					add(id, "A Script object reference points to a missing "
+					        "object.");
+					break;
+				}
+			}
+	}
+}
+
+void InspectRenderableAndScript(const Scene &scene, SceneObjectId id,
+                                const SceneObject &object, const auto &add) {
+	if ((object.mesh && !object.mesh->IsValid()) ||
+	    (object.meshRenderer && !object.meshRenderer->IsValid())) {
+		add(id, "Mesh or Mesh Renderer settings are invalid.");
+	}
+
+	if (object.audioSource && !object.audioSource->IsValid()) {
+		add(id, "Audio Source settings or WAV reference are invalid.");
+	}
+
+	InspectScriptSettings(scene, id, object, add);
+
+	if (object.animator &&
+	    (!object.animator->IsValid() || !object.HasMesh()))
+		add(id,
+		    "Animator requires valid settings and a Mesh with a model.");
+	if (object.particleEmitter && !object.particleEmitter->IsValid())
+		add(id, "Particle Emitter settings are invalid.");
+}
+
+void InspectMotionSettings(SceneObjectId id, const SceneObject &object, const auto &add) {
+	if (object.transformAnimation &&
+	    (!object.transformAnimation->IsValid() || object.motionPath ||
+	     object.character || object.followCamera))
+		add(id, "Transform Animation requires valid keys and cannot share "
+		        "an object with Motion Path, Character Controller or "
+		        "Follow Camera.");
+	if (object.motionPath && (!object.motionPath->IsValid() ||
+	                          object.character || object.followCamera)) {
+		add(id, "Motion Path requires valid points and cannot share an "
+		        "object with Character Controller or Follow Camera.");
+	}
+
+	if (object.colorTint && !object.colorTint->IsValid()) {
+		add(id, "Color Tint settings are invalid.");
+	}
+}
+
+void InspectCharacterSettings(SceneObjectId id, const SceneObject &object, const auto &add) {
+	if (object.character) {
+		if (!object.collider || object.collider->isTrigger ||
+		    !object.character->IsValid()) {
+			add(id, "Character Controller requires a non-trigger "
+			        "Collider and "
+			        "valid movement settings.");
+		}
+	}
+}
+
+void InspectCameraSettings(SceneObjectId id, const SceneObject &object,
+                           SceneObjectId &primary, const auto &add) {
+	if (object.camera) {
+		if (!object.camera->IsValid() ||
+		    !TransformUtils::IsValid(object.transform)) {
+			add(id, "Camera settings or transform are invalid.");
+		}
+
+		if (object.camera->primary) {
+			if (primary) {
+				add(id, std::format("Only one Camera can be marked "
+				                    "Primary. Conflicts with object ID {}.",
+				                    primary));
+			} else {
+				primary = id;
+			}
+		}
+	}
+}
+
+void InspectPlacementSettings(const Scene &scene, SceneObjectId id, const SceneObject &object,
+                              const SceneHierarchy::WorldTransforms &transforms,
+                              bool resolvedInitial, const auto &add) {
+	if (object.respawn &&
+	    (!object.character || !object.respawn->IsValid())) {
+		add(id,
+		    "Respawn requires a Character Controller and valid settings.");
+	}
+
+	AxisAlignedBox body;
+
+	if (object.collider &&
+	    !ColliderUtils::GetWorldBounds(*object.collider,
+	                                   transforms.at(id).matrix, body)) {
+		add(id, "Collider cannot be represented at its transform.");
+	}
+
+	if (object.followCamera) {
+		Transform cameraTransform;
+
+		// 不正な依存関係は、個別検証で各物体へ報告する。
+		const bool valid =
+		    resolvedInitial || SceneCameraUtils::GetInitialTransform(
+		                           scene, id, cameraTransform);
+
+		if (!valid) {
+			add(id, "Follow Camera requires valid Camera settings, a valid "
+			        "target and pose, and no circular or broken chain or "
+			        "Character Controller on the same object.");
+		}
+	}
+}
+
+void InspectActiveObjects(const Scene &scene, const SceneActivity::States &active,
+                          const SceneHierarchy::WorldTransforms &transforms,
+                          bool resolvedInitial, SceneObjectId &primary, const auto &add) {
+	for (const auto &[id, object] : scene.GetObjects()) {
+		if (!active.at(id)) {
+			continue;
+		}
+
+		InspectRenderableAndScript(scene, id, object, add);
+
+		InspectMotionSettings(id, object, add);
+
+		AnimationClipComponent resolvedClip;
+		const auto *clip =
+		    InspectAnimationClip(scene, id, object, resolvedClip, add);
+		InspectTriggerActions(scene, id, object, clip, add);
+
+		InspectCharacterSettings(id, object, add);
+
+		InspectCameraSettings(id, object, primary, add);
+
+		InspectPlacementSettings(scene, id, object, transforms, resolvedInitial, add);
+	}
+}
+
+void InspectRespawnPlacement(
+    SceneObjectId id, const SceneObject &object, const SceneWorldTransform &transform,
+    bool resolveInitialPose, const CollisionWorld &world,
+    CharacterController &controller, const auto &add) {
+	if (object.respawn && object.respawn->IsValid() &&
+	    (resolveInitialPose || !object.respawn->useStartPosition)) {
+		const auto &settings = *object.respawn;
+		auto recovery = transform.matrix;
+
+		if (!settings.useStartPosition) {
+			recovery._41 = settings.position.x;
+			recovery._42 = settings.position.y;
+			recovery._43 = settings.position.z;
+		}
+
+		if ((resolveInitialPose &&
+		     !settings.IsSafe(transform.GetPosition())) ||
+		    !settings.IsSafe({recovery._41, recovery._42, recovery._43}) ||
+		    !controller.Initialize(recovery, *object.collider,
+		                           *object.character, world)) {
+			add(id, "The character and its respawn point must be on the safe side of "
+			        "the respawn boundary and outside solid colliders.");
+		}
+	}
+}
+
+void InspectCharacterPlacement(
+    const Scene &scene, const Scene &initial, const SceneActivity::States &active,
+    const SceneHierarchy::WorldTransforms &transforms, const CollisionWorld *previousWorld,
+    bool resolveInitialPose, const auto &add) {
+	for (const auto &[id, object] : scene.GetObjects()) {
+		if (!active.at(id) || !object.character ||
+		    !object.character->IsValid() || !object.collider) {
+			continue;
+		}
+
+		auto world = previousWorld ? *previousWorld : CollisionWorld{};
+
+		std::vector<SceneObjectId> ignored;
+
+		if (!SceneHierarchy::GetSubtree(initial, id, ignored) ||
+		    !world.Rebuild(initial, transforms, active, ignored)) {
+			// 不正な障害物は上の一覧で報告し、修正後にキャラクターの配置を再検証する。
+			continue;
+		}
+
+		CharacterController controller;
+
+		if (!controller.Initialize(transforms.at(id).matrix, *object.collider,
+		                           *object.character, world)) {
+			add(id, "The character starts inside a collider or has an invalid "
+			        "transform or Collider.");
+		}
+
+		InspectRespawnPlacement(id, object, transforms.at(id), resolveInitialPose,
+		                       world, controller, add);
+	}
+}
+
+void InspectInitialCamera(const Scene &scene, SceneObjectId primary, const CameraPose &fallbackPose,
+                          const SceneHierarchy::WorldTransforms &transforms,
+                          bool resolveInitialPose, const auto &add) {
+	if (primary) {
+		const auto &object = *scene.FindObject(primary);
+		CameraPose pose;
+
+		bool hasPose = true;
+
+		if (resolveInitialPose) {
+			hasPose = SceneCameraUtils::GetInitialPose(scene, primary, pose);
+		} else {
+			pose = SceneCameraUtils::FromWorldTransform(transforms.at(primary));
+		}
+
+		if (!hasPose || !Camera::IsValidPose(pose) ||
+		    !object.camera->settings.IsValid()) {
+			add(primary, "Camera pose or projection is invalid.");
+		}
+	} else if (!Camera::IsValidPose(fallbackPose) ||
+	           !CameraSettings{}.IsValid()) {
+		add(0, "Fallback Camera pose or projection is invalid.");
+	}
+}
+
+void InspectInitialAudio(const Scene &initial, SceneObjectId primary, const CameraPose &fallbackPose,
+                         const SceneHierarchy::WorldTransforms &transforms,
+                         const SceneActivity::States &active, const auto &add) {
+	CameraPose listenerCamera = fallbackPose;
+	if (primary)
+		listenerCamera =
+		    SceneCameraUtils::FromWorldTransform(transforms.at(primary));
+	SceneAudioFrame audioFrame;
+	std::string audioError;
+	SceneObjectId invalidAudio = 0;
+	if (!SceneAudio::Collect(initial, listenerCamera, transforms, active,
+	                         audioFrame, audioError, &invalidAudio))
+		add(invalidAudio, audioError);
+}
 } // namespace
 
 std::string_view SceneValidation::InspectAnimationTarget(
@@ -319,197 +563,14 @@ SceneValidation::Inspect(const Scene &scene, const CameraPose &fallbackPose,
 	}
 	const auto &transforms = useResolved ? resolvedTransforms : sourceTransforms;
 
-	for (const auto &[id, object] : scene.GetObjects()) {
-		if (!active.at(id)) {
-			continue;
-		}
+	InspectActiveObjects(scene, active, transforms, resolvedInitial, primary, add);
 
-		if ((object.mesh && !object.mesh->IsValid()) ||
-		    (object.meshRenderer && !object.meshRenderer->IsValid())) {
-			add(id, "Mesh or Mesh Renderer settings are invalid.");
-		}
+	InspectCharacterPlacement(scene, initial, active, transforms, previousWorld, resolveInitialPose, add);
 
-		if (object.audioSource && !object.audioSource->IsValid()) {
-			add(id, "Audio Source settings or WAV reference are invalid.");
-		}
+	InspectInitialCamera(scene, primary, fallbackPose, transforms, resolveInitialPose, add);
 
-		if (object.script && object.script->enabled) {
-			if (!object.script->IsValid())
-				add(id, "Lua Script settings are invalid.");
-			else if (!object.script->asset.empty())
-				for (const auto &[name, target] : object.script->references) {
-					(void)name;
-
-					if (target && !scene.Contains(target)) {
-						add(id, "A Script object reference points to a missing "
-						        "object.");
-						break;
-					}
-				}
-		}
-
-		if (object.animator &&
-		    (!object.animator->IsValid() || !object.HasMesh()))
-			add(id,
-			    "Animator requires valid settings and a Mesh with a model.");
-		if (object.particleEmitter && !object.particleEmitter->IsValid())
-			add(id, "Particle Emitter settings are invalid.");
-		if (object.transformAnimation &&
-		    (!object.transformAnimation->IsValid() || object.motionPath ||
-		     object.character || object.followCamera))
-			add(id, "Transform Animation requires valid keys and cannot share "
-			        "an object with Motion Path, Character Controller or "
-			        "Follow Camera.");
-		if (object.motionPath && (!object.motionPath->IsValid() ||
-		                          object.character || object.followCamera)) {
-			add(id, "Motion Path requires valid points and cannot share an "
-			        "object with Character Controller or Follow Camera.");
-		}
-
-		if (object.colorTint && !object.colorTint->IsValid()) {
-			add(id, "Color Tint settings are invalid.");
-		}
-
-		AnimationClipComponent resolvedClip;
-		const auto *clip =
-		    InspectAnimationClip(scene, id, object, resolvedClip, add);
-		InspectTriggerActions(scene, id, object, clip, add);
-
-		if (object.character) {
-			if (!object.collider || object.collider->isTrigger ||
-			    !object.character->IsValid()) {
-				add(id, "Character Controller requires a non-trigger "
-				        "Collider and "
-				        "valid movement settings.");
-			}
-		}
-
-		if (object.camera) {
-			if (!object.camera->IsValid() ||
-			    !TransformUtils::IsValid(object.transform)) {
-				add(id, "Camera settings or transform are invalid.");
-			}
-
-			if (object.camera->primary) {
-				if (primary) {
-					add(id, std::format("Only one Camera can be marked "
-					                    "Primary. Conflicts with object ID {}.",
-					                    primary));
-				} else {
-					primary = id;
-				}
-			}
-		}
-
-		if (object.respawn &&
-		    (!object.character || !object.respawn->IsValid())) {
-			add(id,
-			    "Respawn requires a Character Controller and valid settings.");
-		}
-
-		AxisAlignedBox body;
-
-		if (object.collider &&
-		    !ColliderUtils::GetWorldBounds(*object.collider,
-		                                   transforms.at(id).matrix, body)) {
-			add(id, "Collider cannot be represented at its transform.");
-		}
-
-		if (object.followCamera) {
-			Transform cameraTransform;
-
-			// 不正な依存関係は、個別検証で各物体へ報告する。
-			const bool valid =
-			    resolvedInitial || SceneCameraUtils::GetInitialTransform(
-			                           scene, id, cameraTransform);
-
-			if (!valid) {
-				add(id, "Follow Camera requires valid Camera settings, a valid "
-				        "target and pose, and no circular or broken chain or "
-				        "Character Controller on the same object.");
-			}
-		}
-	}
-
-	for (const auto &[id, object] : scene.GetObjects()) {
-		if (!active.at(id) || !object.character ||
-		    !object.character->IsValid() || !object.collider) {
-			continue;
-		}
-
-		auto world = previousWorld ? *previousWorld : CollisionWorld{};
-
-		std::vector<SceneObjectId> ignored;
-
-		if (!SceneHierarchy::GetSubtree(initial, id, ignored) ||
-		    !world.Rebuild(initial, transforms, active, ignored)) {
-			// 不正な障害物は上の一覧で報告し、修正後にキャラクターの配置を再検証する。
-			continue;
-		}
-
-		CharacterController controller;
-
-		if (!controller.Initialize(transforms.at(id).matrix, *object.collider,
-		                           *object.character, world)) {
-			add(id, "The character starts inside a collider or has an invalid "
-			        "transform or Collider.");
-		}
-
-		if (object.respawn && object.respawn->IsValid() &&
-		    (resolveInitialPose || !object.respawn->useStartPosition)) {
-			const auto &settings = *object.respawn;
-			auto recovery = transforms.at(id).matrix;
-
-			if (!settings.useStartPosition) {
-				recovery._41 = settings.position.x;
-				recovery._42 = settings.position.y;
-				recovery._43 = settings.position.z;
-			}
-
-			if ((resolveInitialPose &&
-			     !settings.IsSafe(transforms.at(id).GetPosition())) ||
-			    !settings.IsSafe({recovery._41, recovery._42, recovery._43}) ||
-			    !controller.Initialize(recovery, *object.collider,
-			                           *object.character, world)) {
-				add(id, "The character and its respawn point must be on the safe side of "
-				        "the respawn boundary and outside solid colliders.");
-			}
-		}
-	}
-
-	if (primary) {
-		const auto &object = *scene.FindObject(primary);
-		CameraPose pose;
-
-		bool hasPose = true;
-
-		if (resolveInitialPose) {
-			hasPose = SceneCameraUtils::GetInitialPose(scene, primary, pose);
-		} else {
-			pose = SceneCameraUtils::FromWorldTransform(transforms.at(primary));
-		}
-
-		if (!hasPose || !Camera::IsValidPose(pose) ||
-		    !object.camera->settings.IsValid()) {
-			add(primary, "Camera pose or projection is invalid.");
-		}
-	} else if (!Camera::IsValidPose(fallbackPose) ||
-	           !CameraSettings{}.IsValid()) {
-		add(0, "Fallback Camera pose or projection is invalid.");
-	}
-
-	if (issues.empty()) {
-		CameraPose listenerCamera = fallbackPose;
-		if (primary)
-			listenerCamera =
-			    SceneCameraUtils::FromWorldTransform(transforms.at(primary));
-		SceneAudioFrame audioFrame;
-		std::string audioError;
-		SceneObjectId invalidAudio = 0;
-		if (!SceneAudio::Collect(initial, listenerCamera, transforms, active,
-		                         audioFrame, audioError, &invalidAudio))
-			add(invalidAudio, audioError);
-	}
+	if (issues.empty())
+		InspectInitialAudio(initial, primary, fallbackPose, transforms, active, add);
 
 	return issues;
 }
