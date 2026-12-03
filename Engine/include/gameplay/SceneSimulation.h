@@ -28,6 +28,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -421,6 +422,18 @@ class SceneSimulation {
 	/// <param name="seconds">有効な経過時間</param>
 	/// <param name="controls">移動・ジャンプとPrimary Cameraの旋回入力</param>
 	/// <returns>true:更新成功 false:更新失敗</returns>
+	struct FrameUpdate;
+	bool FailFrameObject(SceneObjectId id, std::string_view reason,
+	                     SceneObjectId *invalidObject);
+	bool AdvanceFrameMotion(FrameUpdate &frame, float seconds);
+	bool AdvanceFrameCharacter(FrameUpdate &frame, SceneObjectId id,
+	                           const SceneObject &object, CharacterController &controller,
+	                           float seconds, const CharacterInput &input);
+	bool AdvanceFrameObjects(FrameUpdate &frame, float seconds, const SceneControls &controls,
+	                         SceneObjectId *invalidObject);
+	bool FinalizeFrame(FrameUpdate &frame, float seconds, SceneObjectId *invalidObject);
+	void CommitFrame(FrameUpdate &frame);
+
 	bool Advance(float seconds, const SceneControls &controls,
 	             SceneObjectId *invalidObject);
 

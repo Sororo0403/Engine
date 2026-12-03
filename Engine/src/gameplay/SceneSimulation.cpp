@@ -1028,155 +1028,194 @@ bool SceneSimulation::AdvanceCameraTransition(
 	return SceneCameraUtils::BlendPose(transition->from, pose, blend, pose);
 }
 
-bool SceneSimulation::Advance(float seconds, const SceneControls &controls,
-                              SceneObjectId *invalidObject) {
-	assert(playing_ && std::isfinite(seconds) && seconds >= 0);
-	lastUpdateError_.clear();
-	const auto failObject = [&](SceneObjectId id, std::string_view reason) {
-		lastUpdateError_ = std::format("{} Object ID: {}.", reason, id);
-		if (invalidObject)
-			*invalidObject = id;
-		return false;
-	};
-
+struct SceneSimulation::FrameUpdate {
 	Scene working;
-	working.CopyFrom(scene_);
-	auto controllers = controllers_;
-	auto animations = animations_;
-	if (!animations.Advance(working, seconds, lastUpdateError_)) {
+	decltype(controllers_) controllers;
+	decltype(animations_) animations;
+	decltype(animationClips_) clips;
+	decltype(pendingActionSignals_) clipSignals;
+	decltype(motion_) motion;
+	std::optional<TriggerWorld> triggers;
+	std::vector<TriggerEvent> triggerEvents;
+	decltype(physics_) physics;
+	decltype(followPoses_) follows;
+	decltype(orbitStates_) orbits;
+	CollisionWorld scratchWorld;
+	FrameRespawns respawns;
+	CameraPose pose;
+	decltype(cameraTransition_) transition;
+	CollisionWorld inputWorld;
+	decltype(particles_) particles;
+	decltype(animators_) animators;
+
+	FrameUpdate(const SceneSimulation &simulation, float seconds)
+	    : controllers(simulation.controllers_),
+	      animations(simulation.animations_),
+	      clips(simulation.animationClips_),
+	      clipSignals(simulation.pendingActionSignals_),
+	      motion(simulation.motion_),
+	      triggers(seconds > 0 ? std::optional{simulation.triggers_} : std::nullopt),
+	      physics(simulation.physics_),
+	      follows(simulation.followPoses_),
+	      orbits(simulation.orbitStates_),
+	      scratchWorld(simulation.world_),
+	      pose(simulation.pose_),
+	      transition(simulation.cameraTransition_),
+	      particles(simulation.particles_),
+	      animators(simulation.animators_) {
+		working.CopyFrom(simulation.scene_);
+	}
+};
+
+bool SceneSimulation::FailFrameObject(SceneObjectId id, std::string_view reason,
+                                      SceneObjectId *invalidObject) {
+	lastUpdateError_ = std::format("{} Object ID: {}.", reason, id);
+	if (invalidObject)
+		*invalidObject = id;
+	return false;
+}
+
+bool SceneSimulation::AdvanceFrameMotion(FrameUpdate &frame, float seconds) {
+	if (!frame.animations.Advance(frame.working, seconds, lastUpdateError_)) {
 		return false;
 	}
 
-	auto clips = animationClips_;
-	auto clipSignals = pendingActionSignals_;
-	if (!AdvanceAnimationClips(working, seconds, clips, clipSignals,
+	if (!AdvanceAnimationClips(frame.working, seconds, frame.clips, frame.clipSignals,
 	                           lastUpdateError_))
 		return false;
 
-	auto motion = motion_;
 	// 時間を進める更新だけが Trigger の接触履歴とイベントを作り直す。
-	auto triggers = seconds > 0 ? std::optional{triggers_} : std::nullopt;
-	std::vector<TriggerEvent> triggerEvents;
-	if (!motion.Advance(working, seconds, controllers, triggers ? &*triggers : nullptr,
-	                    triggers ? &triggerEvents : nullptr))
+	if (!frame.motion.Advance(frame.working, seconds, frame.controllers, frame.triggers ? &*frame.triggers : nullptr,
+	                    frame.triggers ? &frame.triggerEvents : nullptr))
 		return false;
-	auto physics = physics_;
-	if (!physics.Advance(working, seconds, lastUpdateError_)) {
+	if (!frame.physics.Advance(frame.working, seconds, lastUpdateError_)) {
 		return false;
 	}
+	return true;
+}
 
-	auto follows = followPoses_;
-	auto orbits = orbitStates_;
-	if (const auto found = orbits.find(camera_);
-	    found != orbits.end() &&
+bool SceneSimulation::AdvanceFrameCharacter(
+    FrameUpdate &frame, SceneObjectId id, const SceneObject &object,
+    CharacterController &controller, float seconds, const CharacterInput &input) {
+	if (!object.collider || !object.character ||
+	    !SynchronizeCharacterCollision(frame.working, id, controller, frame.scratchWorld, frame.physics.GetWorld()) ||
+	    !controller.Update(seconds, id == character_ ? input : CharacterInput{}, frame.scratchWorld))
+		return false;
+	if (object.respawn && object.respawn->HasCrossed(controller.GetPosition()) &&
+	    !frame.respawns.Teleport(frame.working, id, controller, spawns_.at(id), frame.scratchWorld)) {
+		return false;
+	}
+	return SceneHierarchy::SetWorldPosition(frame.working, id, controller.GetPosition());
+}
+
+bool SceneSimulation::AdvanceFrameObjects(FrameUpdate &frame, float seconds, const SceneControls &controls,
+    SceneObjectId *invalidObject) {
+	if (const auto found = frame.orbits.find(camera_);
+	    found != frame.orbits.end() &&
 	    !found->second.Update(seconds, controls.orbit,
-	                          *working.FindObject(camera_)->followCamera)) {
-		return failObject(camera_, "Could not update the Orbit Camera.");
+	                          *frame.working.FindObject(camera_)->followCamera)) {
+		return FailFrameObject(camera_, "Could not update the Orbit Camera.", invalidObject);
 	}
 
-	auto scratchWorld = world_;
-	FrameRespawns respawns;
-	SceneCameraUtils::FollowObstacleCache cameraObstacles(working);
-	const auto advanceCharacter = [&](SceneObjectId id, const SceneObject &object,
-	                                  CharacterController &controller) {
-		if (!object.collider || !object.character ||
-		    !SynchronizeCharacterCollision(working, id, controller, scratchWorld, physics.GetWorld()) ||
-		    !controller.Update(seconds, id == character_ ? controls.character : CharacterInput{}, scratchWorld))
-			return false;
-		if (object.respawn && object.respawn->HasCrossed(controller.GetPosition()) &&
-		    !respawns.Teleport(working, id, controller, spawns_.at(id), scratchWorld)) {
-			return false;
-		}
-		if (!SceneHierarchy::SetWorldPosition(working, id, controller.GetPosition()))
-			return false;
-		cameraObstacles.TransformChanged(id);
-		return true;
-	};
+	SceneCameraUtils::FollowObstacleCache cameraObstacles(frame.working);
 	// 親と追従対象を先に更新する。カメラを親にしたキャラクターも同じ依存順で処理する。
 	for (const auto id : updateOrder_) {
-		const auto *object = working.FindObject(id);
+		const auto *object = frame.working.FindObject(id);
 		if (!object)
-			return failObject(id, "An object in the update order is missing.");
-		if (!SceneActivity::IsActive(working, id))
+			return FailFrameObject(id, "An object in the update order is missing.", invalidObject);
+		if (!SceneActivity::IsActive(frame.working, id))
 			continue;
 		// 親の追従・移動を反映した後も、動的な剛体のワールド姿勢を保持する。
 		if (object->HasEnabledRigidBody()) {
-			if (!physics.ApplyBodyPose(working, id))
-				return failObject(id, "Could not apply the Rigid Body pose.");
+			if (!frame.physics.ApplyBodyPose(frame.working, id))
+				return FailFrameObject(id, "Could not apply the Rigid Body pose.", invalidObject);
 			cameraObstacles.TransformChanged(id);
 		}
 
-		if (const auto entry = controllers.find(id);
-		    entry != controllers.end() && !advanceCharacter(id, *object, entry->second)) {
-			return failObject(id, "Could not update the Character Controller.");
+		if (const auto entry = frame.controllers.find(id); entry != frame.controllers.end()) {
+			if (!AdvanceFrameCharacter(frame, id, *object, entry->second, seconds, controls.character))
+				return FailFrameObject(id, "Could not update the Character Controller.", invalidObject);
+			cameraObstacles.TransformChanged(id);
 		}
 
 		if (object->followCamera &&
-		    !UpdateFollowCamera(working, id, *object, seconds, respawns.characters,
-		                        orbits, follows, cameraObstacles))
-			return failObject(id, "Could not update the Follow Camera.");
+		    !UpdateFollowCamera(frame.working, id, *object, seconds, frame.respawns.characters,
+		                        frame.orbits, frame.follows, cameraObstacles))
+			return FailFrameObject(id, "Could not update the Follow Camera.", invalidObject);
 	}
+	return true;
+}
 
-	auto pose = pose_;
+bool SceneSimulation::FinalizeFrame(FrameUpdate &frame, float seconds, SceneObjectId *invalidObject) {
+	if (camera_ && (!SceneCameraUtils::GetWorldPose(frame.working, camera_, frame.pose) ||
+	                !Camera::IsValidPose(frame.pose)))
+		return FailFrameObject(camera_, "Could not resolve the Camera pose.", invalidObject);
 
-	if (camera_ && (!SceneCameraUtils::GetWorldPose(working, camera_, pose) ||
-	                !Camera::IsValidPose(pose)))
-		return failObject(camera_, "Could not resolve the Camera pose.");
-
-	auto transition = cameraTransition_;
-	if (!AdvanceCameraTransition(seconds, transition, pose)) {
+	if (!AdvanceCameraTransition(seconds, frame.transition, frame.pose)) {
 		return false;
 	}
 
 	// 落下復帰の位置を剛体にも反映し、次のフレームで復帰距離を速度に変換しない。
-	if (!respawns.characters.empty() && physics.GetWorld() &&
-	    !physics.Configure(working, true, lastUpdateError_)) {
+	if (!frame.respawns.characters.empty() && frame.physics.GetWorld() &&
+	    !frame.physics.Configure(frame.working, true, lastUpdateError_)) {
 		return false;
 	}
 
-	CollisionWorld inputWorld;
-	if (!SynchronizeCharacterCollisions(working, controllers, physics.GetWorld(),
-	                                    character_, scratchWorld, inputWorld)) {
+	if (!SynchronizeCharacterCollisions(frame.working, frame.controllers, frame.physics.GetWorld(),
+	                                    character_, frame.scratchWorld, frame.inputWorld)) {
 		return false;
 	}
 
 	// 落下復帰の瞬間移動経路は検知せず、終点の接触だけ処理する。
-	if (triggers && !triggers->Update(working, respawns.movedSubtrees))
+	if (frame.triggers && !frame.triggers->Update(frame.working, frame.respawns.movedSubtrees))
 		return false;
 
-	auto particles = particles_;
-	if (!particles.Advance(working, seconds, lastUpdateError_))
+	if (!frame.particles.Advance(frame.working, seconds, lastUpdateError_))
 		return false;
-	auto animators = animators_;
-	if (!animators.Advance(working, seconds, lastUpdateError_))
+	if (!frame.animators.Advance(frame.working, seconds, lastUpdateError_))
 		return false;
+	return true;
+}
 
-	if (triggers) {
-		AppendFinalContactEvents(triggerEvents, *triggers);
+void SceneSimulation::CommitFrame(FrameUpdate &frame) {
+	if (frame.triggers) {
+		AppendFinalContactEvents(frame.triggerEvents, *frame.triggers);
 		// 接触イベントの組み立てまで成功してから、作業中の状態を反映する。
-		frameEvents_ = std::move(triggerEvents);
-		triggers_ = std::move(*triggers);
+		frameEvents_ = std::move(frame.triggerEvents);
+		triggers_ = std::move(*frame.triggers);
 	}
 
-	scene_.AdoptValidated(working);
-	controllers_.swap(controllers);
-	motion_ = std::move(motion);
-	animations_ = std::move(animations);
-	animationClips_ = std::move(clips);
-	pendingActionSignals_.swap(clipSignals);
-	particles_ = std::move(particles);
-	animators_ = std::move(animators);
-	physics_ = std::move(physics);
-	world_ = std::move(inputWorld);
-	followPoses_ = std::move(follows);
-	orbitStates_ = std::move(orbits);
-	pose_ = pose;
-	cameraTransition_ = transition;
+	scene_.AdoptValidated(frame.working);
+	controllers_.swap(frame.controllers);
+	motion_ = std::move(frame.motion);
+	animations_ = std::move(frame.animations);
+	animationClips_ = std::move(frame.clips);
+	pendingActionSignals_.swap(frame.clipSignals);
+	particles_ = std::move(frame.particles);
+	animators_ = std::move(frame.animators);
+	physics_ = std::move(frame.physics);
+	world_ = std::move(frame.inputWorld);
+	followPoses_ = std::move(frame.follows);
+	orbitStates_ = std::move(frame.orbits);
+	pose_ = frame.pose;
+	cameraTransition_ = frame.transition;
 
-	if (respawns.characters.contains(character_)) {
+	if (frame.respawns.characters.contains(character_)) {
 		++respawnCount_;
 	}
+}
 
+bool SceneSimulation::Advance(float seconds, const SceneControls &controls,
+                              SceneObjectId *invalidObject) {
+	assert(playing_ && std::isfinite(seconds) && seconds >= 0);
+	lastUpdateError_.clear();
+	FrameUpdate frame(*this, seconds);
+	if (!AdvanceFrameMotion(frame, seconds) ||
+	    !AdvanceFrameObjects(frame, seconds, controls, invalidObject) ||
+	    !FinalizeFrame(frame, seconds, invalidObject)) {
+		return false;
+	}
+	CommitFrame(frame);
 	return true;
 }
 
