@@ -42,6 +42,142 @@ void RequireKeys(const std::vector<Key> &keys, double duration,
 		prior = key.seconds;
 	}
 }
+void RequireVertexWeights(const ModelVertexWeights &weights,
+                          std::size_t boneCount) {
+	double sum = 0;
+	std::set<std::uint32_t> used;
+	for (std::size_t j = 0;
+	     j < ModelVertexWeights::kMaximumInfluences; ++j) {
+		const float w = weights.weights[j];
+		const auto bone = weights.bones[j];
+		if (!std::isfinite(w) || w < 0 || w > 1 ||
+		    (w > 0 && (bone >= boneCount ||
+		               !used.insert(bone).second)))
+			throw std::runtime_error(
+			    "Animated vertex weights are invalid.");
+		sum += w;
+	}
+	if (sum != 0 && std::abs(sum - 1) > .0001)
+		throw std::runtime_error(
+		    "Animated vertex weights must sum to one.");
+}
+
+void RequireVertices(const ModelAnimationMesh &part) {
+	for (std::size_t i = 0; i < part.mesh.vertices.size(); ++i) {
+		const auto &v = part.mesh.vertices[i];
+		if (!MathUtils::IsFinite(v.position) ||
+		    !MathUtils::IsFinite(v.normal) ||
+		    !MathUtils::IsFinite(v.color) ||
+		    !MathUtils::IsFinite(v.texcoord))
+			throw std::runtime_error(
+			    "Animated vertex contains non-finite data.");
+		RequireVertexWeights(part.weights[i], part.bones.size());
+	}
+}
+
+void RequireMeshes(const std::vector<ModelAnimationMesh> &meshes,
+                   std::size_t nodeCount) {
+	std::size_t vertices = 0, indices = 0;
+
+	for (const auto &part : meshes) {
+		if (part.node >= nodeCount ||
+		    part.bones.size() > ModelAnimationData::kMaximumBones ||
+		    part.mesh.vertices.empty() || part.mesh.indices.empty() ||
+		    part.mesh.indices.size() % 3 ||
+		    part.weights.size() != part.mesh.vertices.size() ||
+		    part.mesh.vertices.size() > ModelAnimationData::kMaximumVertices - vertices ||
+		    part.mesh.indices.size() > ModelAnimationData::kMaximumIndices - indices)
+			throw std::runtime_error(
+			    "Animated mesh count or references are invalid.");
+		vertices += part.mesh.vertices.size();
+		indices += part.mesh.indices.size();
+
+		for (const auto &bone : part.bones) {
+			if (bone.node >= nodeCount)
+				throw std::runtime_error("Animation bone node is missing.");
+			RequireMatrix(bone.inverseBind);
+		}
+
+		if (std::ranges::any_of(part.mesh.indices,
+		                        [count = part.mesh.vertices.size()](auto index) {
+			                        return index >= count;
+		                        }))
+			throw std::runtime_error("Animated mesh index is out of range.");
+		RequireVertices(part);
+	}
+}
+
+void RequireScales(const std::vector<ModelVectorKey> &scales) {
+	for (std::size_t i = 0; i < scales.size(); ++i) {
+		const auto &s = scales[i].value;
+		if (s.x == 0 || s.y == 0 || s.z == 0)
+			throw std::runtime_error(
+			    "Animated scale must be nonzero.");
+		if (i && !scales[i - 1].step) {
+			const auto &p = scales[i - 1].value;
+			if (std::signbit(s.x) != std::signbit(p.x) ||
+			    std::signbit(s.y) != std::signbit(p.y) ||
+			    std::signbit(s.z) != std::signbit(p.z))
+				throw std::runtime_error(
+				    "Interpolated scale must not cross zero.");
+		}
+	}
+}
+
+void RequireRotations(const std::vector<ModelRotationKey> &rotations) {
+	for (const auto &key : rotations) {
+		const auto &q = key.value;
+		const double length = double(q.x) * q.x +
+		                      double(q.y) * q.y +
+		                      double(q.z) * q.z + double(q.w) * q.w;
+		if (std::abs(length - 1) > .0001)
+			throw std::runtime_error(
+			    "Animation rotations must be normalized.");
+	}
+}
+
+void RequireTracks(const ModelAnimationClip &clip,
+                   const std::vector<ModelAnimationNode> &nodes,
+                   std::size_t &total) {
+	std::set<std::uint32_t> tracked;
+	for (const auto &track : clip.tracks) {
+		if (track.node >= nodes.size() ||
+		    !nodes[track.node].hasBindTransform ||
+		    !tracked.insert(track.node).second ||
+		    track.before < ModelAnimationTrack::Boundary::DEFAULT ||
+		    track.before > ModelAnimationTrack::Boundary::REPEAT ||
+		    track.after < ModelAnimationTrack::Boundary::DEFAULT ||
+		    track.after > ModelAnimationTrack::Boundary::REPEAT ||
+		    (track.positions.empty() && track.scales.empty() &&
+		     track.rotations.empty()))
+			throw std::runtime_error(
+			    "Animation track target or boundary mode is invalid.");
+		RequireKeys(track.positions, clip.duration, total);
+		RequireKeys(track.scales, clip.duration, total);
+		RequireKeys(track.rotations, clip.duration, total);
+		RequireScales(track.scales);
+		RequireRotations(track.rotations);
+	}
+}
+
+void RequireClips(const std::vector<ModelAnimationClip> &clips,
+                  const std::vector<ModelAnimationNode> &nodes) {
+	std::size_t total = 0;
+	std::set<std::string> names;
+
+	for (const auto &clip : clips) {
+		if (clip.name.empty() || !names.insert(clip.name).second ||
+		    !std::isfinite(clip.duration) || clip.duration <= 0 ||
+		    clip.duration > ModelAnimationData::kMaximumDuration ||
+		    clip.tracks.empty() ||
+		    clip.tracks.size() > nodes.size())
+			throw std::runtime_error(
+			    "Animation clip name, duration or tracks are invalid.");
+		RequireTracks(clip, nodes, total);
+
+	}
+}
+
 } // namespace
 
 bool ModelAnimationData::IsValid(std::string &error) const {
@@ -64,113 +200,9 @@ bool ModelAnimationData::IsValid(std::string &error) const {
 				    "Animation bind transform is invalid.");
 		}
 
-		std::size_t vertices = 0, indices = 0;
+		RequireMeshes(meshes, nodes.size());
 
-		for (const auto &part : meshes) {
-			if (part.node >= nodes.size() ||
-			    part.bones.size() > kMaximumBones ||
-			    part.mesh.vertices.empty() || part.mesh.indices.empty() ||
-			    part.mesh.indices.size() % 3 ||
-			    part.weights.size() != part.mesh.vertices.size() ||
-			    part.mesh.vertices.size() > kMaximumVertices - vertices ||
-			    part.mesh.indices.size() > kMaximumIndices - indices)
-				throw std::runtime_error(
-				    "Animated mesh count or references are invalid.");
-			vertices += part.mesh.vertices.size();
-			indices += part.mesh.indices.size();
-
-			for (const auto &bone : part.bones) {
-				if (bone.node >= nodes.size())
-					throw std::runtime_error("Animation bone node is missing.");
-				RequireMatrix(bone.inverseBind);
-			}
-
-			if (std::ranges::any_of(part.mesh.indices,
-			                        [count = part.mesh.vertices.size()](auto index) {
-				                        return index >= count;
-			                        }))
-				throw std::runtime_error("Animated mesh index is out of range.");
-			for (std::size_t i = 0; i < part.mesh.vertices.size(); ++i) {
-				const auto &v = part.mesh.vertices[i];
-				if (!MathUtils::IsFinite(v.position) ||
-				    !MathUtils::IsFinite(v.normal) ||
-				    !MathUtils::IsFinite(v.color) ||
-				    !MathUtils::IsFinite(v.texcoord))
-					throw std::runtime_error(
-					    "Animated vertex contains non-finite data.");
-				double sum = 0;
-				std::set<std::uint32_t> used;
-				for (std::size_t j = 0;
-				     j < ModelVertexWeights::kMaximumInfluences; ++j) {
-					const float w = part.weights[i].weights[j];
-					const auto bone = part.weights[i].bones[j];
-					if (!std::isfinite(w) || w < 0 || w > 1 ||
-					    (w > 0 && (bone >= part.bones.size() ||
-					               !used.insert(bone).second)))
-						throw std::runtime_error(
-						    "Animated vertex weights are invalid.");
-					sum += w;
-				}
-				if (sum != 0 && std::abs(sum - 1) > .0001)
-					throw std::runtime_error(
-					    "Animated vertex weights must sum to one.");
-			}
-		}
-
-		std::size_t total = 0;
-		std::set<std::string> names;
-
-		for (const auto &clip : clips) {
-			if (clip.name.empty() || !names.insert(clip.name).second ||
-			    !std::isfinite(clip.duration) || clip.duration <= 0 ||
-			    clip.duration > kMaximumDuration || clip.tracks.empty() ||
-			    clip.tracks.size() > nodes.size())
-				throw std::runtime_error(
-				    "Animation clip name, duration or tracks are invalid.");
-			std::set<std::uint32_t> tracked;
-
-			for (const auto &track : clip.tracks) {
-				if (track.node >= nodes.size() ||
-				    !nodes[track.node].hasBindTransform ||
-				    !tracked.insert(track.node).second ||
-				    track.before < ModelAnimationTrack::Boundary::DEFAULT ||
-				    track.before > ModelAnimationTrack::Boundary::REPEAT ||
-				    track.after < ModelAnimationTrack::Boundary::DEFAULT ||
-				    track.after > ModelAnimationTrack::Boundary::REPEAT ||
-				    (track.positions.empty() && track.scales.empty() &&
-				     track.rotations.empty()))
-					throw std::runtime_error(
-					    "Animation track target or boundary mode is invalid.");
-				RequireKeys(track.positions, clip.duration, total);
-				RequireKeys(track.scales, clip.duration, total);
-				RequireKeys(track.rotations, clip.duration, total);
-
-				for (std::size_t i = 0; i < track.scales.size(); ++i) {
-					const auto &s = track.scales[i].value;
-					if (s.x == 0 || s.y == 0 || s.z == 0)
-						throw std::runtime_error(
-						    "Animated scale must be nonzero.");
-					if (i && !track.scales[i - 1].step) {
-						const auto &p = track.scales[i - 1].value;
-						if (std::signbit(s.x) != std::signbit(p.x) ||
-						    std::signbit(s.y) != std::signbit(p.y) ||
-						    std::signbit(s.z) != std::signbit(p.z))
-							throw std::runtime_error(
-							    "Interpolated scale must not cross zero.");
-					}
-				}
-
-				for (const auto &key : track.rotations) {
-					const auto &q = key.value;
-					const double length = double(q.x) * q.x +
-					                      double(q.y) * q.y +
-					                      double(q.z) * q.z + double(q.w) * q.w;
-					if (std::abs(length - 1) > .0001)
-						throw std::runtime_error(
-						    "Animation rotations must be normalized.");
-				}
-			}
-		}
+		RequireClips(clips, nodes);
 
 		error.clear();
 		return true;
