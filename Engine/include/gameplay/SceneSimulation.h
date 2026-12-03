@@ -479,6 +479,45 @@ class SceneSimulation {
 	/// <param name="invalidObject">指定時は問題のIDを設定する</param>
 	/// <param name="frame">今回の入力と遅延操作を進める時間。Play開始時は空</param>
 	/// <returns>true:成功 false:設定や適用先の状態が無効</returns>
+	struct TriggerActionBatch;
+	enum class CollectedAction;
+	static CollectedAction CollectGameAction(TriggerActionBatch &batch, const TriggerAction &action, std::string &error);
+	CollectedAction CollectMovementAction(TriggerActionBatch &batch, const ActionSignal &signal, const TriggerAction &action, std::string &error, SceneObjectId *invalidObject);
+	CollectedAction CollectPlaybackAction(TriggerActionBatch &batch, const TriggerAction &action, const SceneObject *target, std::string &error, SceneObjectId *invalidObject);
+	static CollectedAction CollectEffectAction(TriggerActionBatch &batch, const ActionSignal &signal, const TriggerAction &action, const SceneObject *target, std::string &error, SceneObjectId *invalidObject);
+	bool CollectActionOperation(TriggerActionBatch &batch, const ActionSignal &signal, const TriggerAction &action,
+	    const SceneObject *target, std::string &error, SceneObjectId *invalidObject);
+	bool MatchesSignalAction(const TriggerActionBatch &batch, const ActionSignal &signal,
+	                         const TriggerAction &action, std::size_t i,
+	                         const TriggerFrameInput &frame,
+	                         std::span<const std::string_view> interactionActions) const;
+	bool ApplyTriggerTransformAnimations(const TriggerActionBatch &batch, Scene &candidate,
+	                                     std::vector<SceneObjectId> &transformed,
+	                                     std::string &error, SceneObjectId *invalidObject);
+	bool ApplyTriggerTeleports(const TriggerActionBatch &batch, std::string &error,
+	                           SceneObjectId *invalidObject);
+	bool CollectFrameTriggerActions(TriggerActionBatch &batch, const TriggerFrameInput &frame,
+	                                std::string &error, SceneObjectId *invalidObject);
+	bool ScheduleDelayedAction(const ActionSignal &signal, std::size_t i, float delaySeconds,
+	                           std::string &error, SceneObjectId *invalidObject);
+	bool ApplyTriggerCameraAndCheckpoints(
+	    const TriggerActionBatch &batch,
+	    const std::map<SceneObjectId, DirectX::XMFLOAT3> &checkpointPositions,
+	    bool changingCamera, std::string &error, SceneObjectId *invalidObject);
+	bool CollectSignalActions(TriggerActionBatch &batch, const ActionSignal &signal,
+	    const std::vector<TriggerAction> &actions, std::size_t firstAction, std::size_t endAction,
+	    const TriggerFrameInput &frame, std::span<const std::string_view> interactionActions,
+	    std::string &error, SceneObjectId *invalidObject);
+	bool CollectTriggerOperations(TriggerActionBatch &batch, const TriggerFrameInput &frame,
+	    std::span<const std::string_view> interactionActions, std::string &error, SceneObjectId *invalidObject);
+	bool ApplyTriggerActivity(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject);
+	bool ApplyTriggerSceneChanges(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject);
+	bool ApplyTriggerRespawns(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject, std::map<SceneObjectId, DirectX::XMFLOAT3> &respawnPositions);
+	bool ApplyTriggerPlayback(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject);
+	bool ApplyTriggerEffects(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject);
+	bool ApplyTriggerLaunches(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject, const std::map<SceneObjectId, DirectX::XMFLOAT3> &respawnPositions);
+	bool ApplyTriggerClips(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject);
+
 	bool ApplyTriggerActions(std::string &error,
 	                         SceneObjectId *invalidObject,
 	                         const TriggerFrameInput &frame);

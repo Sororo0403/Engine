@@ -278,47 +278,8 @@ void SceneSimulation::QueueNamedInputSignals(
 	}
 }
 
-bool SceneSimulation::ApplyTriggerActions(
-    std::string &error, SceneObjectId *invalidObject, const TriggerFrameInput &frame) {
-	error.clear();
-	std::vector<ActionSignal> signals;
-	// 今回の時間と接触の扱いは、操作を処理する前の一時停止状態で決まる。
-	const bool pausedAtFrameStart = gamePaused_;
-
-	if (!pausedAtFrameStart) {
-		// 期限を迎えた予約と前フレームからの通知を、今回の接触より先に処理する。
-		CollectQueuedActionSignals(frame.seconds, signals);
-		QueueActionSignals(frameEvents_, signals);
-	}
-
-	std::array<std::string_view, GameActionBinding::kMaximumCount> pressedNames;
-	std::size_t pressedCount = 0;
-	for (const auto &input : frame.namedActions) {
-		if (input.pressed)
-			pressedNames[pressedCount++] = input.name;
-	}
-	const std::span<const std::string_view> pressedActions{pressedNames.data(), pressedCount};
-	// UIに入力を渡した場合も、グローバルな INPUT_PRESSED は元の一覧を使う。
-	const auto interactionActions = frame.blockNamedInteraction
-	                                    ? std::span<const std::string_view>{}
-	                                    : pressedActions;
-
-	if (frame.interactPressed || !interactionActions.empty()) {
-		QueueInteractionSignals(signals);
-	}
-
-	std::set<std::pair<SceneObjectId, std::size_t>> occupied;
-	if (!pausedAtFrameStart)
-		QueueOccupancySignals(signals, occupied);
-	std::ranges::transform(ui_.GetClicks(), std::back_inserter(signals),
-	                       [](SceneObjectId button) {
-	                       return ActionSignal{button, TriggerAction::Event::BUTTON_CLICK};
-	                       });
-	if (const auto button = ui_.GetFocusEntered())
-		signals.push_back({button, TriggerAction::Event::BUTTON_FOCUS});
-	QueueNamedInputSignals(pressedActions, signals);
-
-	auto fired = firedActions_;
+struct SceneSimulation::TriggerActionBatch {
+	decltype(firedActions_) fired;
 	std::map<SceneObjectId, bool> requested;
 	std::map<SceneObjectId, SceneMotion::Playback> motionPlayback;
 	std::map<SceneObjectId, TriggerAction::Operation> animationPlayback;
@@ -327,7 +288,7 @@ bool SceneSimulation::ApplyTriggerActions(
 	std::map<SceneObjectId, bool> clipPaused;
 	std::vector<SceneObjectId> particleBursts;
 	std::vector<ScriptMessage> scriptMessages;
-	auto audio = audioActions_;
+	decltype(audioActions_) audio;
 	std::map<SceneObjectId, SceneObjectId> destinations;
 	// 同じ更新で同じキャラクターに複数の設定が届いた場合は、最後の設定を使う。
 	std::map<SceneObjectId, SceneObjectId> checkpoints;
@@ -335,12 +296,300 @@ bool SceneSimulation::ApplyTriggerActions(
 	std::set<SceneObjectId> respawns;
 	SceneObjectId selectedCamera = 0;
 	float cameraBlendSeconds = 0;
-	auto requestedScene = pendingScene_;
-	bool quit = quitRequested_;
-	bool nextPaused = pausedAtFrameStart;
+	decltype(pendingScene_) requestedScene;
+	bool quit = false;
+	bool nextPaused = false;
+	bool pausedAtFrameStart = false;
+	std::vector<ActionSignal> signals;
+	std::set<std::pair<SceneObjectId, std::size_t>> occupied;
+};
 
-	for (std::size_t signalIndex = 0; signalIndex < signals.size(); ++signalIndex) {
-		const auto signal = signals[signalIndex];
+enum class SceneSimulation::CollectedAction { UNHANDLED, HANDLED, FAILED };
+
+SceneSimulation::CollectedAction SceneSimulation::CollectGameAction(TriggerActionBatch &batch, const TriggerAction &action, std::string &error) {
+	if (action.IsPauseOperation()) {
+		batch.nextPaused =
+		    action.operation == TriggerAction::Operation::TOGGLE_PAUSE
+		        ? !batch.nextPaused
+		        : action.operation ==
+		              TriggerAction::Operation::PAUSE_GAME;
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.operation == TriggerAction::Operation::QUIT_GAME) {
+		batch.quit = true;
+		return CollectedAction::HANDLED;
+	}
+
+	const bool restart = action.operation == TriggerAction::Operation::RESTART_SCENE;
+	if (restart || action.operation == TriggerAction::Operation::LOAD_SCENE) {
+		if (!restart && action.scenePath.empty()) {
+			error = "Load Scene requires a destination scene asset.";
+			return CollectedAction::FAILED;
+		}
+
+		// 同じ更新に複数の要求があれば、既存の操作順で最後の要求を使用する。
+		if (restart) {
+			batch.requestedScene = SceneRestartRequest{};
+		} else {
+			batch.requestedScene = SceneLoadRequest{
+			    PathUtils::ResolveFromExecutable(action.scenePath), action.arrivalTag};
+		}
+		return CollectedAction::HANDLED;
+	}
+	return CollectedAction::UNHANDLED;
+}
+
+SceneSimulation::CollectedAction SceneSimulation::CollectMovementAction(TriggerActionBatch &batch, const ActionSignal &signal, const TriggerAction &action, std::string &error, SceneObjectId *invalidObject) {
+	if (action.operation == TriggerAction::Operation::SET_CAMERA) {
+		batch.selectedCamera = action.target;
+		batch.cameraBlendSeconds = action.cameraBlendSeconds;
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.operation ==
+	    TriggerAction::Operation::LAUNCH_CHARACTER) {
+		batch.launches[action.target] = action.launchSpeed;
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.operation ==
+	    TriggerAction::Operation::RESPAWN_CHARACTER) {
+		batch.respawns.insert(action.target);
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.UsesDestination()) {
+		const bool settingCheckpoint =
+		    action.operation ==
+		    TriggerAction::Operation::SET_CHECKPOINT;
+		if (!scene_.Contains(action.destination)) {
+			error = "Teleport and Set Checkpoint require an existing "
+			        "destination.";
+			if (invalidObject) {
+				*invalidObject = signal.receiver;
+			}
+
+			return CollectedAction::FAILED;
+		}
+
+		if (settingCheckpoint) {
+			batch.checkpoints[action.target] = action.destination;
+		} else {
+			batch.destinations[action.target] = action.destination;
+		}
+
+		return CollectedAction::HANDLED;
+	}
+	return CollectedAction::UNHANDLED;
+}
+
+SceneSimulation::CollectedAction SceneSimulation::CollectPlaybackAction(TriggerActionBatch &batch, const TriggerAction &action, const SceneObject *target, std::string &error, SceneObjectId *invalidObject) {
+	if (action.IsMotionPathOperation()) {
+		batch.motionPlayback[action.target] =
+		    action.operation ==
+		            TriggerAction::Operation::PLAY_MOTION_PATH
+		        ? SceneMotion::Playback::FORWARD
+		    : action.operation ==
+		            TriggerAction::Operation::REVERSE_MOTION_PATH
+		        ? SceneMotion::Playback::REVERSE
+		        : SceneMotion::Playback::PAUSE;
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.operation == TriggerAction::Operation::PAUSE_ANIMATION_CLIP ||
+	    action.operation == TriggerAction::Operation::RESUME_ANIMATION_CLIP) {
+		if (!target->animationClip) {
+			error = "Animation Clip controls require a target Animation Clip.";
+			if (invalidObject)
+				*invalidObject = action.target;
+			return CollectedAction::FAILED;
+		}
+
+		batch.clipPaused[action.target] =
+		    action.operation == TriggerAction::Operation::PAUSE_ANIMATION_CLIP;
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.operation == TriggerAction::Operation::PLAY_ANIMATION_CLIP) {
+		batch.clipPaused.erase(action.target);
+		// 先頭のマーカーは、ボタン操作と同じ更新で発火させる。
+		// 同じクリップは1更新につき一度だけ開始し、循環するマーカーも打ち切る。
+		const bool dispatchNow = !batch.pausedAtFrameStart && target->animationClip &&
+		    SceneActivity::IsActive(scene_, action.target);
+		if (batch.animationClips.try_emplace(action.target, dispatchNow).second &&
+		    dispatchNow) {
+			QueueClipMarkers(*target, action.target, -1, 0, batch.signals);
+		}
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.IsTransformAnimationOperation()) {
+		batch.animationPlayback[action.target] = action.operation;
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.IsAnimatorOperation()) {
+		batch.animatorPlayback[action.target] = action.operation;
+		return CollectedAction::HANDLED;
+	}
+	return CollectedAction::UNHANDLED;
+}
+
+SceneSimulation::CollectedAction SceneSimulation::CollectEffectAction(TriggerActionBatch &batch, const ActionSignal &signal, const TriggerAction &action, const SceneObject *target, std::string &error, SceneObjectId *invalidObject) {
+	if (action.operation == TriggerAction::Operation::EMIT_PARTICLES) {
+		batch.particleBursts.push_back(action.target);
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.operation ==
+	    TriggerAction::Operation::SEND_SCRIPT_MESSAGE) {
+		batch.scriptMessages.push_back(
+		    {action.target, signal.receiver, action.messageName});
+		return CollectedAction::HANDLED;
+	}
+
+	if (action.IsAudioOperation()) {
+		if (!target->audioSource) {
+			error = std::format("Trigger Actions on object ID {} need "
+			                    "an Audio Source on target ID {}.",
+			                    signal.receiver, action.target);
+			if (invalidObject) {
+				*invalidObject = signal.receiver;
+			}
+
+			return CollectedAction::FAILED;
+		}
+
+		batch.audio.push_back(
+		    {action.target,
+		     action.operation == TriggerAction::Operation::PLAY_AUDIO
+		         ? SceneAudioAction::Operation::PLAY
+		         : SceneAudioAction::Operation::STOP});
+
+		return CollectedAction::HANDLED;
+	}
+	return CollectedAction::UNHANDLED;
+}
+
+bool SceneSimulation::CollectActionOperation(TriggerActionBatch &batch, const ActionSignal &signal, const TriggerAction &action,
+    const SceneObject *target, std::string &error, SceneObjectId *invalidObject) {
+	auto status = CollectGameAction(batch, action, error);
+	if (status == CollectedAction::UNHANDLED)
+		status = CollectMovementAction(batch, signal, action, error, invalidObject);
+	if (status == CollectedAction::UNHANDLED)
+		status = CollectPlaybackAction(batch, action, target, error, invalidObject);
+	if (status == CollectedAction::UNHANDLED)
+		status = CollectEffectAction(batch, signal, action, target, error, invalidObject);
+	if (status != CollectedAction::UNHANDLED)
+		return status == CollectedAction::HANDLED;
+	auto entry =
+	    batch.requested.try_emplace(action.target, target->active).first;
+	switch (action.operation) {
+	case TriggerAction::Operation::ENABLE:
+		entry->second = true;
+		break;
+	case TriggerAction::Operation::DISABLE:
+		entry->second = false;
+		break;
+	case TriggerAction::Operation::TOGGLE:
+		entry->second = !entry->second;
+		break;
+	default:
+		// 有効状態を変更しない操作は、上の分岐で処理済み。
+		break;
+	}
+	return true;
+}
+
+bool SceneSimulation::MatchesSignalAction(
+    const TriggerActionBatch &batch, const ActionSignal &signal, const TriggerAction &action,
+    std::size_t i, const TriggerFrameInput &frame,
+    std::span<const std::string_view> interactionActions) const {
+	const auto key = std::pair{signal.receiver, i};
+	if (action.event != signal.event ||
+	    (!signal.delayElapsed && action.once && batch.fired.contains(key)) ||
+	    (!signal.actionIndex &&
+	     !MatchesContact(action, scene_.FindObject(signal.other)))) {
+		return false;
+	}
+
+	if (!signal.delayElapsed &&
+	    action.event == TriggerAction::Event::INTERACT) {
+		const bool pressed =
+		    action.inputAction.empty()
+		        ? frame.interactPressed
+		        : std::ranges::find(interactionActions, action.inputAction) != interactionActions.end();
+		if (!pressed)
+			return false;
+	}
+	return true;
+}
+
+bool SceneSimulation::ScheduleDelayedAction(const ActionSignal &signal, std::size_t i,
+                                            float delaySeconds, std::string &error,
+                                            SceneObjectId *invalidObject) {
+	if (delayedActions_.size() >= kMaximumDelayedTriggerActions) {
+		error = "Delayed Trigger Actions limit exceeded.";
+		if (invalidObject)
+			*invalidObject = signal.receiver;
+		return false;
+	}
+
+	delayedActions_.push_back(
+	    {{signal.receiver, signal.event, signal.other, i, true},
+	     delaySeconds});
+	return true;
+}
+
+bool SceneSimulation::CollectSignalActions(TriggerActionBatch &batch, const ActionSignal &signal,
+    const std::vector<TriggerAction> &actions, std::size_t firstAction, std::size_t endAction,
+    const TriggerFrameInput &frame, std::span<const std::string_view> interactionActions,
+    std::string &error, SceneObjectId *invalidObject) {
+	for (std::size_t i = firstAction; i < endAction; ++i) {
+		const auto &action = actions[i];
+		const auto key = std::pair{signal.receiver, i};
+
+		if (!MatchesSignalAction(batch, signal, action, i, frame, interactionActions))
+			continue;
+
+		const auto *target = scene_.FindObject(action.target);
+
+		if (!action.IsValid() || (action.UsesTarget() && !target)) {
+			error = std::format("Trigger Actions on object ID {} have an "
+			                    "invalid action or target.",
+			                    signal.receiver);
+			if (invalidObject) {
+				*invalidObject = signal.receiver;
+			}
+
+			return false;
+		}
+
+		if ((action.TargetsContactCharacter() && !controllers_.contains(action.target)) ||
+		    !MatchesContactCharacter(action, signal.other))
+			continue;
+		// 履歴は操作の適用に成功したフレームだけ確定する。
+		if (action.once) {
+			batch.fired.insert(key);
+		}
+
+		if (!signal.delayElapsed && action.delaySeconds > 0) {
+			if (!ScheduleDelayedAction(signal, i, action.delaySeconds, error, invalidObject))
+				return false;
+			continue;
+		}
+
+		if (!CollectActionOperation(batch, signal, action, target, error, invalidObject))
+			return false;
+	}
+	return true;
+}
+
+bool SceneSimulation::CollectTriggerOperations(TriggerActionBatch &batch, const TriggerFrameInput &frame,
+    std::span<const std::string_view> interactionActions, std::string &error, SceneObjectId *invalidObject) {
+	for (std::size_t signalIndex = 0; signalIndex < batch.signals.size(); ++signalIndex) {
+		const auto signal = batch.signals[signalIndex];
 		const auto *object = scene_.FindObject(signal.receiver);
 
 		if (!object || !SceneActivity::IsActive(scene_, signal.receiver) ||
@@ -357,238 +606,17 @@ bool SceneSimulation::ApplyTriggerActions(
 			continue;
 		const auto endAction = signal.actionIndex ? firstAction + 1 : actions.size();
 
-		for (std::size_t i = firstAction; i < endAction; ++i) {
-			const auto &action = actions[i];
-			const auto key = std::pair{signal.receiver, i};
-
-			if (action.event != signal.event ||
-			    (!signal.delayElapsed && action.once && fired.contains(key)) ||
-			    (!signal.actionIndex &&
-			     !MatchesContact(action, scene_.FindObject(signal.other)))) {
-				continue;
-			}
-
-			if (!signal.delayElapsed &&
-			    action.event == TriggerAction::Event::INTERACT) {
-				const bool pressed =
-				    action.inputAction.empty()
-				        ? frame.interactPressed
-				        : std::ranges::find(interactionActions, action.inputAction) != interactionActions.end();
-				if (!pressed)
-					continue;
-			}
-
-			const auto *target = scene_.FindObject(action.target);
-
-			if (!action.IsValid() || (action.UsesTarget() && !target)) {
-				error = std::format("Trigger Actions on object ID {} have an "
-				                    "invalid action or target.",
-				                    signal.receiver);
-				if (invalidObject) {
-					*invalidObject = signal.receiver;
-				}
-
-				return false;
-			}
-
-			if ((action.TargetsContactCharacter() && !controllers_.contains(action.target)) ||
-			    !MatchesContactCharacter(action, signal.other))
-				continue;
-			// 履歴は操作の適用に成功したフレームだけ確定する。
-			if (action.once) {
-				fired.insert(key);
-			}
-
-			if (!signal.delayElapsed && action.delaySeconds > 0) {
-				if (delayedActions_.size() >= kMaximumDelayedTriggerActions) {
-					error = "Delayed Trigger Actions limit exceeded.";
-					if (invalidObject)
-						*invalidObject = signal.receiver;
-					return false;
-				}
-
-				delayedActions_.push_back(
-				    {{signal.receiver, signal.event, signal.other, i, true},
-				     action.delaySeconds});
-				continue;
-			}
-
-			if (action.IsPauseOperation()) {
-				nextPaused =
-				    action.operation == TriggerAction::Operation::TOGGLE_PAUSE
-				        ? !nextPaused
-				        : action.operation ==
-				              TriggerAction::Operation::PAUSE_GAME;
-				continue;
-			}
-
-			if (action.operation == TriggerAction::Operation::QUIT_GAME) {
-				quit = true;
-				continue;
-			}
-
-			const bool restart = action.operation == TriggerAction::Operation::RESTART_SCENE;
-			if (restart || action.operation == TriggerAction::Operation::LOAD_SCENE) {
-				if (!restart && action.scenePath.empty()) {
-					error = "Load Scene requires a destination scene asset.";
-					return false;
-				}
-
-				// 同じ更新に複数の要求があれば、既存の操作順で最後の要求を使用する。
-				if (restart) {
-					requestedScene = SceneRestartRequest{};
-				} else {
-					requestedScene = SceneLoadRequest{
-					    PathUtils::ResolveFromExecutable(action.scenePath), action.arrivalTag};
-				}
-				continue;
-			}
-
-			if (action.operation == TriggerAction::Operation::SET_CAMERA) {
-				selectedCamera = action.target;
-				cameraBlendSeconds = action.cameraBlendSeconds;
-				continue;
-			}
-
-			if (action.operation ==
-			    TriggerAction::Operation::LAUNCH_CHARACTER) {
-				launches[action.target] = action.launchSpeed;
-				continue;
-			}
-
-			if (action.operation ==
-			    TriggerAction::Operation::RESPAWN_CHARACTER) {
-				respawns.insert(action.target);
-				continue;
-			}
-
-			if (action.UsesDestination()) {
-				const bool settingCheckpoint =
-				    action.operation ==
-				    TriggerAction::Operation::SET_CHECKPOINT;
-				if (!scene_.Contains(action.destination)) {
-					error = "Teleport and Set Checkpoint require an existing "
-					        "destination.";
-					if (invalidObject) {
-						*invalidObject = signal.receiver;
-					}
-
-					return false;
-				}
-
-				if (settingCheckpoint) {
-					checkpoints[action.target] = action.destination;
-				} else {
-					destinations[action.target] = action.destination;
-				}
-
-				continue;
-			}
-
-			if (action.IsMotionPathOperation()) {
-				motionPlayback[action.target] =
-				    action.operation ==
-				            TriggerAction::Operation::PLAY_MOTION_PATH
-				        ? SceneMotion::Playback::FORWARD
-				    : action.operation ==
-				            TriggerAction::Operation::REVERSE_MOTION_PATH
-				        ? SceneMotion::Playback::REVERSE
-				        : SceneMotion::Playback::PAUSE;
-				continue;
-			}
-
-			if (action.operation == TriggerAction::Operation::PAUSE_ANIMATION_CLIP ||
-			    action.operation == TriggerAction::Operation::RESUME_ANIMATION_CLIP) {
-				if (!target->animationClip) {
-					error = "Animation Clip controls require a target Animation Clip.";
-					if (invalidObject)
-						*invalidObject = action.target;
-					return false;
-				}
-
-				clipPaused[action.target] =
-				    action.operation == TriggerAction::Operation::PAUSE_ANIMATION_CLIP;
-				continue;
-			}
-
-			if (action.operation == TriggerAction::Operation::PLAY_ANIMATION_CLIP) {
-				clipPaused.erase(action.target);
-				// 先頭のマーカーは、ボタン操作と同じ更新で発火させる。
-				// 同じクリップは1更新につき一度だけ開始し、循環するマーカーも打ち切る。
-				const bool dispatchNow = !pausedAtFrameStart && target->animationClip &&
-				    SceneActivity::IsActive(scene_, action.target);
-				if (animationClips.try_emplace(action.target, dispatchNow).second &&
-				    dispatchNow) {
-					QueueClipMarkers(*target, action.target, -1, 0, signals);
-				}
-				continue;
-			}
-
-			if (action.IsTransformAnimationOperation()) {
-				animationPlayback[action.target] = action.operation;
-				continue;
-			}
-
-			if (action.IsAnimatorOperation()) {
-				animatorPlayback[action.target] = action.operation;
-				continue;
-			}
-
-			if (action.operation == TriggerAction::Operation::EMIT_PARTICLES) {
-				particleBursts.push_back(action.target);
-				continue;
-			}
-
-			if (action.operation ==
-			    TriggerAction::Operation::SEND_SCRIPT_MESSAGE) {
-				scriptMessages.push_back(
-				    {action.target, signal.receiver, action.messageName});
-				continue;
-			}
-
-			if (action.IsAudioOperation()) {
-				if (!target->audioSource) {
-					error = std::format("Trigger Actions on object ID {} need "
-					                    "an Audio Source on target ID {}.",
-					                    signal.receiver, action.target);
-					if (invalidObject) {
-						*invalidObject = signal.receiver;
-					}
-
-					return false;
-				}
-
-				audio.push_back(
-				    {action.target,
-				     action.operation == TriggerAction::Operation::PLAY_AUDIO
-				         ? SceneAudioAction::Operation::PLAY
-				         : SceneAudioAction::Operation::STOP});
-
-				continue;
-			}
-
-			auto entry =
-			    requested.try_emplace(action.target, target->active).first;
-			switch (action.operation) {
-			case TriggerAction::Operation::ENABLE:
-				entry->second = true;
-				break;
-			case TriggerAction::Operation::DISABLE:
-				entry->second = false;
-				break;
-			case TriggerAction::Operation::TOGGLE:
-				entry->second = !entry->second;
-				break;
-			default:
-				// 有効状態を変更しない操作は、上の分岐で処理済み。
-				break;
-			}
-		}
+		if (!CollectSignalActions(batch, signal, actions, firstAction, endAction,
+		                          frame, interactionActions, error, invalidObject))
+			return false;
 	}
+	return true;
+}
 
+bool SceneSimulation::ApplyTriggerActivity(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject) {
 	std::vector<SceneActiveChange> changes;
 
-	for (const auto &[id, active] : requested) {
+	for (const auto &[id, active] : batch.requested) {
 		if (scene_.FindObject(id)->active != active) {
 			changes.push_back({id, active});
 		}
@@ -609,102 +637,131 @@ bool SceneSimulation::ApplyTriggerActions(
 
 		frameEvents_.swap(events);
 	}
+	return true;
+}
 
-	std::map<SceneObjectId, DirectX::XMFLOAT3> checkpointPositions;
-	if (!ResolveActionDestinations(scene_, checkpoints, checkpointPositions,
-	                               "Checkpoint destination has an invalid world transform.",
-	                               error, invalidObject)) {
-		return false;
+bool SceneSimulation::ApplyTriggerTransformAnimations(
+    const TriggerActionBatch &batch, Scene &candidate, std::vector<SceneObjectId> &transformed,
+    std::string &error, SceneObjectId *invalidObject) {
+	for (const auto &[id, operation] : batch.animationPlayback) {
+		const auto before = candidate.FindObject(id)->transform;
+		const auto control =
+		    operation == TriggerAction::Operation::STOP_TRANSFORM_ANIMATION
+		        ? SceneAnimations::Operation::STOP
+		    : operation ==
+		            TriggerAction::Operation::PAUSE_TRANSFORM_ANIMATION
+		        ? SceneAnimations::Operation::PAUSE
+		        : SceneAnimations::Operation::PLAY;
+		if (!animations_.Control(
+		        candidate, id, control, 0,
+		        operation ==
+		            TriggerAction::Operation::RESTART_TRANSFORM_ANIMATION,
+		        error)) {
+			error = "Transform Animation Trigger Action failed: " + error;
+			if (invalidObject)
+				*invalidObject = id;
+			return false;
+		}
+		if (!TransformUtils::AreEqual(before,
+		                              candidate.FindObject(id)->transform))
+			transformed.push_back(id);
 	}
+	return true;
+}
 
-	if (!destinations.empty()) {
+bool SceneSimulation::ApplyTriggerTeleports(const TriggerActionBatch &batch,
+                                            std::string &error, SceneObjectId *invalidObject) {
+	if (!batch.destinations.empty()) {
 		// 全移動先を変更前のシーンから取得し、親子や相互参照でも順序に依存させない。
 		std::map<SceneObjectId, DirectX::XMFLOAT3> positions;
-		if (!ResolveActionDestinations(scene_, destinations, positions,
+		if (!ResolveActionDestinations(scene_, batch.destinations, positions,
 		                               "Teleport destination has an invalid world transform.",
 		                               error, invalidObject) ||
 		    !ApplyTeleports(positions, error, invalidObject)) {
 			return false;
 		}
 	}
+	return true;
+}
 
-	if (selectedCamera && !SceneActivity::IsActive(scene_, selectedCamera)) {
+bool SceneSimulation::ApplyTriggerCameraAndCheckpoints(
+    const TriggerActionBatch &batch,
+    const std::map<SceneObjectId, DirectX::XMFLOAT3> &checkpointPositions,
+    bool changingCamera, std::string &error, SceneObjectId *invalidObject) {
+	const auto previousCameraPose = pose_;
+	Scene candidate;
+	candidate.CopyFrom(scene_);
+
+	for (const auto &[target, position] : checkpointPositions) {
+		auto &settings = *candidate.FindObject(target)->respawn;
+		settings.useStartPosition = false;
+		settings.position = position;
+	}
+
+	// 再生シーンだけのPrimaryを切り替え、追従姿勢や他の実行状態を引き継ぐ。
+	if (batch.selectedCamera &&
+	    !SceneCameraUtils::SetPrimary(candidate, batch.selectedCamera)) {
 		error = "Set Camera requires an active target Camera.";
 		if (invalidObject)
-			*invalidObject = selectedCamera;
+			*invalidObject = batch.selectedCamera;
 		return false;
 	}
 
-	const bool changingCamera = selectedCamera && selectedCamera != camera_;
+	std::vector<SceneObjectId> transformed;
 
-	if (!checkpointPositions.empty() || changingCamera || !animationPlayback.empty()) {
-		const auto previousCameraPose = pose_;
-		Scene candidate;
-		candidate.CopyFrom(scene_);
+	if (!ApplyTriggerTransformAnimations(batch, candidate, transformed, error, invalidObject))
+		return false;
 
-		for (const auto &[target, position] : checkpointPositions) {
-			auto &settings = *candidate.FindObject(target)->respawn;
-			settings.useStartPosition = false;
-			settings.position = position;
-		}
-
-		// 再生シーンだけのPrimaryを切り替え、追従姿勢や他の実行状態を引き継ぐ。
-		if (selectedCamera &&
-		    !SceneCameraUtils::SetPrimary(candidate, selectedCamera)) {
-			error = "Set Camera requires an active target Camera.";
-			if (invalidObject)
-				*invalidObject = selectedCamera;
-			return false;
-		}
-
-		std::vector<SceneObjectId> transformed;
-
-		for (const auto &[id, operation] : animationPlayback) {
-			const auto before = candidate.FindObject(id)->transform;
-			const auto control =
-			    operation == TriggerAction::Operation::STOP_TRANSFORM_ANIMATION
-			        ? SceneAnimations::Operation::STOP
-			    : operation ==
-			            TriggerAction::Operation::PAUSE_TRANSFORM_ANIMATION
-			        ? SceneAnimations::Operation::PAUSE
-			        : SceneAnimations::Operation::PLAY;
-			if (!animations_.Control(
-			        candidate, id, control, 0,
-			        operation ==
-			            TriggerAction::Operation::RESTART_TRANSFORM_ANIMATION,
-			        error)) {
-				error = "Transform Animation Trigger Action failed: " + error;
-				if (invalidObject)
-					*invalidObject = id;
-				return false;
-			}
-			if (!TransformUtils::AreEqual(before,
-			                              candidate.FindObject(id)->transform))
-				transformed.push_back(id);
-		}
-
-		if (!SynchronizeSceneChanges(candidate, transformed, error,
-		                             invalidObject)) {
-			const char *operation =
-			    !checkpointPositions.empty()
-			        ? (selectedCamera ? "Set Camera / Set Checkpoint"
-			                          : "Set Checkpoint")
-			        : "Set Camera";
-			error = std::string(animationPlayback.empty() ? operation
-			                                              : "Trigger Actions") +
-			        " failed: " + error;
-			return false;
-		}
-
-		if (changingCamera && cameraBlendSeconds > 0) {
-			cameraTransition_ =
-			    CameraTransition{previousCameraPose, cameraBlendSeconds};
-			pose_ = previousCameraPose;
-		}
+	if (!SynchronizeSceneChanges(candidate, transformed, error,
+	                             invalidObject)) {
+		const char *operation =
+		    !checkpointPositions.empty()
+		        ? (batch.selectedCamera ? "Set Camera / Set Checkpoint"
+		                          : "Set Checkpoint")
+		        : "Set Camera";
+		error = std::string(batch.animationPlayback.empty() ? operation
+		                                              : "Trigger Actions") +
+		        " failed: " + error;
+		return false;
 	}
 
-	std::map<SceneObjectId, DirectX::XMFLOAT3> respawnPositions;
-	for (const auto id : respawns)
+	if (changingCamera && batch.cameraBlendSeconds > 0) {
+		cameraTransition_ =
+		    CameraTransition{previousCameraPose, batch.cameraBlendSeconds};
+		pose_ = previousCameraPose;
+	}
+	return true;
+}
+
+bool SceneSimulation::ApplyTriggerSceneChanges(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject) {
+	std::map<SceneObjectId, DirectX::XMFLOAT3> checkpointPositions;
+	if (!ResolveActionDestinations(scene_, batch.checkpoints, checkpointPositions,
+	                               "Checkpoint destination has an invalid world transform.",
+	                               error, invalidObject)) {
+		return false;
+	}
+
+	if (!ApplyTriggerTeleports(batch, error, invalidObject))
+		return false;
+
+	if (batch.selectedCamera && !SceneActivity::IsActive(scene_, batch.selectedCamera)) {
+		error = "Set Camera requires an active target Camera.";
+		if (invalidObject)
+			*invalidObject = batch.selectedCamera;
+		return false;
+	}
+
+	const bool changingCamera = batch.selectedCamera && batch.selectedCamera != camera_;
+
+	if (!checkpointPositions.empty() || changingCamera || !batch.animationPlayback.empty()) {
+		return ApplyTriggerCameraAndCheckpoints(batch, checkpointPositions, changingCamera,
+		                                        error, invalidObject);
+	}
+	return true;
+}
+
+bool SceneSimulation::ApplyTriggerRespawns(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject, std::map<SceneObjectId, DirectX::XMFLOAT3> &respawnPositions) {
+	for (const auto id : batch.respawns)
 		if (const auto spawn = spawns_.find(id); spawn != spawns_.end())
 			respawnPositions.emplace(id, spawn->second);
 	if (!respawnPositions.empty() &&
@@ -715,8 +772,11 @@ bool SceneSimulation::ApplyTriggerActions(
 	if (const auto found = respawnPositions.find(character_); found != respawnPositions.end()) {
 		++respawnCount_;
 	}
+	return true;
+}
 
-	for (const auto &[id, playback] : motionPlayback) {
+bool SceneSimulation::ApplyTriggerPlayback(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject) {
+	for (const auto &[id, playback] : batch.motionPlayback) {
 		if (!motion_.SetPlayback(id, playback)) {
 			error = "Motion Path Trigger Action target is not prepared.";
 			if (invalidObject)
@@ -725,7 +785,7 @@ bool SceneSimulation::ApplyTriggerActions(
 		}
 	}
 
-	for (const auto &[id, operation] : animatorPlayback) {
+	for (const auto &[id, operation] : batch.animatorPlayback) {
 		const auto control =
 		    operation == TriggerAction::Operation::STOP_ANIMATOR
 		        ? SceneAnimators::Operation::STOP
@@ -742,9 +802,12 @@ bool SceneSimulation::ApplyTriggerActions(
 			return false;
 		}
 	}
+	return true;
+}
 
+bool SceneSimulation::ApplyTriggerEffects(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject) {
 	// 移動・有効設定・アニメーションの確定後の発生元の位置を使う。
-	for (const auto id : particleBursts) {
+	for (const auto id : batch.particleBursts) {
 		const auto *object = scene_.FindObject(id);
 
 		if (!object || !object->particleEmitter) {
@@ -763,18 +826,21 @@ bool SceneSimulation::ApplyTriggerActions(
 		}
 	}
 
-	const auto failedMessage = std::ranges::find_if(scriptMessages, [&](const auto &message) {
+	const auto failedMessage = std::ranges::find_if(batch.scriptMessages, [&](const auto &message) {
 		return !scripts_.QueueTriggerMessage(scene_, message.receiver, message.sender,
 		                                     message.name, error);
 	});
-	if (failedMessage != scriptMessages.end()) {
+	if (failedMessage != batch.scriptMessages.end()) {
 		error = "Send Script Message failed: " + error;
 		if (invalidObject)
 			*invalidObject = failedMessage->sender;
 		return false;
 	}
+	return true;
+}
 
-	for (const auto &[id, speed] : launches) {
+bool SceneSimulation::ApplyTriggerLaunches(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject, const std::map<SceneObjectId, DirectX::XMFLOAT3> &respawnPositions) {
+	for (const auto &[id, speed] : batch.launches) {
 		const auto controller = controllers_.find(id);
 		if (controller == controllers_.end() || respawnPositions.contains(id))
 			continue;
@@ -785,8 +851,11 @@ bool SceneSimulation::ApplyTriggerActions(
 			return false;
 		}
 	}
+	return true;
+}
 
-	for (const auto &[id, startMarkersDispatched] : animationClips) {
+bool SceneSimulation::ApplyTriggerClips(const TriggerActionBatch &batch, std::string &error, SceneObjectId *invalidObject) {
+	for (const auto &[id, startMarkersDispatched] : batch.animationClips) {
 		// 先頭マーカーで無効になったクリップは再生しない。
 		if (startMarkersDispatched && !SceneActivity::IsActive(scene_, id))
 			continue;
@@ -798,15 +867,83 @@ bool SceneSimulation::ApplyTriggerActions(
 		}
 	}
 
-	ApplyClipPauses(clipPaused);
+	ApplyClipPauses(batch.clipPaused);
+	return true;
+}
 
-	pendingScene_ = std::move(requestedScene);
-	quitRequested_ = quit;
-	firedActions_.swap(fired);
-	if (!pausedAtFrameStart)
-		occupiedActions_.swap(occupied);
-	gamePaused_ = nextPaused;
-	audioActions_.swap(audio);
+bool SceneSimulation::CollectFrameTriggerActions(
+    TriggerActionBatch &batch, const TriggerFrameInput &frame,
+    std::string &error, SceneObjectId *invalidObject) {
+	if (!batch.pausedAtFrameStart) {
+		// 期限を迎えた予約と前フレームからの通知を、今回の接触より先に処理する。
+		CollectQueuedActionSignals(frame.seconds, batch.signals);
+		QueueActionSignals(frameEvents_, batch.signals);
+	}
+
+	std::array<std::string_view, GameActionBinding::kMaximumCount> pressedNames;
+	std::size_t pressedCount = 0;
+	for (const auto &input : frame.namedActions) {
+		if (input.pressed)
+			pressedNames[pressedCount++] = input.name;
+	}
+	const std::span<const std::string_view> pressedActions{pressedNames.data(), pressedCount};
+	// UIに入力を渡した場合も、グローバルな INPUT_PRESSED は元の一覧を使う。
+	const auto interactionActions = frame.blockNamedInteraction
+	                                    ? std::span<const std::string_view>{}
+	                                    : pressedActions;
+
+	if (frame.interactPressed || !interactionActions.empty()) {
+		QueueInteractionSignals(batch.signals);
+	}
+
+	if (!batch.pausedAtFrameStart)
+		QueueOccupancySignals(batch.signals, batch.occupied);
+	std::ranges::transform(ui_.GetClicks(), std::back_inserter(batch.signals),
+	                       [](SceneObjectId button) {
+	                       return ActionSignal{button, TriggerAction::Event::BUTTON_CLICK};
+	                       });
+	if (const auto button = ui_.GetFocusEntered())
+		batch.signals.push_back({button, TriggerAction::Event::BUTTON_FOCUS});
+	QueueNamedInputSignals(pressedActions, batch.signals);
+
+	return CollectTriggerOperations(batch, frame, interactionActions, error, invalidObject);
+}
+
+bool SceneSimulation::ApplyTriggerActions(
+    std::string &error, SceneObjectId *invalidObject, const TriggerFrameInput &frame) {
+	error.clear();
+	TriggerActionBatch batch;
+	batch.fired = firedActions_;
+	batch.audio = audioActions_;
+	batch.requestedScene = pendingScene_;
+	batch.quit = quitRequested_;
+	batch.pausedAtFrameStart = gamePaused_;
+	batch.nextPaused = batch.pausedAtFrameStart;
+	// 今回の時間と接触は、操作前の一時停止状態で決まる。
+	if (!CollectFrameTriggerActions(batch, frame, error, invalidObject))
+		return false;
+	if (!ApplyTriggerActivity(batch, error, invalidObject))
+		return false;
+	if (!ApplyTriggerSceneChanges(batch, error, invalidObject))
+		return false;
+	std::map<SceneObjectId, DirectX::XMFLOAT3> respawnPositions;
+	if (!ApplyTriggerRespawns(batch, error, invalidObject, respawnPositions))
+		return false;
+	if (!ApplyTriggerPlayback(batch, error, invalidObject))
+		return false;
+	if (!ApplyTriggerEffects(batch, error, invalidObject))
+		return false;
+	if (!ApplyTriggerLaunches(batch, error, invalidObject, respawnPositions))
+		return false;
+	if (!ApplyTriggerClips(batch, error, invalidObject))
+		return false;
+	pendingScene_ = std::move(batch.requestedScene);
+	quitRequested_ = batch.quit;
+	firedActions_.swap(batch.fired);
+	if (!batch.pausedAtFrameStart)
+		occupiedActions_.swap(batch.occupied);
+	gamePaused_ = batch.nextPaused;
+	audioActions_.swap(batch.audio);
 	return true;
 }
 
