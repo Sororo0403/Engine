@@ -501,6 +501,507 @@ std::filesystem::path EditorPreferences::LastProjectScene(
 	}
 }
 
+namespace {
+bool HasExportDraftFields(const nlohmann::json &value,
+                          nlohmann::json::const_iterator scene,
+                          nlohmann::json::const_iterator output,
+                          nlohmann::json::const_iterator title,
+                          nlohmann::json::const_iterator width,
+                          nlohmann::json::const_iterator height) {
+	if (scene == value.end() || !scene->is_string() ||
+	    output == value.end() || !output->is_string() ||
+	    title == value.end() || !title->is_string() ||
+	    width == value.end() || !width->is_number_integer() ||
+	    height == value.end() || !height->is_number_integer()) {
+		return false;
+	}
+	return true;
+}
+
+void AddExportActionDefaults(nlohmann::json &configuration, const nlohmann::json &settings) {
+	if (settings.contains("actions")) {
+		auto &actions = configuration["actions"];
+		actions = settings.at("actions");
+		// 旧Editor設定の操作にはゲームパッド軸の欄がない。
+		if (actions.is_array()) {
+			for (auto &action : actions)
+				if (action.is_object() &&
+				    !action.contains("gamepadAxis"))
+					action["gamepadAxis"] = nullptr;
+		}
+	}
+}
+
+void ReadModernExportOptions(const nlohmann::json &settings,
+                             nlohmann::json::const_iterator bindings,
+                             bool hasGamepadBindings, GameConfig &config) {
+	const bool hasGravity = settings.contains("rigidBodyGravity");
+	if (settings.contains("actions") || hasGamepadBindings || hasGravity) {
+		std::string text, error;
+
+		if (!config.Serialize(text, error)) {
+			throw std::runtime_error(error);
+		}
+
+		auto configuration = nlohmann::json::parse(text);
+		if (hasGravity)
+			configuration["rigidBodyGravity"] = settings.at("rigidBodyGravity");
+		if (hasGamepadBindings)
+			configuration["input"] = *bindings;
+
+		AddExportActionDefaults(configuration, settings);
+
+		if (!config.Deserialize(configuration.dump(),
+		                                   error)) {
+			throw std::runtime_error(error);
+		}
+	}
+}
+
+void ReadExportInput(const nlohmann::json &settings, GameConfig &config) {
+	const auto bindings = settings.find("input");
+	const bool hasGamepadBindings =
+	    bindings != settings.end() && bindings->contains("moveStick");
+	if (bindings != settings.end() && !hasGamepadBindings) {
+		config.input.arrowMovement =
+		    bindings->value("arrowMovement", false);
+
+		for (const auto &action : GameInputBindings::kActions) {
+			const auto key =
+			    GameInputBindings::FromName(bindings->at(action.name)
+			                                    .get<std::string>());
+
+			if (!key) {
+				throw std::runtime_error(
+				    "ゲームの操作キーが未対応です。");
+			}
+
+			config.input.*action.member = *key;
+		}
+	}
+	ReadModernExportOptions(settings, bindings, hasGamepadBindings, config);
+}
+
+void ReadDisplayAndTool(const nlohmann::json &json, EditorPreferences &loaded) {
+	loaded.showGrid = json.at("showGrid").get<bool>();
+	loaded.showObjectMarkers = json.value("showObjectMarkers", true);
+
+	// 旧設定には従来と同じ選択物体のみの表示を適用する。
+	if (json.contains("colliderDisplay")) {
+		const auto mode = json.at("colliderDisplay").get<std::string>();
+
+		if (mode == "none") {
+			loaded.showSelectedColliders = false;
+		} else if (mode == "selected" || mode == "all") {
+			loaded.showSelectedColliders = true;
+		} else {
+			throw std::runtime_error("衝突形状の表示範囲が無効です。");
+		}
+	}
+
+	loaded.snapping = json.at("snapping").get<bool>();
+	const auto tool = json.at("tool").get<std::string>();
+
+	if (tool == "move") {
+		loaded.operation = TransformGizmo::Operation::TRANSLATE;
+	} else if (tool == "rotate") {
+		loaded.operation = TransformGizmo::Operation::ROTATE;
+	} else if (tool == "scale") {
+		loaded.operation = TransformGizmo::Operation::SCALE;
+	} else {
+		throw std::runtime_error("Editor設定のツールが無効です。");
+	}
+}
+
+void ReadTransformSnapping(const nlohmann::json &json, EditorPreferences &loaded) {
+	const auto &move = json.at("moveStep");
+
+	if (json.contains("pivotMode")) {
+		const auto name = json.at("pivotMode").get<std::string>();
+
+		if (name != "center" && name != "active") {
+			throw std::runtime_error("Editor設定の支点が無効です。");
+		}
+
+		loaded.pivotMode = name == "active" ? SelectionPivot::Mode::ACTIVE
+		                                    : SelectionPivot::Mode::CENTER;
+	}
+
+	if (json.contains("space")) {
+		const auto spaceName = json.at("space").get<std::string>();
+
+		if (spaceName != "local" && spaceName != "world") {
+			throw std::runtime_error("Editor設定の座標系が無効です。");
+		}
+
+		loaded.space = spaceName == "world" ? TransformGizmo::Space::WORLD
+		                                    : TransformGizmo::Space::LOCAL;
+	}
+
+	if (!move.is_array() || move.size() != 3) {
+		throw std::runtime_error("移動スナップには3成分が必要です。");
+	}
+
+	loaded.snap.translation = {move.at(0).get<float>(),
+	                           move.at(1).get<float>(),
+	                           move.at(2).get<float>()};
+	loaded.snap.rotationDegrees =
+	    json.at("rotationStepDegrees").get<float>();
+	loaded.snap.scaleRatio = json.at("scaleStepRatio").get<float>();
+	TransformGizmo validator;
+
+	if (!validator.SetSnapSettings(loaded.snap)) {
+		throw std::runtime_error("Editor設定のスナップ間隔が無効です。");
+	}
+}
+
+void ReadCameraPreferences(const nlohmann::json &json, EditorPreferences &loaded) {
+	// カメラ設定がない旧設定ファイルには初期値を使用する
+	if (json.contains("camera")) {
+		const auto &settings = json.at("camera");
+		loaded.camera.moveSpeed = settings.at("moveSpeed").get<float>();
+		loaded.camera.mouseSensitivity =
+		    settings.at("mouseSensitivity").get<float>();
+
+		if (settings.contains("wheelDistance")) {
+			loaded.camera.wheelDistance =
+			    settings.at("wheelDistance").get<float>();
+		}
+
+		if (settings.contains("panSensitivity")) {
+			loaded.camera.panSensitivity =
+			    settings.at("panSensitivity").get<float>();
+		}
+	}
+
+	// 投影設定がない旧ファイルでは、従来のSceneビューの初期値を使う。
+	if (json.contains("sceneProjection")) {
+		loaded.sceneProjection = ReadProjection(json.at("sceneProjection"));
+	}
+
+	if (!loaded.camera.IsValid()) {
+		throw std::runtime_error("Editor設定のカメラ操作設定が無効です。");
+	}
+}
+
+void ReadRecentScenes(const nlohmann::json &json, EditorPreferences &loaded) {
+	if (json.contains("recentScenes")) {
+		const auto &paths = json.at("recentScenes");
+
+		if (!paths.is_array()) {
+			throw std::runtime_error(
+			    "最近開いたシーンには配列が必要です。");
+		}
+
+		RecentScenes recent;
+		const auto count =
+		    (std::min)(paths.size(), RecentScenes::kMaximumCount);
+
+		for (std::size_t i = count; i > 0; --i) {
+			if (!recent.Add(PathUtils::FromUtf8(
+			        paths.at(i - 1).get<std::string>()))) {
+				throw std::runtime_error(
+				    "最近開いたシーンのパスが無効です。");
+			}
+		}
+
+		const auto normalized = recent.GetPaths();
+		loaded.recentScenes.assign(normalized.begin(), normalized.end());
+	}
+}
+
+void ReadRecentProjects(const nlohmann::json &json, EditorPreferences &loaded) {
+	if (json.contains("lastProject") && json.at("lastProject").is_string()) {
+		const auto projectPath =
+		    PathUtils::FromUtf8(json.at("lastProject").get<std::string>());
+
+		if (projectPath.is_absolute() &&
+		    projectPath.native().find(L'\0') == std::wstring::npos) {
+			loaded.lastProject = projectPath.lexically_normal();
+		}
+	}
+
+	const auto recentProjectPaths = json.find("recentProjects");
+	if (recentProjectPaths != json.end() && recentProjectPaths->is_array()) {
+		const auto count =
+		    (std::min)(recentProjectPaths->size(), kMaximumRecentProjects);
+		for (std::size_t i = count; i > 0; --i) {
+			const auto &entry = (*recentProjectPaths)[i - 1];
+			if (entry.is_string()) {
+				const auto &text = entry.get_ref<const std::string &>();
+				if (text.find('\0') == std::string::npos) {
+					loaded.RememberProject(PathUtils::FromUtf8(text));
+				}
+			}
+		}
+	} else {
+		loaded.RememberProject(loaded.lastProject);
+	}
+}
+
+void ReadLastExports(const nlohmann::json &json, EditorPreferences &loaded) {
+	const auto exports = json.find("lastGameExports");
+	if (exports != json.end() && exports->is_object()) {
+		for (const auto &[key, value] : exports->items()) {
+			if (!value.is_string() || key.find('\0') != std::string::npos) {
+				continue;
+			}
+			const auto &directory = value.get_ref<const std::string &>();
+			if (directory.find('\0') == std::string::npos) {
+				loaded.RememberGameExport(PathUtils::FromUtf8(key),
+				                          PathUtils::FromUtf8(directory));
+			}
+		}
+	}
+}
+
+bool IsDraftDimension(double value) {
+	return !(value < INT_MIN || value > INT_MAX);
+}
+
+void ReadExportDrafts(const nlohmann::json &json, EditorPreferences &loaded) {
+	if (const auto drafts = json.find("gameExportDrafts");
+	    drafts != json.end() && drafts->is_object()) {
+		for (const auto &[key, value] : drafts->items()) {
+			if (key.find('\0') != std::string::npos || !value.is_object()) {
+				continue;
+			}
+			const auto root = PathUtils::FromUtf8(key);
+			const auto scene = value.find("scene");
+			const auto output = value.find("output");
+			const auto title = value.find("title");
+			const auto width = value.find("width");
+			const auto height = value.find("height");
+			const auto recheck = value.find("recheck");
+			if (!root.is_absolute() || !HasExportDraftFields(value, scene, output, title, width, height))
+				continue;
+			const auto draftWidth = width->get<double>();
+			const auto draftHeight = height->get<double>();
+			if (!IsDraftDimension(draftWidth) || !IsDraftDimension(draftHeight))
+				continue;
+			const auto &sceneText = scene->get_ref<const std::string &>();
+			if (sceneText.find('\0') != std::string::npos) {
+				continue;
+			}
+			auto startupPath = PathUtils::FromUtf8(sceneText);
+			if (startupPath.is_absolute()) {
+				loaded.gameExportDrafts.emplace(
+				    root.lexically_normal(), GameExportDraft{std::move(startupPath),
+				        output->get<std::string>(), title->get<std::string>(),
+				        static_cast<int>(draftWidth), static_cast<int>(draftHeight),
+				        recheck != value.end() && recheck->is_boolean() && recheck->get<bool>()});
+			}
+		}
+	}
+}
+
+void ReadRecentExports(const nlohmann::json &json, EditorPreferences &loaded) {
+	const auto recentExports = json.find("recentGameExports");
+	if (recentExports != json.end() && recentExports->is_object()) {
+		for (const auto &[key, values] : recentExports->items()) {
+			if (!values.is_array() || key.find('\0') != std::string::npos) {
+				continue;
+			}
+			const auto root = PathUtils::FromUtf8(key);
+			for (const auto &value : values) {
+				if (value.is_string()) {
+					const auto &directory = value.get_ref<const std::string &>();
+					if (directory.find('\0') == std::string::npos &&
+					    loaded.RememberOpenedGameExport(root, PathUtils::FromUtf8(directory))) {
+						break;
+					}
+				}
+			}
+		}
+	}
+}
+
+std::vector<GameExporter::SceneSource> ReadPackagedSceneSources(const nlohmann::json &entries) {
+	std::vector<GameExporter::SceneSource> sources;
+	for (const auto &[packaged, source] : entries.items()) {
+		if (packaged != "exportId" && source.is_string() &&
+		    packaged.find('\0') == std::string::npos) {
+			sources.push_back({PathUtils::FromUtf8(packaged),
+			                   PathUtils::FromUtf8(source.get_ref<const std::string &>())});
+		}
+	}
+	return sources;
+}
+
+void ReadExportSources(const nlohmann::json &json, EditorPreferences &loaded) {
+	if (const auto savedSources = json.find("exportSceneSources");
+	    savedSources != json.end() && savedSources->is_object()) {
+		for (const auto &[project, outputs] : savedSources->items()) {
+			if (!outputs.is_object() || project.find('\0') != std::string::npos) {
+				continue;
+			}
+			const auto root = PathUtils::FromUtf8(project);
+			for (const auto &[directory, entries] : outputs.items()) {
+				if (!entries.is_object() || directory.find('\0') != std::string::npos) {
+					continue;
+				}
+				const auto id = entries.find("exportId");
+				if (id == entries.end() || !id->is_string() ||
+				    id->get_ref<const std::string &>().empty()) {
+					continue;
+				}
+				auto sources = ReadPackagedSceneSources(entries);
+				loaded.RememberExportSceneSources(root, PathUtils::FromUtf8(directory),
+				                                  std::move(sources), id->get<std::string>());
+			}
+		}
+	}
+}
+
+void ReadProjectScenes(const nlohmann::json &json, EditorPreferences &loaded) {
+	if (json.contains("projectScenes") && json.at("projectScenes").is_object()) {
+		for (const auto &[key, value] : json.at("projectScenes").items()) {
+			const auto root = PathUtils::FromUtf8(key);
+
+			if (!root.is_absolute() ||
+			    root.native().find(L'\0') != std::wstring::npos ||
+			    !value.is_string()) {
+				continue;
+			}
+
+			auto scene = PathUtils::FromUtf8(value.get<std::string>());
+
+			if (IsProjectScenePath(scene)) {
+				loaded.projectScenes.insert_or_assign(root.lexically_normal(),
+				                                      std::move(scene));
+			}
+		}
+	}
+}
+
+void ReadAssetFolders(const nlohmann::json &json, EditorPreferences &loaded) {
+	const auto assetFolders = json.find("projectAssetFolders");
+	if (assetFolders != json.end() && assetFolders->is_object()) {
+		for (const auto &[key, value] : assetFolders->items()) {
+			if (!value.is_string() || key.find('\0') != std::string::npos) {
+				continue;
+			}
+			const auto &folder = value.get_ref<const std::string &>();
+			if (folder.find('\0') == std::string::npos) {
+				loaded.RememberProjectAssetFolder(PathUtils::FromUtf8(key),
+				                                  PathUtils::FromUtf8(folder));
+			}
+		}
+	}
+}
+
+void ReadGrid(const nlohmann::json &json, EditorPreferences &loaded) {
+	// グリッド設定がない旧ファイルでは初期値を使う
+	if (json.contains("grid")) {
+		const auto &settings = json.at("grid");
+		loaded.grid.spacing = settings.at("spacing").get<float>();
+		loaded.grid.height = settings.value("height", 0.0f);
+	}
+
+	if (!loaded.grid.IsValid()) {
+		throw std::runtime_error("グリッドの設定が無効です。");
+	}
+}
+
+void ReadGameExport(const nlohmann::json &json, EditorPreferences &loaded) {
+	// 出力設定がない旧ファイルでは初期値を使う
+	if (json.contains("gameExport")) {
+		const auto &settings = json.at("gameExport");
+		const auto &width = settings.at("width");
+		const auto &height = settings.at("height");
+
+		if (!width.is_number_integer() || !height.is_number_integer() ||
+		    width < 1 || width > 8192 || height < 1 || height > 8192) {
+			throw std::runtime_error("ゲーム出力の画面サイズが無効です。");
+		}
+
+		loaded.gameExport.title = settings.at("title").get<std::string>();
+		loaded.gameExport.width = width.get<int>();
+		loaded.gameExport.height = height.get<int>();
+		loaded.gameExport.cameraRelativeMovement =
+		    settings.value("cameraRelativeMovement", false);
+		loaded.gameExport.gamepadEnabled =
+		    settings.value("gamepadEnabled", true);
+		loaded.gameExport.fullscreen = settings.value("fullscreen", false);
+		loaded.gameExport.verticalSync = settings.value("verticalSync", true);
+		loaded.gameExport.frameTimeLimit = settings.value("frameTimeLimit", 0.0f);
+		if (!GameConfig::IsValidFrameTimeLimit(loaded.gameExport.frameTimeLimit))
+			throw std::runtime_error("Invalid simulation frame time limit.");
+
+		ReadExportInput(settings, loaded.gameExport);
+
+
+
+		if (!loaded.gameExport.IsValid()) {
+			throw std::runtime_error(
+			    "ゲーム出力のタイトル・画面サイズが無効です。");
+		}
+	}
+}
+
+void ReadAssetDirectories(const nlohmann::json &json, EditorPreferences &loaded) {
+	if (json.contains("assetDirectories")) {
+		const auto &directories = json.at("assetDirectories");
+
+		if (!directories.is_array()) {
+			throw std::runtime_error("素材の取得元には配列が必要です。");
+		}
+
+		for (const auto &directory : directories) {
+			loaded.assets.Register(
+			    PathUtils::FromUtf8(directory.get<std::string>()));
+		}
+	}
+
+	if (json.contains("assetDirectory")) {
+		loaded.assets.Select(PathUtils::FromUtf8(
+		    json.at("assetDirectory").get<std::string>()));
+	}
+}
+
+void ReadSavedSceneViews(const nlohmann::json &json, EditorPreferences &loaded) {
+	if (json.contains("sceneViews") && json.at("sceneViews").is_object()) {
+		for (const auto &[key, value] : json.at("sceneViews").items()) {
+			const auto scene = PathUtils::FromUtf8(key);
+			const auto view = ReadCameraView(value);
+
+			if (scene.is_absolute() &&
+			    scene.native().find(L'\0') == std::wstring::npos && view) {
+				loaded.sceneViews.insert_or_assign(scene.lexically_normal(), *view);
+			}
+		}
+	}
+}
+
+void ReadSceneSelections(const nlohmann::json &json, std::map<std::filesystem::path, std::vector<SceneObjectId>> &selections) {
+	if (json.contains("sceneSelections") && json.at("sceneSelections").is_object()) {
+		for (const auto &[key, value] : json.at("sceneSelections").items()) {
+			const auto scene = PathUtils::FromUtf8(key);
+			if (!scene.is_absolute() || scene.native().find(L'\0') != std::wstring::npos ||
+			    !value.is_array()) {
+				continue;
+			}
+
+			std::vector<SceneObjectId> selection;
+			std::unordered_set<SceneObjectId> seen;
+			for (const auto &item : value) {
+				if (!item.is_number_unsigned()) {
+					continue;
+				}
+				const auto id = item.get<SceneObjectId>();
+				if (id != 0 && seen.insert(id).second) {
+					selection.push_back(id);
+				}
+			}
+			if (!selection.empty()) {
+				selections.insert_or_assign(scene.lexically_normal(),
+				                                         std::move(selection));
+			}
+		}
+	}
+}
+} // namespace
+
 bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 	try {
 		const auto path = PathUtils::ResolveFromExecutable(filePath);
@@ -524,439 +1025,22 @@ bool EditorPreferences::Load(const std::filesystem::path &filePath) {
 		}
 
 		EditorPreferences loaded;
-		loaded.showGrid = json.at("showGrid").get<bool>();
-		loaded.showObjectMarkers = json.value("showObjectMarkers", true);
-
-		// 旧設定には従来と同じ選択物体のみの表示を適用する。
-		if (json.contains("colliderDisplay")) {
-			const auto mode = json.at("colliderDisplay").get<std::string>();
-
-			if (mode == "none") {
-				loaded.showSelectedColliders = false;
-			} else if (mode == "selected" || mode == "all") {
-				loaded.showSelectedColliders = true;
-			} else {
-				throw std::runtime_error("衝突形状の表示範囲が無効です。");
-			}
-		}
-
-		loaded.snapping = json.at("snapping").get<bool>();
-		const auto tool = json.at("tool").get<std::string>();
-
-		if (tool == "move") {
-			loaded.operation = TransformGizmo::Operation::TRANSLATE;
-		} else if (tool == "rotate") {
-			loaded.operation = TransformGizmo::Operation::ROTATE;
-		} else if (tool == "scale") {
-			loaded.operation = TransformGizmo::Operation::SCALE;
-		} else {
-			throw std::runtime_error("Editor設定のツールが無効です。");
-		}
-
-		const auto &move = json.at("moveStep");
-
-		if (json.contains("pivotMode")) {
-			const auto name = json.at("pivotMode").get<std::string>();
-
-			if (name != "center" && name != "active") {
-				throw std::runtime_error("Editor設定の支点が無効です。");
-			}
-
-			loaded.pivotMode = name == "active" ? SelectionPivot::Mode::ACTIVE
-			                                    : SelectionPivot::Mode::CENTER;
-		}
-
-		if (json.contains("space")) {
-			const auto spaceName = json.at("space").get<std::string>();
-
-			if (spaceName != "local" && spaceName != "world") {
-				throw std::runtime_error("Editor設定の座標系が無効です。");
-			}
-
-			loaded.space = spaceName == "world" ? TransformGizmo::Space::WORLD
-			                                    : TransformGizmo::Space::LOCAL;
-		}
-
-		if (!move.is_array() || move.size() != 3) {
-			throw std::runtime_error("移動スナップには3成分が必要です。");
-		}
-
-		loaded.snap.translation = {move.at(0).get<float>(),
-		                           move.at(1).get<float>(),
-		                           move.at(2).get<float>()};
-		loaded.snap.rotationDegrees =
-		    json.at("rotationStepDegrees").get<float>();
-		loaded.snap.scaleRatio = json.at("scaleStepRatio").get<float>();
-		TransformGizmo validator;
-
-		if (!validator.SetSnapSettings(loaded.snap)) {
-			throw std::runtime_error("Editor設定のスナップ間隔が無効です。");
-		}
-
-		// カメラ設定がない旧設定ファイルには初期値を使用する
-		if (json.contains("camera")) {
-			const auto &settings = json.at("camera");
-			loaded.camera.moveSpeed = settings.at("moveSpeed").get<float>();
-			loaded.camera.mouseSensitivity =
-			    settings.at("mouseSensitivity").get<float>();
-
-			if (settings.contains("wheelDistance")) {
-				loaded.camera.wheelDistance =
-				    settings.at("wheelDistance").get<float>();
-			}
-
-			if (settings.contains("panSensitivity")) {
-				loaded.camera.panSensitivity =
-				    settings.at("panSensitivity").get<float>();
-			}
-		}
-
-		// 投影設定がない旧ファイルでは、従来のSceneビューの初期値を使う。
-		if (json.contains("sceneProjection")) {
-			loaded.sceneProjection = ReadProjection(json.at("sceneProjection"));
-		}
-
-		if (!loaded.camera.IsValid()) {
-			throw std::runtime_error("Editor設定のカメラ操作設定が無効です。");
-		}
-
-		if (json.contains("recentScenes")) {
-			const auto &paths = json.at("recentScenes");
-
-			if (!paths.is_array()) {
-				throw std::runtime_error(
-				    "最近開いたシーンには配列が必要です。");
-			}
-
-			RecentScenes recent;
-			const auto count =
-			    (std::min)(paths.size(), RecentScenes::kMaximumCount);
-
-			for (std::size_t i = count; i > 0; --i) {
-				if (!recent.Add(PathUtils::FromUtf8(
-				        paths.at(i - 1).get<std::string>()))) {
-					throw std::runtime_error(
-					    "最近開いたシーンのパスが無効です。");
-				}
-			}
-
-			const auto normalized = recent.GetPaths();
-			loaded.recentScenes.assign(normalized.begin(), normalized.end());
-		}
-
-		if (json.contains("lastProject") && json.at("lastProject").is_string()) {
-			const auto projectPath =
-			    PathUtils::FromUtf8(json.at("lastProject").get<std::string>());
-
-			if (projectPath.is_absolute() &&
-			    projectPath.native().find(L'\0') == std::wstring::npos) {
-				loaded.lastProject = projectPath.lexically_normal();
-			}
-		}
-
-		const auto recentProjectPaths = json.find("recentProjects");
-		if (recentProjectPaths != json.end() && recentProjectPaths->is_array()) {
-			const auto count =
-			    (std::min)(recentProjectPaths->size(), kMaximumRecentProjects);
-			for (std::size_t i = count; i > 0; --i) {
-				const auto &entry = (*recentProjectPaths)[i - 1];
-				if (entry.is_string()) {
-					const auto &text = entry.get_ref<const std::string &>();
-					if (text.find('\0') == std::string::npos) {
-						loaded.RememberProject(PathUtils::FromUtf8(text));
-					}
-				}
-			}
-		} else {
-			loaded.RememberProject(loaded.lastProject);
-		}
-
-		const auto exports = json.find("lastGameExports");
-		if (exports != json.end() && exports->is_object()) {
-			for (const auto &[key, value] : exports->items()) {
-				if (!value.is_string() || key.find('\0') != std::string::npos) {
-					continue;
-				}
-				const auto &directory = value.get_ref<const std::string &>();
-				if (directory.find('\0') == std::string::npos) {
-					loaded.RememberGameExport(PathUtils::FromUtf8(key),
-					                          PathUtils::FromUtf8(directory));
-				}
-			}
-		}
-
-		if (const auto drafts = json.find("gameExportDrafts");
-		    drafts != json.end() && drafts->is_object()) {
-			for (const auto &[key, value] : drafts->items()) {
-				if (key.find('\0') != std::string::npos || !value.is_object()) {
-					continue;
-				}
-				const auto root = PathUtils::FromUtf8(key);
-				const auto scene = value.find("scene");
-				const auto output = value.find("output");
-				const auto title = value.find("title");
-				const auto width = value.find("width");
-				const auto height = value.find("height");
-				const auto recheck = value.find("recheck");
-				if (!root.is_absolute() || scene == value.end() || !scene->is_string() ||
-				    output == value.end() || !output->is_string() ||
-				    title == value.end() || !title->is_string() ||
-				    width == value.end() || !width->is_number_integer() ||
-				    height == value.end() || !height->is_number_integer()) {
-					continue;
-				}
-				const auto draftWidth = width->get<double>();
-				const auto draftHeight = height->get<double>();
-				if (draftWidth < INT_MIN || draftWidth > INT_MAX ||
-				    draftHeight < INT_MIN || draftHeight > INT_MAX) {
-					continue;
-				}
-				const auto &sceneText = scene->get_ref<const std::string &>();
-				if (sceneText.find('\0') != std::string::npos) {
-					continue;
-				}
-				auto startupPath = PathUtils::FromUtf8(sceneText);
-				if (startupPath.is_absolute()) {
-					loaded.gameExportDrafts.emplace(
-					    root.lexically_normal(), GameExportDraft{std::move(startupPath),
-					        output->get<std::string>(), title->get<std::string>(),
-					        static_cast<int>(draftWidth), static_cast<int>(draftHeight),
-					        recheck != value.end() && recheck->is_boolean() && recheck->get<bool>()});
-				}
-			}
-		}
-
-		const auto recentExports = json.find("recentGameExports");
-		if (recentExports != json.end() && recentExports->is_object()) {
-			for (const auto &[key, values] : recentExports->items()) {
-				if (!values.is_array() || key.find('\0') != std::string::npos) {
-					continue;
-				}
-				const auto root = PathUtils::FromUtf8(key);
-				for (const auto &value : values) {
-					if (value.is_string()) {
-						const auto &directory = value.get_ref<const std::string &>();
-						if (directory.find('\0') == std::string::npos &&
-						    loaded.RememberOpenedGameExport(root, PathUtils::FromUtf8(directory))) {
-							break;
-						}
-					}
-				}
-			}
-		}
-
-		if (const auto savedSources = json.find("exportSceneSources");
-		    savedSources != json.end() && savedSources->is_object()) {
-			for (const auto &[project, outputs] : savedSources->items()) {
-				if (!outputs.is_object() || project.find('\0') != std::string::npos) {
-					continue;
-				}
-				const auto root = PathUtils::FromUtf8(project);
-				for (const auto &[directory, entries] : outputs.items()) {
-					if (!entries.is_object() || directory.find('\0') != std::string::npos) {
-						continue;
-					}
-					const auto id = entries.find("exportId");
-					if (id == entries.end() || !id->is_string() ||
-					    id->get_ref<const std::string &>().empty()) {
-						continue;
-					}
-					std::vector<GameExporter::SceneSource> sources;
-					for (const auto &[packaged, source] : entries.items()) {
-						if (packaged != "exportId" && source.is_string() &&
-						    packaged.find('\0') == std::string::npos) {
-							sources.push_back({PathUtils::FromUtf8(packaged),
-							                   PathUtils::FromUtf8(source.get_ref<const std::string &>())});
-						}
-					}
-					loaded.RememberExportSceneSources(root, PathUtils::FromUtf8(directory),
-					                                  std::move(sources), id->get<std::string>());
-				}
-			}
-		}
-
-		if (json.contains("projectScenes") && json.at("projectScenes").is_object()) {
-			for (const auto &[key, value] : json.at("projectScenes").items()) {
-				const auto root = PathUtils::FromUtf8(key);
-
-				if (!root.is_absolute() ||
-				    root.native().find(L'\0') != std::wstring::npos ||
-				    !value.is_string()) {
-					continue;
-				}
-
-				auto scene = PathUtils::FromUtf8(value.get<std::string>());
-
-				if (IsProjectScenePath(scene)) {
-					loaded.projectScenes.insert_or_assign(root.lexically_normal(),
-					                                      std::move(scene));
-				}
-			}
-		}
-
-		const auto assetFolders = json.find("projectAssetFolders");
-		if (assetFolders != json.end() && assetFolders->is_object()) {
-			for (const auto &[key, value] : assetFolders->items()) {
-				if (!value.is_string() || key.find('\0') != std::string::npos) {
-					continue;
-				}
-				const auto &folder = value.get_ref<const std::string &>();
-				if (folder.find('\0') == std::string::npos) {
-					loaded.RememberProjectAssetFolder(PathUtils::FromUtf8(key),
-					                                  PathUtils::FromUtf8(folder));
-				}
-			}
-		}
-
-		// グリッド設定がない旧ファイルでは初期値を使う
-		if (json.contains("grid")) {
-			const auto &settings = json.at("grid");
-			loaded.grid.spacing = settings.at("spacing").get<float>();
-			loaded.grid.height = settings.value("height", 0.0f);
-		}
-
-		if (!loaded.grid.IsValid()) {
-			throw std::runtime_error("グリッドの設定が無効です。");
-		}
-
-		// 出力設定がない旧ファイルでは初期値を使う
-		if (json.contains("gameExport")) {
-			const auto &settings = json.at("gameExport");
-			const auto &width = settings.at("width");
-			const auto &height = settings.at("height");
-
-			if (!width.is_number_integer() || !height.is_number_integer() ||
-			    width < 1 || width > 8192 || height < 1 || height > 8192) {
-				throw std::runtime_error("ゲーム出力の画面サイズが無効です。");
-			}
-
-			loaded.gameExport.title = settings.at("title").get<std::string>();
-			loaded.gameExport.width = width.get<int>();
-			loaded.gameExport.height = height.get<int>();
-			loaded.gameExport.cameraRelativeMovement =
-			    settings.value("cameraRelativeMovement", false);
-			loaded.gameExport.gamepadEnabled =
-			    settings.value("gamepadEnabled", true);
-			loaded.gameExport.fullscreen = settings.value("fullscreen", false);
-			loaded.gameExport.verticalSync = settings.value("verticalSync", true);
-			loaded.gameExport.frameTimeLimit = settings.value("frameTimeLimit", 0.0f);
-			if (!GameConfig::IsValidFrameTimeLimit(loaded.gameExport.frameTimeLimit))
-				throw std::runtime_error("Invalid simulation frame time limit.");
-
-			const auto bindings = settings.find("input");
-			const bool hasGamepadBindings =
-			    bindings != settings.end() && bindings->contains("moveStick");
-			if (bindings != settings.end() && !hasGamepadBindings) {
-				loaded.gameExport.input.arrowMovement =
-				    bindings->value("arrowMovement", false);
-
-				for (const auto &action : GameInputBindings::kActions) {
-					const auto key =
-					    GameInputBindings::FromName(bindings->at(action.name)
-					                                    .get<std::string>());
-
-					if (!key) {
-						throw std::runtime_error(
-						    "ゲームの操作キーが未対応です。");
-					}
-
-					loaded.gameExport.input.*action.member = *key;
-				}
-			}
-
-			const bool hasGravity = settings.contains("rigidBodyGravity");
-			if (settings.contains("actions") || hasGamepadBindings || hasGravity) {
-				std::string text, error;
-
-				if (!loaded.gameExport.Serialize(text, error)) {
-					throw std::runtime_error(error);
-				}
-
-				auto configuration = nlohmann::json::parse(text);
-				if (hasGravity)
-					configuration["rigidBodyGravity"] = settings.at("rigidBodyGravity");
-				if (hasGamepadBindings)
-					configuration["input"] = *bindings;
-
-				if (settings.contains("actions")) {
-					auto &actions = configuration["actions"];
-					actions = settings.at("actions");
-					// 旧Editor設定の操作にはゲームパッド軸の欄がない。
-					if (actions.is_array()) {
-						for (auto &action : actions)
-							if (action.is_object() &&
-							    !action.contains("gamepadAxis"))
-								action["gamepadAxis"] = nullptr;
-					}
-				}
-
-				if (!loaded.gameExport.Deserialize(configuration.dump(),
-				                                   error)) {
-					throw std::runtime_error(error);
-				}
-			}
-
-			if (!loaded.gameExport.IsValid()) {
-				throw std::runtime_error(
-				    "ゲーム出力のタイトル・画面サイズが無効です。");
-			}
-		}
-
-		if (json.contains("assetDirectories")) {
-			const auto &directories = json.at("assetDirectories");
-
-			if (!directories.is_array()) {
-				throw std::runtime_error("素材の取得元には配列が必要です。");
-			}
-
-			for (const auto &directory : directories) {
-				loaded.assets.Register(
-				    PathUtils::FromUtf8(directory.get<std::string>()));
-			}
-		}
-
-		if (json.contains("assetDirectory")) {
-			loaded.assets.Select(PathUtils::FromUtf8(
-			    json.at("assetDirectory").get<std::string>()));
-		}
-
-		if (json.contains("sceneViews") && json.at("sceneViews").is_object()) {
-			for (const auto &[key, value] : json.at("sceneViews").items()) {
-				const auto scene = PathUtils::FromUtf8(key);
-				const auto view = ReadCameraView(value);
-
-				if (scene.is_absolute() &&
-				    scene.native().find(L'\0') == std::wstring::npos && view) {
-					loaded.sceneViews.insert_or_assign(scene.lexically_normal(), *view);
-				}
-			}
-		}
-
-		if (json.contains("sceneSelections") && json.at("sceneSelections").is_object()) {
-			for (const auto &[key, value] : json.at("sceneSelections").items()) {
-				const auto scene = PathUtils::FromUtf8(key);
-				if (!scene.is_absolute() || scene.native().find(L'\0') != std::wstring::npos ||
-				    !value.is_array()) {
-					continue;
-				}
-
-				std::vector<SceneObjectId> selection;
-				std::unordered_set<SceneObjectId> seen;
-				for (const auto &item : value) {
-					if (!item.is_number_unsigned()) {
-						continue;
-					}
-					const auto id = item.get<SceneObjectId>();
-					if (id != 0 && seen.insert(id).second) {
-						selection.push_back(id);
-					}
-				}
-				if (!selection.empty()) {
-					loaded.sceneSelections_.insert_or_assign(scene.lexically_normal(),
-					                                         std::move(selection));
-				}
-			}
-		}
+		ReadDisplayAndTool(json, loaded);
+		ReadTransformSnapping(json, loaded);
+		ReadCameraPreferences(json, loaded);
+		ReadRecentScenes(json, loaded);
+		ReadRecentProjects(json, loaded);
+		ReadLastExports(json, loaded);
+		ReadExportDrafts(json, loaded);
+		ReadRecentExports(json, loaded);
+		ReadExportSources(json, loaded);
+		ReadProjectScenes(json, loaded);
+		ReadAssetFolders(json, loaded);
+		ReadGrid(json, loaded);
+		ReadGameExport(json, loaded);
+		ReadAssetDirectories(json, loaded);
+		ReadSavedSceneViews(json, loaded);
+		ReadSceneSelections(json, loaded.sceneSelections_);
 
 		*this = std::move(loaded);
 		return true;
