@@ -648,6 +648,117 @@ std::vector<AssetUsage::Reference> AssetUsage::Find(
 	return OrderForRemoval(items, edges, *ordered);
 }
 
+namespace {
+struct OriginalAsset {
+	fs::path path;
+	bool folder{};
+};
+
+struct CopyPlan {
+	std::vector<OriginalAsset> originals;
+	AssetUsage::Paths copies;
+};
+
+CopyPlan MakeCopyPlan(std::span<const fs::path> sources, const fs::path &destination,
+                      const fs::path &root) {
+	CopyPlan plan;
+	plan.originals.reserve(sources.size());
+	plan.copies.reserve(sources.size());
+
+	if (!destination.is_absolute() ||
+	    destination.native().find(L'\0') != std::wstring::npos) {
+		throw std::runtime_error("Choose a destination folder inside Assets.");
+	}
+
+	const auto directory = fs::canonical(destination);
+	if (!fs::is_directory(directory) ||
+	    PathUtils::RelativeInside(root, destination.lexically_normal()) !=
+	        PathUtils::RelativeInside(root, directory)) {
+		throw std::runtime_error("Choose an ordinary destination folder.");
+	}
+
+	for (const auto &source : sources) {
+		auto path = EditableAsset(source, root);
+		const bool folder = fs::is_directory(path);
+		plan.originals.push_back({std::move(path), folder});
+	}
+
+	for (const auto &[source, folder] : plan.originals) {
+		if (folder &&
+		    std::ranges::any_of(plan.originals, [&](const auto &other) {
+			    return other.path != source && RelativeWithin(source, other.path).has_value();
+		    })) {
+			throw std::runtime_error("Select a folder or its contents, not both.");
+		}
+	}
+
+	for (const auto &[source, folder] : plan.originals) {
+		if (folder && RelativeWithin(source, directory)) {
+			throw std::runtime_error("Choose a destination outside the source folder.");
+		}
+
+		plan.copies.push_back(DuplicateDestination(source, folder, directory, plan.copies));
+	}
+	return plan;
+}
+
+bool CopyPrefabWithReferences(const fs::path &file, const fs::path &relative,
+                              const fs::path &copiedFile, bool rebase,
+                              const PathMapping &map, OutputDirectory &output) {
+	Scene prefab;
+	SceneObjectId nextId = 0;
+	std::string issue;
+	if (!PrefabSerializer::Load(file, prefab, issue, &nextId)) {
+		if (!rebase)
+			return false;
+		throw std::runtime_error("Could not copy Prefab: " + issue);
+	}
+	if (!Rewrite(prefab, map) && !rebase)
+		return false;
+	std::string text;
+	if (!PrefabSerializer::Serialize(prefab, std::nullopt, copiedFile, text, issue, nextId))
+		throw std::runtime_error("Could not copy Prefab: " + issue);
+	output.Text(relative, text);
+	return true;
+}
+
+bool CopySceneWithReferences(const fs::path &file, const fs::path &relative,
+                             const fs::path &copiedFile, const fs::path &projectRoot,
+                             bool rebase, const PathMapping &map, OutputDirectory &output) {
+	Scene scene;
+	fs::path savedRoot;
+	if (!SceneSerializer::Deserialize(scene, ReadText(file), file, &savedRoot)) {
+		if (!rebase)
+			return false;
+		throw std::runtime_error("Could not copy scene: " + PathUtils::ToUtf8(file));
+	}
+	if (!Rewrite(scene, map) && !rebase)
+		return false;
+	std::string text;
+	if (!SceneSerializer::SerializeForFile(scene, text, copiedFile,
+	                                      savedRoot.empty() ? projectRoot : savedRoot))
+		throw std::runtime_error("Could not copy scene: " + PathUtils::ToUtf8(file));
+	output.Text(relative, text);
+	return true;
+}
+
+void CopyWithRebasedReferences(const fs::path &file, const fs::path &relative,
+                               const fs::path &copiedFile, const fs::path &projectRoot,
+                               bool rebase, const PathMapping &map, OutputDirectory &output) {
+	if (PathUtils::IsModelFile(file) || MaterialSerializer::IsPath(file)) {
+		if (rebase)
+			CheckModelRelocation(file, map, true);
+	} else if (PrefabSerializer::IsPrefabPath(file)) {
+		if (CopyPrefabWithReferences(file, relative, copiedFile, rebase, map, output))
+			return;
+	} else if (PathUtils::HasExtension(file, ".json") && IsSceneFile(file)) {
+		if (CopySceneWithReferences(file, relative, copiedFile, projectRoot, rebase, map, output))
+			return;
+	}
+	output.Copy(file, relative);
+}
+} // namespace
+
 AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
                                     const fs::path &destination,
                                     const fs::path &assetRoot,
@@ -661,51 +772,9 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 		}
 
 		const auto root = fs::canonical(assetRoot);
-		struct Original {
-			fs::path path;
-			bool folder{};
-		};
-		std::vector<Original> originals;
-		Paths copies;
-		originals.reserve(sources.size());
-		copies.reserve(sources.size());
+		auto [originals, copies] = MakeCopyPlan(sources, destination, root);
 
-		if (!destination.is_absolute() ||
-		    destination.native().find(L'\0') != std::wstring::npos) {
-			throw std::runtime_error("Choose a destination folder inside Assets.");
-		}
-
-		const auto directory = fs::canonical(destination);
-		if (!fs::is_directory(directory) ||
-		    PathUtils::RelativeInside(root, destination.lexically_normal()) !=
-		        PathUtils::RelativeInside(root, directory)) {
-			throw std::runtime_error("Choose an ordinary destination folder.");
-		}
-
-		for (const auto &source : sources) {
-			auto path = EditableAsset(source, root);
-			const bool folder = fs::is_directory(path);
-			originals.push_back({std::move(path), folder});
-		}
-
-		for (const auto &[source, folder] : originals) {
-			if (folder &&
-			    std::ranges::any_of(originals, [&](const auto &other) {
-				    return other.path != source && RelativeWithin(source, other.path).has_value();
-			    })) {
-				throw std::runtime_error("Select a folder or its contents, not both.");
-			}
-		}
-
-		for (const auto &[source, folder] : originals) {
-			if (folder && RelativeWithin(source, directory)) {
-				throw std::runtime_error("Choose a destination outside the source folder.");
-			}
-
-			copies.push_back(DuplicateDestination(source, folder, directory, copies));
-		}
-
-		const auto map = [&](const fs::path &path) -> fs::path {
+		const PathMapping map = [&](const fs::path &path) -> fs::path {
 			for (std::size_t i = 0; i < originals.size(); ++i) {
 				const auto &[source, folder] = originals[i];
 				if (folder) {
@@ -728,54 +797,8 @@ AssetUsage::Paths AssetUsage::CopyTo(std::span<const fs::path> sources,
 			CopyAsset(source, target, *outputs.back(),
 			          [&](const fs::path &file, const fs::path &relative,
 			              OutputDirectory &output) {
-				          const auto copiedFile = target.parent_path() / relative;
-				          if (PathUtils::IsModelFile(file) || MaterialSerializer::IsPath(file)) {
-					          if (rebase) {
-						          CheckModelRelocation(file, map, true);
-					          }
-				          } else if (PrefabSerializer::IsPrefabPath(file)) {
-					          Scene prefab;
-					          SceneObjectId nextId = 0;
-					          std::string issue;
-					          if (!PrefabSerializer::Load(file, prefab, issue, &nextId)) {
-						          if (!rebase) {
-							          output.Copy(file, relative);
-							          return;
-						          }
-						          throw std::runtime_error("Could not copy Prefab: " + issue);
-					          }
-					          if (Rewrite(prefab, map) || rebase) {
-						          std::string text;
-						          if (!PrefabSerializer::Serialize(prefab, std::nullopt,
-						                                           copiedFile, text, issue, nextId)) {
-							          throw std::runtime_error("Could not copy Prefab: " + issue);
-						          }
-						          output.Text(relative, text);
-						          return;
-					          }
-				          } else if (PathUtils::HasExtension(file, ".json") && IsSceneFile(file)) {
-					          Scene scene;
-					          fs::path savedRoot;
-					          if (!SceneSerializer::Deserialize(scene, ReadText(file), file, &savedRoot)) {
-						          if (!rebase) {
-							          output.Copy(file, relative);
-							          return;
-						          }
-						          throw std::runtime_error("Could not copy scene: " + PathUtils::ToUtf8(file));
-					          }
-					          if (Rewrite(scene, map) || rebase) {
-						          std::string text;
-						          if (!SceneSerializer::SerializeForFile(
-					                  scene, text, copiedFile,
-					                  savedRoot.empty() ? projectRoot : savedRoot)) {
-							          throw std::runtime_error("Could not copy scene: " + PathUtils::ToUtf8(file));
-						          }
-						          output.Text(relative, text);
-						          return;
-					          }
-				          }
-
-				          output.Copy(file, relative);
+				          CopyWithRebasedReferences(file, relative, target.parent_path() / relative,
+				                                    projectRoot, rebase, map, output);
 			          });
 		}
 
