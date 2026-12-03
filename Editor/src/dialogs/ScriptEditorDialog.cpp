@@ -151,56 +151,27 @@ void ScriptEditorDialog::ReloadFromDisk() {
 	++inputRevision_;
 }
 
-ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui) {
-	constexpr const char *title = "Lua Script###ScriptEditorDialog";
-
-	if (opening_) {
-		ui.OpenPopup(title);
-		opening_ = false;
+void ScriptEditorDialog::DrawConfirmation(const ImGuiSystem &ui, bool escape,
+                                          bool &reload, Result &result) {
+	const bool confirmingReload = confirmation_ == Confirmation::RELOAD;
+	ui.Text(confirmingReload
+	            ? "Discard unsaved changes and reload the script from disk?"
+	            : "Discard unsaved script changes?");
+	if (ui.Button("Keep Editing") || escape) {
+		confirmation_ = Confirmation::NONE;
 	}
-
-	ImGui::SetNextWindowSize({800, 600}, ImGuiCond_Appearing);
-	if (!ImGui::BeginPopupModal(title, nullptr,
-	                            ImGuiWindowFlags_NoSavedSettings))
-		return Result::NONE;
-
-	const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-	if (escape) {
-		// テキスト欄がEscで編集中の値を戻す前に、ダイアログが処理する。
-		ImGui::SetKeyOwner(ImGuiKey_Escape, ImGui::GetID("Script Editor Escape"),
-		                   ImGuiInputFlags_LockThisFrame);
+	ui.SameLine();
+	if (ui.Button(confirmingReload ? "Reload Script" : "Discard Changes") &&
+	    confirmation_ != Confirmation::NONE) {
+		confirmation_ = Confirmation::NONE;
+		if (confirmingReload)
+			reload = true;
+		else
+			result = Result::CANCELLED;
 	}
+}
 
-	Result result = Result::NONE;
-	const bool confirming = confirmation_ != Confirmation::NONE;
-	bool reload = false;
-	if (confirming) {
-		const bool confirmingReload = confirmation_ == Confirmation::RELOAD;
-		ui.Text(confirmingReload
-		            ? "Discard unsaved changes and reload the script from disk?"
-		            : "Discard unsaved script changes?");
-		if (ui.Button("Keep Editing") || escape) {
-			confirmation_ = Confirmation::NONE;
-		}
-		ui.SameLine();
-		if (ui.Button(confirmingReload ? "Reload Script" : "Discard Changes") &&
-		    confirmation_ != Confirmation::NONE) {
-			confirmation_ = Confirmation::NONE;
-			if (confirmingReload)
-				reload = true;
-			else
-				result = Result::CANCELLED;
-		}
-	}
-
-	ui.BeginDisabled(confirming);
-	// 開き直しや再読み込みの前の入力状態を引き継がない。
-	ImGui::PushID(static_cast<int>(inputRevision_));
-	if (creating_) {
-		ui.Text(PathUtils::ToUtf8(assets_ / folder_));
-		ui.InputText("Script Name", name_);
-	} else
-		ui.Text(PathUtils::ToUtf8(path_));
+void ScriptEditorDialog::DrawNavigation(const ImGuiSystem &ui, bool confirming) {
 	ImGui::SetNextItemWidth(105.0f);
 	const bool jumpSubmitted = ImGui::InputInt(
 	    "Go to Line", &targetLine_, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue);
@@ -227,6 +198,9 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui) {
 		ui.SameLine();
 		ui.Text("No matches");
 	}
+}
+
+void ScriptEditorDialog::DrawCode(bool confirming) {
 	const float height =
 	    (std::max)(160.0f, ImGui::GetContentRegionAvail().y - 105.0f);
 	ImGuiInputTextFlags flags = ImGuiInputTextFlags_AllowTabInput;
@@ -244,7 +218,10 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui) {
 		if (auto *state = ImGui::GetInputTextState(codeId))
 			state->CursorFollow = true;
 	}
-	ImGui::PopID();
+}
+
+void ScriptEditorDialog::DrawSaveActions(const ImGuiSystem &ui, bool &reload,
+                                         Result &result) {
 	const bool save = ui.Button("Save Script");
 	bool saveCopy = false;
 	if (saveConflict_ || saveWriteFailed_) {
@@ -259,74 +236,128 @@ ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::EndPopup();
 		}
 	}
-	if (save || saveCopy) {
-		try {
-			if (!LuaScript::Validate(source_, error_)) {
-				pendingLine_ = LuaScript::FindErrorLine("Script", error_);
-				if (pendingLine_ > 0) {
-					targetLine_ = pendingLine_;
-					findRequested_ = false;
-				}
-				throw std::runtime_error(error_);
-			}
-			auto destination = path_;
-			auto reference = path_;
+	if (save || saveCopy)
+		result = SaveScript(saveCopy, result);
+}
 
-			if (saveCopy) {
-				destination = reference = FindScriptCopy(path_);
-			} else if (creating_) {
-				auto name = PathUtils::FromUtf8(name_);
-				if (!PathUtils::HasExtension(name, ".lua"))
-					name += L".lua";
-				if (!PathUtils::IsValidFileName(name))
-					throw std::runtime_error(
-					    "Enter one valid Script file name.");
-				destination = AssetFolders::Resolve(assets_, folder_) / name;
-				reference = AssetFolders::MakeReference(assets_, destination);
-			} else {
-				std::string current;
-				if (!LuaScript::Read(path_, current, error_)) {
-					saveConflict_ = true;
-					throw std::runtime_error(error_);
-				}
-				if (current != original_) {
-					saveConflict_ = true;
-					throw std::runtime_error("The script changed on disk.");
-				}
+ScriptEditorDialog::Result ScriptEditorDialog::SaveScript(bool saveCopy, Result result) {
+	try {
+		if (!LuaScript::Validate(source_, error_)) {
+			pendingLine_ = LuaScript::FindErrorLine("Script", error_);
+			if (pendingLine_ > 0) {
+				targetLine_ = pendingLine_;
+				findRequested_ = false;
 			}
-
-			if (!FileUtils::WriteTextAtomically(destination, source_, error_,
-			                                    !creating_ && !saveCopy)) {
-				if (!creating_ && !saveCopy) {
-					saveWriteFailed_ = true;
-				}
-				throw std::runtime_error(error_);
-			}
-			saved_.swap(reference);
-			result = Result::SAVED;
-		} catch (const std::exception &exception) {
-			error_ = exception.what();
+			throw std::runtime_error(error_);
 		}
-	}
+		auto destination = path_;
+		auto reference = path_;
 
-	ui.SameLine();
-	const bool cancel = ui.Button("Cancel");
-	ui.EndDisabled();
-	if (!confirming && result == Result::NONE && (cancel || escape)) {
+		if (saveCopy) {
+			destination = reference = FindScriptCopy(path_);
+		} else if (creating_) {
+			auto name = PathUtils::FromUtf8(name_);
+			if (!PathUtils::HasExtension(name, ".lua"))
+				name += L".lua";
+			if (!PathUtils::IsValidFileName(name))
+				throw std::runtime_error(
+				    "Enter one valid Script file name.");
+			destination = AssetFolders::Resolve(assets_, folder_) / name;
+			reference = AssetFolders::MakeReference(assets_, destination);
+		} else {
+			std::string current;
+			if (!LuaScript::Read(path_, current, error_)) {
+				saveConflict_ = true;
+				throw std::runtime_error(error_);
+			}
+			if (current != original_) {
+				saveConflict_ = true;
+				throw std::runtime_error("The script changed on disk.");
+			}
+		}
+
+		if (!FileUtils::WriteTextAtomically(destination, source_, error_,
+		                                    !creating_ && !saveCopy)) {
+			if (!creating_ && !saveCopy) {
+				saveWriteFailed_ = true;
+			}
+			throw std::runtime_error(error_);
+		}
+		saved_.swap(reference);
+		result = Result::SAVED;
+	} catch (const std::exception &exception) {
+		error_ = exception.what();
+	}
+	return result;
+}
+
+void ScriptEditorDialog::HandleCancel(bool confirming, bool cancelRequested,
+                                     Result &result) {
+	if (!confirming && result == Result::NONE && cancelRequested) {
 		if (source_ != original_ || (creating_ && name_ != kDefaultScriptName)) {
 			confirmation_ = Confirmation::DISCARD;
 		} else {
 			result = Result::CANCELLED;
 		}
 	}
-	if (reload)
-		ReloadFromDisk();
+}
+
+void ScriptEditorDialog::DrawFeedback(const ImGuiSystem &ui, Result result) const {
 	if (!error_.empty())
 		ImGui::TextWrapped("%s", error_.c_str());
 	if (result == Result::NONE && (saveConflict_ || saveWriteFailed_)) {
 		ui.Text(saveConflict_ ? "Right-click Save Script to save a copy or reload from disk."
 		                      : "Right-click Save Script to save a copy.");
 	}
+}
+
+ScriptEditorDialog::Result ScriptEditorDialog::Draw(const ImGuiSystem &ui) {
+	constexpr const char *title = "Lua Script###ScriptEditorDialog";
+
+	if (opening_) {
+		ui.OpenPopup(title);
+		opening_ = false;
+	}
+
+	ImGui::SetNextWindowSize({800, 600}, ImGuiCond_Appearing);
+	if (!ImGui::BeginPopupModal(title, nullptr,
+	                            ImGuiWindowFlags_NoSavedSettings))
+		return Result::NONE;
+
+	const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+	if (escape) {
+		// テキスト欄がEscで編集中の値を戻す前に、ダイアログが処理する。
+		ImGui::SetKeyOwner(ImGuiKey_Escape, ImGui::GetID("Script Editor Escape"),
+		                   ImGuiInputFlags_LockThisFrame);
+	}
+
+	Result result = Result::NONE;
+	const bool confirming = confirmation_ != Confirmation::NONE;
+	bool reload = false;
+	if (confirming) {
+		DrawConfirmation(ui, escape, reload, result);
+	}
+
+	ui.BeginDisabled(confirming);
+	// 開き直しや再読み込みの前の入力状態を引き継がない。
+	ImGui::PushID(static_cast<int>(inputRevision_));
+	if (creating_) {
+		ui.Text(PathUtils::ToUtf8(assets_ / folder_));
+		ui.InputText("Script Name", name_);
+	} else
+		ui.Text(PathUtils::ToUtf8(path_));
+	DrawNavigation(ui, confirming);
+	DrawCode(confirming);
+	ImGui::PopID();
+	DrawSaveActions(ui, reload, result);
+
+	ui.SameLine();
+	const bool cancel = ui.Button("Cancel");
+	ui.EndDisabled();
+	HandleCancel(confirming, cancel || escape, result);
+	if (reload)
+		ReloadFromDisk();
+	DrawFeedback(ui, result);
 	if (result != Result::NONE)
 		ui.CloseCurrentPopup();
 	ui.EndPopup();

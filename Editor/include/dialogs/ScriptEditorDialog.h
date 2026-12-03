@@ -48,6 +48,14 @@ class ScriptEditorDialog {
 	}
 
   private:
+	void DrawConfirmation(const ImGuiSystem &ui, bool escape, bool &reload, Result &result);
+	void DrawNavigation(const ImGuiSystem &ui, bool confirming);
+	void DrawCode(bool confirming);
+	void DrawSaveActions(const ImGuiSystem &ui, bool &reload, Result &result);
+	Result SaveScript(bool saveCopy, Result result);
+	void HandleCancel(bool confirming, bool cancelRequested, Result &result);
+	void DrawFeedback(const ImGuiSystem &ui, Result result) const;
+
 	enum class Confirmation { NONE, DISCARD, RELOAD };
 
 	/// <summary>
