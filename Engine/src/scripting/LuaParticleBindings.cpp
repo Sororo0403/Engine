@@ -7,6 +7,37 @@
 namespace {
 enum class Op { PLAY, STOP, CLEAR, EMIT, COUNT, EMITTING };
 
+void ConsumeParticleOperation(LuaInternal::Call &call, Op op) {
+	const bool read = op == Op::COUNT || op == Op::EMITTING;
+	if (!read && !call.executing)
+		throw std::runtime_error(
+		    "Control particles inside callbacks, not at module scope.");
+	if (++call.particleOperations > 128 ||
+	    (call.remainingParticleOperations &&
+	     *call.remainingParticleOperations <= 0))
+		throw std::runtime_error(
+		    "Script particle API call limit exceeded.");
+	if (call.remainingParticleOperations)
+		--*call.remainingParticleOperations;
+}
+
+auto ReadParticleState(LuaInternal::Call &call, SceneObjectId id) {
+	if (!call.scene || !call.scene->Contains(id) || !call.particles)
+		throw std::runtime_error("Particle runtime is unavailable.");
+	auto state = call.particles->GetState(id);
+
+	if (!state && call.executing &&
+	    call.scene->FindObject(id)->particleEmitter) {
+		if (!call.particles->Configure(*call.scene, true, call.error))
+			return decltype(state){};
+		state = call.particles->GetState(id);
+	}
+
+	if (!state)
+		throw std::runtime_error("This object requires Particle Emitter.");
+	return state;
+}
+
 /// <summary>
 /// Lua APIを呼ばず、同じ候補の粒子だけを操作・参照する
 /// </summary>
@@ -20,30 +51,10 @@ enum class Op { PLAY, STOP, CLEAR, EMIT, COUNT, EMITTING };
 bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, int count,
              bool restart, double &value) noexcept {
 	try {
-		const bool read = op == Op::COUNT || op == Op::EMITTING;
-		if (!read && !call.executing)
-			throw std::runtime_error(
-			    "Control particles inside callbacks, not at module scope.");
-		if (++call.particleOperations > 128 ||
-		    (call.remainingParticleOperations &&
-		     *call.remainingParticleOperations <= 0))
-			throw std::runtime_error(
-			    "Script particle API call limit exceeded.");
-		if (call.remainingParticleOperations)
-			--*call.remainingParticleOperations;
-		if (!call.scene || !call.scene->Contains(id) || !call.particles)
-			throw std::runtime_error("Particle runtime is unavailable.");
-		auto state = call.particles->GetState(id);
-
-		if (!state && call.executing &&
-		    call.scene->FindObject(id)->particleEmitter) {
-			if (!call.particles->Configure(*call.scene, true, call.error))
-				return false;
-			state = call.particles->GetState(id);
-		}
-
+		ConsumeParticleOperation(call, op);
+		const auto state = ReadParticleState(call, id);
 		if (!state)
-			throw std::runtime_error("This object requires Particle Emitter.");
+			return false;
 		if (op == Op::COUNT) {
 			value = static_cast<double>(state->count);
 			return true;
