@@ -38,54 +38,12 @@ bool Valid(const Json &value, int depth, std::size_t &count) {
 	return value.is_number_integer() || value.is_boolean() || value.is_string();
 }
 
-/// <summary>
-/// 生のテーブルだけを読み、関数や循環する値、疎な配列を状態へ持ち込まない
-/// </summary>
-/// <param name="state">スタックの余裕を確保済みのLua状態</param>
-/// <param name="index">読み込む値の絶対位置</param>
-/// <param name="depth">現在の深さ</param>
-/// <param name="values">読み込み済み値の件数</param>
-/// <param name="bytes">文字列の合計バイト数</param>
-/// <param name="parents">祖先テーブルのアドレス。Luaの外には返さない</param>
-/// <returns>読み込んだJSON。無効な値はC++例外</returns>
-Json Read(
-    lua_State *state, int index, int depth, std::size_t &values,
-    std::size_t &bytes,
-    std::array<const void *, LuaScript::kMaximumStateDepth + 1> &parents) {
-	if (depth > LuaScript::kMaximumStateDepth ||
-	    ++values > LuaScript::kMaximumStateValues)
-		throw std::runtime_error(
-		    "Script state exceeds its depth or value limit.");
-	switch (lua_type(state, index)) {
-	case LUA_TBOOLEAN:
-		return bool(lua_toboolean(state, index));
-	case LUA_TNUMBER:
-		if (lua_isinteger(state, index))
-			return std::int64_t(lua_tointeger(state, index));
-		if (!std::isfinite(lua_tonumber(state, index)))
-			throw std::runtime_error("Script state numbers must be finite.");
-		return lua_tonumber(state, index);
-	case LUA_TSTRING: {
-		std::size_t size = 0;
-		const char *text = lua_tolstring(state, index, &size);
-		if (size > LuaScript::kMaximumStateBytes - bytes)
-			throw std::runtime_error(
-			    "Script state strings exceed the size limit.");
-		bytes += size;
-		return std::string(text, size);
-	}
-	case LUA_TTABLE:
-		break;
-	default:
-		throw std::runtime_error("Script state supports numbers, booleans, "
-		                         "strings and tables only.");
-	}
+struct TableKeys {
+	std::size_t count;
+	bool array;
+};
 
-	const void *identity = lua_topointer(state, index);
-	if (std::find(parents.begin(), parents.begin() + depth, identity) !=
-	    parents.begin() + depth)
-		throw std::runtime_error("Script state cannot contain cyclic tables.");
-	parents[depth] = identity;
+TableKeys InspectTableKeys(lua_State *state, int index) {
 	bool strings = true, integers = true, marked = false;
 	std::size_t count = 0, maximum = 0;
 
@@ -118,6 +76,62 @@ Json Read(
 		throw std::runtime_error("Script state tables need string keys or "
 		                         "contiguous array indices.");
 	const bool array = (count && integers) || (!count && marked);
+	return {count, array};
+}
+
+Json ReadStateNumber(lua_State *state, int index) {
+	if (lua_isinteger(state, index))
+		return std::int64_t(lua_tointeger(state, index));
+	if (!std::isfinite(lua_tonumber(state, index)))
+		throw std::runtime_error("Script state numbers must be finite.");
+	return lua_tonumber(state, index);
+}
+
+/// <summary>
+/// 生のテーブルだけを読み、関数や循環する値、疎な配列を状態へ持ち込まない
+/// </summary>
+/// <param name="state">スタックの余裕を確保済みのLua状態</param>
+/// <param name="index">読み込む値の絶対位置</param>
+/// <param name="depth">現在の深さ</param>
+/// <param name="values">読み込み済み値の件数</param>
+/// <param name="bytes">文字列の合計バイト数</param>
+/// <param name="parents">祖先テーブルのアドレス。Luaの外には返さない</param>
+/// <returns>読み込んだJSON。無効な値はC++例外</returns>
+Json Read(
+    lua_State *state, int index, int depth, std::size_t &values,
+    std::size_t &bytes,
+    std::array<const void *, LuaScript::kMaximumStateDepth + 1> &parents) {
+	if (depth > LuaScript::kMaximumStateDepth ||
+	    ++values > LuaScript::kMaximumStateValues)
+		throw std::runtime_error(
+		    "Script state exceeds its depth or value limit.");
+	switch (lua_type(state, index)) {
+	case LUA_TBOOLEAN:
+		return bool(lua_toboolean(state, index));
+	case LUA_TNUMBER:
+		return ReadStateNumber(state, index);
+	case LUA_TSTRING: {
+		std::size_t size = 0;
+		const char *text = lua_tolstring(state, index, &size);
+		if (size > LuaScript::kMaximumStateBytes - bytes)
+			throw std::runtime_error(
+			    "Script state strings exceed the size limit.");
+		bytes += size;
+		return std::string(text, size);
+	}
+	case LUA_TTABLE:
+		break;
+	default:
+		throw std::runtime_error("Script state supports numbers, booleans, "
+		                         "strings and tables only.");
+	}
+
+	const void *identity = lua_topointer(state, index);
+	if (std::find(parents.begin(), parents.begin() + depth, identity) !=
+	    parents.begin() + depth)
+		throw std::runtime_error("Script state cannot contain cyclic tables.");
+	parents[depth] = identity;
+	const auto [count, array] = InspectTableKeys(state, index);
 	Json result = array ? Json::array() : Json::object();
 
 	if (array) {
