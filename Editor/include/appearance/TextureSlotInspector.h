@@ -32,6 +32,11 @@ class TextureSlotInspector {
 	          AssetDatabase &assets, std::filesystem::path &revealPath);
 
   private:
+	std::filesystem::path MaterialDirectory(const AssetDatabase &assets) const;
+	void DrawMaterialTexture(const AssetDatabase &assets);
+	std::optional<std::filesystem::path> SaveMaterialDraft(const AssetDatabase &assets);
+	void OpenMaterialEditor(const std::pair<SceneObjectId, std::uint32_t> &slotKey,
+	                        const std::filesystem::path &assigned, bool create);
 	bool DrawMaterialSlot(SceneObjectId id, std::uint32_t slot, SceneObject &object,
 	                      EditorHistory &history, AssetDatabase &assets);
 
