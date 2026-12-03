@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 bool EditorCameraController::Settings::IsValid() const {
 	return std::isfinite(moveSpeed) && moveSpeed > 0.0f &&
@@ -276,9 +277,22 @@ void EditorCameraController::Update(const InputSystem &input,
 	position_.z += movement.z * distance;
 }
 
-bool EditorCameraController::FrameBounds(
-    const std::array<DirectX::XMFLOAT3, 8> &corners,
-    const DirectX::XMFLOAT4X4 &projection) {
+namespace {
+
+struct FrameProjection {
+	double horizontalScale = 0;
+	double verticalScale = 0;
+	double nearClip = 0;
+	double farClip = 0;
+};
+
+bool IsCenteredPerspective(const DirectX::XMFLOAT4X4 &projection) {
+	// 現在のCameraが使用する、中央対称・通常深度の透視投影を対象にする
+	return projection._34 == 1.0f && projection._44 == 0.0f &&
+	       projection._31 == 0.0f && projection._32 == 0.0f;
+}
+
+std::optional<FrameProjection> ReadFrameProjection(const DirectX::XMFLOAT4X4 &projection) {
 	const double horizontalScale = projection._11;
 	const double verticalScale = projection._22;
 	const double depthScale = projection._33;
@@ -288,22 +302,42 @@ bool EditorCameraController::FrameBounds(
 	    !std::isfinite(depthScale) || !std::isfinite(depthOffset) ||
 	    horizontalScale <= 0.0 || verticalScale <= 0.0 || depthScale <= 1.0 ||
 	    depthOffset >= 0.0) {
-		return false;
+		return std::nullopt;
 	}
 
-	// 現在のCameraが使用する、中央対称・通常深度の透視投影を対象にする
-	if (projection._34 != 1.0f || projection._44 != 0.0f ||
-	    projection._31 != 0.0f || projection._32 != 0.0f) {
-		return false;
-	}
+	if (!IsCenteredPerspective(projection))
+		return std::nullopt;
 
 	const double nearClip = -depthOffset / depthScale;
 	const double farClip = -depthOffset / (depthScale - 1.0);
 
 	if (!std::isfinite(nearClip) || !std::isfinite(farClip) ||
 	    nearClip <= 0.0 || farClip <= nearClip) {
+		return std::nullopt;
+	}
+	return FrameProjection{horizontalScale, verticalScale, nearClip, farClip};
+}
+
+bool IsFramePositionRepresentable(double newX, double newY, double newZ) {
+	const double maximumFloat = (std::numeric_limits<float>::max)();
+
+	if (!std::isfinite(newX) || !std::isfinite(newY) || !std::isfinite(newZ) ||
+	    std::abs(newX) > maximumFloat || std::abs(newY) > maximumFloat ||
+	    std::abs(newZ) > maximumFloat) {
 		return false;
 	}
+	return true;
+}
+
+} // namespace
+
+bool EditorCameraController::FrameBounds(
+    const std::array<DirectX::XMFLOAT3, 8> &corners,
+    const DirectX::XMFLOAT4X4 &projection) {
+	const auto limits = ReadFrameProjection(projection);
+	if (!limits)
+		return false;
+	const auto &[horizontalScale, verticalScale, nearClip, farClip] = *limits;
 
 	// ワールド座標の8頂点から、ボックスの中心を求める
 	double centerX = 0.0;
@@ -393,13 +427,8 @@ bool EditorCameraController::FrameBounds(
 	const double newY = centerY - forward.y * distance;
 	const double newZ = centerZ - forward.z * distance;
 
-	const double maximumFloat = (std::numeric_limits<float>::max)();
-
-	if (!std::isfinite(newX) || !std::isfinite(newY) || !std::isfinite(newZ) ||
-	    std::abs(newX) > maximumFloat || std::abs(newY) > maximumFloat ||
-	    std::abs(newZ) > maximumFloat) {
+	if (!IsFramePositionRepresentable(newX, newY, newZ))
 		return false;
-	}
 
 	const XMFLOAT3 newPosition{
 	    static_cast<float>(newX),
