@@ -47,6 +47,88 @@ AssetDatabase::AssetDatabase(std::filesystem::path rootDirectory,
       sceneDirectory_(std::move(sceneDirectory)) {
 }
 
+namespace {
+
+struct ScannedAssets {
+	std::vector<std::filesystem::path> models;
+	std::vector<std::filesystem::path> textures, materials;
+	std::vector<std::filesystem::path> audioClips;
+	std::vector<std::filesystem::path> scenes;
+	std::vector<std::filesystem::path> scripts, animationClips;
+	std::vector<std::filesystem::path> prefabs;
+	std::vector<std::filesystem::path> directories;
+};
+
+void CollectAssetFile(const std::filesystem::path &path, const auto &reference,
+                      ScannedAssets &files) {
+	if (AssetDragDrop::MatchesFileKind(path, AssetKind::SCRIPT))
+		files.scripts.push_back(reference(path));
+	if (AssetDragDrop::MatchesFileKind(path, AssetKind::ANIMATION_CLIP))
+		files.animationClips.push_back(reference(path));
+	if (AssetDragDrop::MatchesFileKind(path, AssetKind::AUDIO))
+		files.audioClips.push_back(reference(path));
+
+	if (AssetDragDrop::MatchesFileKind(path, AssetKind::MATERIAL))
+		files.materials.push_back(reference(path));
+
+	if (AssetDragDrop::MatchesFileKind(path, AssetKind::TEXTURE)) {
+		files.textures.push_back(reference(path));
+	}
+
+	if (AssetDragDrop::MatchesFileKind(path, AssetKind::PREFAB)) {
+		files.prefabs.push_back(reference(path));
+	}
+
+	// 一覧の検索ではJSONを読み込まず、標準の名前を持つ候補だけを扱う。
+	if (AssetDragDrop::MatchesFileKind(path, AssetKind::SCENE)) {
+		files.scenes.push_back(reference(path));
+	}
+
+	if (AssetDragDrop::MatchesFileKind(path, AssetKind::MODEL)) {
+		// 検索先の指定方法を保ち、外部フォルダは実行ファイルの移動に依存させない。
+		auto assetPath = reference(path);
+
+		if (assetPath.empty()) {
+			throw std::runtime_error(
+			    "モデルの参照パスを作成できませんでした。");
+		}
+
+		files.models.push_back(std::move(assetPath));
+	}
+}
+
+ScannedAssets ScanAssetDirectory(const std::filesystem::path &root, const auto &reference) {
+	ScannedAssets files;
+	std::error_code error;
+	std::filesystem::recursive_directory_iterator iterator(root, error);
+	const std::filesystem::recursive_directory_iterator end;
+
+	while (!error && iterator != end) {
+		const auto &entry = *iterator;
+
+		std::error_code typeError;
+		const auto status = entry.status(typeError);
+		if (typeError) {
+			throw std::system_error(
+			    typeError, "アセットの種類を確認できませんでした。");
+		}
+		if (std::filesystem::is_directory(status)) {
+			files.directories.push_back(reference(entry.path()));
+		} else if (std::filesystem::is_regular_file(status)) {
+			CollectAssetFile(entry.path(), reference, files);
+		}
+
+		iterator.increment(error);
+	}
+
+	if (error) {
+		throw std::system_error(error, "アセットの検索に失敗しました。");
+	}
+	return files;
+}
+
+} // namespace
+
 bool AssetDatabase::Refresh() {
 	try {
 		if (rootDirectory_.empty() ||
@@ -81,102 +163,37 @@ bool AssetDatabase::Refresh() {
 			throw std::runtime_error("アセットフォルダが存在しません。");
 		}
 
-		std::vector<std::filesystem::path> models;
-		std::vector<std::filesystem::path> textures, materials;
-		std::vector<std::filesystem::path> audioClips;
-		std::vector<std::filesystem::path> scenes;
-		std::vector<std::filesystem::path> scripts, animationClips;
-		std::vector<std::filesystem::path> prefabs;
-		std::vector<std::filesystem::path> directories;
 		const auto reference = [&](const std::filesystem::path &path) {
 			return selectedRoot.is_absolute()
 			           ? path
 			           : path.lexically_relative(executableDirectory);
 		};
 
-		std::filesystem::recursive_directory_iterator iterator(root, error);
-		const std::filesystem::recursive_directory_iterator end;
-
-		while (!error && iterator != end) {
-			const auto &entry = *iterator;
-
-			std::error_code typeError;
-			const auto status = entry.status(typeError);
-			if (typeError) {
-				throw std::system_error(
-				    typeError, "アセットの種類を確認できませんでした。");
-			}
-			if (std::filesystem::is_directory(status)) {
-				directories.push_back(reference(entry.path()));
-			} else if (std::filesystem::is_regular_file(status)) {
-				const auto &path = entry.path();
-
-				if (AssetDragDrop::MatchesFileKind(path, AssetKind::SCRIPT))
-					scripts.push_back(reference(path));
-				if (AssetDragDrop::MatchesFileKind(path, AssetKind::ANIMATION_CLIP))
-					animationClips.push_back(reference(path));
-				if (AssetDragDrop::MatchesFileKind(path, AssetKind::AUDIO))
-					audioClips.push_back(reference(path));
-
-				if (AssetDragDrop::MatchesFileKind(path, AssetKind::MATERIAL))
-					materials.push_back(reference(path));
-
-				if (AssetDragDrop::MatchesFileKind(path, AssetKind::TEXTURE)) {
-					textures.push_back(reference(path));
-				}
-
-				if (AssetDragDrop::MatchesFileKind(path, AssetKind::PREFAB)) {
-					prefabs.push_back(reference(path));
-				}
-
-				// 一覧の検索ではJSONを読み込まず、標準の名前を持つ候補だけを扱う。
-				if (AssetDragDrop::MatchesFileKind(path, AssetKind::SCENE)) {
-					scenes.push_back(reference(path));
-				}
-
-				if (AssetDragDrop::MatchesFileKind(path, AssetKind::MODEL)) {
-					// 検索先の指定方法を保ち、外部フォルダは実行ファイルの移動に依存させない。
-					auto assetPath = reference(path);
-
-					if (assetPath.empty()) {
-						throw std::runtime_error(
-						    "モデルの参照パスを作成できませんでした。");
-					}
-
-					models.push_back(std::move(assetPath));
-				}
-			}
-
-			iterator.increment(error);
-		}
-
-		if (error) {
-			throw std::system_error(error, "アセットの検索に失敗しました。");
-		}
+		auto files = ScanAssetDirectory(root, reference);
 
 		auto projectScenes = ReadProjectScenes(sceneDirectory_);
 
-		std::sort(models.begin(), models.end());
-		std::sort(textures.begin(), textures.end());
-		std::sort(materials.begin(), materials.end());
-		std::sort(audioClips.begin(), audioClips.end());
-		std::sort(scenes.begin(), scenes.end());
-		std::sort(scripts.begin(), scripts.end());
-		std::sort(animationClips.begin(), animationClips.end());
-		std::sort(prefabs.begin(), prefabs.end());
-		std::sort(directories.begin(), directories.end());
+		std::sort(files.models.begin(), files.models.end());
+		std::sort(files.textures.begin(), files.textures.end());
+		std::sort(files.materials.begin(), files.materials.end());
+		std::sort(files.audioClips.begin(), files.audioClips.end());
+		std::sort(files.scenes.begin(), files.scenes.end());
+		std::sort(files.scripts.begin(), files.scripts.end());
+		std::sort(files.animationClips.begin(), files.animationClips.end());
+		std::sort(files.prefabs.begin(), files.prefabs.end());
+		std::sort(files.directories.begin(), files.directories.end());
 
 		rootDirectory_.swap(selectedRoot);
-		models_.swap(models);
-		textures_.swap(textures);
-		materials_.swap(materials);
-		audioClips_.swap(audioClips);
-		scenes_.swap(scenes);
+		models_.swap(files.models);
+		textures_.swap(files.textures);
+		materials_.swap(files.materials);
+		audioClips_.swap(files.audioClips);
+		scenes_.swap(files.scenes);
 		projectScenes_.swap(projectScenes);
-		scripts_.swap(scripts);
-		animationClips_.swap(animationClips);
-		prefabs_.swap(prefabs);
-		directories_.swap(directories);
+		scripts_.swap(files.scripts);
+		animationClips_.swap(files.animationClips);
+		prefabs_.swap(files.prefabs);
+		directories_.swap(files.directories);
 		error_.clear();
 		return true;
 	} catch (const std::exception &error) {
