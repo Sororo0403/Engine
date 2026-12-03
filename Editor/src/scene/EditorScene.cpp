@@ -3800,838 +3800,979 @@ void EditorScene::DrawAssetRename() {
 	ui_.EndPopup();
 }
 
-void EditorScene::UpdateDialogs() {
-	switch (stage_) {
-	case DialogStage::IDLE:
-		return;
+void EditorScene::UpdateRecoveryDialog() {
+	const auto result =
+	    recoveryDialog_.Draw(ui_, recovery_, document_.GetFilePath());
+	if (result == SceneRecoveryDialog::Result::CLOSED) {
+		stage_ = DialogStage::IDLE;
+	} else if (result == SceneRecoveryDialog::Result::RESTORE) {
+		pendingRecoveryPath_ = recoveryDialog_.GetSelectedPath();
+		stage_ = DialogStage::IDLE;
+		StartAction(EditorAction::RESTORE_RECOVERY);
+	} else if (result == SceneRecoveryDialog::Result::OPEN_PROJECT) {
+		stage_ = DialogStage::IDLE;
+		StartAction(EditorAction::OPEN_RECOVERY_PROJECT);
+	}
+}
 
+void EditorScene::UpdateConfirmSaveDialog() {
+	const auto result = saveChangesDialog_.Draw(ui_);
+
+	switch (result) {
+	case SaveChangesResult::SAVE:
+		StartSave(false);
+		break;
+
+	case SaveChangesResult::DISCARD:
+		ExecutePendingAction();
+		break;
+
+	case SaveChangesResult::CANCEL:
+		CancelPendingAction();
+		break;
+
+	case SaveChangesResult::NONE:
+		break;
+	}
+}
+
+void EditorScene::UpdateProjectDialog() {
+	const auto result = projectDialog_.Draw(ui_);
+
+	if (result == FileDialogResult::CANCELLED) {
+		missingRecentProject_.clear();
+		stage_ = DialogStage::IDLE;
+		if (std::exchange(startupProjectPicker_, false) && recovery_.IsReady()) {
+			ShowRecovery(true);
+		}
+	} else if (result == FileDialogResult::ACCEPTED) {
+		const bool creating = stage_ == DialogStage::CREATE_PROJECT;
+		const auto &current = project_.GetRoot();
+		if (!creating && !current.empty() &&
+		    PathUtils::IsSameFile(current, projectDialog_.GetSelectedPath())) {
+			missingRecentProject_.clear();
+			stage_ = DialogStage::IDLE;
+			return;
+		}
+		pendingAction_ = creating ? EditorAction::NEW_PROJECT : EditorAction::OPEN_PROJECT;
+		ConfirmSceneChanges();
+	}
+}
+
+void EditorScene::UpdateOpenSceneDialog() {
+	const auto result = openSceneDialog_.Draw(ui_);
+
+	if (result == FileDialogResult::CANCELLED) {
+		locatedScenePreviousPath_.clear();
+		stage_ = DialogStage::IDLE;
+		return;
+	}
+
+	if (result == FileDialogResult::ACCEPTED) {
+		const auto &selected = openSceneDialog_.GetSelectedPath();
+		const bool locating = !locatedScenePreviousPath_.empty();
+		if (locating && !project_.CanUseAsStartupScene(selected)) {
+			openSceneDialog_.RetrySelection(
+			    "Choose a saved scene in the project's scenes folder.", selected);
+			return;
+		}
+
+		const auto &current = document_.GetFilePath();
+		if (!current.empty() && PathUtils::IsSameFile(selected, current)) {
+			locatedScenePreviousPath_.clear();
+			stage_ = DialogStage::IDLE;
+			if (locating && !failedRestoredScene_.empty() &&
+			    project_.CanUseAsStartupScene(current)) {
+				FinishEdit();
+				auto previous = std::exchange(failedRestoredScene_, {});
+				SaveEditorSession();
+				const auto saved = preferences_.LastProjectScene(project_.GetRoot());
+				if (saved.empty() || !PathUtils::IsSameFile(saved, document_.GetFilePath())) {
+					failedRestoredScene_ = std::move(previous);
+					ShowError("Could not save the scene to resume next time.");
+				}
+			}
+			return;
+		}
+
+		pendingAction_ = EditorAction::OPEN;
+		ConfirmSceneChanges();
+	}
+}
+
+void EditorScene::UpdateSaveSceneDialog() {
+	const bool retryingSave = stage_ == DialogStage::SAVE_FILE_AFTER_ERROR;
+	const auto result = fileDialog_.Draw(ui_);
+
+	if (result == FileDialogResult::CANCELLED) {
+		if (retryingSave) {
+			errorOpenRequested_ = true;
+			stage_ = DialogStage::ERROR;
+		} else {
+			// 通常の保存先選択を取り消した場合は、NewやExitも取り消す。
+			CancelPendingAction();
+		}
+		return;
+	}
+
+	if (result == FileDialogResult::ACCEPTED) {
+		SaveSceneAsSelected(retryingSave);
+	}
+}
+
+void EditorScene::UpdateReloadSceneDialog() {
+	const bool fromConflict = stage_ == DialogStage::CONFIRM_CONFLICT_RELOAD;
+	const auto result = sceneReloadDialog_.Draw(ui_);
+
+	if (result == SceneReloadResult::CANCELLED) {
+		errorOpenRequested_ = fromConflict;
+		stage_ = fromConflict ? DialogStage::ERROR : DialogStage::IDLE;
+	} else if (result == SceneReloadResult::RELOAD) {
+		ReloadScene();
+	} else if (result == SceneReloadResult::SAVE_COPY_AND_RELOAD) {
+		StartSaveCopyAndReload(fromConflict);
+	}
+}
+
+void EditorScene::UpdateSaveCopyAndReloadDialog() {
+	const bool fromSaveError = stage_ == DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD;
+	const auto result = fileDialog_.Draw(ui_);
+
+	if (result == FileDialogResult::CANCELLED) {
+		if (fromSaveError) {
+			errorOpenRequested_ = true;
+			stage_ = DialogStage::ERROR;
+		} else {
+			stage_ = DialogStage::IDLE;
+			StartAction(EditorAction::RELOAD_SCENE);
+		}
+	} else if (result == FileDialogResult::ACCEPTED) {
+		if (document_.SaveCopy(fileDialog_.GetSelectedPath())) {
+			const auto &copy = fileDialog_.GetSelectedPath();
+			recentScenes_.Add(copy);
+			SaveEditorSession(false, copy);
+			assets_.Refresh();
+			stage_ = DialogStage::IDLE;
+			ReloadScene(copy);
+		} else {
+			fileDialog_.RetrySelection(document_.GetError(), fileDialog_.GetSelectedPath());
+		}
+	}
+}
+
+void EditorScene::UpdateSelectAssetFolderDialog() {
+	const auto result = fileDialog_.Draw(ui_);
+
+	if (result == FileDialogResult::CANCELLED) {
+		stage_ = DialogStage::IDLE;
+	} else if (result == FileDialogResult::ACCEPTED) {
+		try {
+			AssetDatabase candidate(fileDialog_.GetSelectedPath());
+
+			if (!candidate.Refresh()) {
+				throw std::runtime_error(candidate.GetError());
+			}
+
+			auto sources = assetSources_;
+			sources.Select(candidate.GetRootDirectory());
+			assets_ = std::move(candidate);
+			assetSources_ = std::move(sources);
+			assetsPanel_.Clear();
+			assetsPanel_.RequestOpenDirectory({});
+			stage_ = DialogStage::IDLE;
+		} catch (const std::exception &error) {
+			Logger::Error(
+			    std::format("EditorScene::AssetsFolder: {}", error.what()));
+			fileDialog_.RetrySelection("The current Assets folder was kept: " +
+			                           std::string(error.what()));
+		}
+	}
+}
+
+void EditorScene::UpdateAnimationClipDialog() {
+	const auto result = animationClipEditor_.Draw(ui_);
+	if (result == AnimationClipEditor::Result::SAVED) {
+		stage_ = DialogStage::IDLE;
+		assets_.Refresh();
+		assetsPanel_.RequestReveal(animationClipEditor_.GetSavedPath());
+		sceneCheckPanel_.RequestRecheckIfOpen();
+	} else if (result == AnimationClipEditor::Result::CANCELLED) {
+		stage_ = DialogStage::IDLE;
+	}
+}
+
+void EditorScene::UpdateScriptDialog() {
+	const bool fromExport = stage_ == DialogStage::EDIT_EXPORT_SCRIPT;
+	const bool fromSceneCheck = stage_ == DialogStage::EDIT_SCENE_CHECK_SCRIPT;
+	const bool fromPlayError = stage_ == DialogStage::EDIT_PLAY_ERROR_SCRIPT;
+	const auto result = scriptEditorDialog_.Draw(ui_);
+	const bool saved = result == ScriptEditorDialog::Result::SAVED;
+	if (saved) {
+		sceneCheckPanel_.RequestRecheckIfOpen();
+	}
+
+	if (fromExport && result != ScriptEditorDialog::Result::NONE) {
+		std::string error;
+		if (result == ScriptEditorDialog::Result::SAVED) {
+			if (!assets_.Refresh())
+				error = assets_.GetError();
+			CheckGameExport(true);
+		}
+		exportDialog_.Reopen(std::move(error));
+		stage_ = DialogStage::EXPORT_GAME;
+		return;
+	}
+
+	if (saved) {
+		stage_ = DialogStage::IDLE;
+		if (fromSceneCheck) {
+			sceneCheckPanel_.Show();
+		}
+		const auto &savedScript = scriptEditorDialog_.GetSavedPath();
+		assets_.Refresh();
+		assetsPanel_.RequestReveal(savedScript);
+	} else if (result == ScriptEditorDialog::Result::CANCELLED) {
+		if (fromPlayError) {
+			errorOpenRequested_ = true;
+			stage_ = DialogStage::ERROR;
+		} else {
+			stage_ = DialogStage::IDLE;
+		}
+	}
+}
+
+void EditorScene::UpdateCreatePrefabDialog() {
+	const auto result = prefabCreateDialog_.Draw(ui_);
+
+	if (result == PrefabCreateResult::ACCEPTED) {
+		stage_ = DialogStage::IDLE;
+
+		assets_.Refresh();
+		assetsPanel_.RequestReveal(prefabCreateDialog_.GetCreatedPath());
+	} else if (result == PrefabCreateResult::CANCELLED) {
+		stage_ = DialogStage::IDLE;
+	}
+}
+
+void EditorScene::UpdateImportSceneDialog() {
+	const auto result = sceneImportDialog_.Draw(ui_, document_.GetScene());
+
+	if (result == SceneImportResult::ACCEPTED) {
+		SaveEditorSession();
+		document_.SetUntitled();
+		OnUntitledSceneCreated();
+		stage_ = DialogStage::IDLE;
+
+		assetsPanel_.RequestOpenDirectory(sceneImportDialog_.GetCreatedDirectory());
+		if (!assets_.Refresh()) {
+			ShowError(
+			    "The scene was imported, but Assets could not refresh: " +
+			    assets_.GetError());
+		}
+	} else if (result == SceneImportResult::CANCELLED) {
+		stage_ = DialogStage::IDLE;
+	}
+}
+
+void EditorScene::UpdateImportAssetDialog() {
+	const auto result = assetImportDialog_.Draw(ui_, models_);
+
+	if (result == AssetImportResult::ACCEPTED) {
+		stage_ = DialogStage::IDLE;
+
+		assets_.Refresh();
+		assetsPanel_.RequestReveal(assetImportDialog_.GetImportedPath());
+	} else if (result == AssetImportResult::CANCELLED) {
+		stage_ = DialogStage::IDLE;
+	}
+}
+
+void EditorScene::UpdateExportResultDialog() {
+	const auto result = exportResultDialog_.Draw(ui_, project_.GetRoot());
+	if (result != GameExportResultAction::NONE) {
+		stage_ = DialogStage::IDLE;
+		if (result == GameExportResultAction::OPEN_SOURCE_SCENE) {
+			const auto &source = exportResultDialog_.GetRequestedSourceScene();
+			const auto object = exportResultDialog_.GetRequestedSourceObject();
+			if (document_.GetFilePath().empty() ||
+			    !PathUtils::IsSameFile(source, document_.GetFilePath())) {
+				pendingOpenPath_ = source;
+				StartAction(EditorAction::OPEN_EXPORTED_SOURCE_SCENE, object);
+			} else {
+				if (document_.GetScene().Contains(object)) {
+					RevealReferenceObject(object);
+				}
+			}
+		}
+	}
+}
+
+void EditorScene::UpdateSelectGameExportDialog() {
+	const auto result = fileDialog_.Draw(ui_);
+	if (result == FileDialogResult::CANCELLED) {
+		stage_ = DialogStage::IDLE;
+	} else if (result == FileDialogResult::ACCEPTED &&
+	           !OpenGameExport(fileDialog_.GetSelectedPath())) {
+		fileDialog_.RetrySelection(std::format(
+		                               "{}\n{}",
+		                               PathUtils::ToUtf8(fileDialog_.GetSelectedPath()),
+		                               FileDialog::GameExportOpenProblem(fileDialog_.GetSelectedPath())));
+	}
+}
+
+void EditorScene::UpdateStartupSceneDialog() {
+	const bool fromExport = stage_ == DialogStage::SELECT_EXPORT_STARTUP_SCENE;
+	const bool fromFailure = stage_ == DialogStage::SELECT_FAILED_STARTUP_SCENE;
+	const auto result = fileDialog_.Draw(ui_);
+	if (result == FileDialogResult::NONE) {
+		return;
+	}
+	if (result == FileDialogResult::ACCEPTED) {
+		std::string error;
+		if (!SetStartupScene(fileDialog_.GetSelectedPath(), error)) {
+			fileDialog_.RetrySelection(std::move(error), fileDialog_.GetSelectedPath());
+			return;
+		}
+		if (fromExport) {
+			const auto startup = project_.GetStartupScene();
+			exportDialog_.UpdateStartupScene(
+			    startup, UsesEditingSceneForStartup(startup) && document_.IsModified());
+			CheckGameExport();
+		}
+	}
+	stage_ = DialogStage::IDLE;
+	if (fromExport) {
+		exportDialog_.Reopen();
+		stage_ = DialogStage::EXPORT_GAME;
+	} else if (fromFailure) {
+		if (result == FileDialogResult::CANCELLED) {
+			errorOpenRequested_ = true;
+			stage_ = DialogStage::ERROR;
+		} else if (errorLoadingPlayScene_) {
+			// カメラIDは元のシーン内の指定なので、差し替え先では通常選択を使う。
+			const auto path = project_.GetStartupScene();
+			const auto camera =
+			    playFailureReplay_ && playFailureReplay_->logId == errorPlayLogId_ &&
+			            PathUtils::IsSameFile(path, errorScenePath_)
+			        ? playFailureReplay_->camera
+			        : SceneObjectId{0};
+			StartPlay(path, camera, true);
+		} else {
+			pendingOpenPath_ = project_.GetStartupScene();
+			StartAction(EditorAction::OPEN_PATH);
+		}
+	}
+}
+
+void EditorScene::UpdateSceneSettingsDialog() {
+	constexpr const char *kTitle = "Scene Settings";
+
+	if (sceneSettingsOpenRequested_) {
+		ui_.OpenPopup(kTitle);
+		sceneSettingsOpenRequested_ = false;
+	}
+
+	if (ui_.BeginPopupModal(kTitle)) {
+		ImGui::Checkbox("Override Project Ambient Light", &sceneAmbientOverride_);
+
+		if (sceneAmbientOverride_) {
+			ImGui::SliderFloat("Ambient Light", &sceneAmbientDraft_, 0.0f, 1.0f,
+			                   "%.2f", ImGuiSliderFlags_AlwaysClamp);
+		} else {
+			ImGui::SetItemTooltip("Using project ambient light: %.2f",
+			                      exportConfig_.lighting.ambient);
+		}
+
+		bool applied = false;
+		const auto &scene = document_.GetScene();
+		const auto &currentLighting = scene.GetLighting();
+		const bool settingsChanged = sceneAmbientOverride_ != currentLighting.has_value() ||
+		    (sceneAmbientOverride_ && currentLighting && sceneAmbientDraft_ != currentLighting->ambient);
+		if (settingsChanged) {
+			if (ui_.Button("Apply")) {
+				auto lighting = currentLighting;
+				if (sceneAmbientOverride_) {
+					if (!lighting)
+						lighting = exportConfig_.lighting;
+					lighting->ambient = sceneAmbientDraft_;
+				} else {
+					lighting.reset();
+				}
+				applied = document_.GetHistory().SetSceneLighting(lighting);
+			}
+			ui_.SameLine();
+		}
+
+		if (ui_.Button(settingsChanged ? "Cancel" : "Close") || applied) {
+			ui_.CloseCurrentPopup();
+			stage_ = DialogStage::IDLE;
+		}
+
+		ui_.EndPopup();
+	}
+}
+
+void EditorScene::UpdateGameSettingsDialog() {
+	const auto result = gameSettingsDialog_.Draw(ui_);
+
+	if (result == GameSettingsResult::ACCEPTED) {
+		const auto &settings = gameSettingsDialog_.GetConfig();
+		std::string error;
+
+		if (!project_.GetRoot().empty() &&
+		    !project_.Save(settings, project_.GetStartupScene(), error)) {
+			gameSettingsDialog_.Reopen(
+			    "Could not save Game Settings: " + error + "\n" +
+			    PathUtils::ToUtf8(project_.GetRoot() / L"project.json"));
+			return;
+		}
+
+		exportConfig_ = settings;
+		sceneCheckPanel_.RequestRecheckIfOpen();
+	}
+
+	if (result != GameSettingsResult::NONE)
+		stage_ = DialogStage::IDLE;
+}
+
+void EditorScene::SaveGameExportDialogDraft(GameExportResult result) {
+	const auto &root = project_.GetRoot();
+	if (result != GameExportResult::NONE) {
+		bool changed = false;
+		if (auto draft = exportDialog_.GetDraft()) {
+			preferences_.gameExportDrafts.insert_or_assign(root, std::move(*draft));
+			changed = true;
+		} else if (result == GameExportResult::CANCELLED) {
+			changed = preferences_.gameExportDrafts.erase(root) != 0;
+		}
+		if (changed && canSavePreferences_ && !preferences_.Save()) {
+			consolePanel_.Show();
+		}
+	}
+}
+
+void EditorScene::OpenGameExportDialogIssue(GameExportResult result) {
+	const auto &issue = exportDialog_.GetSelectedIssue();
+	const bool source = result == GameExportResult::OPEN_TRANSITION_SOURCE;
+	const auto &scenePath = source ? issue.transitionScenePath : issue.scenePath;
+	const auto object = source ? issue.transitionObjectId : issue.objectId;
+	const auto &current = document_.GetFilePath();
+	if (scenePath.empty() ||
+	    (!current.empty() && PathUtils::IsSameFile(current, scenePath))) {
+		stage_ = DialogStage::IDLE;
+		RevealGameExportObject(object);
+	} else if (playMode_.IsPlaying()) {
+		exportDialog_.Reopen("Stop Play before opening the referenced scene.");
+	} else {
+		stage_ = DialogStage::IDLE;
+		pendingOpenPath_ = scenePath;
+		StartAction(EditorAction::OPEN_EXPORT_ISSUE, object);
+	}
+}
+
+void EditorScene::UpdateGameExportDialog() {
+	const bool hasUnsavedLinkedScene =
+	    document_.IsModified() && !document_.GetFilePath().empty() &&
+	    !UsesEditingSceneForStartup(project_.GetStartupScene());
+	const auto result = exportDialog_.Draw(ui_, hasUnsavedLinkedScene);
+	SaveGameExportDialogDraft(result);
+
+	if (result == GameExportResult::CANCELLED) {
+		stage_ = DialogStage::IDLE;
+		return;
+	}
+	if (result == GameExportResult::CHOOSE_STARTUP_SCENE) {
+		BrowseStartupScene();
+		stage_ = DialogStage::SELECT_EXPORT_STARTUP_SCENE;
+		return;
+	}
+
+	if (result == GameExportResult::OPEN_ISSUE ||
+	    result == GameExportResult::OPEN_TRANSITION_SOURCE) {
+		OpenGameExportDialogIssue(result);
+
+		return;
+	}
+	if (result == GameExportResult::EDIT_ISSUE_SCRIPT) {
+		const auto &issue = exportDialog_.GetSelectedIssue();
+		std::string error;
+		if (scriptEditorDialog_.ShowEdit(issue.scriptPath, error, issue.message,
+		                                 issue.scriptDiagnosticPath)) {
+			stage_ = DialogStage::EDIT_EXPORT_SCRIPT;
+		} else {
+			exportDialog_.Reopen("Could not open the script: " + error);
+		}
+		return;
+	}
+	if (result == GameExportResult::ACCEPTED) {
+		stage_ = DialogStage::IDLE;
+		StartAction(EditorAction::WRITE_GAME_EXPORT);
+		return;
+	}
+	if (result == GameExportResult::CHECK) {
+		CheckGameExport(true);
+	}
+}
+
+void EditorScene::DrawErrorDetails() {
+	ui_.Text(errorMessage_);
+	if (sceneSaveFailure_ != SceneSaveFailure::NONE && !document_.GetFilePath().empty()) {
+		ImGui::TextWrapped("Save path: %s",
+		                   PathUtils::ToUtf8(document_.GetFilePath()).c_str());
+	}
+	if (!errorPlayModelFile_.empty()) {
+		ImGui::TextWrapped("Model: %s", PathUtils::ToUtf8(errorPlayModelFile_).c_str());
+	}
+	if (errorTestSave_ && !errorTestSave_->empty()) {
+		ImGui::TextWrapped("Test save: %s", PathUtils::ToUtf8(*errorTestSave_).c_str());
+	}
+}
+
+void EditorScene::DrawErrorDismissal() {
+	const bool canShowPlayLog = errorPlayLogId_ != 0;
+	const bool showPlayError = canShowPlayLog && ui_.Button("Show in Console");
+	if (canShowPlayLog) {
+		ui_.SameLine();
+	}
+	if (ui_.Button(failedSceneOpen_.fromSceneCheck ? "Back to Scene Check" : "OK") ||
+	    showPlayError) {
+		if (showPlayError) {
+			consolePanel_.ShowPlayError(errorPlayLogId_);
+		}
+		ui_.CloseCurrentPopup();
+		errorObjectId_ = 0;
+		failedAssetMoves_.clear();
+		CancelPendingAction();
+		if (std::exchange(failedSceneOpen_.fromSceneCheck, false)) {
+			sceneCheckPanel_.Show();
+		}
+	}
+}
+
+bool EditorScene::TryChooseStartupSceneAfterError() {
+	const auto startup = project_.GetStartupScene();
+	const auto &failedStartupCandidate =
+	    errorLoadingPlayScene_ ? errorScenePath_ : failedSceneOpen_.path;
+	if (!startup.empty() && !failedStartupCandidate.empty() &&
+	    PathUtils::IsSameFile(startup, failedStartupCandidate) &&
+	    !playMode_.IsPlaying()) {
+		if (ui_.Button(errorLoadingPlayScene_ ? "Choose Startup Scene and Retry Play..."
+		                                     : "Choose Startup Scene and Open...")) {
+			ui_.CloseCurrentPopup();
+			ui_.EndPopup();
+			BrowseStartupScene();
+			stage_ = DialogStage::SELECT_FAILED_STARTUP_SCENE;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool EditorScene::TryOpenSceneAfterError() {
+	if (!failedSceneOpen_.path.empty()) {
+		ImGui::TextWrapped("Scene: %s", PathUtils::ToUtf8(failedSceneOpen_.path).c_str());
+		if (const auto &backup = failedSceneOpen_.reloadBackup; backup && !backup->empty()) {
+			if (ui_.Button("Open Saved Copy")) {
+				pendingOpenPath_ = *backup;
+				ui_.CloseCurrentPopup();
+				ui_.EndPopup();
+				stage_ = DialogStage::IDLE;
+				StartAction(EditorAction::OPEN_PATH);
+				return true;
+			}
+			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(*backup).c_str());
+			ui_.SameLine();
+		}
+		if (!failedRestoredScene_.empty() && failedSceneOpen_.path == failedRestoredScene_) {
+			if (ui_.Button("Locate Last Edited Scene...")) {
+				ui_.CloseCurrentPopup();
+				ui_.EndPopup();
+				stage_ = DialogStage::IDLE;
+				StartAction(EditorAction::BROWSE_LAST_EDITED_SCENE);
+				return true;
+			}
+			ui_.SameLine();
+		}
+		if (ui_.Button(failedSceneOpen_.reloadBackup ? "Retry Reload" : "Retry Open Scene")) {
+			auto failed = std::exchange(failedSceneOpen_, {});
+			ui_.CloseCurrentPopup();
+			ui_.EndPopup();
+			stage_ = DialogStage::IDLE;
+			if (failed.reloadBackup) {
+				ReloadScene(*failed.reloadBackup);
+			} else {
+				pendingOpenPath_ = std::move(failed.path);
+				const auto retry = failed.fromSceneCheck
+				                       ? EditorAction::OPEN_SCENE_CHECK_REFERENCE
+				                       : EditorAction::OPEN_PATH;
+				StartAction(retry, failed.objectId);
+			}
+			return true;
+		}
+		ui_.SameLine();
+	}
+	return false;
+}
+
+bool EditorScene::TryOpenPlaySceneAfterError(bool consoleCanRevealObject) {
+	if (!errorScenePath_.empty()) {
+		const auto path = PathUtils::ToUtf8(errorScenePath_);
+		if (errorMessage_.find(path) == std::string::npos) {
+			ImGui::TextWrapped("Play scene: %s", path.c_str());
+		}
+		std::error_code status;
+		if (!consoleCanRevealObject && std::filesystem::is_regular_file(errorScenePath_, status)) {
+			const bool playing = playMode_.IsPlaying();
+			if (ui_.Button(playing ? "Stop and Open Play Scene" : "Open Play Scene")) {
+				pendingOpenPath_ = std::move(errorScenePath_);
+				const auto object =
+				    std::exchange(errorObjectId_, SceneObjectId{0});
+				ui_.CloseCurrentPopup();
+				ui_.EndPopup();
+				if (playing) {
+					playMode_.Stop();
+					ClearPlaySelection();
+				}
+				stage_ = DialogStage::IDLE;
+				StartAction(EditorAction::OPEN_PATH, object);
+				return true;
+			}
+			ui_.SameLine();
+		}
+	}
+	return false;
+}
+
+bool EditorScene::TryRetryAssetMoveAfterError() {
+	if (!failedAssetMoves_.empty()) {
+		if (!assetMoveFailurePath_.empty()) {
+			const auto path = PathUtils::ToUtf8(assetMoveFailurePath_);
+			if (errorMessage_.find(path) == std::string::npos) {
+				ImGui::TextWrapped("Failed path: %s", path.c_str());
+			}
+		}
+		ImGui::TextWrapped("Destination folder: %s",
+		    PathUtils::ToUtf8(failedAssetMoves_.front().second.parent_path()).c_str());
+		const bool useAvailableNames =
+		    assetMoveNameConflict_ && ui_.Button("Retry with Available Names");
+		if (assetMoveNameConflict_) {
+			ImGui::SetItemTooltip("Add a suffix to conflicting names and retry the move.");
+			ui_.SameLine();
+		}
+		if (useAvailableNames) {
+			std::string error;
+			assetMoveFailurePath_.clear();
+			const auto moves = AssetUsage::FindAvailableMoveDestinations(failedAssetMoves_, error);
+			if (!moves.empty() && RelocateAssets(
+			        moves, error, assetMoveFailurePath_, &assetMoveNameConflict_)) {
+				if (failedAssetMoveWasCutPaste_) {
+					assetsPanel_.FinishPaste();
+				}
+				failedAssetMoves_.clear();
+				ui_.CloseCurrentPopup();
+				ui_.EndPopup();
+				stage_ = DialogStage::IDLE;
+				return true;
+			}
+			errorMessage_ = std::move(error);
+			errorActionMessage_.clear();
+		}
+	}
+	return false;
+}
+
+bool EditorScene::TrySaveOrReloadAfterError() {
+	if (sceneSaveFailure_ != SceneSaveFailure::NONE) {
+		if (pendingAction_ != EditorAction::NONE) {
+			if (ui_.Button("Retry Save and Continue")) {
+				ui_.CloseCurrentPopup();
+				ui_.EndPopup();
+				stage_ = DialogStage::IDLE;
+				StartSave(false);
+				return true;
+			}
+			if (sceneSaveFailure_ == SceneSaveFailure::CONFLICT) {
+				ImGui::SetItemTooltip(
+				    "Retry after restoring the file to the version opened in the editor.");
+			}
+			ui_.SameLine();
+		}
+		if (ui_.Button(pendingAction_ == EditorAction::NONE
+		                   ? "Save As..."
+		                   : "Save As and Continue...")) {
+			try {
+				fileDialog_.Show(FileDialogMode::SAVE_NEW, GetSceneCopyPath());
+				ui_.CloseCurrentPopup();
+				ui_.EndPopup();
+				stage_ = DialogStage::SAVE_FILE_AFTER_ERROR;
+				return true;
+			} catch (const std::exception &error) {
+				errorActionMessage_ = error.what();
+			}
+		}
+		ui_.SameLine();
+	}
+
+	if (sceneSaveFailure_ == SceneSaveFailure::CONFLICT &&
+	    pendingAction_ != EditorAction::NONE) {
+		if (ui_.Button("Reload Scene and Continue...")) {
+			sceneReloadDialog_.Show(
+			    PathUtils::ToUtf8(document_.GetFilePath()), document_.IsModified(),
+			    document_.GetHistory().GetStateCount() > 1, true);
+			ui_.CloseCurrentPopup();
+			ui_.EndPopup();
+			stage_ = DialogStage::CONFIRM_CONFLICT_RELOAD;
+			return true;
+		}
+		ui_.SameLine();
+	}
+	return false;
+}
+
+bool EditorScene::TryEditScriptAfterError(bool hasConsoleReplay) {
+	if (!errorScriptPath_.empty() &&
+	    !(hasConsoleReplay && PathUtils::HasExtension(errorScriptPath_, ".lua"))) {
+		if (ui_.Button(playMode_.IsPlaying() ? "Stop and Edit Script" : "Edit Script")) {
+			std::string error;
+			if (scriptEditorDialog_.ShowEdit(errorScriptPath_, error,
+			                                 errorMessage_)) {
+				ui_.CloseCurrentPopup();
+				if (errorPlayLogId_ != 0) {
+					if (playMode_.IsPlaying()) {
+						playMode_.Stop();
+						ClearPlaySelection();
+					}
+					stage_ = DialogStage::EDIT_PLAY_ERROR_SCRIPT;
+				} else {
+					stage_ = DialogStage::EDIT_SCRIPT;
+				}
+				ui_.EndPopup();
+				return true;
+			}
+			errorActionMessage_ = "Could not open the script: " + error;
+		}
+		ui_.SameLine();
+	}
+	return false;
+}
+
+bool EditorScene::TryRevealObjectAfterError(bool consoleCanRevealObject) {
+	if (!consoleCanRevealObject && errorScenePath_.empty() &&
+	    document_.GetScene().Contains(errorObjectId_)) {
+		const bool playing = playMode_.IsPlaying();
+		if (ui_.Button(playing ? "Stop and Show Object" : "Show Object")) {
+			try {
+				if (playing) {
+					playMode_.Stop();
+					ClearPlaySelection();
+				}
+				FinishEdit();
+				const auto object = std::exchange(errorObjectId_, SceneObjectId{0});
+				ui_.CloseCurrentPopup();
+				stage_ = DialogStage::IDLE;
+				RevealReferenceObject(object);
+				ui_.EndPopup();
+				return true;
+			} catch (const std::exception &error) {
+				Logger::Error(std::format(
+				    "EditorScene::ShowErrorObject: {}", error.what()));
+				errorMessage_ = "Could not select the object. See the "
+				                "log for details.";
+			}
+		}
+
+		ui_.SameLine();
+	}
+	return false;
+}
+
+void EditorScene::UpdateErrorDialog() {
+	constexpr const char *kTitle = "Operation failed###SceneOperationError";
+
+	if (errorOpenRequested_) {
+		ui_.OpenPopup(kTitle);
+		errorOpenRequested_ = false;
+	}
+
+	if (ui_.BeginPopupModal(kTitle)) {
+		DrawErrorDetails();
+
+		if (TryChooseStartupSceneAfterError()) {
+			return;
+		}
+
+		if (TryOpenSceneAfterError()) {
+			return;
+		}
+
+		const auto *consoleReplay =
+		    !playMode_.IsPlaying() && playFailureReplay_ &&
+		            playFailureReplay_->logId == errorPlayLogId_
+		        ? &*playFailureReplay_
+		        : nullptr;
+		const bool consoleCanRevealObject =
+		    consoleReplay && consoleReplay->failedScene.has_value();
+
+		if (TryOpenPlaySceneAfterError(consoleCanRevealObject)) {
+			return;
+		}
+
+		if (TryRetryAssetMoveAfterError()) {
+			return;
+		}
+
+		if (TrySaveOrReloadAfterError()) {
+			return;
+		}
+
+		if (!errorActionMessage_.empty()) {
+			ImGui::TextWrapped("%s", errorActionMessage_.c_str());
+		}
+
+		if (TryEditScriptAfterError(consoleReplay != nullptr)) {
+			return;
+		}
+
+		if (TryRevealObjectAfterError(consoleCanRevealObject)) {
+			return;
+		}
+
+		DrawErrorDismissal();
+
+		ui_.EndPopup();
+	}
+}
+
+bool EditorScene::UpdateAssetDialogs() {
+	switch (stage_) {
 	case DialogStage::RECYCLE_ASSET:
 	case DialogStage::ASSET_REFERENCES:
 		DrawAssetReferences(stage_ == DialogStage::RECYCLE_ASSET);
-		return;
+		return true;
 
 	case DialogStage::RENAME_ASSET:
 		DrawAssetRename();
-		return;
+		return true;
 
-	case DialogStage::RECOVERY: {
-		const auto result =
-		    recoveryDialog_.Draw(ui_, recovery_, document_.GetFilePath());
-		if (result == SceneRecoveryDialog::Result::CLOSED) {
-			stage_ = DialogStage::IDLE;
-		} else if (result == SceneRecoveryDialog::Result::RESTORE) {
-			pendingRecoveryPath_ = recoveryDialog_.GetSelectedPath();
-			stage_ = DialogStage::IDLE;
-			StartAction(EditorAction::RESTORE_RECOVERY);
-		} else if (result == SceneRecoveryDialog::Result::OPEN_PROJECT) {
-			stage_ = DialogStage::IDLE;
-			StartAction(EditorAction::OPEN_RECOVERY_PROJECT);
-		}
+	case DialogStage::SELECT_ASSET_FOLDER:
+		UpdateSelectAssetFolderDialog();
+		return true;
 
-		return;
-	}
-
-	case DialogStage::CONFIRM_SAVE: {
-		const auto result = saveChangesDialog_.Draw(ui_);
-
-		switch (result) {
-		case SaveChangesResult::SAVE:
-			StartSave(false);
-			break;
-
-		case SaveChangesResult::DISCARD:
-			ExecutePendingAction();
-			break;
-
-		case SaveChangesResult::CANCEL:
-			CancelPendingAction();
-			break;
-
-		case SaveChangesResult::NONE:
-			break;
-		}
-
-		return;
-	}
-
-	case DialogStage::CREATE_PROJECT:
-	case DialogStage::OPEN_PROJECT: {
-		const auto result = projectDialog_.Draw(ui_);
-
-		if (result == FileDialogResult::CANCELLED) {
-			missingRecentProject_.clear();
-			stage_ = DialogStage::IDLE;
-			if (std::exchange(startupProjectPicker_, false) && recovery_.IsReady()) {
-				ShowRecovery(true);
-			}
-		} else if (result == FileDialogResult::ACCEPTED) {
-			const bool creating = stage_ == DialogStage::CREATE_PROJECT;
-			const auto &current = project_.GetRoot();
-			if (!creating && !current.empty() &&
-			    PathUtils::IsSameFile(current, projectDialog_.GetSelectedPath())) {
-				missingRecentProject_.clear();
-				stage_ = DialogStage::IDLE;
-				return;
-			}
-			pendingAction_ = creating ? EditorAction::NEW_PROJECT : EditorAction::OPEN_PROJECT;
-			ConfirmSceneChanges();
-		}
-
-		return;
-	}
-
-	case DialogStage::OPEN_FILE: {
-		const auto result = openSceneDialog_.Draw(ui_);
-
-		if (result == FileDialogResult::CANCELLED) {
-			locatedScenePreviousPath_.clear();
-			stage_ = DialogStage::IDLE;
-			return;
-		}
-
-		if (result == FileDialogResult::ACCEPTED) {
-			const auto &selected = openSceneDialog_.GetSelectedPath();
-			const bool locating = !locatedScenePreviousPath_.empty();
-			if (locating && !project_.CanUseAsStartupScene(selected)) {
-				openSceneDialog_.RetrySelection(
-				    "Choose a saved scene in the project's scenes folder.", selected);
-				return;
-			}
-
-			const auto &current = document_.GetFilePath();
-			if (!current.empty() && PathUtils::IsSameFile(selected, current)) {
-				locatedScenePreviousPath_.clear();
-				stage_ = DialogStage::IDLE;
-				if (locating && !failedRestoredScene_.empty() &&
-				    project_.CanUseAsStartupScene(current)) {
-					FinishEdit();
-					auto previous = std::exchange(failedRestoredScene_, {});
-					SaveEditorSession();
-					const auto saved = preferences_.LastProjectScene(project_.GetRoot());
-					if (saved.empty() || !PathUtils::IsSameFile(saved, document_.GetFilePath())) {
-						failedRestoredScene_ = std::move(previous);
-						ShowError("Could not save the scene to resume next time.");
-					}
-				}
-				return;
-			}
-
-			pendingAction_ = EditorAction::OPEN;
-			ConfirmSceneChanges();
-		}
-
-		return;
-	}
-
-	case DialogStage::SAVE_FILE:
-	case DialogStage::SAVE_FILE_AFTER_ERROR: {
-		const bool retryingSave = stage_ == DialogStage::SAVE_FILE_AFTER_ERROR;
-		const auto result = fileDialog_.Draw(ui_);
-
-		if (result == FileDialogResult::CANCELLED) {
-			if (retryingSave) {
-				errorOpenRequested_ = true;
-				stage_ = DialogStage::ERROR;
-			} else {
-				// 通常の保存先選択を取り消した場合は、NewやExitも取り消す。
-				CancelPendingAction();
-			}
-			return;
-		}
-
-		if (result == FileDialogResult::ACCEPTED) {
-			SaveSceneAsSelected(retryingSave);
-		}
-
-		return;
-	}
-
-	case DialogStage::CONFIRM_RELOAD:
-	case DialogStage::CONFIRM_CONFLICT_RELOAD: {
-		const bool fromConflict = stage_ == DialogStage::CONFIRM_CONFLICT_RELOAD;
-		const auto result = sceneReloadDialog_.Draw(ui_);
-
-		if (result == SceneReloadResult::CANCELLED) {
-			errorOpenRequested_ = fromConflict;
-			stage_ = fromConflict ? DialogStage::ERROR : DialogStage::IDLE;
-		} else if (result == SceneReloadResult::RELOAD) {
-			ReloadScene();
-		} else if (result == SceneReloadResult::SAVE_COPY_AND_RELOAD) {
-			StartSaveCopyAndReload(fromConflict);
-		}
-
-		return;
-	}
-
-	case DialogStage::SAVE_COPY_AND_RELOAD:
-	case DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD: {
-		const bool fromSaveError = stage_ == DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD;
-		const auto result = fileDialog_.Draw(ui_);
-
-		if (result == FileDialogResult::CANCELLED) {
-			if (fromSaveError) {
-				errorOpenRequested_ = true;
-				stage_ = DialogStage::ERROR;
-			} else {
-				stage_ = DialogStage::IDLE;
-				StartAction(EditorAction::RELOAD_SCENE);
-			}
-		} else if (result == FileDialogResult::ACCEPTED) {
-			if (document_.SaveCopy(fileDialog_.GetSelectedPath())) {
-				const auto &copy = fileDialog_.GetSelectedPath();
-				recentScenes_.Add(copy);
-				SaveEditorSession(false, copy);
-				assets_.Refresh();
-				stage_ = DialogStage::IDLE;
-				ReloadScene(copy);
-			} else {
-				fileDialog_.RetrySelection(document_.GetError(), fileDialog_.GetSelectedPath());
-			}
-		}
-
-		return;
-	}
-
-	case DialogStage::SELECT_ASSET_FOLDER: {
-		const auto result = fileDialog_.Draw(ui_);
-
-		if (result == FileDialogResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		} else if (result == FileDialogResult::ACCEPTED) {
-			try {
-				AssetDatabase candidate(fileDialog_.GetSelectedPath());
-
-				if (!candidate.Refresh()) {
-					throw std::runtime_error(candidate.GetError());
-				}
-
-				auto sources = assetSources_;
-				sources.Select(candidate.GetRootDirectory());
-				assets_ = std::move(candidate);
-				assetSources_ = std::move(sources);
-				assetsPanel_.Clear();
-				assetsPanel_.RequestOpenDirectory({});
-				stage_ = DialogStage::IDLE;
-			} catch (const std::exception &error) {
-				Logger::Error(
-				    std::format("EditorScene::AssetsFolder: {}", error.what()));
-				fileDialog_.RetrySelection("The current Assets folder was kept: " +
-				                           std::string(error.what()));
-			}
-		}
-
-		return;
-	}
-
-	case DialogStage::EDIT_ANIMATION_CLIP: {
-		const auto result = animationClipEditor_.Draw(ui_);
-		if (result == AnimationClipEditor::Result::SAVED) {
-			stage_ = DialogStage::IDLE;
-			assets_.Refresh();
-			assetsPanel_.RequestReveal(animationClipEditor_.GetSavedPath());
-			sceneCheckPanel_.RequestRecheckIfOpen();
-		} else if (result == AnimationClipEditor::Result::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		}
-		break;
-	}
+	case DialogStage::EDIT_ANIMATION_CLIP:
+		UpdateAnimationClipDialog();
+		return true;
 
 	case DialogStage::EDIT_SCRIPT:
 	case DialogStage::EDIT_SCENE_CHECK_SCRIPT:
 	case DialogStage::EDIT_PLAY_ERROR_SCRIPT:
-	case DialogStage::EDIT_EXPORT_SCRIPT: {
-		const bool fromExport = stage_ == DialogStage::EDIT_EXPORT_SCRIPT;
-		const bool fromSceneCheck = stage_ == DialogStage::EDIT_SCENE_CHECK_SCRIPT;
-		const bool fromPlayError = stage_ == DialogStage::EDIT_PLAY_ERROR_SCRIPT;
-		const auto result = scriptEditorDialog_.Draw(ui_);
-		const bool saved = result == ScriptEditorDialog::Result::SAVED;
-		if (saved) {
-			sceneCheckPanel_.RequestRecheckIfOpen();
-		}
+	case DialogStage::EDIT_EXPORT_SCRIPT:
+		UpdateScriptDialog();
+		return true;
 
-		if (fromExport && result != ScriptEditorDialog::Result::NONE) {
-			std::string error;
-			if (result == ScriptEditorDialog::Result::SAVED) {
-				if (!assets_.Refresh())
-					error = assets_.GetError();
-				CheckGameExport(true);
-			}
-			exportDialog_.Reopen(std::move(error));
-			stage_ = DialogStage::EXPORT_GAME;
-			break;
-		}
+	case DialogStage::CREATE_PREFAB:
+		UpdateCreatePrefabDialog();
+		return true;
 
-		if (saved) {
-			stage_ = DialogStage::IDLE;
-			if (fromSceneCheck) {
-				sceneCheckPanel_.Show();
-			}
-			const auto &savedScript = scriptEditorDialog_.GetSavedPath();
-			assets_.Refresh();
-			assetsPanel_.RequestReveal(savedScript);
-		} else if (result == ScriptEditorDialog::Result::CANCELLED) {
-			if (fromPlayError) {
-				errorOpenRequested_ = true;
-				stage_ = DialogStage::ERROR;
-			} else {
-				stage_ = DialogStage::IDLE;
-			}
-		}
-		break;
+	case DialogStage::IMPORT_ASSET:
+		UpdateImportAssetDialog();
+		return true;
+	default:
+		return false;
 	}
+}
 
-	case DialogStage::CREATE_PREFAB: {
-		const auto result = prefabCreateDialog_.Draw(ui_);
+bool EditorScene::UpdateSceneFileDialogs() {
+	switch (stage_) {
+	case DialogStage::CONFIRM_SAVE:
+		UpdateConfirmSaveDialog();
+		return true;
 
-		if (result == PrefabCreateResult::ACCEPTED) {
-			stage_ = DialogStage::IDLE;
+	case DialogStage::OPEN_FILE:
+		UpdateOpenSceneDialog();
+		return true;
 
-			assets_.Refresh();
-			assetsPanel_.RequestReveal(prefabCreateDialog_.GetCreatedPath());
-		} else if (result == PrefabCreateResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		}
+	case DialogStage::SAVE_FILE:
+	case DialogStage::SAVE_FILE_AFTER_ERROR:
+		UpdateSaveSceneDialog();
+		return true;
 
-		return;
+	case DialogStage::CONFIRM_RELOAD:
+	case DialogStage::CONFIRM_CONFLICT_RELOAD:
+		UpdateReloadSceneDialog();
+		return true;
+
+	case DialogStage::SAVE_COPY_AND_RELOAD:
+	case DialogStage::SAVE_CONFLICT_COPY_AND_RELOAD:
+		UpdateSaveCopyAndReloadDialog();
+		return true;
+
+	case DialogStage::IMPORT_SCENE:
+		UpdateImportSceneDialog();
+		return true;
+	default:
+		return false;
 	}
+}
 
-	case DialogStage::IMPORT_SCENE: {
-		const auto result = sceneImportDialog_.Draw(ui_, document_.GetScene());
-
-		if (result == SceneImportResult::ACCEPTED) {
-			SaveEditorSession();
-			document_.SetUntitled();
-			OnUntitledSceneCreated();
-			stage_ = DialogStage::IDLE;
-
-			assetsPanel_.RequestOpenDirectory(sceneImportDialog_.GetCreatedDirectory());
-			if (!assets_.Refresh()) {
-				ShowError(
-				    "The scene was imported, but Assets could not refresh: " +
-				    assets_.GetError());
-			}
-		} else if (result == SceneImportResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		}
-
-		return;
-	}
-
-	case DialogStage::IMPORT_ASSET: {
-		const auto result = assetImportDialog_.Draw(ui_, models_);
-
-		if (result == AssetImportResult::ACCEPTED) {
-			stage_ = DialogStage::IDLE;
-
-			assets_.Refresh();
-			assetsPanel_.RequestReveal(assetImportDialog_.GetImportedPath());
-		} else if (result == AssetImportResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		}
-
-		return;
-	}
-
-	case DialogStage::EXPORT_RESULT: {
-		const auto result = exportResultDialog_.Draw(ui_, project_.GetRoot());
-		if (result != GameExportResultAction::NONE) {
-			stage_ = DialogStage::IDLE;
-			if (result == GameExportResultAction::OPEN_SOURCE_SCENE) {
-				const auto &source = exportResultDialog_.GetRequestedSourceScene();
-				const auto object = exportResultDialog_.GetRequestedSourceObject();
-				if (document_.GetFilePath().empty() ||
-				    !PathUtils::IsSameFile(source, document_.GetFilePath())) {
-					pendingOpenPath_ = source;
-					StartAction(EditorAction::OPEN_EXPORTED_SOURCE_SCENE, object);
-				} else {
-					if (document_.GetScene().Contains(object)) {
-						RevealReferenceObject(object);
-					}
-				}
-			}
-		}
-
-		return;
-	}
-
-	case DialogStage::SELECT_GAME_EXPORT: {
-		const auto result = fileDialog_.Draw(ui_);
-		if (result == FileDialogResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-		} else if (result == FileDialogResult::ACCEPTED &&
-		           !OpenGameExport(fileDialog_.GetSelectedPath())) {
-			fileDialog_.RetrySelection(std::format(
-			                               "{}\n{}",
-			                               PathUtils::ToUtf8(fileDialog_.GetSelectedPath()),
-			                               FileDialog::GameExportOpenProblem(fileDialog_.GetSelectedPath())));
-		}
-		return;
-	}
+bool EditorScene::UpdateProjectAndExportDialogs() {
+	switch (stage_) {
+	case DialogStage::CREATE_PROJECT:
+	case DialogStage::OPEN_PROJECT:
+		UpdateProjectDialog();
+		return true;
 
 	case DialogStage::SELECT_STARTUP_SCENE:
 	case DialogStage::SELECT_FAILED_STARTUP_SCENE:
-	case DialogStage::SELECT_EXPORT_STARTUP_SCENE: {
-		const bool fromExport = stage_ == DialogStage::SELECT_EXPORT_STARTUP_SCENE;
-		const bool fromFailure = stage_ == DialogStage::SELECT_FAILED_STARTUP_SCENE;
-		const auto result = fileDialog_.Draw(ui_);
-		if (result == FileDialogResult::NONE) {
-			return;
-		}
-		if (result == FileDialogResult::ACCEPTED) {
-			std::string error;
-			if (!SetStartupScene(fileDialog_.GetSelectedPath(), error)) {
-				fileDialog_.RetrySelection(std::move(error), fileDialog_.GetSelectedPath());
-				return;
-			}
-			if (fromExport) {
-				const auto startup = project_.GetStartupScene();
-				exportDialog_.UpdateStartupScene(
-				    startup, UsesEditingSceneForStartup(startup) && document_.IsModified());
-				CheckGameExport();
-			}
-		}
-		stage_ = DialogStage::IDLE;
-		if (fromExport) {
-			exportDialog_.Reopen();
-			stage_ = DialogStage::EXPORT_GAME;
-		} else if (fromFailure) {
-			if (result == FileDialogResult::CANCELLED) {
-				errorOpenRequested_ = true;
-				stage_ = DialogStage::ERROR;
-			} else if (errorLoadingPlayScene_) {
-				// カメラIDは元のシーン内の指定なので、差し替え先では通常選択を使う。
-				const auto path = project_.GetStartupScene();
-				const auto camera =
-				    playFailureReplay_ && playFailureReplay_->logId == errorPlayLogId_ &&
-				            PathUtils::IsSameFile(path, errorScenePath_)
-				        ? playFailureReplay_->camera
-				        : SceneObjectId{0};
-				StartPlay(path, camera, true);
-			} else {
-				pendingOpenPath_ = project_.GetStartupScene();
-				StartAction(EditorAction::OPEN_PATH);
-			}
-		}
+	case DialogStage::SELECT_EXPORT_STARTUP_SCENE:
+		UpdateStartupSceneDialog();
+		return true;
+
+	case DialogStage::EXPORT_RESULT:
+		UpdateExportResultDialog();
+		return true;
+
+	case DialogStage::SELECT_GAME_EXPORT:
+		UpdateSelectGameExportDialog();
+		return true;
+
+	case DialogStage::EXPORT_GAME:
+		UpdateGameExportDialog();
+		return true;
+	default:
+		return false;
+	}
+}
+
+void EditorScene::UpdateSettingsAndRecoveryDialogs() {
+	switch (stage_) {
+	case DialogStage::RECOVERY:
+		UpdateRecoveryDialog();
+		return;
+
+	case DialogStage::SCENE_SETTINGS:
+		UpdateSceneSettingsDialog();
+		return;
+
+	case DialogStage::GAME_SETTINGS:
+		UpdateGameSettingsDialog();
+		return;
+
+	case DialogStage::ERROR:
+		UpdateErrorDialog();
+		return;
+	default:
 		return;
 	}
+}
 
-	case DialogStage::SCENE_SETTINGS: {
-		constexpr const char *kTitle = "Scene Settings";
-
-		if (sceneSettingsOpenRequested_) {
-			ui_.OpenPopup(kTitle);
-			sceneSettingsOpenRequested_ = false;
-		}
-
-		if (ui_.BeginPopupModal(kTitle)) {
-			ImGui::Checkbox("Override Project Ambient Light", &sceneAmbientOverride_);
-
-			if (sceneAmbientOverride_) {
-				ImGui::SliderFloat("Ambient Light", &sceneAmbientDraft_, 0.0f, 1.0f,
-				                   "%.2f", ImGuiSliderFlags_AlwaysClamp);
-			} else {
-				ImGui::SetItemTooltip("Using project ambient light: %.2f",
-				                      exportConfig_.lighting.ambient);
-			}
-
-			bool applied = false;
-			const auto &scene = document_.GetScene();
-			const auto &currentLighting = scene.GetLighting();
-			const bool settingsChanged = sceneAmbientOverride_ != currentLighting.has_value() ||
-			    (sceneAmbientOverride_ && currentLighting && sceneAmbientDraft_ != currentLighting->ambient);
-			if (settingsChanged) {
-				if (ui_.Button("Apply")) {
-					auto lighting = currentLighting;
-					if (sceneAmbientOverride_) {
-						if (!lighting)
-							lighting = exportConfig_.lighting;
-						lighting->ambient = sceneAmbientDraft_;
-					} else {
-						lighting.reset();
-					}
-					applied = document_.GetHistory().SetSceneLighting(lighting);
-				}
-				ui_.SameLine();
-			}
-
-			if (ui_.Button(settingsChanged ? "Cancel" : "Close") || applied) {
-				ui_.CloseCurrentPopup();
-				stage_ = DialogStage::IDLE;
-			}
-
-			ui_.EndPopup();
-		}
-
+void EditorScene::UpdateDialogs() {
+	if (stage_ == DialogStage::IDLE ||
+	    UpdateAssetDialogs() ||
+	    UpdateSceneFileDialogs() ||
+	    UpdateProjectAndExportDialogs()) {
 		return;
 	}
-	case DialogStage::GAME_SETTINGS: {
-		const auto result = gameSettingsDialog_.Draw(ui_);
-
-		if (result == GameSettingsResult::ACCEPTED) {
-			const auto &settings = gameSettingsDialog_.GetConfig();
-			std::string error;
-
-			if (!project_.GetRoot().empty() &&
-			    !project_.Save(settings, project_.GetStartupScene(), error)) {
-				gameSettingsDialog_.Reopen(
-				    "Could not save Game Settings: " + error + "\n" +
-				    PathUtils::ToUtf8(project_.GetRoot() / L"project.json"));
-				return;
-			}
-
-			exportConfig_ = settings;
-			sceneCheckPanel_.RequestRecheckIfOpen();
-		}
-
-		if (result != GameSettingsResult::NONE)
-			stage_ = DialogStage::IDLE;
-
-		return;
-	}
-	case DialogStage::EXPORT_GAME: {
-		const bool hasUnsavedLinkedScene =
-		    document_.IsModified() && !document_.GetFilePath().empty() &&
-		    !UsesEditingSceneForStartup(project_.GetStartupScene());
-		const auto result = exportDialog_.Draw(ui_, hasUnsavedLinkedScene);
-		const auto &root = project_.GetRoot();
-		if (result != GameExportResult::NONE) {
-			bool changed = false;
-			if (auto draft = exportDialog_.GetDraft()) {
-				preferences_.gameExportDrafts.insert_or_assign(root, std::move(*draft));
-				changed = true;
-			} else if (result == GameExportResult::CANCELLED) {
-				changed = preferences_.gameExportDrafts.erase(root) != 0;
-			}
-			if (changed && canSavePreferences_ && !preferences_.Save()) {
-				consolePanel_.Show();
-			}
-		}
-		if (result == GameExportResult::CANCELLED) {
-			stage_ = DialogStage::IDLE;
-			return;
-		}
-		if (result == GameExportResult::CHOOSE_STARTUP_SCENE) {
-			BrowseStartupScene();
-			stage_ = DialogStage::SELECT_EXPORT_STARTUP_SCENE;
-			return;
-		}
-
-		if (result == GameExportResult::OPEN_ISSUE ||
-		    result == GameExportResult::OPEN_TRANSITION_SOURCE) {
-			const auto &issue = exportDialog_.GetSelectedIssue();
-			const bool source = result == GameExportResult::OPEN_TRANSITION_SOURCE;
-			const auto &scenePath = source ? issue.transitionScenePath : issue.scenePath;
-			const auto object = source ? issue.transitionObjectId : issue.objectId;
-			const auto &current = document_.GetFilePath();
-			if (scenePath.empty() ||
-			    (!current.empty() && PathUtils::IsSameFile(current, scenePath))) {
-				stage_ = DialogStage::IDLE;
-				RevealGameExportObject(object);
-			} else if (playMode_.IsPlaying()) {
-				exportDialog_.Reopen("Stop Play before opening the referenced scene.");
-			} else {
-				stage_ = DialogStage::IDLE;
-				pendingOpenPath_ = scenePath;
-				StartAction(EditorAction::OPEN_EXPORT_ISSUE, object);
-			}
-			return;
-		}
-		if (result == GameExportResult::EDIT_ISSUE_SCRIPT) {
-			const auto &issue = exportDialog_.GetSelectedIssue();
-			std::string error;
-			if (scriptEditorDialog_.ShowEdit(issue.scriptPath, error, issue.message,
-			                                 issue.scriptDiagnosticPath)) {
-				stage_ = DialogStage::EDIT_EXPORT_SCRIPT;
-			} else {
-				exportDialog_.Reopen("Could not open the script: " + error);
-			}
-			return;
-		}
-		if (result == GameExportResult::ACCEPTED) {
-			stage_ = DialogStage::IDLE;
-			StartAction(EditorAction::WRITE_GAME_EXPORT);
-			return;
-		}
-		if (result == GameExportResult::CHECK) {
-			CheckGameExport(true);
-		}
-		return;
-	}
-	case DialogStage::ERROR: {
-		constexpr const char *kTitle = "Operation failed###SceneOperationError";
-
-		if (errorOpenRequested_) {
-			ui_.OpenPopup(kTitle);
-			errorOpenRequested_ = false;
-		}
-
-		if (ui_.BeginPopupModal(kTitle)) {
-			ui_.Text(errorMessage_);
-			if (sceneSaveFailure_ != SceneSaveFailure::NONE && !document_.GetFilePath().empty()) {
-				ImGui::TextWrapped("Save path: %s",
-				                   PathUtils::ToUtf8(document_.GetFilePath()).c_str());
-			}
-			if (!errorPlayModelFile_.empty()) {
-				ImGui::TextWrapped("Model: %s", PathUtils::ToUtf8(errorPlayModelFile_).c_str());
-			}
-			if (errorTestSave_ && !errorTestSave_->empty()) {
-				ImGui::TextWrapped("Test save: %s", PathUtils::ToUtf8(*errorTestSave_).c_str());
-			}
-
-
-			const auto startup = project_.GetStartupScene();
-			const auto &failedStartupCandidate =
-			    errorLoadingPlayScene_ ? errorScenePath_ : failedSceneOpen_.path;
-			if (!startup.empty() && !failedStartupCandidate.empty() &&
-			    PathUtils::IsSameFile(startup, failedStartupCandidate) &&
-			    !playMode_.IsPlaying()) {
-				if (ui_.Button(errorLoadingPlayScene_ ? "Choose Startup Scene and Retry Play..."
-				                                     : "Choose Startup Scene and Open...")) {
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					BrowseStartupScene();
-					stage_ = DialogStage::SELECT_FAILED_STARTUP_SCENE;
-					return;
-				}
-			}
-
-			if (!failedSceneOpen_.path.empty()) {
-				ImGui::TextWrapped("Scene: %s", PathUtils::ToUtf8(failedSceneOpen_.path).c_str());
-				if (const auto &backup = failedSceneOpen_.reloadBackup; backup && !backup->empty()) {
-					if (ui_.Button("Open Saved Copy")) {
-						pendingOpenPath_ = *backup;
-						ui_.CloseCurrentPopup();
-						ui_.EndPopup();
-						stage_ = DialogStage::IDLE;
-						StartAction(EditorAction::OPEN_PATH);
-						return;
-					}
-					ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(*backup).c_str());
-					ui_.SameLine();
-				}
-				if (!failedRestoredScene_.empty() && failedSceneOpen_.path == failedRestoredScene_) {
-					if (ui_.Button("Locate Last Edited Scene...")) {
-						ui_.CloseCurrentPopup();
-						ui_.EndPopup();
-						stage_ = DialogStage::IDLE;
-						StartAction(EditorAction::BROWSE_LAST_EDITED_SCENE);
-						return;
-					}
-					ui_.SameLine();
-				}
-				if (ui_.Button(failedSceneOpen_.reloadBackup ? "Retry Reload" : "Retry Open Scene")) {
-					auto failed = std::exchange(failedSceneOpen_, {});
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					stage_ = DialogStage::IDLE;
-					if (failed.reloadBackup) {
-						ReloadScene(*failed.reloadBackup);
-					} else {
-						pendingOpenPath_ = std::move(failed.path);
-						const auto retry = failed.fromSceneCheck
-						                       ? EditorAction::OPEN_SCENE_CHECK_REFERENCE
-						                       : EditorAction::OPEN_PATH;
-						StartAction(retry, failed.objectId);
-					}
-					return;
-				}
-				ui_.SameLine();
-			}
-
-			const auto *consoleReplay =
-			    !playMode_.IsPlaying() && playFailureReplay_ &&
-			            playFailureReplay_->logId == errorPlayLogId_
-			        ? &*playFailureReplay_
-			        : nullptr;
-			const bool consoleCanRevealObject =
-			    consoleReplay && consoleReplay->failedScene.has_value();
-
-			if (!errorScenePath_.empty()) {
-				const auto path = PathUtils::ToUtf8(errorScenePath_);
-				if (errorMessage_.find(path) == std::string::npos) {
-					ImGui::TextWrapped("Play scene: %s", path.c_str());
-				}
-				std::error_code status;
-				if (!consoleCanRevealObject && std::filesystem::is_regular_file(errorScenePath_, status)) {
-					const bool playing = playMode_.IsPlaying();
-					if (ui_.Button(playing ? "Stop and Open Play Scene" : "Open Play Scene")) {
-						pendingOpenPath_ = std::move(errorScenePath_);
-						const auto object =
-						    std::exchange(errorObjectId_, SceneObjectId{0});
-						ui_.CloseCurrentPopup();
-						ui_.EndPopup();
-						if (playing) {
-							playMode_.Stop();
-							ClearPlaySelection();
-						}
-						stage_ = DialogStage::IDLE;
-						StartAction(EditorAction::OPEN_PATH, object);
-						return;
-					}
-					ui_.SameLine();
-				}
-			}
-
-			if (!failedAssetMoves_.empty()) {
-				if (!assetMoveFailurePath_.empty()) {
-					const auto path = PathUtils::ToUtf8(assetMoveFailurePath_);
-					if (errorMessage_.find(path) == std::string::npos) {
-						ImGui::TextWrapped("Failed path: %s", path.c_str());
-					}
-				}
-				ImGui::TextWrapped("Destination folder: %s",
-				    PathUtils::ToUtf8(failedAssetMoves_.front().second.parent_path()).c_str());
-				const bool useAvailableNames =
-				    assetMoveNameConflict_ && ui_.Button("Retry with Available Names");
-				if (assetMoveNameConflict_) {
-					ImGui::SetItemTooltip("Add a suffix to conflicting names and retry the move.");
-					ui_.SameLine();
-				}
-				if (useAvailableNames) {
-					std::string error;
-					assetMoveFailurePath_.clear();
-					const auto moves = AssetUsage::FindAvailableMoveDestinations(failedAssetMoves_, error);
-					if (!moves.empty() && RelocateAssets(
-					        moves, error, assetMoveFailurePath_, &assetMoveNameConflict_)) {
-						if (failedAssetMoveWasCutPaste_) {
-							assetsPanel_.FinishPaste();
-						}
-						failedAssetMoves_.clear();
-						ui_.CloseCurrentPopup();
-						ui_.EndPopup();
-						stage_ = DialogStage::IDLE;
-						return;
-					}
-					errorMessage_ = std::move(error);
-					errorActionMessage_.clear();
-				}
-			}
-
-			if (sceneSaveFailure_ != SceneSaveFailure::NONE) {
-				if (pendingAction_ != EditorAction::NONE) {
-					if (ui_.Button("Retry Save and Continue")) {
-						ui_.CloseCurrentPopup();
-						ui_.EndPopup();
-						stage_ = DialogStage::IDLE;
-						StartSave(false);
-						return;
-					}
-					if (sceneSaveFailure_ == SceneSaveFailure::CONFLICT) {
-						ImGui::SetItemTooltip(
-						    "Retry after restoring the file to the version opened in the editor.");
-					}
-					ui_.SameLine();
-				}
-				if (ui_.Button(pendingAction_ == EditorAction::NONE
-				                   ? "Save As..."
-				                   : "Save As and Continue...")) {
-					try {
-						fileDialog_.Show(FileDialogMode::SAVE_NEW, GetSceneCopyPath());
-						ui_.CloseCurrentPopup();
-						ui_.EndPopup();
-						stage_ = DialogStage::SAVE_FILE_AFTER_ERROR;
-						return;
-					} catch (const std::exception &error) {
-						errorActionMessage_ = error.what();
-					}
-				}
-				ui_.SameLine();
-			}
-
-			if (sceneSaveFailure_ == SceneSaveFailure::CONFLICT &&
-			    pendingAction_ != EditorAction::NONE) {
-				if (ui_.Button("Reload Scene and Continue...")) {
-					sceneReloadDialog_.Show(
-					    PathUtils::ToUtf8(document_.GetFilePath()), document_.IsModified(),
-					    document_.GetHistory().GetStateCount() > 1, true);
-					ui_.CloseCurrentPopup();
-					ui_.EndPopup();
-					stage_ = DialogStage::CONFIRM_CONFLICT_RELOAD;
-					return;
-				}
-				ui_.SameLine();
-			}
-
-			if (!errorActionMessage_.empty()) {
-				ImGui::TextWrapped("%s", errorActionMessage_.c_str());
-			}
-
-			if (!errorScriptPath_.empty() &&
-			    !(consoleReplay && PathUtils::HasExtension(errorScriptPath_, ".lua"))) {
-				if (ui_.Button(playMode_.IsPlaying() ? "Stop and Edit Script" : "Edit Script")) {
-					std::string error;
-					if (scriptEditorDialog_.ShowEdit(errorScriptPath_, error,
-					                                 errorMessage_)) {
-						ui_.CloseCurrentPopup();
-						if (errorPlayLogId_ != 0) {
-							if (playMode_.IsPlaying()) {
-								playMode_.Stop();
-								ClearPlaySelection();
-							}
-							stage_ = DialogStage::EDIT_PLAY_ERROR_SCRIPT;
-						} else {
-							stage_ = DialogStage::EDIT_SCRIPT;
-						}
-						ui_.EndPopup();
-						return;
-					}
-					errorActionMessage_ = "Could not open the script: " + error;
-				}
-				ui_.SameLine();
-			}
-
-			if (!consoleCanRevealObject && errorScenePath_.empty() &&
-			    document_.GetScene().Contains(errorObjectId_)) {
-				const bool playing = playMode_.IsPlaying();
-				if (ui_.Button(playing ? "Stop and Show Object" : "Show Object")) {
-					try {
-						if (playing) {
-							playMode_.Stop();
-							ClearPlaySelection();
-						}
-						FinishEdit();
-						const auto object = std::exchange(errorObjectId_, SceneObjectId{0});
-						ui_.CloseCurrentPopup();
-						stage_ = DialogStage::IDLE;
-						RevealReferenceObject(object);
-						ui_.EndPopup();
-						return;
-					} catch (const std::exception &error) {
-						Logger::Error(std::format(
-						    "EditorScene::ShowErrorObject: {}", error.what()));
-						errorMessage_ = "Could not select the object. See the "
-						                "log for details.";
-					}
-				}
-
-				ui_.SameLine();
-			}
-
-			const bool canShowPlayLog = errorPlayLogId_ != 0;
-			const bool showPlayError = canShowPlayLog && ui_.Button("Show in Console");
-			if (canShowPlayLog) {
-				ui_.SameLine();
-			}
-			if (ui_.Button(failedSceneOpen_.fromSceneCheck ? "Back to Scene Check" : "OK") ||
-			    showPlayError) {
-				if (showPlayError) {
-					consolePanel_.ShowPlayError(errorPlayLogId_);
-				}
-				ui_.CloseCurrentPopup();
-				errorObjectId_ = 0;
-				failedAssetMoves_.clear();
-				CancelPendingAction();
-				if (std::exchange(failedSceneOpen_.fromSceneCheck, false)) {
-					sceneCheckPanel_.Show();
-				}
-			}
-
-			ui_.EndPopup();
-		}
-
-		return;
-	}
-	}
+	UpdateSettingsAndRecoveryDialogs();
 }
 
 bool EditorScene::UsesEditingSceneForStartup(

@@ -597,6 +597,41 @@ class EditorScene final : public IScene {
 	/// 現在のダイアログを描画し、選択結果を処理する
 	/// </summary>
 	void UpdateDialogs();
+	void UpdateRecoveryDialog();
+	void UpdateConfirmSaveDialog();
+	void UpdateProjectDialog();
+	void UpdateOpenSceneDialog();
+	void UpdateSaveSceneDialog();
+	void UpdateReloadSceneDialog();
+	void UpdateSaveCopyAndReloadDialog();
+	void UpdateSelectAssetFolderDialog();
+	void UpdateAnimationClipDialog();
+	void UpdateScriptDialog();
+	void UpdateCreatePrefabDialog();
+	void UpdateImportSceneDialog();
+	void UpdateImportAssetDialog();
+	void UpdateExportResultDialog();
+	void UpdateSelectGameExportDialog();
+	void UpdateStartupSceneDialog();
+	void UpdateSceneSettingsDialog();
+	void UpdateGameSettingsDialog();
+	void SaveGameExportDialogDraft(GameExportResult result);
+	void OpenGameExportDialogIssue(GameExportResult result);
+	void UpdateGameExportDialog();
+	void DrawErrorDetails();
+	void DrawErrorDismissal();
+	bool TryChooseStartupSceneAfterError();
+	bool TryOpenSceneAfterError();
+	bool TryOpenPlaySceneAfterError(bool consoleCanRevealObject);
+	bool TryRetryAssetMoveAfterError();
+	bool TrySaveOrReloadAfterError();
+	bool TryEditScriptAfterError(bool hasConsoleReplay);
+	bool TryRevealObjectAfterError(bool consoleCanRevealObject);
+	void UpdateErrorDialog();
+	bool UpdateAssetDialogs();
+	bool UpdateSceneFileDialogs();
+	bool UpdateProjectAndExportDialogs();
+	void UpdateSettingsAndRecoveryDialogs();
 
 	/// <summary>
 	/// 安定した未保存の編集シーンを定期的に記録する。Playやダイアログ・連続編集中は待つ
