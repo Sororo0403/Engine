@@ -21,6 +21,51 @@ enum class Op {
 	CROSS_FADE
 };
 
+void ConsumeAnimatorOperation(LuaInternal::Call &call, Op op) {
+	const bool read = op == Op::TIME || op == Op::PLAYING ||
+	                  op == Op::CLIP || op == Op::DURATION ||
+	                  op == Op::SPEED;
+	if (!read && !call.executing)
+		throw std::runtime_error(
+		    "Control Animator inside callbacks, not at module scope.");
+	if (++call.animatorOperations > 128 ||
+	    (call.remainingAnimatorOperations &&
+	     *call.remainingAnimatorOperations <= 0))
+		throw std::runtime_error(
+		    "Script Animator API call limit exceeded.");
+	if (call.remainingAnimatorOperations)
+		--*call.remainingAnimatorOperations;
+}
+
+auto ReadAnimatorState(LuaInternal::Call &call, SceneObjectId id) {
+	if (!call.scene || !call.scene->Contains(id) || !call.animators)
+		throw std::runtime_error("Animator runtime is unavailable.");
+	auto state = call.animators->GetState(id);
+
+	if (!state && call.executing && call.scene->FindObject(id)->animator) {
+		// 生成直後のPrefabは開始前に準備した共有モデルだけを使用する。
+		if (!call.animators->Configure(*call.scene, true, call.error,
+		                               nullptr, {}, {}, false))
+			return decltype(state){};
+		state = call.animators->GetState(id);
+	}
+
+	if (!state)
+		throw std::runtime_error("This object requires Animator.");
+	return state;
+}
+
+SceneAnimators::Operation ToAnimatorOperation(Op op) {
+	return
+	    op == Op::CROSS_FADE  ? SceneAnimators::Operation::CROSS_FADE
+	    : op == Op::PLAY      ? SceneAnimators::Operation::PLAY
+	    : op == Op::PAUSE     ? SceneAnimators::Operation::PAUSE
+	    : op == Op::STOP      ? SceneAnimators::Operation::STOP
+	    : op == Op::SEEK      ? SceneAnimators::Operation::SEEK
+	    : op == Op::SET_SPEED ? SceneAnimators::Operation::SPEED
+	                          : SceneAnimators::Operation::LOOP;
+}
+
 /// <summary>
 /// Lua APIを使わず、同じ候補のAnimatorだけを操作・参照する
 /// </summary>
@@ -36,33 +81,10 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id,
              std::string_view clip, double number, bool flag,
              double &value) noexcept {
 	try {
-		const bool read = op == Op::TIME || op == Op::PLAYING ||
-		                  op == Op::CLIP || op == Op::DURATION ||
-		                  op == Op::SPEED;
-		if (!read && !call.executing)
-			throw std::runtime_error(
-			    "Control Animator inside callbacks, not at module scope.");
-		if (++call.animatorOperations > 128 ||
-		    (call.remainingAnimatorOperations &&
-		     *call.remainingAnimatorOperations <= 0))
-			throw std::runtime_error(
-			    "Script Animator API call limit exceeded.");
-		if (call.remainingAnimatorOperations)
-			--*call.remainingAnimatorOperations;
-		if (!call.scene || !call.scene->Contains(id) || !call.animators)
-			throw std::runtime_error("Animator runtime is unavailable.");
-		auto state = call.animators->GetState(id);
-
-		if (!state && call.executing && call.scene->FindObject(id)->animator) {
-			// 生成直後のPrefabは開始前に準備した共有モデルだけを使用する。
-			if (!call.animators->Configure(*call.scene, true, call.error,
-			                               nullptr, {}, {}, false))
-				return false;
-			state = call.animators->GetState(id);
-		}
-
+		ConsumeAnimatorOperation(call, op);
+		const auto state = ReadAnimatorState(call, id);
 		if (!state)
-			throw std::runtime_error("This object requires Animator.");
+			return false;
 		if (op == Op::TIME) {
 			value = state->seconds;
 			return true;
@@ -94,14 +116,7 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id,
 			return true;
 		}
 
-		const auto operation =
-		    op == Op::CROSS_FADE  ? SceneAnimators::Operation::CROSS_FADE
-		    : op == Op::PLAY      ? SceneAnimators::Operation::PLAY
-		    : op == Op::PAUSE     ? SceneAnimators::Operation::PAUSE
-		    : op == Op::STOP      ? SceneAnimators::Operation::STOP
-		    : op == Op::SEEK      ? SceneAnimators::Operation::SEEK
-		    : op == Op::SET_SPEED ? SceneAnimators::Operation::SPEED
-		                          : SceneAnimators::Operation::LOOP;
+		const auto operation = ToAnimatorOperation(op);
 		if (!call.animators->Control(*call.scene, id, operation, clip, number,
 		                             flag, call.error))
 			return false;
