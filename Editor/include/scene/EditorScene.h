@@ -619,6 +619,10 @@ class EditorScene final : public IScene {
 	/// </summary>
 	/// <param name="request">Transform操作、Camera追加、Primary切り替えなどの要求</param>
 	void ApplyInspectorRequest(const InspectorPanel::ObjectRequest &request);
+	bool ApplyInspectorMeshRequest(const InspectorPanel::ObjectRequest &request,
+	                               const SceneObject &object);
+	void ApplyInspectorTransformOrCameraRequest(
+	    const InspectorPanel::ObjectRequest &request, const SceneObject &object);
 
 	/// <summary>
 	/// 編集中の内容を履歴へ確定し、ギズモ操作を中止する

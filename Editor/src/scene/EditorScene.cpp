@@ -5104,6 +5104,84 @@ bool EditorScene::IsBusy() const {
 	return stage_ != DialogStage::IDLE || exitQueued_ || closeApproved_;
 }
 
+bool EditorScene::ApplyInspectorMeshRequest(
+    const InspectorPanel::ObjectRequest &request, const SceneObject &object) {
+	auto &history = document_.GetHistory();
+	bool applied = false;
+
+	switch (request.action) {
+	case InspectorPanel::ObjectAction::ADD_MESH:
+		applied = object.mesh ||
+		          history.SetMesh(request.objectId, MeshComponent{});
+		break;
+	case InspectorPanel::ObjectAction::REMOVE_MESH:
+		applied = history.SetMesh(request.objectId, std::nullopt);
+		break;
+	case InspectorPanel::ObjectAction::ADD_MESH_RENDERER:
+		applied = object.meshRenderer ||
+		          history.SetMeshRenderer(request.objectId,
+		                                  MeshRendererComponent{});
+		break;
+	case InspectorPanel::ObjectAction::REMOVE_MESH_RENDERER:
+		applied =
+		    history.SetMeshRenderer(request.objectId, std::nullopt);
+		break;
+	default:
+		return false;
+	}
+
+	if (!applied) {
+		ShowError(
+		    "Could not change the Mesh or Mesh Renderer component.");
+	}
+	return true;
+}
+
+void EditorScene::ApplyInspectorTransformOrCameraRequest(
+    const InspectorPanel::ObjectRequest &request, const SceneObject &object) {
+	bool applied = false;
+
+	if (request.action == InspectorPanel::ObjectAction::PASTE_TRANSFORM) {
+		if (const auto *copied = clipboard_.GetTransform()) {
+			applied = document_.GetHistory().SetTransform(request.objectId, *copied);
+		}
+	} else if (request.action ==
+	           InspectorPanel::ObjectAction::RESET_TRANSFORM) {
+		applied = document_.GetHistory().ResetTransform(request.objectId);
+	} else if (request.action ==
+	               InspectorPanel::ObjectAction::ALIGN_CAMERA_VIEW) {
+		applied = document_.GetHistory().AlignCameraView(
+		    request.objectId, cameraController_.GetPose());
+	} else if (request.action == InspectorPanel::ObjectAction::ADD_CAMERA &&
+	           !object.camera) {
+		applied = document_.GetHistory().SetCamera(request.objectId,
+		                                           CameraComponent{});
+	} else if (request.action ==
+	               InspectorPanel::ObjectAction::MAKE_PRIMARY_CAMERA &&
+	           object.camera) {
+		auto camera = *object.camera;
+		camera.primary = true;
+		applied =
+		    document_.GetHistory().SetCamera(request.objectId, camera);
+	}
+
+	if (!applied) {
+		if (request.action ==
+		        InspectorPanel::ObjectAction::ALIGN_CAMERA_VIEW) {
+			ShowError("Could not align the Camera. Check its Transform and "
+			          "Follow Camera target and settings.");
+		} else if (request.action ==
+		               InspectorPanel::ObjectAction::ADD_CAMERA ||
+		           request.action ==
+		               InspectorPanel::ObjectAction::MAKE_PRIMARY_CAMERA) {
+			ShowError("Could not update the Camera. Check its component "
+			          "settings.");
+		} else {
+			ShowError("Could not change the object's Transform.");
+		}
+	}
+}
+
 void EditorScene::ApplyInspectorRequest(
     const InspectorPanel::ObjectRequest &request) {
 	if (request.action == InspectorPanel::ObjectAction::NONE) {
@@ -5127,42 +5205,8 @@ void EditorScene::ApplyInspectorRequest(
 			return;
 		}
 
-		if (request.action == InspectorPanel::ObjectAction::ADD_MESH ||
-		    request.action == InspectorPanel::ObjectAction::REMOVE_MESH ||
-		    request.action == InspectorPanel::ObjectAction::ADD_MESH_RENDERER ||
-		    request.action ==
-		        InspectorPanel::ObjectAction::REMOVE_MESH_RENDERER) {
-			auto &history = document_.GetHistory();
-			bool applied = false;
-
-			switch (request.action) {
-			case InspectorPanel::ObjectAction::ADD_MESH:
-				applied = object->mesh ||
-				          history.SetMesh(request.objectId, MeshComponent{});
-				break;
-			case InspectorPanel::ObjectAction::REMOVE_MESH:
-				applied = history.SetMesh(request.objectId, std::nullopt);
-				break;
-			case InspectorPanel::ObjectAction::ADD_MESH_RENDERER:
-				applied = object->meshRenderer ||
-				          history.SetMeshRenderer(request.objectId,
-				                                  MeshRendererComponent{});
-				break;
-			case InspectorPanel::ObjectAction::REMOVE_MESH_RENDERER:
-				applied =
-				    history.SetMeshRenderer(request.objectId, std::nullopt);
-				break;
-			default:
-				break;
-			}
-
-			if (!applied) {
-				ShowError(
-				    "Could not change the Mesh or Mesh Renderer component.");
-			}
-
+		if (ApplyInspectorMeshRequest(request, *object))
 			return;
-		}
 
 		if (request.action == InspectorPanel::ObjectAction::COPY_TRANSFORM) {
 			if (!clipboard_.CopyTransform(object->transform)) {
@@ -5172,47 +5216,7 @@ void EditorScene::ApplyInspectorRequest(
 			return;
 		}
 
-		bool applied = false;
-
-		if (request.action == InspectorPanel::ObjectAction::PASTE_TRANSFORM) {
-			if (const auto *copied = clipboard_.GetTransform()) {
-				applied = document_.GetHistory().SetTransform(request.objectId, *copied);
-			}
-		} else if (request.action ==
-		           InspectorPanel::ObjectAction::RESET_TRANSFORM) {
-			applied = document_.GetHistory().ResetTransform(request.objectId);
-		} else if (request.action ==
-		               InspectorPanel::ObjectAction::ALIGN_CAMERA_VIEW) {
-			applied = document_.GetHistory().AlignCameraView(
-			    request.objectId, cameraController_.GetPose());
-		} else if (request.action == InspectorPanel::ObjectAction::ADD_CAMERA &&
-		           !object->camera) {
-			applied = document_.GetHistory().SetCamera(request.objectId,
-			                                           CameraComponent{});
-		} else if (request.action ==
-		               InspectorPanel::ObjectAction::MAKE_PRIMARY_CAMERA &&
-		           object->camera) {
-			auto camera = *object->camera;
-			camera.primary = true;
-			applied =
-			    document_.GetHistory().SetCamera(request.objectId, camera);
-		}
-
-		if (!applied) {
-			if (request.action ==
-			        InspectorPanel::ObjectAction::ALIGN_CAMERA_VIEW) {
-				ShowError("Could not align the Camera. Check its Transform and "
-				          "Follow Camera target and settings.");
-			} else if (request.action ==
-			               InspectorPanel::ObjectAction::ADD_CAMERA ||
-			           request.action ==
-			               InspectorPanel::ObjectAction::MAKE_PRIMARY_CAMERA) {
-				ShowError("Could not update the Camera. Check its component "
-				          "settings.");
-			} else {
-				ShowError("Could not change the object's Transform.");
-			}
-		}
+		ApplyInspectorTransformOrCameraRequest(request, *object);
 	} catch (const std::exception &error) {
 		Logger::Error(std::format("EditorScene::ApplyInspectorRequest: {}",
 		                          error.what()));
