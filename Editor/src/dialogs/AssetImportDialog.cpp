@@ -8,6 +8,28 @@
 #include <exception>
 #include <imgui.h>
 
+namespace {
+struct ImportLabels {
+	const char *title = "Import Texture###AssetImportDialog";
+	const char *chooseButton = "Choose Image";
+	const char *nameField = "Image Name";
+	FileDialogFilter filter = FileDialogFilter::IMAGE;
+};
+
+ImportLabels GetImportLabels(AssetImportKind kind) {
+	switch (kind) {
+	case AssetImportKind::MODEL:
+		return {"Import Model###AssetImportDialog", "Choose Model",
+		        "Model Folder Name", FileDialogFilter::MODEL};
+	case AssetImportKind::AUDIO:
+		return {"Import Audio###AssetImportDialog", "Choose WAV",
+		        "Audio Name", FileDialogFilter::AUDIO};
+	default:
+		return {};
+	}
+}
+} // namespace
+
 void AssetImportDialog::Show(const AssetDatabase &assets,
                              const std::filesystem::path &folder, AssetImportKind kind) {
 	kind_ = kind;
@@ -25,28 +47,23 @@ void AssetImportDialog::Show(const AssetDatabase &assets,
 
 AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &models) {
 	const bool model = kind_ == AssetImportKind::MODEL;
-	const bool audio = kind_ == AssetImportKind::AUDIO;
-	const char *title = model ? "Import Model###AssetImportDialog"
-	                  : audio ? "Import Audio###AssetImportDialog"
-	                          : "Import Texture###AssetImportDialog";
+	const auto labels = GetImportLabels(kind_);
 
 	if (opening_) {
-		ui.OpenPopup(title);
+		ui.OpenPopup(labels.title);
 		opening_ = false;
 	}
 
 	ImGui::SetNextWindowSize({model ? 660.0f : 600.0f, 0}, ImGuiCond_Appearing);
 
-	if (!ui.BeginPopupModal(title)) {
+	if (!ui.BeginPopupModal(labels.title)) {
 		return AssetImportResult::NONE;
 	}
 
 	ui.BeginDisabled(selecting_);
 
-	if (ui.Button(model ? "Choose Model" : audio ? "Choose WAV" : "Choose Image")) {
-		picker_.ShowImportSource(source_, model ? FileDialogFilter::MODEL
-		                                  : audio ? FileDialogFilter::AUDIO
-		                                          : FileDialogFilter::IMAGE);
+	if (ui.Button(labels.chooseButton)) {
+		picker_.ShowImportSource(source_, labels.filter);
 		selecting_ = true;
 	}
 
@@ -59,23 +76,7 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 		}
 	}
 	if (model && !source_.empty()) {
-		const auto sourceLabel = PathUtils::ToUtf8(sourceRoot_);
-		if (ImGui::BeginCombo("Source Folder", sourceLabel.c_str())) {
-			auto folder = source_.parent_path();
-			while (!folder.empty()) {
-				const auto label = PathUtils::ToUtf8(folder);
-				if (ui.Selectable(label.c_str(), folder == sourceRoot_)) {
-					sourceRoot_ = folder;
-					error_.clear();
-				}
-				auto parent = folder.parent_path();
-				if (parent == folder) {
-					break;
-				}
-				folder = std::move(parent);
-			}
-			ImGui::EndCombo();
-		}
+		DrawSourceFolder(ui);
 	}
 
 	const auto destination = folder_.empty() ? std::string("Assets root")
@@ -83,12 +84,49 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 	ImGui::TextWrapped("Import Folder: %s", destination.c_str());
 
 	if (!source_.empty())
-		ui.InputText(model ? "Model Folder Name" : audio ? "Audio Name" : "Image Name", name_);
+		ui.InputText(labels.nameField, name_);
 	ui.EndDisabled();
 
 	if (!error_.empty()) {
 		ImGui::TextWrapped("%s", error_.c_str());
 	}
+
+	const auto result = DrawActions(ui, models);
+
+	UpdateSourcePicker(ui);
+
+	if (result != AssetImportResult::NONE) {
+		ui.CloseCurrentPopup();
+	}
+
+	ui.EndPopup();
+	return result;
+}
+
+void AssetImportDialog::DrawSourceFolder(const ImGuiSystem &ui) {
+	const auto sourceLabel = PathUtils::ToUtf8(sourceRoot_);
+	if (ImGui::BeginCombo("Source Folder", sourceLabel.c_str())) {
+		auto folder = source_.parent_path();
+		while (!folder.empty()) {
+			const auto label = PathUtils::ToUtf8(folder);
+			if (ui.Selectable(label.c_str(), folder == sourceRoot_)) {
+				sourceRoot_ = folder;
+				error_.clear();
+			}
+			auto parent = folder.parent_path();
+			if (parent == folder) {
+				break;
+			}
+			folder = std::move(parent);
+		}
+		ImGui::EndCombo();
+	}
+}
+
+AssetImportResult AssetImportDialog::DrawActions(const ImGuiSystem &ui,
+                                                ModelManager &models) {
+	const bool model = kind_ == AssetImportKind::MODEL;
+	const bool audio = kind_ == AssetImportKind::AUDIO;
 
 	AssetImportResult result = AssetImportResult::NONE;
 	if (!source_.empty()) {
@@ -122,7 +160,10 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 	}
 
 	ui.EndDisabled();
+	return result;
+}
 
+void AssetImportDialog::UpdateSourcePicker(const ImGuiSystem &ui) {
 	if (selecting_) {
 		const auto selected = picker_.Draw(ui);
 
@@ -130,7 +171,7 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 			const auto &source = picker_.GetSelectedPath();
 			if (source_ != source) {
 				source_ = source;
-				if (model) {
+				if (kind_ == AssetImportKind::MODEL) {
 					sourceRoot_ = source.parent_path();
 					name_ = PathUtils::IsValidFileName(source.stem())
 					            ? PathUtils::ToUtf8(source.stem()) : "Model";
@@ -145,13 +186,6 @@ AssetImportResult AssetImportDialog::Draw(const ImGuiSystem &ui, ModelManager &m
 			selecting_ = false;
 		}
 	}
-
-	if (result != AssetImportResult::NONE) {
-		ui.CloseCurrentPopup();
-	}
-
-	ui.EndPopup();
-	return result;
 }
 
 const std::filesystem::path &AssetImportDialog::GetImportedPath() const {

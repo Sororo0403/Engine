@@ -35,6 +35,10 @@ class AssetImportDialog {
 	const std::filesystem::path &GetImportedPath() const;
 
   private:
+	void DrawSourceFolder(const ImGuiSystem &ui);
+	AssetImportResult DrawActions(const ImGuiSystem &ui, ModelManager &models);
+	void UpdateSourcePicker(const ImGuiSystem &ui);
+
 	AssetImportKind kind_ = AssetImportKind::MODEL;
 	std::filesystem::path source_, sourceRoot_, assetRoot_, folder_;
 	FileDialog picker_;
