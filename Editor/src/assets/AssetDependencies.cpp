@@ -68,6 +68,128 @@ fs::path ResolveAsset(const fs::path &path) {
 
 	return PathUtils::ResolveFromExecutable(path);
 }
+
+nlohmann::json ReadGltfDocument(const fs::path &model) {
+	std::ifstream file(model, std::ios::binary);
+
+	if (PathUtils::HasExtension(model, ".glb")) {
+		std::array<std::uint32_t, 5> header{};
+		file.read(reinterpret_cast<char *>(header.data()), sizeof(header));
+
+		if (!file || header[0] != 0x46546c67 || header[1] != 2 ||
+		    header[4] != 0x4e4f534a ||
+		    fs::file_size(model) < sizeof(header) ||
+		    header[3] > fs::file_size(model) - sizeof(header)) {
+			throw std::runtime_error("Invalid GLB JSON chunk.");
+		}
+
+		std::string json(header[3], '\0');
+		file.read(json.data(), static_cast<std::streamsize>(json.size()));
+
+		if (!file) {
+			throw std::runtime_error("Could not read GLB JSON.");
+		}
+
+		return nlohmann::json::parse(json);
+	}
+	return nlohmann::json::parse(file);
+}
+
+void CollectGltfReferences(const fs::path &model,
+                           std::vector<fs::path> &files) {
+	const auto document = ReadGltfDocument(model);
+	for (const char *key : {"buffers", "images"}) {
+		if (document.contains(key)) {
+			for (const auto &item : document.at(key)) {
+				if (item.contains("uri")) {
+					const auto uri = item.at("uri").get<std::string>();
+
+					if (uri.rfind("data:", 0) != 0) {
+						files.push_back(model.parent_path() /
+						                DecodeUri(uri));
+					}
+				}
+			}
+		}
+	}
+}
+
+void CollectObjReferences(const fs::path &model,
+                          std::vector<fs::path> &files) {
+	std::ifstream file(model);
+
+	if (!file) {
+		throw std::runtime_error("Could not read OBJ material references.");
+	}
+
+	std::string line;
+
+	while (std::getline(file, line)) {
+		std::istringstream fields(line);
+		std::string command;
+		fields >> command;
+
+		if (command != "mtllib") {
+			continue;
+		}
+
+		std::string value;
+		std::getline(fields, value);
+		const auto first = value.find_first_not_of(" \t\r");
+
+		if (first == std::string::npos) {
+			continue;
+		}
+
+		value.erase(0, first);
+		value.erase(value.find_last_not_of(" \t\r") + 1);
+		const auto entire = PathUtils::FromUtf8(value);
+
+		if (!entire.has_root_path() &&
+		    fs::is_regular_file(model.parent_path() / entire)) {
+			files.push_back(model.parent_path() / entire);
+		} else {
+			std::istringstream names(value);
+			std::string name;
+
+			while (names >> std::quoted(name)) {
+				if (name.starts_with('#')) {
+					break;
+				}
+
+				const auto path = PathUtils::FromUtf8(name);
+
+				if (path.has_root_path() ||
+				    name.find(':') != std::string::npos) {
+					throw std::runtime_error(
+					    "Use relative material paths in OBJ files.");
+				}
+
+				files.push_back(model.parent_path() / path);
+			}
+		}
+	}
+}
+
+std::vector<fs::path>
+FindMissingModelDependencies(const std::vector<fs::path> &files) {
+	// 外部バッファなどが欠けるとモデル全体を読み込めないため、
+	// 先に調べたファイル参照から具体的な原因を伝える。
+	std::vector<fs::path> missing;
+	std::set<fs::path> seen;
+	for (const auto &file : files) {
+		const auto normalized = file.lexically_normal();
+		if (!seen.insert(normalized).second)
+			continue;
+		std::error_code status;
+		if (!fs::is_regular_file(file, status) &&
+		    (!status || status == std::errc::no_such_file_or_directory ||
+		     status == std::errc::not_a_directory)) {
+			missing.push_back(normalized);
+		}
+	}
+	return missing;
+}
 } // namespace
 
 std::string AssetDependencies::DescribeMissingModelDependency(const fs::path &file) {
@@ -102,121 +224,16 @@ AssetDependencies::ModelFiles(const std::filesystem::path &input,
 
 	if (PathUtils::HasExtension(model, ".gltf") ||
 	    PathUtils::HasExtension(model, ".glb")) {
-		std::ifstream file(model, std::ios::binary);
-		nlohmann::json document;
-
-		if (PathUtils::HasExtension(model, ".glb")) {
-			std::array<std::uint32_t, 5> header{};
-			file.read(reinterpret_cast<char *>(header.data()), sizeof(header));
-
-			if (!file || header[0] != 0x46546c67 || header[1] != 2 ||
-			    header[4] != 0x4e4f534a ||
-			    fs::file_size(model) < sizeof(header) ||
-			    header[3] > fs::file_size(model) - sizeof(header)) {
-				throw std::runtime_error("Invalid GLB JSON chunk.");
-			}
-
-			std::string json(header[3], '\0');
-			file.read(json.data(), static_cast<std::streamsize>(json.size()));
-
-			if (!file) {
-				throw std::runtime_error("Could not read GLB JSON.");
-			}
-
-			document = nlohmann::json::parse(json);
-		} else {
-			document = nlohmann::json::parse(file);
-		}
-
-		for (const char *key : {"buffers", "images"}) {
-			if (document.contains(key)) {
-				for (const auto &item : document.at(key)) {
-					if (item.contains("uri")) {
-						const auto uri = item.at("uri").get<std::string>();
-
-						if (uri.rfind("data:", 0) != 0) {
-							files.push_back(model.parent_path() /
-							                DecodeUri(uri));
-						}
-					}
-				}
-			}
-		}
+		CollectGltfReferences(model, files);
 	} else if (PathUtils::HasExtension(model, ".obj")) {
-		std::ifstream file(model);
-
-		if (!file) {
-			throw std::runtime_error("Could not read OBJ material references.");
-		}
-
-		std::string line;
-
-		while (std::getline(file, line)) {
-			std::istringstream fields(line);
-			std::string command;
-			fields >> command;
-
-			if (command != "mtllib") {
-				continue;
-			}
-
-			std::string value;
-			std::getline(fields, value);
-			const auto first = value.find_first_not_of(" \t\r");
-
-			if (first == std::string::npos) {
-				continue;
-			}
-
-			value.erase(0, first);
-			value.erase(value.find_last_not_of(" \t\r") + 1);
-			const auto entire = PathUtils::FromUtf8(value);
-
-			if (!entire.has_root_path() &&
-			    fs::is_regular_file(model.parent_path() / entire)) {
-				files.push_back(model.parent_path() / entire);
-			} else {
-				std::istringstream names(value);
-				std::string name;
-
-				while (names >> std::quoted(name)) {
-					if (name.starts_with('#')) {
-						break;
-					}
-
-					const auto path = PathUtils::FromUtf8(name);
-
-					if (path.has_root_path() ||
-					    name.find(':') != std::string::npos) {
-						throw std::runtime_error(
-						    "Use relative material paths in OBJ files.");
-					}
-
-					files.push_back(model.parent_path() / path);
-				}
-			}
-		}
+		CollectObjReferences(model, files);
 	} else {
 		throw std::runtime_error("Export supports GLB, glTF and OBJ models.");
 	}
 
 	ModelData data;
 	if (!ModelLoader::Load(model, data)) {
-		// 外部バッファなどが欠けるとモデル全体を読み込めないため、
-		// 先に調べたファイル参照から具体的な原因を伝える。
-		std::vector<fs::path> missing;
-		std::set<fs::path> seen;
-		for (const auto &file : files) {
-			const auto normalized = file.lexically_normal();
-			if (!seen.insert(normalized).second)
-				continue;
-			std::error_code status;
-			if (!fs::is_regular_file(file, status) &&
-			    (!status || status == std::errc::no_such_file_or_directory ||
-			     status == std::errc::not_a_directory)) {
-				missing.push_back(normalized);
-			}
-		}
+		auto missing = FindMissingModelDependencies(files);
 		if (!missing.empty())
 			throw MissingModelDependencies(std::move(missing));
 		throw std::runtime_error("Could not load model: " +
