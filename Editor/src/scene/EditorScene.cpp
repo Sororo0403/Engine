@@ -1762,28 +1762,16 @@ void EditorScene::DrawCameraSettings() {
 	ImGui::EndPopup();
 }
 
-EditorScene::EditorAction
-EditorScene::ReadShortcut(bool objectPanelFocused) const {
+bool EditorScene::ShortcutInputBlocked() const {
 	// 文字入力中の操作は、ImGuiの入力欄へ任せる
-	if (IsBusy() || ImGui::GetIO().AppFocusLost || ui_.IsTextInputActive() ||
+	return IsBusy() || ImGui::GetIO().AppFocusLost || ui_.IsTextInputActive() ||
 	    gizmo_.IsUsing() || sceneViewPanel_.IsSelecting() ||
-	    document_.GetHistory().IsEditing()) {
-		return EditorAction::NONE;
-	}
+	    document_.GetHistory().IsEditing();
+}
 
-	const Keyboard &keyboard = input_.GetKeyboard();
-
-	const bool control = keyboard.IsDown(Key::CTRL);
-	const bool shift = keyboard.IsDown(Key::SHIFT);
-	const bool alt = keyboard.IsDown(Key::ALT);
-
-	const bool selectionEnabled = objectPanelFocused &&
-	                              !ImGui::IsAnyItemActive() &&
-	                              !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
-	                              !ImGui::IsMouseDown(ImGuiMouseButton_Middle);
-	const bool objectEnabled = selectionEnabled && HasSelection();
-
-	if (objectEnabled && !control && !shift && !alt) {
+EditorScene::EditorAction EditorScene::ReadPlainObjectShortcut(const Keyboard &keyboard,
+                                                               bool objectEnabled) const {
+	if (objectEnabled) {
 		if (HasSingleSelection() && keyboard.IsPressed(Key::F2)) {
 			return EditorAction::RENAME_OBJECT;
 		}
@@ -1807,43 +1795,42 @@ EditorScene::ReadShortcut(bool objectPanelFocused) const {
 		}
 	}
 
-	if (selectionEnabled && !control && !shift && !alt &&
-	    keyboard.IsPressed(Key::ESCAPE)) {
+	if (keyboard.IsPressed(Key::ESCAPE)) {
 		return EditorAction::DESELECT_ALL;
 	}
 
-	if (selectionEnabled && control && !shift && !alt &&
-	    keyboard.IsPressed(Key::A)) {
-		return EditorAction::SELECT_ALL;
-	}
-
-	if (selectionEnabled && control && !shift && !alt) {
-		if (objectEnabled && keyboard.IsPressed(Key::C)) {
-			return EditorAction::COPY_OBJECTS;
-		}
-
-		if (objectEnabled && keyboard.IsPressed(Key::X)) {
-			return EditorAction::CUT_OBJECTS;
-		}
-
-		if (clipboard_.HasObjects() && keyboard.IsPressed(Key::V)) {
-			return EditorAction::PASTE_OBJECTS;
-		}
-	}
-
-	if (objectEnabled && !control && !shift && !alt &&
+	if (objectEnabled &&
 	    keyboard.IsPressed(Key::DELETE_KEY)) {
 		return EditorAction::DELETE_OBJECTS;
 	}
+	return EditorAction::NONE;
+}
 
-	if (!control) {
-		return EditorAction::NONE;
+EditorScene::EditorAction EditorScene::ReadObjectControlShortcut(const Keyboard &keyboard,
+                                                                 bool objectEnabled) const {
+	if (keyboard.IsPressed(Key::A)) {
+		return EditorAction::SELECT_ALL;
 	}
 
-	if (objectEnabled && !shift && !alt && keyboard.IsPressed(Key::D)) {
+	if (objectEnabled && keyboard.IsPressed(Key::C)) {
+		return EditorAction::COPY_OBJECTS;
+	}
+
+	if (objectEnabled && keyboard.IsPressed(Key::X)) {
+		return EditorAction::CUT_OBJECTS;
+	}
+
+	if (clipboard_.HasObjects() && keyboard.IsPressed(Key::V)) {
+		return EditorAction::PASTE_OBJECTS;
+	}
+
+	if (objectEnabled && keyboard.IsPressed(Key::D))
 		return EditorAction::DUPLICATE_OBJECTS;
-	}
+	return EditorAction::NONE;
+}
 
+EditorScene::EditorAction EditorScene::ReadGlobalControlShortcut(const Keyboard &keyboard,
+                                                                 bool shift) {
 	if (keyboard.IsPressed(Key::Z)) {
 		return shift ? EditorAction::REDO : EditorAction::UNDO;
 	}
@@ -1865,6 +1852,31 @@ EditorScene::ReadShortcut(bool objectPanelFocused) const {
 	}
 
 	return EditorAction::NONE;
+}
+
+EditorScene::EditorAction
+EditorScene::ReadShortcut(bool objectPanelFocused) const {
+	if (ShortcutInputBlocked())
+		return EditorAction::NONE;
+
+	const Keyboard &keyboard = input_.GetKeyboard();
+	const bool control = keyboard.IsDown(Key::CTRL);
+	const bool shift = keyboard.IsDown(Key::SHIFT);
+	const bool alt = keyboard.IsDown(Key::ALT);
+	const bool selectionEnabled = objectPanelFocused &&
+	                              !ImGui::IsAnyItemActive() &&
+	                              !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
+	                              !ImGui::IsMouseDown(ImGuiMouseButton_Middle);
+	const bool objectEnabled = selectionEnabled && HasSelection();
+
+	if (selectionEnabled && !shift && !alt) {
+		const auto action = control ? ReadObjectControlShortcut(keyboard, objectEnabled)
+		                            : ReadPlainObjectShortcut(keyboard, objectEnabled);
+		if (action != EditorAction::NONE)
+			return action;
+	}
+
+	return control ? ReadGlobalControlShortcut(keyboard, shift) : EditorAction::NONE;
 }
 
 void EditorScene::StartAction(EditorAction action, SceneObjectId openObject) {

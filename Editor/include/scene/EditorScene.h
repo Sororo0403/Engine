@@ -56,6 +56,7 @@ struct SceneObject;
 struct EngineContext;
 struct ViewportInput;
 
+class Keyboard;
 class InputSystem;
 class ImGuiSystem;
 class ModelManager;
@@ -249,6 +250,10 @@ class EditorScene final : public IScene {
 	/// </summary>
 	/// <param name="objectPanelFocused">HierarchyかSceneにフォーカスがあるか</param>
 	/// <returns>要求された操作</returns>
+	bool ShortcutInputBlocked() const;
+	EditorAction ReadPlainObjectShortcut(const Keyboard &keyboard, bool objectEnabled) const;
+	EditorAction ReadObjectControlShortcut(const Keyboard &keyboard, bool objectEnabled) const;
+	static EditorAction ReadGlobalControlShortcut(const Keyboard &keyboard, bool shift);
 	EditorAction ReadShortcut(bool objectPanelFocused) const;
 
 	/// <summary>
