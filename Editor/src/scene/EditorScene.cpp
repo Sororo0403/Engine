@@ -5352,6 +5352,35 @@ void EditorScene::FinishEdit() {
 	sceneViewPanel_.CancelSelection();
 }
 
+namespace {
+
+void CollectSceneSelection(const Scene &scene, const SceneRenderer &renderer,
+                           std::span<const SceneObjectId> excluded,
+                           bool showObjectMarkers, const SelectionFrustum &volume,
+                           std::vector<SceneObjectId> &ids) {
+	for (const auto &[id, object] : scene.GetObjects()) {
+		if (!SceneActivity::IsActive(scene, id) ||
+		    std::find(excluded.begin(), excluded.end(), id) != excluded.end()) {
+			continue;
+		}
+
+		std::array<DirectX::XMFLOAT3, 8> corners;
+		const bool missingModel = renderer.IsModelUnavailable(id);
+		const bool boundsReady =
+		    (!object.HasMesh() || !object.meshRenderer || missingModel)
+		        ? showObjectMarkers &&
+		              ObjectMarkers::GetBounds(scene, id, corners, missingModel)
+		        : !object.IsHidden() && renderer.GetObjectBounds(id, corners);
+
+		if (boundsReady && volume.Intersects(corners) &&
+		    std::find(ids.begin(), ids.end(), id) == ids.end()) {
+			ids.push_back(id);
+		}
+	}
+}
+
+} // namespace
+
 bool EditorScene::ApplySceneSelection(
     const SceneViewPanel::SelectionRequest &request,
     const DirectX::XMFLOAT4X4 &view, const DirectX::XMFLOAT4X4 &projection,
@@ -5406,25 +5435,7 @@ bool EditorScene::ApplySceneSelection(
 		ids.assign(current.begin(), current.end());
 	}
 
-	for (const auto &[id, object] : scene.GetObjects()) {
-		if (!SceneActivity::IsActive(scene, id) ||
-		    std::find(excluded.begin(), excluded.end(), id) != excluded.end()) {
-			continue;
-		}
-
-		std::array<DirectX::XMFLOAT3, 8> corners;
-		const bool missingModel = renderer.IsModelUnavailable(id);
-		const bool boundsReady =
-		    (!object.HasMesh() || !object.meshRenderer || missingModel)
-		        ? showObjectMarkers_ &&
-		              ObjectMarkers::GetBounds(scene, id, corners, missingModel)
-		        : !object.IsHidden() && renderer.GetObjectBounds(id, corners);
-
-		if (boundsReady && volume.Intersects(corners) &&
-		    std::find(ids.begin(), ids.end(), id) == ids.end()) {
-			ids.push_back(id);
-		}
-	}
+	CollectSceneSelection(scene, renderer, excluded, showObjectMarkers_, volume, ids);
 
 	const auto current = selection.GetIds();
 
