@@ -100,6 +100,38 @@ struct ModelManager::Impl {
 			}
 		}
 	};
+	static bool NeedsReload(LoadMode mode, const Entry *previous,
+	                        std::filesystem::file_time_type modified, std::uintmax_t size) {
+		return mode == LoadMode::FORCE_RELOAD ||
+		       (mode == LoadMode::CHECK_FOR_CHANGES && previous &&
+		        (previous->modified != modified || previous->size != size ||
+		         std::ranges::any_of(previous->dependencies, [](const auto &dependency) {
+			         return ReadFileStamp(dependency.first) != dependency.second;
+		         })));
+	}
+
+	static Entry LoadEntry(const std::filesystem::path &key,
+	                       std::filesystem::file_time_type modified, std::uintmax_t size,
+	                       ID3D12Device *device, ID3D12CommandQueue *commandQueue) {
+		ModelData data;
+		std::vector<std::filesystem::path> dependencies;
+		if (!ModelLoader::Load(key, data, &dependencies))
+			return {};
+
+		Entry entry{nullptr, modified, size, {}};
+		entry.dependencies.reserve(dependencies.size());
+		for (auto &path : dependencies) {
+			const auto stamp = ReadFileStamp(path);
+			entry.dependencies.emplace_back(std::move(path), stamp);
+		}
+
+		std::shared_ptr<Model> model(new Model{}, DestroyModel);
+		if (!model->Initialize(device, commandQueue, data))
+			return {};
+		entry.model = std::move(model);
+		return entry;
+	}
+
 	std::map<std::filesystem::path, Entry, PathLess> cache;
 
 	bool finalized = false;
@@ -187,97 +219,78 @@ ModelHandle ModelManager::LoadFile(const std::filesystem::path &filePath,
 	}
 
 	try {
-		// 相対パスは実行ファイルのフォルダを基準に解決する
-		const auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
-
-		// ファイル削除時も、同じ正規化パスの有効なキャッシュを取得できるようにする
-		const std::filesystem::path key =
-		    std::filesystem::weakly_canonical(resolvedPath);
-
-		const auto found = impl_->cache.find(key);
-		std::filesystem::file_time_type modified{};
-		std::uintmax_t size = 0;
-		if (mode != LoadMode::CACHED || found == impl_->cache.end()) {
-			modified = std::filesystem::last_write_time(key);
-			size = std::filesystem::file_size(key);
-		}
-		const bool reload = mode == LoadMode::FORCE_RELOAD ||
-		    (mode == LoadMode::CHECK_FOR_CHANGES && found != impl_->cache.end() &&
-		     (found->second.modified != modified || found->second.size != size ||
-		      std::ranges::any_of(found->second.dependencies, [](const auto &dependency) {
-			      return ReadFileStamp(dependency.first) != dependency.second;
-		      })));
-
-		if (!reload && found != impl_->cache.end()) {
-			ModelHandle handle;
-			handle.model_ = found->second.model;
-			handle.graphics_ = &impl_->graphics;
-			if (failedPath) {
-				failedPath->clear();
-			}
-			return handle;
-		}
-
-		if (reload && impl_->reloadRevision ==
-		                  (std::numeric_limits<std::uint64_t>::max)()) {
-			throw std::runtime_error("Model reload revision limit reached.");
-		}
-
-		if (impl_->cacheRevision ==
-		    (std::numeric_limits<std::uint64_t>::max)()) {
-			throw std::runtime_error("Model cache revision limit reached.");
-		}
-
-		// ファイルからCPU側のモデルデータを読み込む
-		ModelData data;
-
-		std::vector<std::filesystem::path> dependencies;
-		if (!ModelLoader::Load(key, data, &dependencies)) {
-			if (found != impl_->cache.end()) {
-				found->second.ReportMissingDependency(failedPath, modified, size);
-			}
-			return {};
-		}
-		Impl::Entry entry{nullptr, modified, size, {}};
-		entry.dependencies.reserve(dependencies.size());
-		for (auto &path : dependencies) {
-			const auto stamp = ReadFileStamp(path);
-			entry.dependencies.emplace_back(std::move(path), stamp);
-		}
-
-		// 最後の共有参照がなくなったときにFinalizeを呼び出す
-		std::shared_ptr<Model> model(new Model{}, DestroyModel);
-
-		// GPU側の共有リソースを作成する
-		if (!model->Initialize(device, commandQueue, data)) {
-			if (found != impl_->cache.end()) {
-				found->second.ReportMissingDependency(failedPath, modified, size);
-			}
-			return {};
-		}
-
-		// 初期化に成功したモデルだけをキャッシュへ登録する
-		entry.model = model;
-		impl_->cache.insert_or_assign(key, std::move(entry));
-		++impl_->cacheRevision;
-
-		if (reload) {
-			++impl_->reloadRevision;
-		}
-
-		ModelHandle handle;
-		handle.model_ = model;
-		handle.graphics_ = &impl_->graphics;
-		if (failedPath) {
-			failedPath->clear();
-		}
-		return handle;
+		return LoadResolvedFile(filePath, mode, failedPath, device, commandQueue);
 	} catch (const std::exception &error) {
 		Logger::Error(std::format(
 		    "ModelManagerの読み込み中に例外が発生しました: {}", error.what()));
 
 		return {};
 	}
+}
+
+ModelHandle ModelManager::LoadResolvedFile(const std::filesystem::path &filePath,
+                                           LoadMode mode, std::filesystem::path *failedPath,
+                                           ID3D12Device *device, ID3D12CommandQueue *commandQueue) {
+	// 相対パスは実行ファイルのフォルダを基準に解決する
+	const auto resolvedPath = PathUtils::ResolveFromExecutable(filePath);
+
+	// ファイル削除時も、同じ正規化パスの有効なキャッシュを取得できるようにする
+	const std::filesystem::path key =
+	    std::filesystem::weakly_canonical(resolvedPath);
+
+	const auto found = impl_->cache.find(key);
+	std::filesystem::file_time_type modified{};
+	std::uintmax_t size = 0;
+	if (mode != LoadMode::CACHED || found == impl_->cache.end()) {
+		modified = std::filesystem::last_write_time(key);
+		size = std::filesystem::file_size(key);
+	}
+	const auto *previous = found == impl_->cache.end() ? nullptr : &found->second;
+	const bool reload = Impl::NeedsReload(mode, previous, modified, size);
+
+	if (!reload && found != impl_->cache.end()) {
+		ModelHandle handle;
+		handle.model_ = found->second.model;
+		handle.graphics_ = &impl_->graphics;
+		if (failedPath) {
+			failedPath->clear();
+		}
+		return handle;
+	}
+
+	if (reload && impl_->reloadRevision ==
+	                  (std::numeric_limits<std::uint64_t>::max)()) {
+		throw std::runtime_error("Model reload revision limit reached.");
+	}
+
+	if (impl_->cacheRevision ==
+	    (std::numeric_limits<std::uint64_t>::max)()) {
+		throw std::runtime_error("Model cache revision limit reached.");
+	}
+
+	auto entry = Impl::LoadEntry(key, modified, size, device, commandQueue);
+	if (!entry.model) {
+		if (previous)
+			previous->ReportMissingDependency(failedPath, modified, size);
+		return {};
+	}
+
+	// 初期化に成功したモデルだけをキャッシュへ登録する
+	const auto model = entry.model;
+	impl_->cache.insert_or_assign(key, std::move(entry));
+	++impl_->cacheRevision;
+
+	if (reload) {
+		++impl_->reloadRevision;
+	}
+
+	ModelHandle handle;
+	handle.model_ = model;
+	handle.graphics_ = &impl_->graphics;
+	if (failedPath) {
+		failedPath->clear();
+	}
+	return handle;
 }
 
 void ModelManager::Finalize() {

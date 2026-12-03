@@ -9,6 +9,8 @@
 #include <memory>
 #include <string_view>
 
+struct ID3D12Device;
+struct ID3D12CommandQueue;
 class D3D12Graphics;
 struct ModelAnimationData;
 
@@ -134,6 +136,9 @@ class ModelManager {
 	/// <returns>成功:共有参照 失敗:空</returns>
 	ModelHandle LoadFile(const std::filesystem::path &filePath, LoadMode mode,
 	                     std::filesystem::path *failedPath = nullptr);
+	ModelHandle LoadResolvedFile(const std::filesystem::path &filePath, LoadMode mode,
+	                             std::filesystem::path *failedPath, ID3D12Device *device,
+	                             ID3D12CommandQueue *commandQueue);
 
 	struct Impl;
 	std::unique_ptr<Impl> impl_;
