@@ -224,6 +224,78 @@ EditorHistory::DuplicateObjects(std::span<const SceneObjectId> objectIds) {
 	return CreateObjects(std::move(copies), expanded);
 }
 
+namespace {
+
+bool PrepareObjectsForCreation(const Scene &scene, std::vector<SceneObject> &objects,
+                               std::span<const SceneObjectId> sourceIds,
+                               const std::map<SceneObjectId, SceneObjectId> &sourceToCreated) {
+	std::vector<SceneObjectId> allowedReferences;
+	if (!sourceIds.empty()) {
+		allowedReferences.reserve(sourceIds.size() + scene.GetObjects().size());
+		allowedReferences.assign(sourceIds.begin(), sourceIds.end());
+		std::ranges::copy(scene.GetObjects() | std::views::keys,
+		                  std::back_inserter(allowedReferences));
+	}
+
+	bool hasPrimary =
+	    std::ranges::any_of(scene.GetObjects(), [](const auto &entry) {
+		    return entry.second.camera && entry.second.camera->primary;
+	    });
+
+	for (auto &object : objects) {
+		// Prefabの所有関係は、ルートも複製される場合だけ引き継ぐ。
+		if (object.prefabLink && !sourceToCreated.contains(object.prefabLink->root)) {
+			object.prefabLink.reset();
+		}
+
+		if (!TransformUtils::IsValid(object.transform) ||
+		    (object.camera && !object.camera->IsValid())) {
+			return false;
+		}
+
+		if (!sourceIds.empty()) {
+			// コピー範囲外の対象が削除されていた場合は、全種類の参照を同じ規則で解除する。
+			SceneObjectReferences::ClearExternal(object, allowedReferences);
+		}
+
+		if (object.camera && object.camera->primary) {
+			object.camera->primary = !hasPrimary;
+			hasPrimary = true;
+		}
+	}
+	return true;
+}
+
+bool CreateAndRemapObjects(Scene &working, const std::vector<SceneObject> &objects,
+                           std::span<const SceneObjectId> sourceIds,
+                           std::map<SceneObjectId, SceneObjectId> &sourceToCreated,
+                           std::vector<SceneObjectId> &createdIds) {
+	// 全IDが決まってから参照を解決し、入力順に依存しないようにする。
+	std::ranges::for_each(objects, [&](const SceneObject &object) {
+		createdIds.push_back(working.CreateObject(SceneObject{object, 0}));
+	});
+	for (std::size_t i = 0; i < sourceIds.size(); ++i)
+		sourceToCreated.at(sourceIds[i]) = createdIds[i];
+
+	for (std::size_t i = 0; i < objects.size(); ++i) {
+		const auto id = createdIds[i];
+		const auto sourceParent = objects[i].GetParentId();
+		const auto copiedParent = sourceToCreated.find(sourceParent);
+		const auto parent = copiedParent != sourceToCreated.end()
+		                        ? copiedParent->second : sourceParent;
+		if (parent &&
+		    !SceneHierarchy::SetParent(working, id, parent, false))
+			return false;
+
+		// 元のIDがある場合は、コンポーネントの参照も新しいIDへ付け替える。
+		if (!sourceToCreated.empty())
+			SceneObjectReferences::Remap(*working.FindObject(id), sourceToCreated);
+	}
+	return true;
+}
+
+} // namespace
+
 std::vector<SceneObjectId>
 EditorHistory::CreateObjects(std::vector<SceneObject> objects,
                              std::span<const SceneObjectId> sourceIds) {
@@ -241,40 +313,8 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	    }))
 		return {};
 
-	std::vector<SceneObjectId> allowedReferences;
-	if (!sourceIds.empty()) {
-		allowedReferences.reserve(sourceIds.size() + scene_.GetObjects().size());
-		allowedReferences.assign(sourceIds.begin(), sourceIds.end());
-		std::ranges::copy(scene_.GetObjects() | std::views::keys,
-		                  std::back_inserter(allowedReferences));
-	}
-
-	bool hasPrimary =
-	    std::ranges::any_of(scene_.GetObjects(), [](const auto &entry) {
-		    return entry.second.camera && entry.second.camera->primary;
-	    });
-
-	for (auto &object : objects) {
-		// Prefabの所有関係は、ルートも複製される場合だけ引き継ぐ。
-		if (object.prefabLink && !sourceToCreated.contains(object.prefabLink->root)) {
-			object.prefabLink.reset();
-		}
-
-		if (!TransformUtils::IsValid(object.transform) ||
-		    (object.camera && !object.camera->IsValid())) {
-			return {};
-		}
-
-		if (!sourceIds.empty()) {
-			// コピー範囲外の対象が削除されていた場合は、全種類の参照を同じ規則で解除する。
-			SceneObjectReferences::ClearExternal(object, allowedReferences);
-		}
-
-		if (object.camera && object.camera->primary) {
-			object.camera->primary = !hasPrimary;
-			hasPrimary = true;
-		}
-	}
+	if (!PrepareObjectsForCreation(scene_, objects, sourceIds, sourceToCreated))
+		return {};
 
 	std::vector<SceneObjectId> createdIds;
 	createdIds.reserve(objects.size());
@@ -287,26 +327,8 @@ EditorHistory::CreateObjects(std::vector<SceneObject> objects,
 	const bool created = scene_.ApplyTransaction([&objects, &createdIds,
 	                                              &commands, &sourceToCreated,
 	                                              sourceIds](Scene &working) {
-		// 全IDが決まってから参照を解決し、入力順に依存しないようにする。
-		for (const auto &object : objects)
-			createdIds.push_back(working.CreateObject(SceneObject{object, 0}));
-		for (std::size_t i = 0; i < sourceIds.size(); ++i)
-			sourceToCreated.at(sourceIds[i]) = createdIds[i];
-
-		for (std::size_t i = 0; i < objects.size(); ++i) {
-			const auto id = createdIds[i];
-			const auto sourceParent = objects[i].GetParentId();
-			const auto copiedParent = sourceToCreated.find(sourceParent);
-			const auto parent = copiedParent != sourceToCreated.end()
-			                        ? copiedParent->second : sourceParent;
-			if (parent &&
-			    !SceneHierarchy::SetParent(working, id, parent, false))
-				return false;
-
-			// 元のIDがある場合は、コンポーネントの参照も新しいIDへ付け替える。
-			if (!sourceToCreated.empty())
-				SceneObjectReferences::Remap(*working.FindObject(id), sourceToCreated);
-		}
+		if (!CreateAndRemapObjects(working, objects, sourceIds, sourceToCreated, createdIds))
+			return false;
 
 		SceneHierarchy::WorldTransforms transforms;
 		std::vector<SceneObjectId> order;
