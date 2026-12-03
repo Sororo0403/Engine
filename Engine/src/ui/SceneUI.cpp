@@ -188,6 +188,163 @@ bool SceneUI::Refresh(const Scene &scene, std::string &error) {
 	}
 }
 
+namespace {
+SceneObjectId FindDirectionalButton(std::span<const UIElement *const> buttons,
+                                    const UIElement &selected, const UIInput &input) {
+	const auto &r = selected.rect;
+	const double x = r.x + r.width * .5,
+	             y = r.y + r.height * .5;
+	double nearest = (std::numeric_limits<double>::max)();
+	SceneObjectId best = selected.object;
+
+	for (const auto *button : buttons) {
+		if (button == &selected)
+			continue;
+		const auto &other = button->rect;
+		const double dx = other.x + other.width * .5 - x,
+		             dy = other.y + other.height * .5 - y;
+		const double forward = input.horizontal
+		                           ? dx * input.horizontal
+		                           : dy * input.vertical,
+		             cross = input.horizontal ? dy : dx;
+		const double score =
+		    forward * forward + cross * cross * 4;
+		if (forward > .001 && score < nearest) {
+			nearest = score;
+			best = button->object;
+		}
+	}
+
+	return best;
+}
+} // namespace
+
+void SceneUI::QueueClick(SceneObjectId id) {
+	if (std::ranges::find(clicks_, id) == clicks_.end())
+		clicks_.push_back(id);
+}
+
+void SceneUI::UpdatePointer(const Scene &scene, std::span<const UIElement> elements,
+                            const UIInput &input, SceneObjectId hitButton,
+                            bool hitBlocked, bool released) {
+	const bool sequence = pointerSequence_;
+	const bool pointerReady = pointerArmed_;
+	if (!input.pointerDown)
+		pointerArmed_ = true;
+	if (input.pointerPressed && pointerReady) {
+		keyboardMode_ = false;
+		pressed_ = 0;
+		pointerSequence_ = hitBlocked;
+
+		const auto *element = Element(elements, hitButton);
+		if (Usable(scene, element, input)) {
+			pressed_ = hitButton;
+			selected_ = hitButton;
+			pressedParent_ = scene.FindObject(hitButton)->GetParentId();
+			pressedRect_ = element->rect;
+			pressedTransform_ = element->transform;
+			pressedCanvas_ = element->canvas;
+
+			if (!input.pointerDown) {
+				QueueClick(hitButton);
+				pressed_ = 0;
+			}
+		}
+	}
+
+	if (released) {
+		if (pressed_ && pressed_ == hitButton)
+			QueueClick(pressed_);
+		pressed_ = 0;
+	}
+
+	consumesPointer_ =
+	    hitBlocked || sequence || pointerSequence_;
+	if (!input.pointerDown)
+		pointerSequence_ = false;
+}
+
+void SceneUI::MoveSelection(std::span<const UIElement *const> buttons,
+                            const UIInput &input) {
+	const int step = input.focusStep;
+	const auto selected =
+	    std::ranges::find(buttons, selected_, &UIElement::object);
+	if (selected == buttons.end())
+		selected_ =
+		    (step < 0 ? buttons.back() : buttons.front())->object;
+	else if (step) {
+		const auto index =
+		    static_cast<std::ptrdiff_t>(selected - buttons.begin());
+		const auto count =
+		    static_cast<std::ptrdiff_t>(buttons.size());
+		selected_ = buttons[static_cast<std::size_t>(
+		    (index + step + count) % count)]->object;
+	} else if (input.horizontal || input.vertical) {
+		selected_ = FindDirectionalButton(buttons, **selected, input);
+	}
+}
+
+void SceneUI::ApplyNavigationInput(std::span<const UIElement *const> buttons,
+                                   const UIInput &input, bool submitReady) {
+	if (!buttons.empty() && (input.focusStep || input.horizontal ||
+	                         input.vertical || input.submitPressed)) {
+		keyboardMode_ = true;
+		pressed_ = 0;
+		MoveSelection(buttons, input);
+
+		if (input.submitPressed && submitReady)
+			QueueClick(selected_);
+	}
+}
+
+SceneObjectId SceneUI::UpdateNavigation(const Scene &scene,
+                                        std::span<const UIElement> elements,
+                                        const UIInput &input, SceneObjectId hitButton) {
+	SceneObjectId initialSelection = 0;
+	if (!input.navigationEnabled) {
+		selected_ = 0;
+		keyboardMode_ = false;
+		submitArmed_ = false;
+	} else {
+		std::vector<const UIElement *> buttons;
+		for (const auto &element : elements)
+			if (Usable(scene, &element, input, true))
+				buttons.push_back(&element);
+
+		const bool submitReady = submitArmed_;
+		if (!input.submitDown)
+			submitArmed_ = true;
+
+		if (!selected_ && !hitButton && !input.pointerDown) {
+			const auto initial = std::ranges::find_if(buttons, [&](const auto *element) {
+				return scene.FindObject(element->object)->button->initialSelection;
+			});
+			if (initial != buttons.end()) {
+				initialSelection = selected_ = (*initial)->object;
+				keyboardMode_ = true;
+			}
+		}
+
+		ApplyNavigationInput(buttons, input, submitReady);
+
+		consumesNavigation_ =
+		    (!buttons.empty() && input.submitDown && !submitReady) ||
+		    (keyboardMode_ && selected_ != 0);
+	}
+	return initialSelection;
+}
+
+void SceneUI::UpdateFocusEntry(const SceneUI &previous,
+                               SceneObjectId initialSelection) {
+	const auto previousFocus =
+	    initialSelection ? initialSelection : previous.keyboardMode_ ? previous.selected_ : previous.hovered_;
+	const auto currentFocus = keyboardMode_ ? selected_ : hovered_;
+	focusEntered_ =
+	    currentFocus != previousFocus && currentFocus != pressed_ &&
+	            std::ranges::find(clicks_, currentFocus) == clicks_.end()
+	        ? currentFocus : 0;
+}
+
 bool SceneUI::Update(const Scene &scene, const UIInput &input,
                      std::string &error) {
 	try {
@@ -207,8 +364,6 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 		if (!CollectInteractiveLayout(scene, input, elements, error))
 			return false;
 		const bool released = last_.pointerDown && !input.pointerDown;
-		const bool sequence = next.pointerSequence_;
-		SceneObjectId initialSelection = 0;
 		if (input.pointerValid &&
 		    (!last_.pointerValid || input.pointerX != last_.pointerX ||
 		     input.pointerY != last_.pointerY))
@@ -216,131 +371,13 @@ bool SceneUI::Update(const Scene &scene, const UIInput &input,
 		next.last_ = input;
 		const auto hit = PointerHit(scene, elements, input);
 		next.Synchronize(scene, elements, hit.button);
-		const auto queueClick = [&](SceneObjectId id) {
-			if (std::ranges::find(next.clicks_, id) == next.clicks_.end())
-				next.clicks_.push_back(id);
-		};
-		const bool pointerReady = next.pointerArmed_;
-		if (!input.pointerDown)
-			next.pointerArmed_ = true;
-		if (input.pointerPressed && pointerReady) {
-			next.keyboardMode_ = false;
-			next.pressed_ = 0;
-			next.pointerSequence_ = hit.blocked;
+		next.UpdatePointer(scene, elements, input, hit.button, hit.blocked, released);
 
-			const auto *element = Element(elements, hit.button);
-			if (Usable(scene, element, input)) {
-				next.pressed_ = hit.button;
-				next.selected_ = hit.button;
-				next.pressedParent_ = scene.FindObject(hit.button)->GetParentId();
-				next.pressedRect_ = element->rect;
-				next.pressedTransform_ = element->transform;
-				next.pressedCanvas_ = element->canvas;
-
-				if (!input.pointerDown) {
-					queueClick(hit.button);
-					next.pressed_ = 0;
-				}
-			}
-		}
-
-		if (released) {
-			if (next.pressed_ && next.pressed_ == hit.button)
-				queueClick(next.pressed_);
-			next.pressed_ = 0;
-		}
-
-		next.consumesPointer_ =
-		    hit.blocked || sequence || next.pointerSequence_;
-		if (!input.pointerDown)
-			next.pointerSequence_ = false;
-		if (!input.navigationEnabled) {
-			next.selected_ = 0;
-			next.keyboardMode_ = false;
-			next.submitArmed_ = false;
-		} else {
-			std::vector<const UIElement *> buttons;
-			for (const auto &element : elements)
-				if (Usable(scene, &element, input, true))
-					buttons.push_back(&element);
-
-			const bool submitReady = next.submitArmed_;
-			if (!input.submitDown)
-				next.submitArmed_ = true;
-			const int step = input.focusStep;
-
-			if (!next.selected_ && !hit.button && !input.pointerDown) {
-				const auto initial = std::ranges::find_if(buttons, [&](const auto *element) {
-					return scene.FindObject(element->object)->button->initialSelection;
-				});
-				if (initial != buttons.end()) {
-					initialSelection = next.selected_ = (*initial)->object;
-					next.keyboardMode_ = true;
-				}
-			}
-
-			if (!buttons.empty() && (step || input.horizontal ||
-			                         input.vertical || input.submitPressed)) {
-				next.keyboardMode_ = true;
-				next.pressed_ = 0;
-				const auto selected =
-				    std::ranges::find(buttons, next.selected_, &UIElement::object);
-				if (selected == buttons.end())
-					next.selected_ =
-					    (step < 0 ? buttons.back() : buttons.front())->object;
-				else if (step) {
-					const auto index =
-					    static_cast<std::ptrdiff_t>(selected - buttons.begin());
-					const auto count =
-					    static_cast<std::ptrdiff_t>(buttons.size());
-					next.selected_ = buttons[static_cast<std::size_t>(
-					    (index + step + count) % count)]->object;
-				} else if (input.horizontal || input.vertical) {
-					const auto &r = (*selected)->rect;
-					const double x = r.x + r.width * .5,
-					             y = r.y + r.height * .5;
-					double nearest = (std::numeric_limits<double>::max)();
-					SceneObjectId best = next.selected_;
-
-					for (const auto *button : buttons) {
-						if (button == *selected)
-							continue;
-						const auto &other = button->rect;
-						const double dx = other.x + other.width * .5 - x,
-						             dy = other.y + other.height * .5 - y;
-						const double forward = input.horizontal
-						                           ? dx * input.horizontal
-						                           : dy * input.vertical,
-						             cross = input.horizontal ? dy : dx;
-						const double score =
-						    forward * forward + cross * cross * 4;
-						if (forward > .001 && score < nearest) {
-							nearest = score;
-							best = button->object;
-						}
-					}
-
-					next.selected_ = best;
-				}
-
-				if (input.submitPressed && submitReady)
-					queueClick(next.selected_);
-			}
-
-			next.consumesNavigation_ =
-			    (!buttons.empty() && input.submitDown && !submitReady) ||
-			    (next.keyboardMode_ && next.selected_ != 0);
-		}
+		const auto initialSelection = next.UpdateNavigation(scene, elements, input, hit.button);
 
 		next.Synchronize(scene, elements, hit.button);
 
-		const auto previousFocus =
-		    initialSelection ? initialSelection : keyboardMode_ ? selected_ : hovered_;
-		const auto currentFocus = next.keyboardMode_ ? next.selected_ : next.hovered_;
-		next.focusEntered_ =
-		    currentFocus != previousFocus && currentFocus != next.pressed_ &&
-		            std::ranges::find(next.clicks_, currentFocus) == next.clicks_.end()
-		        ? currentFocus : 0;
+		next.UpdateFocusEntry(*this, initialSelection);
 
 		next.UpdateVisuals(scene, elements);
 

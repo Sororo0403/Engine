@@ -72,6 +72,19 @@ class SceneUI {
 	}
 
   private:
+	void QueueClick(SceneObjectId id);
+	void UpdatePointer(const Scene &scene, std::span<const UIElement> elements,
+	                   const UIInput &input, SceneObjectId hitButton,
+	                   bool hitBlocked, bool released);
+	void MoveSelection(std::span<const UIElement *const> buttons,
+	                   const UIInput &input);
+	void ApplyNavigationInput(std::span<const UIElement *const> buttons,
+	                          const UIInput &input, bool submitReady);
+	void UpdateFocusEntry(const SceneUI &previous, SceneObjectId initialSelection);
+	SceneObjectId UpdateNavigation(const Scene &scene,
+	                               std::span<const UIElement> elements,
+	                               const UIInput &input, SceneObjectId hitButton);
+
 	/// <summary>
 	/// 反映済みの入力に対して押下・選択の有効性を再評価する
 	/// </summary>
