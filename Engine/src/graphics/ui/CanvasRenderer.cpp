@@ -42,6 +42,76 @@ void Require(HRESULT result, const char *operation) {
 		    std::format("{} failed: 0x{:08X}", operation,
 		                static_cast<unsigned long>(result)));
 }
+
+using ButtonStates = std::map<SceneObjectId, UIButtonVisual::State>;
+
+ButtonStates ReadButtonStates(const Scene &scene, std::span<const UIButtonVisual> visuals) {
+	ButtonStates states;
+	if (visuals.size() > CanvasLayout::kMaximumElements)
+		throw std::runtime_error("Too many Button visual states.");
+	for (const auto &visual : visuals) {
+		const auto *object = scene.FindObject(visual.object);
+
+		if (!object || !object->button ||
+		    visual.state < UIButtonVisual::State::NORMAL ||
+		    visual.state > UIButtonVisual::State::DISABLED ||
+		    !states.emplace(visual.object, visual.state).second)
+			throw std::runtime_error("Invalid Button visual state.");
+	}
+	return states;
+}
+
+std::array<float, 4> TintedColor(const ButtonStates &states, const SceneObject &object,
+                                 SceneObjectId id, const std::array<float, 4> &base, bool text) {
+	auto result = base;
+	if (!object.button ||
+	    (text && object.image && object.image->enabled &&
+	     object.image->color[3] > 0))
+		return result;
+	const auto &button = *object.button;
+	const auto found = states.find(id);
+	const auto state = (!button.enabled || !button.interactable)
+	                       ? UIButtonVisual::State::DISABLED
+	                   : found == states.end()
+	                       ? UIButtonVisual::State::NORMAL
+	                       : found->second;
+	const auto &tint =
+	    state == UIButtonVisual::State::DISABLED  ? button.disabledColor
+	    : state == UIButtonVisual::State::PRESSED ? button.pressedColor
+	    : state == UIButtonVisual::State::HIGHLIGHTED
+	        ? button.highlightedColor
+	        : button.normalColor;
+	for (std::size_t i = 0; i < 4; ++i)
+		result[i] *= tint[i];
+	return result;
+}
+
+std::array<float, 4> ApplyImageFill(const ImageComponent &image, UIRect &bounds) {
+	std::array<float, 4> uv{0, 0, 1, 1};
+	const auto amount = image.fillAmount;
+	const auto remaining = 1 - amount;
+	using Origin = ImageComponent::FillOrigin;
+
+	if (image.fillOrigin == Origin::LEFT ||
+	    image.fillOrigin == Origin::RIGHT) {
+		if (image.fillOrigin == Origin::RIGHT) {
+			bounds.x += bounds.width * remaining;
+			uv[0] = remaining;
+		}
+
+		bounds.width *= amount;
+		uv[2] = amount;
+	} else {
+		if (image.fillOrigin == Origin::BOTTOM) {
+			bounds.y += bounds.height * remaining;
+			uv[1] = remaining;
+		}
+
+		bounds.height *= amount;
+		uv[3] = amount;
+	}
+	return uv;
+}
 } // namespace
 
 struct CanvasRenderer::Impl {
@@ -69,6 +139,168 @@ struct CanvasRenderer::Impl {
 		std::uintmax_t size = 0;
 		std::shared_ptr<Texture> texture;
 	};
+
+	struct FrameCommands {
+		std::vector<Command> commands;
+		std::map<SceneObjectId, TextEntry> texts;
+		std::map<std::filesystem::path, ImageEntry> images;
+		std::set<const Texture *> counted;
+		std::size_t bytes = 0;
+
+		void Account(const std::shared_ptr<Texture> &texture) {
+			if (counted.insert(texture.get()).second) {
+				const auto size = RgbaBytes(texture->GetSize());
+				if (size > kMaximumBytes - bytes)
+					throw std::runtime_error("UI textures exceed 128 MiB.");
+				bytes += size;
+			}
+		}
+	};
+
+	std::shared_ptr<Texture> GetFrameImage(const ImageComponent &image, FrameCommands &frame) {
+		std::shared_ptr<Texture> texture;
+
+		if (image.texture.empty()) {
+			if (!white) {
+				auto candidate = std::make_shared<Texture>();
+				const std::array<std::uint8_t, 4> pixel{255, 255,
+				                                        255, 255};
+				if (!candidate->CreateFromRGBA(
+				        graphics.GetDevice(),
+				        graphics.GetCommandQueue(), 1, 1, pixel))
+					throw std::runtime_error(
+					    "Could not create solid UI image.");
+				white = std::move(candidate);
+			}
+
+			texture = white;
+		} else {
+			const auto path =
+			    PathUtils::ResolveFromExecutable(image.texture)
+			        .lexically_normal();
+			auto found = frame.images.find(path);
+
+			if (found == frame.images.end()) {
+				const auto pinned = preparedImages.find(path);
+
+				if (pinned != preparedImages.end()) {
+					found =
+					    frame.images.emplace(path, pinned->second).first;
+				} else {
+					found = frame.images.emplace(
+					                  path, UpdateImage(path, kMaximumBytes - frame.bytes))
+					            .first;
+				}
+			}
+
+			texture = found->second.texture;
+		}
+		return texture;
+	}
+
+	void AppendImage(FrameCommands &frame, const ButtonStates &states, const SceneObject &object,
+	                 const UIElement &element, bool background) {
+		if (object.image && object.image->enabled &&
+		    object.image->color[3] > 0 &&
+		    object.image->fillAmount > 0) {
+			const auto &image = *object.image;
+			auto texture = GetFrameImage(image, frame);
+
+			frame.Account(texture);
+			const auto &r = element.rect;
+			auto bounds = r;
+
+			if (image.preserveAspect && !image.texture.empty()) {
+				const auto [imageWidth, imageHeight] = texture->GetSize();
+				const float scale = (std::min)(r.width / static_cast<float>(imageWidth),
+				                               r.height / static_cast<float>(imageHeight));
+				bounds.width = static_cast<float>(imageWidth) * scale;
+				bounds.height = static_cast<float>(imageHeight) * scale;
+				bounds.x += (r.width - bounds.width) * .5f;
+				bounds.y += (r.height - bounds.height) * .5f;
+			}
+
+			const auto uv = ApplyImageFill(image, bounds);
+
+			frame.commands.push_back(
+			    {std::move(texture), bounds, element.transform,
+			     TintedColor(states, object, element.object, image.color, false), uv, background});
+		}
+	}
+
+	void AppendText(FrameCommands &frame, const ButtonStates &states, const SceneObject &object,
+	                const UIElement &element, bool background, std::string &error) {
+		const auto &r = element.rect;
+		if (object.text && object.text->enabled &&
+		    !object.text->text.empty() && object.text->color[3] > 0) {
+			if (r.width > 4096 || r.height > 4096)
+				throw std::runtime_error(
+				    "UI text rectangles support up to "
+				    "4096 pixels per side.");
+			const int w = (std::max)(1, static_cast<int>(
+			                                std::ceil(r.width))),
+			          h = (std::max)(1, static_cast<int>(
+			                                std::ceil(r.height)));
+			auto settings = *object.text;
+			settings.color = {1, 1, 1, 1};
+			TextEntry entry;
+			const auto cached = texts.find(element.object);
+			if (cached != texts.end() &&
+			    cached->second.settings == settings &&
+			    cached->second.width == w &&
+			    cached->second.height == h &&
+			    cached->second.scale == element.scale)
+				entry = cached->second;
+			else {
+				if (RgbaBytes({static_cast<UINT>(w), static_cast<UINT>(h)}) >
+				    kMaximumBytes - frame.bytes)
+					throw std::runtime_error(
+					    "UI text exceeds 128 MiB.");
+				std::vector<std::uint8_t> pixels;
+				if (!rasterizer.Rasterize(
+				        settings, w, h, element.scale, pixels, error))
+					throw std::runtime_error(error);
+				entry = {settings, w, h, element.scale,
+				         std::make_shared<Texture>()};
+				if (!entry.texture->CreateFromRGBA(
+				        graphics.GetDevice(),
+				        graphics.GetCommandQueue(),
+				        static_cast<UINT>(w), static_cast<UINT>(h),
+				        pixels))
+					throw std::runtime_error(
+					    "Could not upload UI text.");
+			}
+
+			frame.Account(entry.texture);
+			frame.commands.push_back(
+			    {entry.texture, r, element.transform,
+			     TintedColor(states, object, element.object, object.text->color, true),
+			     {0, 0, 1, 1}, background});
+			frame.texts.emplace(element.object, std::move(entry));
+		}
+	}
+
+	void WriteDescriptors(const std::vector<Command> &frameCommands) {
+		if (!frameCommands.empty()) {
+			Initialize();
+			auto *device = graphics.GetDevice();
+			auto descriptor = heap->GetCPUDescriptorHandleForHeapStart();
+			const UINT stride = device->GetDescriptorHandleIncrementSize(
+			    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+			for (const auto &command : frameCommands) {
+				auto *resource = command.texture->GetResource();
+				const auto desc = resource->GetDesc();
+				D3D12_SHADER_RESOURCE_VIEW_DESC view{};
+				view.Format = desc.Format;
+				view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+				view.Shader4ComponentMapping =
+				    D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+				view.Texture2D.MipLevels = desc.MipLevels;
+				device->CreateShaderResourceView(resource, &view, descriptor);
+				descriptor.ptr += stride;
+			}
+		}
+	}
 
 	D3D12Graphics &graphics;
 	TextRasterizer rasterizer;
@@ -348,60 +580,12 @@ bool CanvasRenderer::Update(const Scene &scene, int width, int height,
 	SceneObjectId current = 0;
 
 	try {
-		std::map<SceneObjectId, UIButtonVisual::State> states;
-		if (visuals.size() > CanvasLayout::kMaximumElements)
-			throw std::runtime_error("Too many Button visual states.");
-		for (const auto &visual : visuals) {
-			const auto *object = scene.FindObject(visual.object);
-
-			if (!object || !object->button ||
-			    visual.state < UIButtonVisual::State::NORMAL ||
-			    visual.state > UIButtonVisual::State::DISABLED ||
-			    !states.emplace(visual.object, visual.state).second)
-				throw std::runtime_error("Invalid Button visual state.");
-		}
-
-		const auto color = [&](const SceneObject &object, SceneObjectId id,
-		                       const std::array<float, 4> &base, bool text) {
-			auto result = base;
-			if (!object.button ||
-			    (text && object.image && object.image->enabled &&
-			     object.image->color[3] > 0))
-				return result;
-			const auto &button = *object.button;
-			const auto found = states.find(id);
-			const auto state = (!button.enabled || !button.interactable)
-			                       ? UIButtonVisual::State::DISABLED
-			                   : found == states.end()
-			                       ? UIButtonVisual::State::NORMAL
-			                       : found->second;
-			const auto &tint =
-			    state == UIButtonVisual::State::DISABLED  ? button.disabledColor
-			    : state == UIButtonVisual::State::PRESSED ? button.pressedColor
-			    : state == UIButtonVisual::State::HIGHLIGHTED
-			        ? button.highlightedColor
-			        : button.normalColor;
-			for (std::size_t i = 0; i < 4; ++i)
-				result[i] *= tint[i];
-			return result;
-		};
+		const auto states = ReadButtonStates(scene, visuals);
 		std::vector<UIElement> elements;
 		if (!CanvasLayout::Collect(scene, width, height, elements, error,
 		                           nullptr, p.failure == Failure::SKIP_ELEMENT))
 			return false;
-		std::vector<Impl::Command> commands;
-		std::map<SceneObjectId, Impl::TextEntry> texts;
-		std::map<std::filesystem::path, Impl::ImageEntry> images;
-		std::set<const Texture *> counted;
-		std::size_t bytes = 0;
-		const auto account = [&](const std::shared_ptr<Texture> &texture) {
-			if (counted.insert(texture.get()).second) {
-				const auto size = RgbaBytes(texture->GetSize());
-				if (size > kMaximumBytes - bytes)
-					throw std::runtime_error("UI textures exceed 128 MiB.");
-				bytes += size;
-			}
-		};
+		Impl::FrameCommands frame;
 
 		for (const auto &element : elements) {
 			const bool background = scene.FindObject(element.canvas)->canvas->background;
@@ -410,140 +594,11 @@ bool CanvasRenderer::Update(const Scene &scene, int width, int height,
 
 			try {
 				current = element.object;
-				const auto &r = element.rect;
 				if (!element.IntersectsViewport(width, height))
 					continue;
 				const auto &object = *scene.FindObject(element.object);
-				if (object.image && object.image->enabled &&
-				    object.image->color[3] > 0 &&
-				    object.image->fillAmount > 0) {
-					const auto &image = *object.image;
-					std::shared_ptr<Texture> texture;
-
-					if (image.texture.empty()) {
-						if (!p.white) {
-							auto white = std::make_shared<Texture>();
-							const std::array<std::uint8_t, 4> pixel{255, 255,
-							                                        255, 255};
-							if (!white->CreateFromRGBA(
-							        p.graphics.GetDevice(),
-							        p.graphics.GetCommandQueue(), 1, 1, pixel))
-								throw std::runtime_error(
-								    "Could not create solid UI image.");
-							p.white = std::move(white);
-						}
-
-						texture = p.white;
-					} else {
-						const auto path =
-						    PathUtils::ResolveFromExecutable(image.texture)
-						        .lexically_normal();
-						auto found = images.find(path);
-
-						if (found == images.end()) {
-							const auto pinned = p.preparedImages.find(path);
-
-							if (pinned != p.preparedImages.end()) {
-								found =
-								    images.emplace(path, pinned->second).first;
-							} else {
-								found = images.emplace(
-								                  path, p.UpdateImage(path, kMaximumBytes - bytes))
-								            .first;
-							}
-						}
-
-						texture = found->second.texture;
-					}
-
-					account(texture);
-					auto bounds = r;
-
-					if (image.preserveAspect && !image.texture.empty()) {
-						const auto [imageWidth, imageHeight] = texture->GetSize();
-						const float scale = (std::min)(r.width / static_cast<float>(imageWidth),
-						                               r.height / static_cast<float>(imageHeight));
-						bounds.width = static_cast<float>(imageWidth) * scale;
-						bounds.height = static_cast<float>(imageHeight) * scale;
-						bounds.x += (r.width - bounds.width) * .5f;
-						bounds.y += (r.height - bounds.height) * .5f;
-					}
-
-					std::array<float, 4> uv{0, 0, 1, 1};
-					const auto amount = image.fillAmount;
-					const auto remaining = 1 - amount;
-					using Origin = ImageComponent::FillOrigin;
-
-					if (image.fillOrigin == Origin::LEFT ||
-					    image.fillOrigin == Origin::RIGHT) {
-						if (image.fillOrigin == Origin::RIGHT) {
-							bounds.x += bounds.width * remaining;
-							uv[0] = remaining;
-						}
-
-						bounds.width *= amount;
-						uv[2] = amount;
-					} else {
-						if (image.fillOrigin == Origin::BOTTOM) {
-							bounds.y += bounds.height * remaining;
-							uv[1] = remaining;
-						}
-
-						bounds.height *= amount;
-						uv[3] = amount;
-					}
-
-					commands.push_back(
-					    {std::move(texture), bounds, element.transform,
-					     color(object, current, image.color, false), uv, background});
-				}
-				if (object.text && object.text->enabled &&
-				    !object.text->text.empty() && object.text->color[3] > 0) {
-					if (r.width > 4096 || r.height > 4096)
-						throw std::runtime_error(
-						    "UI text rectangles support up to "
-						    "4096 pixels per side.");
-					const int w = (std::max)(1, static_cast<int>(
-					                                std::ceil(r.width))),
-					          h = (std::max)(1, static_cast<int>(
-					                                std::ceil(r.height)));
-					auto settings = *object.text;
-					settings.color = {1, 1, 1, 1};
-					Impl::TextEntry entry;
-					const auto cached = p.texts.find(current);
-					if (cached != p.texts.end() &&
-					    cached->second.settings == settings &&
-					    cached->second.width == w &&
-					    cached->second.height == h &&
-					    cached->second.scale == element.scale)
-						entry = cached->second;
-					else {
-						if (RgbaBytes({static_cast<UINT>(w), static_cast<UINT>(h)}) >
-						    kMaximumBytes - bytes)
-							throw std::runtime_error(
-							    "UI text exceeds 128 MiB.");
-						std::vector<std::uint8_t> pixels;
-						if (!p.rasterizer.Rasterize(
-						        settings, w, h, element.scale, pixels, error))
-							throw std::runtime_error(error);
-						entry = {settings, w, h, element.scale,
-						         std::make_shared<Texture>()};
-						if (!entry.texture->CreateFromRGBA(
-						        p.graphics.GetDevice(),
-						        p.graphics.GetCommandQueue(),
-						        static_cast<UINT>(w), static_cast<UINT>(h),
-						        pixels))
-							throw std::runtime_error(
-							    "Could not upload UI text.");
-					}
-
-					account(entry.texture);
-					commands.push_back(
-					    {entry.texture, r, element.transform,
-					     color(object, current, object.text->color, true),
-					     {0, 0, 1, 1}, background});
-					texts.emplace(current, std::move(entry));
-				}
+				p.AppendImage(frame, states, object, element, background);
+				p.AppendText(frame, states, object, element, background, error);
 			} catch (const std::bad_alloc &) {
 				throw;
 			} catch (const std::exception &) {
@@ -552,29 +607,10 @@ bool CanvasRenderer::Update(const Scene &scene, int width, int height,
 			}
 		}
 
-		if (!commands.empty()) {
-			p.Initialize();
-			auto *device = p.graphics.GetDevice();
-			auto descriptor = p.heap->GetCPUDescriptorHandleForHeapStart();
-			const UINT stride = device->GetDescriptorHandleIncrementSize(
-			    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-			for (const auto &command : commands) {
-				auto *resource = command.texture->GetResource();
-				const auto desc = resource->GetDesc();
-				D3D12_SHADER_RESOURCE_VIEW_DESC view{};
-				view.Format = desc.Format;
-				view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-				view.Shader4ComponentMapping =
-				    D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-				view.Texture2D.MipLevels = desc.MipLevels;
-				device->CreateShaderResourceView(resource, &view, descriptor);
-				descriptor.ptr += stride;
-			}
-		}
-
-		p.commands.swap(commands);
-		p.texts.swap(texts);
-		p.images.swap(images);
+		p.WriteDescriptors(frame.commands);
+		p.commands.swap(frame.commands);
+		p.texts.swap(frame.texts);
+		p.images.swap(frame.images);
 		p.width = width;
 		p.height = height;
 		p.prepared = true;
