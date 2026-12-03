@@ -32,6 +32,18 @@ void Require(HRESULT result) {
 		    std::format("Particle GPU operation failed: 0x{:08X}",
 		                static_cast<unsigned long>(result)));
 }
+void ValidateSprite(const ParticleSprite &sprite) {
+	const auto &color = sprite.color;
+	const std::array channels{color.x, color.y, color.z, color.w};
+	if (!MathUtils::IsFinite(sprite.position) ||
+	    !std::isfinite(sprite.size) || sprite.size < 0 ||
+	    !std::isfinite(sprite.rotation) ||
+	    !std::ranges::all_of(channels, [](float channel) {
+		    return std::isfinite(channel) && channel >= 0 && channel <= 1;
+	    })) {
+		throw std::runtime_error("Particle sprite is invalid.");
+	}
+}
 } // namespace
 
 struct ParticleRenderer::Impl {
@@ -74,14 +86,22 @@ struct ParticleRenderer::Impl {
 	ComPtr<ID3D12RootSignature> root;
 	ComPtr<ID3D12PipelineState> alpha, additive;
 	ConstantBuffer<CameraData> camera;
-	ComPtr<ID3D12Resource> buffer;
-	Vertex *mapped = nullptr;
-	std::size_t capacity = 0;
+	struct VertexBuffer {
+		ComPtr<ID3D12Resource> resource;
+		Vertex *mapped = nullptr;
+		std::size_t capacity = 0;
+	};
+	VertexBuffer buffers[D3D12Graphics::kFramesInFlight];
 	D3D12_VERTEX_BUFFER_VIEW view{};
 	std::map<std::filesystem::path, std::shared_ptr<const MaterialResource>>
 	    prepared;
 	std::size_t imageBytes = 0;
 	std::vector<Run> runs;
+
+	void CollectItems(std::span<const ParticleDrawBatch> batches,
+	                  const DirectX::XMFLOAT4X4 &cameraView,
+	                  std::vector<Item> &items) const;
+	void UploadItems(std::vector<Item> &items);
 
 	/// <summary>
 	/// 初めて粒子があるフレームに、共通の頂点形式と透明・加算パイプラインを準備する
@@ -239,6 +259,86 @@ bool ParticleRenderer::PrepareImages(
 	}
 }
 
+void ParticleRenderer::Impl::CollectItems(
+    std::span<const ParticleDrawBatch> batches,
+    const DirectX::XMFLOAT4X4 &cameraView, std::vector<Item> &items) const {
+	using namespace DirectX;
+	for (const auto &batch : batches) {
+		if (batch.sprites.empty())
+			continue;
+		const auto key =
+		    batch.texture.empty()
+		        ? std::filesystem::path{}
+		        : PathUtils::ResolveFromExecutable(batch.texture);
+		const auto image = prepared.at(key);
+
+		for (const auto &sprite : batch.sprites) {
+			ValidateSprite(sprite);
+			const float depth = XMVectorGetZ(XMVector3TransformCoord(
+			    XMLoadFloat3(&sprite.position), XMLoadFloat4x4(&cameraView)));
+			if (!std::isfinite(depth))
+				throw std::runtime_error("Particle depth is invalid.");
+			items.push_back({{sprite.position,
+			                  sprite.size,
+			                  sprite.color,
+			                  sprite.rotation,
+			                  batch.texture.empty() ? 1u : 0u,
+			                  {}},
+			                 image,
+			                 batch.additive,
+			                 depth});
+		}
+	}
+}
+
+void ParticleRenderer::Impl::UploadItems(std::vector<Item> &items) {
+	std::stable_sort(
+	    items.begin(), items.end(),
+	    [](const auto &a, const auto &b) { return a.depth > b.depth; });
+	auto &vertices = buffers[graphics.GetFrameIndex()];
+	if (items.size() > vertices.capacity) {
+		const auto capacity =
+		    (std::min)(SceneParticles::kMaximumTotalParticles,
+		               (std::max)(items.size(), vertices.capacity * 2));
+		D3D12_HEAP_PROPERTIES heap{};
+		heap.Type = D3D12_HEAP_TYPE_UPLOAD;
+		D3D12_RESOURCE_DESC desc{};
+		desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+		desc.Width = capacity * sizeof(Vertex);
+		desc.Height = 1;
+		desc.DepthOrArraySize = 1;
+		desc.MipLevels = 1;
+		desc.SampleDesc.Count = 1;
+		desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+		ComPtr<ID3D12Resource> buffer;
+		Require(graphics.GetDevice()->CreateCommittedResource(
+		    &heap, D3D12_HEAP_FLAG_NONE, &desc,
+		    D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
+		    IID_PPV_ARGS(buffer.GetAddressOf())));
+		void *data = nullptr;
+		const D3D12_RANGE read{};
+		Require(buffer->Map(0, &read, &data));
+		vertices.resource = std::move(buffer);
+		vertices.mapped = static_cast<Vertex *>(data);
+		vertices.capacity = capacity;
+	}
+
+	for (std::size_t i = 0; i < items.size(); ++i) {
+		vertices.mapped[i] = items[i].vertex;
+		if (runs.empty() ||
+		    runs.back().image != items[i].image ||
+		    runs.back().additive != items[i].additive)
+			runs.push_back({items[i].image, items[i].additive,
+			                       static_cast<UINT>(i), 1});
+		else
+			++runs.back().count;
+	}
+
+	view = {vertices.resource->GetGPUVirtualAddress(),
+	               static_cast<UINT>(items.size() * sizeof(Vertex)),
+	               sizeof(Vertex)};
+}
+
 bool ParticleRenderer::Update(std::span<const ParticleDrawBatch> batches,
                               const DirectX::XMFLOAT4X4 &view,
                               const DirectX::XMFLOAT4X4 &projection,
@@ -273,84 +373,9 @@ bool ParticleRenderer::Update(std::span<const ParticleDrawBatch> batches,
 		XMFLOAT4X4 inverse;
 		if (!TransformUtils::TryInverseWorldMatrix(view, inverse))
 			throw std::runtime_error("Particle camera view is invalid.");
-		for (const auto &batch : batches) {
-			if (batch.sprites.empty())
-				continue;
-			const auto key =
-			    batch.texture.empty()
-			        ? std::filesystem::path{}
-			        : PathUtils::ResolveFromExecutable(batch.texture);
-			const auto image = impl_->prepared.at(key);
+		impl_->CollectItems(batches, view, items);
 
-			for (const auto &sprite : batch.sprites) {
-				const auto &c = sprite.color;
-				if (!MathUtils::IsFinite(sprite.position) ||
-				    !std::isfinite(sprite.size) || sprite.size < 0 ||
-				    !std::isfinite(sprite.rotation) || !std::isfinite(c.x) ||
-				    !std::isfinite(c.y) || !std::isfinite(c.z) ||
-				    !std::isfinite(c.w) || c.x < 0 || c.x > 1 || c.y < 0 ||
-				    c.y > 1 || c.z < 0 || c.z > 1 || c.w < 0 || c.w > 1)
-					throw std::runtime_error("Particle sprite is invalid.");
-				const float depth = XMVectorGetZ(XMVector3TransformCoord(
-				    XMLoadFloat3(&sprite.position), XMLoadFloat4x4(&view)));
-				if (!std::isfinite(depth))
-					throw std::runtime_error("Particle depth is invalid.");
-				items.push_back({{sprite.position,
-				                  sprite.size,
-				                  sprite.color,
-				                  sprite.rotation,
-				                  batch.texture.empty() ? 1u : 0u,
-				                  {}},
-				                 image,
-				                 batch.additive,
-				                 depth});
-			}
-		}
-
-		std::stable_sort(
-		    items.begin(), items.end(),
-		    [](const auto &a, const auto &b) { return a.depth > b.depth; });
-		if (items.size() > impl_->capacity) {
-			const auto capacity =
-			    (std::min)(SceneParticles::kMaximumTotalParticles,
-			               (std::max)(items.size(), impl_->capacity * 2));
-			D3D12_HEAP_PROPERTIES heap{};
-			heap.Type = D3D12_HEAP_TYPE_UPLOAD;
-			D3D12_RESOURCE_DESC desc{};
-			desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-			desc.Width = capacity * sizeof(Impl::Vertex);
-			desc.Height = 1;
-			desc.DepthOrArraySize = 1;
-			desc.MipLevels = 1;
-			desc.SampleDesc.Count = 1;
-			desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-			ComPtr<ID3D12Resource> buffer;
-			Require(impl_->graphics.GetDevice()->CreateCommittedResource(
-			    &heap, D3D12_HEAP_FLAG_NONE, &desc,
-			    D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-			    IID_PPV_ARGS(buffer.GetAddressOf())));
-			void *data = nullptr;
-			const D3D12_RANGE read{};
-			Require(buffer->Map(0, &read, &data));
-			impl_->buffer = std::move(buffer);
-			impl_->mapped = static_cast<Impl::Vertex *>(data);
-			impl_->capacity = capacity;
-		}
-
-		for (std::size_t i = 0; i < items.size(); ++i) {
-			impl_->mapped[i] = items[i].vertex;
-			if (impl_->runs.empty() ||
-			    impl_->runs.back().image != items[i].image ||
-			    impl_->runs.back().additive != items[i].additive)
-				impl_->runs.push_back({items[i].image, items[i].additive,
-				                       static_cast<UINT>(i), 1});
-			else
-				++impl_->runs.back().count;
-		}
-
-		impl_->view = {impl_->buffer->GetGPUVirtualAddress(),
-		               static_cast<UINT>(items.size() * sizeof(Impl::Vertex)),
-		               sizeof(Impl::Vertex)};
+		impl_->UploadItems(items);
 		Impl::CameraData camera;
 		XMStoreFloat4x4(&camera.viewProjection,
 		                XMLoadFloat4x4(&view) * XMLoadFloat4x4(&projection));
@@ -373,6 +398,11 @@ void ParticleRenderer::Draw() const {
 	auto *commands = impl_->graphics.GetCommandList();
 	if (!commands)
 		return;
+	impl_->graphics.RetainForFrame(impl_->root.Get());
+	impl_->graphics.RetainForFrame(impl_->alpha.Get());
+	impl_->graphics.RetainForFrame(impl_->additive.Get());
+	impl_->graphics.RetainForFrame(
+	    impl_->buffers[impl_->graphics.GetFrameIndex()].resource.Get());
 	commands->SetGraphicsRootSignature(impl_->root.Get());
 	commands->SetGraphicsRootConstantBufferView(
 	    0, impl_->camera.GetGPUVirtualAddress());
@@ -380,6 +410,7 @@ void ParticleRenderer::Draw() const {
 	commands->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
 	for (const auto &run : impl_->runs) {
+		impl_->graphics.RetainForFrame(run.image);
 		auto *heap = run.image->GetDescriptorHeap();
 		commands->SetDescriptorHeaps(1, &heap);
 		commands->SetGraphicsRootDescriptorTable(1, run.image->GetTextureSrv());
@@ -393,7 +424,5 @@ void ParticleRenderer::Clear() {
 	impl_->runs.clear();
 	impl_->prepared.clear();
 	impl_->imageBytes = 0;
-	impl_->buffer.Reset();
-	impl_->mapped = nullptr;
-	impl_->capacity = 0;
+	std::ranges::generate(impl_->buffers, [] { return Impl::VertexBuffer{}; });
 }
