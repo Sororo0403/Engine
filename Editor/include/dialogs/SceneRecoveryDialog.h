@@ -59,6 +59,14 @@ class SceneRecoveryDialog {
 	void Refresh(SceneRecovery &recovery);
 
   private:
+	void DrawDeleteConfirmation(const ImGuiSystem &ui, SceneRecovery &recovery,
+	                            const std::filesystem::path &protectedFile);
+	void DrawRecoveryList(const ImGuiSystem &ui,
+	                      const std::filesystem::path &protectedFile);
+	bool DrawEntryDetails(const ImGuiSystem &ui, const SceneRecovery::Entry &entry,
+	                      bool canRestore);
+	Result DrawRecoveryActions(const ImGuiSystem &ui);
+
 	/// <summary>
 	/// 復旧できる候補を先頭に並べ、前の選択が残っていれば保持する
 	/// </summary>
