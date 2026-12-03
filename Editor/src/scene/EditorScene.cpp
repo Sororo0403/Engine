@@ -2498,23 +2498,110 @@ void EditorScene::CancelPendingAction() {
 	}
 }
 
-void EditorScene::ExecutePendingAction() {
-	const auto action = std::exchange(pendingAction_, EditorAction::NONE);
-	stage_ = DialogStage::IDLE;
+void EditorScene::ExecutePendingNewScene() {
+	try {
+		SaveEditorSession();
+		document_.New();
+		OnUntitledSceneCreated();
+	} catch (const std::exception &error) {
+		Logger::Error(error.what());
+		ShowError("Could not create the scene. See the log for details.");
+	}
+}
 
-	switch (action) {
-	case EditorAction::WRITE_GAME_EXPORT:
-		WriteGameExport();
+void EditorScene::ExecutePendingImportScene() {
+	try {
+		sceneImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory());
+		stage_ = DialogStage::IMPORT_SCENE;
+	} catch (const std::exception &error) {
+		Logger::Error(
+		    std::format("EditorScene::ImportScene: {}", error.what()));
+		ShowError(
+		    "Could not prepare scene import. See the log for details.");
+	}
+}
+
+void EditorScene::ExecutePendingOpenScene() {
+	if (OpenScene(openSceneDialog_.GetSelectedPath(), false, false,
+	              locatedScenePreviousPath_)) {
+		locatedScenePreviousPath_.clear();
+		SaveEditorSession();
+	} else {
+		openSceneDialog_.RetrySelection(document_.GetError(), openSceneDialog_.GetSelectedPath());
+		stage_ = DialogStage::OPEN_FILE;
+	}
+}
+
+void EditorScene::ExecutePendingOpenPath(EditorAction action) {
+	const auto object = std::exchange(pendingOpenObject_, SceneObjectId{0});
+	auto path = std::exchange(pendingOpenPath_, std::filesystem::path{});
+	if (!failedRestoredScene_.empty() && path == failedRestoredScene_) {
+		std::error_code status;
+		const auto resolved = std::filesystem::canonical(path, status);
+		if (!status) {
+			try {
+				PathUtils::RelativeInside(project_.GetRoot(), resolved);
+			} catch (const std::runtime_error &) {
+				ShowError("The last edited scene points outside the current project.");
+				return;
+			}
+		}
+	}
+	if (OpenScene(path, false)) {
+		SaveEditorSession();
+		if (object != 0) {
+			RevealReferenceObject(object);
+		}
+	} else {
+		ShowError(std::format("Could not open {}. The current scene was kept.\n{}",
+		                      PathUtils::ToUtf8(path),
+		                      document_.GetError()));
+		failedSceneOpen_ = {
+		    .path = std::move(path),
+		    .objectId = object,
+		    .fromSceneCheck = action == EditorAction::OPEN_SCENE_CHECK_REFERENCE,
+		};
+	}
+}
+
+void EditorScene::ExecutePendingOpenExportedScene() {
+	const auto object = std::exchange(pendingOpenObject_, SceneObjectId{0});
+	const auto path = std::exchange(pendingOpenPath_, std::filesystem::path{});
+	if (!OpenScene(path, false)) {
+		exportResultDialog_.ReopenWithError(std::format(
+		    "Could not open the source scene: {}\n{}", PathUtils::ToUtf8(path), document_.GetError()));
+		stage_ = DialogStage::EXPORT_RESULT;
 		return;
+	}
+	SaveEditorSession();
+	if (document_.GetScene().Contains(object)) {
+		RevealReferenceObject(object);
+	}
+}
+
+void EditorScene::ExecutePendingOpenExportIssue() {
+	const auto object = std::exchange(pendingOpenObject_, SceneObjectId{0});
+	if (!OpenScene(pendingOpenPath_, false)) {
+		exportDialog_.Reopen("Could not open the referenced scene: " +
+		                     document_.GetError());
+		stage_ = DialogStage::EXPORT_GAME;
+		return;
+	}
+	SaveEditorSession();
+	RevealGameExportObject(object);
+}
+
+bool EditorScene::ExecutePendingProjectAction(EditorAction action) {
+	switch (action) {
 	case EditorAction::OPEN_PROJECT_PATH:
 		SwitchProject(pendingOpenPath_, false, true);
-		return;
+		return true;
 
 	case EditorAction::OPEN_RECOVERY_PROJECT: {
 		const auto target = recoveryDialog_.GetRequestedProject();
 		const auto snapshot = recoveryDialog_.GetSelectedPath();
 		SwitchProject(target, false, false, snapshot);
-		return;
+		return true;
 	}
 
 	case EditorAction::NEW_PROJECT:
@@ -2524,109 +2611,54 @@ void EditorScene::ExecutePendingAction() {
 		const auto folder = projectDialog_.GetSelectedPath();
 		SwitchProject(folder, action == EditorAction::NEW_PROJECT);
 		startupProjectPicker_ = startupProjectPicker_ && stage_ == DialogStage::OPEN_PROJECT;
-		return;
+		return true;
 	}
+	default:
+		return false;
+	}
+}
+
+void EditorScene::ExecutePendingAction() {
+	const auto action = std::exchange(pendingAction_, EditorAction::NONE);
+	stage_ = DialogStage::IDLE;
+
+	if (ExecutePendingProjectAction(action))
+		return;
+
+	switch (action) {
+	case EditorAction::WRITE_GAME_EXPORT:
+		WriteGameExport();
+		return;
 
 	case EditorAction::EXPORT_GAME:
 		ShowGameExport(CanReturnToExportCheck());
 		return;
 
-	case EditorAction::NEW: {
-		try {
-			SaveEditorSession();
-			document_.New();
-			OnUntitledSceneCreated();
-		} catch (const std::exception &error) {
-			Logger::Error(error.what());
-			ShowError("Could not create the scene. See the log for details.");
-		}
-
+	case EditorAction::NEW:
+		ExecutePendingNewScene();
 		return;
-	}
 
 	case EditorAction::IMPORT_SCENE:
-		try {
-			sceneImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory());
-			stage_ = DialogStage::IMPORT_SCENE;
-		} catch (const std::exception &error) {
-			Logger::Error(
-			    std::format("EditorScene::ImportScene: {}", error.what()));
-			ShowError(
-			    "Could not prepare scene import. See the log for details.");
-		}
-
+		ExecutePendingImportScene();
 		return;
 
 	case EditorAction::OPEN:
-		if (OpenScene(openSceneDialog_.GetSelectedPath(), false, false,
-		              locatedScenePreviousPath_)) {
-			locatedScenePreviousPath_.clear();
-			SaveEditorSession();
-		} else {
-			openSceneDialog_.RetrySelection(document_.GetError(), openSceneDialog_.GetSelectedPath());
-			stage_ = DialogStage::OPEN_FILE;
-		}
+		ExecutePendingOpenScene();
 		return;
+
 	case EditorAction::OPEN_PATH:
-	case EditorAction::OPEN_SCENE_CHECK_REFERENCE: {
-		const auto object = std::exchange(pendingOpenObject_, SceneObjectId{0});
-		auto path = std::exchange(pendingOpenPath_, std::filesystem::path{});
-		if (!failedRestoredScene_.empty() && path == failedRestoredScene_) {
-			std::error_code status;
-			const auto resolved = std::filesystem::canonical(path, status);
-			if (!status) {
-				try {
-					PathUtils::RelativeInside(project_.GetRoot(), resolved);
-				} catch (const std::runtime_error &) {
-					ShowError("The last edited scene points outside the current project.");
-					return;
-				}
-			}
-		}
-		if (OpenScene(path, false)) {
-			SaveEditorSession();
-			if (object != 0) {
-				RevealReferenceObject(object);
-			}
-		} else {
-			ShowError(std::format("Could not open {}. The current scene was kept.\n{}",
-			                      PathUtils::ToUtf8(path),
-			                      document_.GetError()));
-			failedSceneOpen_ = {
-			    .path = std::move(path),
-			    .objectId = object,
-			    .fromSceneCheck = action == EditorAction::OPEN_SCENE_CHECK_REFERENCE,
-			};
-		}
+	case EditorAction::OPEN_SCENE_CHECK_REFERENCE:
+		ExecutePendingOpenPath(action);
 		return;
-	}
-	case EditorAction::OPEN_EXPORTED_SOURCE_SCENE: {
-		const auto object = std::exchange(pendingOpenObject_, SceneObjectId{0});
-		const auto path = std::exchange(pendingOpenPath_, std::filesystem::path{});
-		if (!OpenScene(path, false)) {
-			exportResultDialog_.ReopenWithError(std::format(
-			    "Could not open the source scene: {}\n{}", PathUtils::ToUtf8(path), document_.GetError()));
-			stage_ = DialogStage::EXPORT_RESULT;
-			return;
-		}
-		SaveEditorSession();
-		if (document_.GetScene().Contains(object)) {
-			RevealReferenceObject(object);
-		}
+
+	case EditorAction::OPEN_EXPORTED_SOURCE_SCENE:
+		ExecutePendingOpenExportedScene();
 		return;
-	}
-	case EditorAction::OPEN_EXPORT_ISSUE: {
-		const auto object = std::exchange(pendingOpenObject_, SceneObjectId{0});
-		if (!OpenScene(pendingOpenPath_, false)) {
-			exportDialog_.Reopen("Could not open the referenced scene: " +
-			                     document_.GetError());
-			stage_ = DialogStage::EXPORT_GAME;
-			return;
-		}
-		SaveEditorSession();
-		RevealGameExportObject(object);
+
+	case EditorAction::OPEN_EXPORT_ISSUE:
+		ExecutePendingOpenExportIssue();
 		return;
-	}
+
 	case EditorAction::RESTORE_RECOVERY:
 		RestoreRecovery();
 		return;

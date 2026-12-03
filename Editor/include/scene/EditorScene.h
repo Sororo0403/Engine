@@ -262,6 +262,13 @@ class EditorScene final : public IScene {
 	/// 保存確認後に保留していた操作を実行する
 	/// </summary>
 	void ExecutePendingAction();
+	bool ExecutePendingProjectAction(EditorAction action);
+	void ExecutePendingNewScene();
+	void ExecutePendingImportScene();
+	void ExecutePendingOpenScene();
+	void ExecutePendingOpenPath(EditorAction action);
+	void ExecutePendingOpenExportedScene();
+	void ExecutePendingOpenExportIssue();
 
 	/// <summary>
 	/// 保留中の操作を取り消し、配布出力の場合は設定画面へ戻る
