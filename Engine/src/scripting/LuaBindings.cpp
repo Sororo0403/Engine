@@ -85,6 +85,544 @@ LuaInternal::Call &Context(lua_State *state) {
 	return **static_cast<LuaInternal::Call **>(lua_getextraspace(state));
 }
 
+bool IsMutatingBinding(Op op) {
+	constexpr std::array operations{
+	    Op::DESTROY, Op::SET_NAME, Op::SET_ACTIVE, Op::SET_PARENT,
+	    Op::SET_CHECKPOINT, Op::SET_CHARACTER_SPEEDS, Op::SET_CHARACTER_INPUT_ENABLED, Op::SET_MESH_VISIBLE,
+	    Op::SET_MESH_TINT, Op::SET_MESH_UV_OFFSET, Op::SET_CAMERA, Op::SET_INPUT_CHARACTER,
+	    Op::SET_AUDIO_LISTENER, Op::SET_CAMERA_LENS, Op::SET_CAMERA_FOV, Op::SET_POSITION,
+	    Op::SET_LOCAL_POSITION, Op::SET_ROTATION, Op::LOOK_AT, Op::SET_SCALE,
+	    Op::LOG};
+	return std::ranges::find(operations, op) != operations.end();
+}
+
+bool HandleBindingLog(LuaInternal::Call &call, Op op, const char *text, std::size_t length) {
+	if (op == Op::LOG) {
+		if (length > LuaScript::kMaximumLogBytes || call.logs.size() >= 32)
+			throw std::runtime_error("Script log limit exceeded.");
+		call.returnText.assign(text, length);
+		if (call.returnText.find('\0') != std::string::npos ||
+		    (!call.returnText.empty() &&
+		     StringConversion::Utf8ToWide(call.returnText).empty()))
+			throw std::runtime_error("Script logs must use UTF-8 text.");
+		call.logs.push_back(call.returnText);
+		return true;
+	}
+	return false;
+}
+
+void SetPreferredSceneTarget(Scene &scene, SceneObjectId id, bool character) {
+	const auto *target = scene.FindObject(id);
+	if (id && (!target || !SceneActivity::IsActive(scene, id) ||
+	           (character ? !target->character : !target->audioListener)))
+		throw std::runtime_error(character ? "Expected an active Character Controller."
+		                                   : "Expected an active Audio Listener.");
+	for (const auto &[objectId, object] : scene.GetObjects()) {
+		if (character && object.character)
+			scene.FindObject(objectId)->character->preferredInputTarget = objectId == id;
+		if (!character && object.audioListener)
+			scene.FindObject(objectId)->audioListener->preferred = objectId == id;
+	}
+}
+
+bool HandleSceneControls(LuaInternal::Call &call, Op op, SceneObjectId id, Result &result) {
+	if (op == Op::GET_CAMERA) {
+		result.id = SceneCameraUtils::FindPrimary(*call.scene);
+		return true;
+	}
+
+	if (op == Op::SET_CAMERA) {
+		if (!SceneCameraUtils::SetPrimary(*call.scene, id))
+			throw std::runtime_error(
+			    "Set Camera requires an active target Camera.");
+		return true;
+	}
+
+	if (op == Op::SET_INPUT_CHARACTER || op == Op::SET_AUDIO_LISTENER) {
+		SetPreferredSceneTarget(*call.scene, id, op == Op::SET_INPUT_CHARACTER);
+		return true;
+	}
+	return false;
+}
+
+bool HandleObjectLookup(LuaInternal::Call &call, Op op, SceneObjectId id, const char *text, std::size_t length, Result &result) {
+	if (op == Op::FIND) {
+		const std::string_view name(text, length);
+		for (const auto &[candidate, object] : call.scene->GetObjects())
+			if (object.name == name) {
+				result.id = candidate;
+				break;
+			}
+		return true;
+	}
+
+	if (op == Op::FIND_ID) {
+		SceneObjectId parsed = 0;
+		const auto converted = std::from_chars(text, text + length, parsed);
+		if (converted.ec != std::errc{} || converted.ptr != text + length)
+			throw std::runtime_error(
+			    "Object IDs are unsigned decimal strings.");
+		result.id = call.scene->Contains(parsed) ? parsed : 0;
+		return true;
+	}
+
+	if (op == Op::ID) {
+		call.returnText = std::to_string(id);
+		return true;
+	}
+
+	if (op == Op::VALID) {
+		result.boolean = call.scene->Contains(id);
+		return true;
+	}
+	return false;
+}
+
+bool HandleDestroy(LuaInternal::Call &call, Op op, SceneObjectId id, Result &result) {
+	if (op == Op::DESTROY) {
+		if (!call.pendingDestructions)
+			throw std::runtime_error(
+			    "Object destruction requires a deferred simulation queue.");
+		if (++call.destructions > LuaScript::kMaximumDestructions ||
+		    (call.remainingDestructions &&
+		     *call.remainingDestructions <= 0))
+			throw std::runtime_error(
+			    "Script destruction request limit exceeded.");
+		if (call.remainingDestructions)
+			--*call.remainingDestructions;
+		result.boolean = call.scene->Contains(id) &&
+		                 std::ranges::find(*call.pendingDestructions, id) ==
+		                     call.pendingDestructions->end();
+		if (result.boolean)
+			call.pendingDestructions->push_back(id);
+		return true;
+	}
+	return false;
+}
+
+bool HandleObjectIdentity(LuaInternal::Call &call, Op op, SceneObjectId id, const char *text, std::size_t length, bool flag, SceneObjectId parent, Result &result, SceneObject *object) {
+	switch (op) {
+	case Op::NAME:
+		call.returnText = object->name;
+		break;
+	case Op::TAG:
+		call.returnText = object->tag;
+		break;
+	case Op::SET_NAME:
+		if (!length || length > 256)
+			throw std::runtime_error(
+			    "Object names need 1 to 256 UTF-8 bytes.");
+		call.returnText.assign(text, length);
+		if (call.returnText.find('\0') != std::string::npos ||
+		    StringConversion::Utf8ToWide(call.returnText).empty())
+			throw std::runtime_error("Object name is not valid UTF-8.");
+		object->name = call.returnText;
+		break;
+	case Op::ID:
+		call.returnText = std::to_string(id);
+		break;
+	case Op::PARENT:
+		result.id = object->GetParentId();
+		break;
+	case Op::SET_PARENT:
+		if (!SceneHierarchy::SetParent(*call.scene, id, parent, flag))
+			throw std::runtime_error(
+			    "Parent change would create a cycle or cannot preserve the "
+			    "world transform.");
+		break;
+	default:
+		return false;
+	}
+	return true;
+}
+
+void SetCheckpoint(const LuaInternal::Call &call, SceneObjectId id, const float *numbers,
+                   SceneObject &object) {
+	if (!object.character || !object.respawn ||
+	    !SceneActivity::IsActive(*call.scene, id))
+		throw std::runtime_error("Checkpoint requires an active "
+		                         "Character Controller with Respawn.");
+	auto settings = *object.respawn;
+	settings.useStartPosition = false;
+	settings.position = {numbers[0], numbers[1], numbers[2]};
+	if (!settings.IsValid() || !settings.IsSafe(settings.position))
+		throw std::runtime_error("Checkpoint must be a valid world "
+		                         "position on the safe side of the respawn boundary.");
+	object.respawn = settings;
+}
+
+bool HandleCharacterSettings(const LuaInternal::Call &call, Op op, SceneObjectId id, const float *numbers, bool flag, Result &result, SceneObject *object) {
+	switch (op) {
+	case Op::CHARACTER_SPEEDS:
+	case Op::CHARACTER_INPUT_ENABLED:
+	case Op::SET_CHARACTER_INPUT_ENABLED:
+	case Op::SET_CHARACTER_SPEEDS: {
+		if (!object->character)
+			throw std::runtime_error(
+			    "This object requires Character Controller.");
+		auto settings = *object->character;
+
+		if (op == Op::CHARACTER_INPUT_ENABLED) {
+			result.boolean = settings.inputEnabled;
+			break;
+		}
+
+		if (op == Op::SET_CHARACTER_INPUT_ENABLED) {
+			object->character->inputEnabled = flag;
+			break;
+		}
+
+		if (op == Op::CHARACTER_SPEEDS) {
+			result.numbers[0] = settings.moveSpeed;
+			result.numbers[1] = settings.jumpSpeed;
+			break;
+		}
+
+		settings.moveSpeed = numbers[0];
+		settings.jumpSpeed = numbers[1];
+		if (!settings.IsValid())
+			throw std::runtime_error("Character speeds must be greater "
+			                         "than zero and at most 1000.");
+		object->character = settings;
+		break;
+	}
+	case Op::SET_CHECKPOINT:
+		SetCheckpoint(call, id, numbers, *object);
+		break;
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool HandleObjectRelations(const LuaInternal::Call &call, Op op, SceneObjectId id, const char *text, std::size_t length, bool flag, Result &result, SceneObject *object) {
+	switch (op) {
+	case Op::FIND_CHILD: {
+		const std::string_view name(text, length);
+
+		for (const auto &[childId, child] : call.scene->GetObjects()) {
+			if (child.GetParentId() == id && child.name == name) {
+				result.id = childId;
+				break;
+			}
+		}
+
+		break;
+	}
+	case Op::REFERENCE:
+		if (object->script)
+			for (const auto &[name, target] : object->script->references) {
+				if (name == std::string_view(text, length)) {
+					result.id = call.scene->Contains(target) ? target : 0;
+					break;
+				}
+			}
+		break;
+	case Op::ACTIVE:
+		result.boolean = SceneActivity::IsActive(*call.scene, id);
+		break;
+	case Op::SET_ACTIVE:
+		object->active = flag;
+		break;
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool HandleMeshSettings(Op op, const float *numbers, bool flag, Result &result, SceneObject *object) {
+	switch (op) {
+	case Op::MESH_VISIBLE:
+	case Op::SET_MESH_VISIBLE:
+	case Op::MESH_TINT:
+	case Op::SET_MESH_TINT:
+		if (!object->meshRenderer)
+			throw std::runtime_error(
+			    "This object requires a Mesh Renderer.");
+		if (op == Op::MESH_VISIBLE)
+			result.boolean = object->meshRenderer->visible;
+		else if (op == Op::SET_MESH_VISIBLE)
+			object->meshRenderer->visible = flag;
+		else if (op == Op::SET_MESH_TINT) {
+			const ColorTint tint{{numbers[0], numbers[1], numbers[2]}};
+			if (!tint.IsValid())
+				throw std::runtime_error(
+				    "Mesh tint RGB must be within 0 to 1.");
+			object->colorTint = tint;
+		} else {
+			const auto color =
+			    object->colorTint.value_or(ColorTint{}).color;
+			result.numbers[0] = color.x;
+			result.numbers[1] = color.y;
+			result.numbers[2] = color.z;
+		}
+
+		break;
+	case Op::MESH_UV_OFFSET:
+	case Op::SET_MESH_UV_OFFSET:
+		if (!object->meshRenderer)
+			throw std::runtime_error("This object requires a Mesh Renderer.");
+		if (op == Op::SET_MESH_UV_OFFSET) {
+			object->meshRenderer->uvOffset = {numbers[0], numbers[1]};
+		} else {
+			result.numbers[0] = object->meshRenderer->uvOffset[0];
+			result.numbers[1] = object->meshRenderer->uvOffset[1];
+		}
+		break;
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool HandleCameraLens(Op op, const float *numbers, Result &result, SceneObject *object) {
+	switch (op) {
+	case Op::CAMERA_LENS:
+	case Op::SET_CAMERA_LENS:
+	case Op::SET_CAMERA_FOV: {
+		if (!object->camera)
+			throw std::runtime_error("This object requires a Camera.");
+		auto settings = object->camera->settings;
+
+		if (op == Op::CAMERA_LENS) {
+			result.numbers[0] = settings.verticalFovDegrees;
+			result.numbers[1] = settings.nearClip;
+			result.numbers[2] = settings.farClip;
+			break;
+		}
+
+		settings.verticalFovDegrees = numbers[0];
+
+		if (op == Op::SET_CAMERA_LENS) {
+			settings.nearClip = numbers[1];
+			settings.farClip = numbers[2];
+		}
+
+		if (!settings.IsValid())
+			throw std::runtime_error(
+			    "Camera lens requires a field of view from 1 to 179 "
+			    "degrees and valid near and far distances.");
+		object->camera->settings = settings;
+		break;
+	}
+	default:
+		return false;
+	}
+	return true;
+}
+
+std::array<int, 2> ReadViewportDimensions(Op op, const float *numbers) {
+	constexpr float maximumDimension = 32768;
+	const int dimensions = op == Op::VIEWPORT_RAY ? 2 : 3;
+	const float width = numbers[dimensions],
+	            height = numbers[dimensions + 1];
+	if (width < 1 || height < 1 || width > maximumDimension ||
+	    height > maximumDimension || std::floor(width) != width ||
+	    std::floor(height) != height)
+		throw std::runtime_error(
+		    "Viewport dimensions must be integers from 1 to 32768.");
+	return {static_cast<int>(width), static_cast<int>(height)};
+}
+
+void PrepareViewportCamera(const LuaInternal::Call &call, Op op, SceneObjectId id,
+                           const SceneObject *object, const float *numbers, Camera &camera) {
+	const auto [width, height] = ReadViewportDimensions(op, numbers);
+	const bool transitioning =
+	    call.transitionView && call.transitionView->camera == id &&
+	    object->camera && object->camera->primary &&
+	    SceneActivity::IsActive(*call.scene, id);
+	CameraPose pose = transitioning ? call.transitionView->pose : CameraPose{};
+	if (!object->camera ||
+	    (!transitioning && !SceneCameraUtils::GetWorldPose(*call.scene, id, pose)) ||
+	    !camera.SetPose(pose) ||
+	    !camera.SetSettings(object->camera->settings) ||
+	    !camera.Update(width, height))
+		throw std::runtime_error(
+		    "Viewport conversion requires a valid Camera.");
+}
+
+bool HandleViewportConversion(const LuaInternal::Call &call, Op op, SceneObjectId id, const float *numbers, Result &result, const SceneObject *object) {
+	switch (op) {
+	case Op::WORLD_TO_VIEWPORT:
+	case Op::VIEWPORT_RAY: {
+		Camera camera;
+		PrepareViewportCamera(call, op, id, object, numbers, camera);
+		if (op == Op::VIEWPORT_RAY) {
+			Ray ray;
+			if (!camera.CreatePickingRay(numbers[0], numbers[1], ray))
+				throw std::runtime_error(
+				    "Viewport ray requires coordinates from 0 to 1 and a "
+				    "valid view.");
+			result.numbers[0] = ray.origin.x;
+			result.numbers[1] = ray.origin.y;
+			result.numbers[2] = ray.origin.z;
+			result.numbers[3] = ray.direction.x;
+			result.numbers[4] = ray.direction.y;
+			result.numbers[5] = ray.direction.z;
+			result.numbers[6] = ray.maxDistance;
+			break;
+		}
+
+		const auto projected =
+		    camera.Project({numbers[0], numbers[1], numbers[2]});
+		if (projected) {
+			result.id = id;
+			result.numbers[0] = projected->x;
+			result.numbers[1] = projected->y;
+			result.numbers[2] = projected->depth;
+			result.boolean = projected->visible;
+		}
+
+		break;
+	}
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool HandleWorldPosition(const LuaInternal::Call &call, Op op, SceneObjectId id, Result &result) {
+	switch (op) {
+	case Op::POSITION: {
+		DirectX::XMFLOAT3 value;
+		if (!SceneHierarchy::GetWorldPosition(*call.scene, id, value))
+			throw std::runtime_error("Object world position is invalid.");
+		result.numbers[0] = value.x;
+		result.numbers[1] = value.y;
+		result.numbers[2] = value.z;
+		break;
+	}
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool HandleCoordinateConversion(const LuaInternal::Call &call, Op op, SceneObjectId id, const float *numbers, Result &result) {
+	switch (op) {
+	case Op::LOCAL_TO_WORLD:
+	case Op::WORLD_TO_LOCAL:
+	case Op::LOCAL_VECTOR_TO_WORLD:
+	case Op::WORLD_VECTOR_TO_LOCAL: {
+		SceneWorldTransform world;
+		if (!SceneHierarchy::GetWorldTransform(*call.scene, id, world))
+			throw std::runtime_error("Object world transform is invalid.");
+		auto matrix = world.matrix;
+		if ((op == Op::WORLD_TO_LOCAL || op == Op::WORLD_VECTOR_TO_LOCAL) &&
+		    !TransformUtils::TryInverseWorldMatrix(world.matrix, matrix))
+			throw std::runtime_error(
+			    "Object world transform cannot be inverted.");
+		const bool point =
+		    op == Op::LOCAL_TO_WORLD || op == Op::WORLD_TO_LOCAL;
+		for (int axis = 0; axis < 3; ++axis) {
+			double value = point ? matrix.m[3][axis] : 0.;
+			for (int component = 0; component < 3; ++component)
+				value +=
+				    double(numbers[component]) * matrix.m[component][axis];
+			if (!std::isfinite(value) ||
+			    std::abs(value) > (std::numeric_limits<float>::max)())
+				throw std::runtime_error(
+				    "Converted coordinates cannot be represented.");
+			result.numbers[axis] = static_cast<float>(value);
+		}
+
+		break;
+	}
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool HandleWorldTransformEdit(LuaInternal::Call &call, Op op, SceneObjectId id, const float *numbers) {
+	switch (op) {
+	case Op::SET_POSITION:
+		if (!SceneHierarchy::SetWorldPosition(
+		        *call.scene, id, {numbers[0], numbers[1], numbers[2]}))
+			throw std::runtime_error(
+			    "World position cannot be represented in this hierarchy.");
+		break;
+	case Op::LOOK_AT:
+		if (!SceneHierarchy::LookAt(*call.scene, id,
+		                            {numbers[0], numbers[1], numbers[2]}))
+			throw std::runtime_error(
+			    "Look-at target or object hierarchy is invalid.");
+		break;
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool HandleLocalTransform(Op op, const float *numbers, Result &result, SceneObject *object) {
+	switch (op) {
+	case Op::LOCAL_POSITION:
+		result.numbers[0] = object->transform.translation.x;
+		result.numbers[1] = object->transform.translation.y;
+		result.numbers[2] = object->transform.translation.z;
+		break;
+	case Op::SET_LOCAL_POSITION:
+		object->transform.translation = {numbers[0], numbers[1],
+		                                 numbers[2]};
+		break;
+	case Op::ROTATION:
+		result.numbers[0] = object->transform.rotation.x;
+		result.numbers[1] = object->transform.rotation.y;
+		result.numbers[2] = object->transform.rotation.z;
+		result.numbers[3] = object->transform.rotation.w;
+		break;
+	case Op::SET_ROTATION: {
+		DirectX::XMFLOAT4 value;
+		if (!TransformUtils::TryNormalizeRotation(
+		        {numbers[0], numbers[1], numbers[2], numbers[3]}, value))
+			throw std::runtime_error(
+			    "Rotation needs a nonzero finite quaternion.");
+		object->transform.rotation = value;
+		break;
+	}
+	case Op::SCALE:
+		result.numbers[0] = object->transform.scale.x;
+		result.numbers[1] = object->transform.scale.y;
+		result.numbers[2] = object->transform.scale.z;
+		break;
+	case Op::SET_SCALE: {
+		auto value = object->transform;
+		value.scale = {numbers[0], numbers[1], numbers[2]};
+		if (!TransformUtils::IsValid(value))
+			throw std::runtime_error("Object scale is invalid.");
+		object->transform = value;
+		break;
+	}
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool InvalidatesBindingQueries(Op op) {
+	constexpr std::array operations{
+	    Op::SET_ACTIVE, Op::SET_PARENT, Op::SET_POSITION, Op::SET_LOCAL_POSITION,
+	    Op::SET_ROTATION, Op::SET_SCALE, Op::LOOK_AT};
+	return std::ranges::find(operations, op) != operations.end();
+}
+
+void ApplyObjectOperation(LuaInternal::Call &call, Op op, SceneObjectId id,
+                          const char *text, std::size_t length, const float *numbers,
+                          bool flag, SceneObjectId parent, Result &result,
+                          SceneObject *object) {
+	if (HandleObjectIdentity(call, op, id, text, length, flag, parent, result, object) ||
+	    HandleCharacterSettings(call, op, id, numbers, flag, result, object) ||
+	    HandleObjectRelations(call, op, id, text, length, flag, result, object) ||
+	    HandleMeshSettings(op, numbers, flag, result, object) ||
+	    HandleCameraLens(op, numbers, result, object) ||
+	    HandleViewportConversion(call, op, id, numbers, result, object) ||
+	    HandleWorldPosition(call, op, id, result) ||
+	    HandleCoordinateConversion(call, op, id, numbers, result) ||
+	    HandleWorldTransformEdit(call, op, id, numbers))
+		return;
+	HandleLocalTransform(op, numbers, result, object);
+}
+
 /// <summary>
 /// Lua APIを呼ばずに物体の問い合わせ・変更を行い、C++例外を境界内で処理する
 /// </summary>
@@ -104,435 +642,19 @@ bool Perform(LuaInternal::Call &call, Op op, SceneObjectId id, const char *text,
 	try {
 		if (!call.scene)
 			throw std::runtime_error("A scene is required for object APIs.");
-		const bool mutation =
-		    op == Op::DESTROY || op == Op::SET_NAME || op == Op::SET_ACTIVE ||
-		    op == Op::SET_PARENT || op == Op::SET_CHECKPOINT ||
-		    op == Op::SET_CHARACTER_SPEEDS ||
-		    op == Op::SET_CHARACTER_INPUT_ENABLED ||
-		    op == Op::SET_MESH_VISIBLE || op == Op::SET_MESH_TINT ||
-		    op == Op::SET_MESH_UV_OFFSET ||
-		    op == Op::SET_CAMERA || op == Op::SET_INPUT_CHARACTER ||
-		    op == Op::SET_AUDIO_LISTENER ||
-		    op == Op::SET_CAMERA_LENS || op == Op::SET_CAMERA_FOV ||
-		    op == Op::SET_POSITION || op == Op::SET_LOCAL_POSITION ||
-		    op == Op::SET_ROTATION || op == Op::LOOK_AT ||
-		    op == Op::SET_SCALE || op == Op::LOG;
-		if (mutation && !call.executing)
+		if (IsMutatingBinding(op) && !call.executing)
 			throw std::runtime_error(
 			    "Change objects inside callbacks, not at module scope.");
-		if (op == Op::LOG) {
-			if (length > LuaScript::kMaximumLogBytes || call.logs.size() >= 32)
-				throw std::runtime_error("Script log limit exceeded.");
-			call.returnText.assign(text, length);
-			if (call.returnText.find('\0') != std::string::npos ||
-			    (!call.returnText.empty() &&
-			     StringConversion::Utf8ToWide(call.returnText).empty()))
-				throw std::runtime_error("Script logs must use UTF-8 text.");
-			call.logs.push_back(call.returnText);
+		if (HandleBindingLog(call, op, text, length) ||
+		    HandleSceneControls(call, op, id, result) ||
+		    HandleObjectLookup(call, op, id, text, length, result) ||
+		    HandleDestroy(call, op, id, result))
 			return true;
-		}
-
-		if (op == Op::GET_CAMERA) {
-			result.id = SceneCameraUtils::FindPrimary(*call.scene);
-			return true;
-		}
-
-		if (op == Op::SET_CAMERA) {
-			if (!SceneCameraUtils::SetPrimary(*call.scene, id))
-				throw std::runtime_error(
-				    "Set Camera requires an active target Camera.");
-			return true;
-		}
-
-		if (op == Op::SET_INPUT_CHARACTER || op == Op::SET_AUDIO_LISTENER) {
-			const bool character = op == Op::SET_INPUT_CHARACTER;
-			const auto *target = call.scene->FindObject(id);
-			if (id && (!target || !SceneActivity::IsActive(*call.scene, id) ||
-			           (character ? !target->character : !target->audioListener)))
-				throw std::runtime_error(character ? "Expected an active Character Controller."
-				                                   : "Expected an active Audio Listener.");
-			for (const auto &[objectId, object] : call.scene->GetObjects()) {
-				if (character && object.character)
-					call.scene->FindObject(objectId)->character->preferredInputTarget = objectId == id;
-				if (!character && object.audioListener)
-					call.scene->FindObject(objectId)->audioListener->preferred = objectId == id;
-			}
-			return true;
-		}
-
-		if (op == Op::FIND) {
-			const std::string_view name(text, length);
-			for (const auto &[candidate, object] : call.scene->GetObjects())
-				if (object.name == name) {
-					result.id = candidate;
-					break;
-				}
-			return true;
-		}
-
-		if (op == Op::FIND_ID) {
-			SceneObjectId parsed = 0;
-			const auto converted = std::from_chars(text, text + length, parsed);
-			if (converted.ec != std::errc{} || converted.ptr != text + length)
-				throw std::runtime_error(
-				    "Object IDs are unsigned decimal strings.");
-			result.id = call.scene->Contains(parsed) ? parsed : 0;
-			return true;
-		}
-
-		if (op == Op::ID) {
-			call.returnText = std::to_string(id);
-			return true;
-		}
-
-		if (op == Op::VALID) {
-			result.boolean = call.scene->Contains(id);
-			return true;
-		}
-
-		if (op == Op::DESTROY) {
-			if (!call.pendingDestructions)
-				throw std::runtime_error(
-				    "Object destruction requires a deferred simulation queue.");
-			if (++call.destructions > LuaScript::kMaximumDestructions ||
-			    (call.remainingDestructions &&
-			     *call.remainingDestructions <= 0))
-				throw std::runtime_error(
-				    "Script destruction request limit exceeded.");
-			if (call.remainingDestructions)
-				--*call.remainingDestructions;
-			result.boolean = call.scene->Contains(id) &&
-			                 std::ranges::find(*call.pendingDestructions, id) ==
-			                     call.pendingDestructions->end();
-			if (result.boolean)
-				call.pendingDestructions->push_back(id);
-			return true;
-		}
-
 		auto *object = call.scene->FindObject(id);
 		if (!object)
 			throw std::runtime_error("The referenced object no longer exists.");
-		switch (op) {
-		case Op::NAME:
-			call.returnText = object->name;
-			break;
-		case Op::TAG:
-			call.returnText = object->tag;
-			break;
-		case Op::SET_NAME:
-			if (!length || length > 256)
-				throw std::runtime_error(
-				    "Object names need 1 to 256 UTF-8 bytes.");
-			call.returnText.assign(text, length);
-			if (call.returnText.find('\0') != std::string::npos ||
-			    StringConversion::Utf8ToWide(call.returnText).empty())
-				throw std::runtime_error("Object name is not valid UTF-8.");
-			object->name = call.returnText;
-			break;
-		case Op::ID:
-			call.returnText = std::to_string(id);
-			break;
-		case Op::PARENT:
-			result.id = object->GetParentId();
-			break;
-		case Op::SET_PARENT:
-			if (!SceneHierarchy::SetParent(*call.scene, id, parent, flag))
-				throw std::runtime_error(
-				    "Parent change would create a cycle or cannot preserve the "
-				    "world transform.");
-			break;
-		case Op::CHARACTER_SPEEDS:
-		case Op::CHARACTER_INPUT_ENABLED:
-		case Op::SET_CHARACTER_INPUT_ENABLED:
-		case Op::SET_CHARACTER_SPEEDS: {
-			if (!object->character)
-				throw std::runtime_error(
-				    "This object requires Character Controller.");
-			auto settings = *object->character;
-
-			if (op == Op::CHARACTER_INPUT_ENABLED) {
-				result.boolean = settings.inputEnabled;
-				break;
-			}
-
-			if (op == Op::SET_CHARACTER_INPUT_ENABLED) {
-				object->character->inputEnabled = flag;
-				break;
-			}
-
-			if (op == Op::CHARACTER_SPEEDS) {
-				result.numbers[0] = settings.moveSpeed;
-				result.numbers[1] = settings.jumpSpeed;
-				break;
-			}
-
-			settings.moveSpeed = numbers[0];
-			settings.jumpSpeed = numbers[1];
-			if (!settings.IsValid())
-				throw std::runtime_error("Character speeds must be greater "
-				                         "than zero and at most 1000.");
-			object->character = settings;
-			break;
-		}
-		case Op::SET_CHECKPOINT: {
-			if (!object->character || !object->respawn ||
-			    !SceneActivity::IsActive(*call.scene, id))
-				throw std::runtime_error("Checkpoint requires an active "
-				                         "Character Controller with Respawn.");
-			auto settings = *object->respawn;
-			settings.useStartPosition = false;
-			settings.position = {numbers[0], numbers[1], numbers[2]};
-			if (!settings.IsValid() || !settings.IsSafe(settings.position))
-				throw std::runtime_error("Checkpoint must be a valid world "
-				                         "position on the safe side of the respawn boundary.");
-			object->respawn = settings;
-			break;
-		}
-		case Op::FIND_CHILD: {
-			const std::string_view name(text, length);
-
-			for (const auto &[childId, child] : call.scene->GetObjects()) {
-				if (child.GetParentId() == id && child.name == name) {
-					result.id = childId;
-					break;
-				}
-			}
-
-			break;
-		}
-		case Op::REFERENCE:
-			if (object->script)
-				for (const auto &[name, target] : object->script->references) {
-					if (name == std::string_view(text, length)) {
-						result.id = call.scene->Contains(target) ? target : 0;
-						break;
-					}
-				}
-			break;
-		case Op::ACTIVE:
-			result.boolean = SceneActivity::IsActive(*call.scene, id);
-			break;
-		case Op::SET_ACTIVE:
-			object->active = flag;
-			break;
-		case Op::MESH_VISIBLE:
-		case Op::SET_MESH_VISIBLE:
-		case Op::MESH_TINT:
-		case Op::SET_MESH_TINT:
-			if (!object->meshRenderer)
-				throw std::runtime_error(
-				    "This object requires a Mesh Renderer.");
-			if (op == Op::MESH_VISIBLE)
-				result.boolean = object->meshRenderer->visible;
-			else if (op == Op::SET_MESH_VISIBLE)
-				object->meshRenderer->visible = flag;
-			else if (op == Op::SET_MESH_TINT) {
-				const ColorTint tint{{numbers[0], numbers[1], numbers[2]}};
-				if (!tint.IsValid())
-					throw std::runtime_error(
-					    "Mesh tint RGB must be within 0 to 1.");
-				object->colorTint = tint;
-			} else {
-				const auto color =
-				    object->colorTint.value_or(ColorTint{}).color;
-				result.numbers[0] = color.x;
-				result.numbers[1] = color.y;
-				result.numbers[2] = color.z;
-			}
-
-			break;
-		case Op::MESH_UV_OFFSET:
-		case Op::SET_MESH_UV_OFFSET:
-			if (!object->meshRenderer)
-				throw std::runtime_error("This object requires a Mesh Renderer.");
-			if (op == Op::SET_MESH_UV_OFFSET) {
-				object->meshRenderer->uvOffset = {numbers[0], numbers[1]};
-			} else {
-				result.numbers[0] = object->meshRenderer->uvOffset[0];
-				result.numbers[1] = object->meshRenderer->uvOffset[1];
-			}
-			break;
-		case Op::CAMERA_LENS:
-		case Op::SET_CAMERA_LENS:
-		case Op::SET_CAMERA_FOV: {
-			if (!object->camera)
-				throw std::runtime_error("This object requires a Camera.");
-			auto settings = object->camera->settings;
-
-			if (op == Op::CAMERA_LENS) {
-				result.numbers[0] = settings.verticalFovDegrees;
-				result.numbers[1] = settings.nearClip;
-				result.numbers[2] = settings.farClip;
-				break;
-			}
-
-			settings.verticalFovDegrees = numbers[0];
-
-			if (op == Op::SET_CAMERA_LENS) {
-				settings.nearClip = numbers[1];
-				settings.farClip = numbers[2];
-			}
-
-			if (!settings.IsValid())
-				throw std::runtime_error(
-				    "Camera lens requires a field of view from 1 to 179 "
-				    "degrees and valid near and far distances.");
-			object->camera->settings = settings;
-			break;
-		}
-		case Op::WORLD_TO_VIEWPORT:
-		case Op::VIEWPORT_RAY: {
-			constexpr float maximumDimension = 32768;
-			const int dimensions = op == Op::VIEWPORT_RAY ? 2 : 3;
-			const float width = numbers[dimensions],
-			            height = numbers[dimensions + 1];
-			if (width < 1 || height < 1 || width > maximumDimension ||
-			    height > maximumDimension || std::floor(width) != width ||
-			    std::floor(height) != height)
-				throw std::runtime_error(
-				    "Viewport dimensions must be integers from 1 to 32768.");
-			Camera camera;
-			const bool transitioning =
-			    call.transitionView && call.transitionView->camera == id &&
-			    object->camera && object->camera->primary &&
-			    SceneActivity::IsActive(*call.scene, id);
-			CameraPose pose = transitioning ? call.transitionView->pose : CameraPose{};
-			if (!object->camera ||
-			    (!transitioning && !SceneCameraUtils::GetWorldPose(*call.scene, id, pose)) ||
-			    !camera.SetPose(pose) ||
-			    !camera.SetSettings(object->camera->settings) ||
-			    !camera.Update(static_cast<int>(width),
-			                   static_cast<int>(height)))
-				throw std::runtime_error(
-				    "Viewport conversion requires a valid Camera.");
-			if (op == Op::VIEWPORT_RAY) {
-				Ray ray;
-				if (!camera.CreatePickingRay(numbers[0], numbers[1], ray))
-					throw std::runtime_error(
-					    "Viewport ray requires coordinates from 0 to 1 and a "
-					    "valid view.");
-				result.numbers[0] = ray.origin.x;
-				result.numbers[1] = ray.origin.y;
-				result.numbers[2] = ray.origin.z;
-				result.numbers[3] = ray.direction.x;
-				result.numbers[4] = ray.direction.y;
-				result.numbers[5] = ray.direction.z;
-				result.numbers[6] = ray.maxDistance;
-				break;
-			}
-
-			const auto projected =
-			    camera.Project({numbers[0], numbers[1], numbers[2]});
-			if (projected) {
-				result.id = id;
-				result.numbers[0] = projected->x;
-				result.numbers[1] = projected->y;
-				result.numbers[2] = projected->depth;
-				result.boolean = projected->visible;
-			}
-
-			break;
-		}
-		case Op::POSITION: {
-			DirectX::XMFLOAT3 value;
-			if (!SceneHierarchy::GetWorldPosition(*call.scene, id, value))
-				throw std::runtime_error("Object world position is invalid.");
-			result.numbers[0] = value.x;
-			result.numbers[1] = value.y;
-			result.numbers[2] = value.z;
-			break;
-		}
-		case Op::LOCAL_TO_WORLD:
-		case Op::WORLD_TO_LOCAL:
-		case Op::LOCAL_VECTOR_TO_WORLD:
-		case Op::WORLD_VECTOR_TO_LOCAL: {
-			SceneWorldTransform world;
-			if (!SceneHierarchy::GetWorldTransform(*call.scene, id, world))
-				throw std::runtime_error("Object world transform is invalid.");
-			auto matrix = world.matrix;
-			if ((op == Op::WORLD_TO_LOCAL || op == Op::WORLD_VECTOR_TO_LOCAL) &&
-			    !TransformUtils::TryInverseWorldMatrix(world.matrix, matrix))
-				throw std::runtime_error(
-				    "Object world transform cannot be inverted.");
-			const bool point =
-			    op == Op::LOCAL_TO_WORLD || op == Op::WORLD_TO_LOCAL;
-			for (int axis = 0; axis < 3; ++axis) {
-				double value = point ? matrix.m[3][axis] : 0.;
-				for (int component = 0; component < 3; ++component)
-					value +=
-					    double(numbers[component]) * matrix.m[component][axis];
-				if (!std::isfinite(value) ||
-				    std::abs(value) > (std::numeric_limits<float>::max)())
-					throw std::runtime_error(
-					    "Converted coordinates cannot be represented.");
-				result.numbers[axis] = static_cast<float>(value);
-			}
-
-			break;
-		}
-		case Op::SET_POSITION:
-			if (!SceneHierarchy::SetWorldPosition(
-			        *call.scene, id, {numbers[0], numbers[1], numbers[2]}))
-				throw std::runtime_error(
-				    "World position cannot be represented in this hierarchy.");
-			break;
-		case Op::LOOK_AT:
-			if (!SceneHierarchy::LookAt(*call.scene, id,
-			                            {numbers[0], numbers[1], numbers[2]}))
-				throw std::runtime_error(
-				    "Look-at target or object hierarchy is invalid.");
-			break;
-		case Op::LOCAL_POSITION:
-			result.numbers[0] = object->transform.translation.x;
-			result.numbers[1] = object->transform.translation.y;
-			result.numbers[2] = object->transform.translation.z;
-			break;
-		case Op::SET_LOCAL_POSITION:
-			object->transform.translation = {numbers[0], numbers[1],
-			                                 numbers[2]};
-			break;
-		case Op::ROTATION:
-			result.numbers[0] = object->transform.rotation.x;
-			result.numbers[1] = object->transform.rotation.y;
-			result.numbers[2] = object->transform.rotation.z;
-			result.numbers[3] = object->transform.rotation.w;
-			break;
-		case Op::SET_ROTATION: {
-			DirectX::XMFLOAT4 value;
-			if (!TransformUtils::TryNormalizeRotation(
-			        {numbers[0], numbers[1], numbers[2], numbers[3]}, value))
-				throw std::runtime_error(
-				    "Rotation needs a nonzero finite quaternion.");
-			object->transform.rotation = value;
-			break;
-		}
-		case Op::SCALE:
-			result.numbers[0] = object->transform.scale.x;
-			result.numbers[1] = object->transform.scale.y;
-			result.numbers[2] = object->transform.scale.z;
-			break;
-		case Op::SET_SCALE: {
-			auto value = object->transform;
-			value.scale = {numbers[0], numbers[1], numbers[2]};
-			if (!TransformUtils::IsValid(value))
-				throw std::runtime_error("Object scale is invalid.");
-			object->transform = value;
-			break;
-		}
-		case Op::FIND:
-		case Op::FIND_ID:
-		case Op::GET_CAMERA:
-		case Op::SET_CAMERA:
-		case Op::SET_INPUT_CHARACTER:
-		case Op::SET_AUDIO_LISTENER:
-		case Op::LOG:
-			break;
-		}
-
-		if (op == Op::SET_ACTIVE || op == Op::SET_PARENT ||
-		    op == Op::SET_POSITION || op == Op::SET_LOCAL_POSITION ||
-		    op == Op::SET_ROTATION ||
-		    (op == Op::SET_SCALE || op == Op::LOOK_AT))
+		ApplyObjectOperation(call, op, id, text, length, numbers, flag, parent, result, object);
+		if (InvalidatesBindingQueries(op))
 			call.InvalidateSpatialQueries();
 		return true;
 	} catch (const std::exception &error) {
