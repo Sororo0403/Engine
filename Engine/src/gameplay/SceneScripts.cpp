@@ -162,6 +162,99 @@ bool SceneScripts::Configure(const Scene &scene, bool preserve,
 	}
 }
 
+namespace {
+void RunLifecycleCallbacks(auto &instances, bool advanceGameplay,
+                           const auto &active, const auto &invoke) {
+	for (auto &[id, instance] : instances) {
+		if (!active(id))
+			continue;
+		if (!instance.started) {
+			invoke(id, "start", 0);
+			instance.started = true;
+		}
+
+		if (advanceGameplay && active(id))
+			invoke(id, "update", 0);
+	}
+}
+
+void DispatchFrameContacts(const Scene &scene, std::vector<TriggerEvent> &pending,
+                           std::span<const TriggerEvent> events,
+                           std::span<const CollisionEvent> collisions,
+                           const auto &instances, const auto &active, const auto &invoke) {
+	const auto canReceiveContact = [&](SceneObjectId id) {
+		return instances.contains(id) && active(id);
+	};
+
+	auto queued = std::move(pending);
+	pending.clear();
+	queued.insert(queued.end(), events.begin(), events.end());
+
+	for (const auto &event : queued)
+		DispatchScriptContact(scene, event, {"trigger_enter", "trigger_stay", "trigger_exit"},
+		                      canReceiveContact, invoke);
+	for (const auto &event : collisions)
+		DispatchScriptContact(scene, event, {"collision_enter", "collision_stay", "collision_exit"},
+		                      canReceiveContact, invoke);
+}
+
+void DispatchUIClicks(const Scene &scene, std::span<const SceneObjectId> uiClicks,
+                      const auto &instances, const auto &active, const auto &invoke) {
+	std::set<SceneObjectId> delivered;
+
+	for (auto id : uiClicks) {
+		const auto *object = scene.FindObject(id);
+		if (delivered.insert(id).second && instances.contains(id) &&
+		    active(id) && object->button && object->button->enabled &&
+		    object->button->interactable)
+			invoke(id, "click", 0);
+	}
+}
+
+void DispatchScriptMessages(const auto &incoming, const auto &instances,
+                            const auto &active, const auto &invoke) {
+	for (const auto &message : incoming) {
+		if (instances.contains(message.receiver) &&
+		    active(message.receiver) &&
+		    instances.at(message.receiver).started)
+			invoke(message.receiver, "message", message.sender, &message);
+	}
+}
+
+void DispatchFrameEvents(
+    const Scene &scene, std::vector<TriggerEvent> &pending,
+    std::span<const TriggerEvent> events, std::span<const CollisionEvent> collisions,
+    std::span<const SceneObjectId> uiClicks, const auto &incoming, const auto &instances,
+    const auto &active, const auto &invoke, bool advanceGameplay, bool startOnly) {
+	if (advanceGameplay)
+		DispatchFrameContacts(scene, pending, events, collisions, instances, active, invoke);
+
+	if (!startOnly)
+		DispatchUIClicks(scene, uiClicks, instances, active, invoke);
+
+	DispatchScriptMessages(incoming, instances, active, invoke);
+}
+
+void PublishScriptOutputs(const Scene &scene, std::vector<SceneAudioAction> *audioActions,
+                          const std::vector<SceneAudioAction> &requestedAudio,
+                          std::filesystem::path *sceneRequest, std::filesystem::path &requestedScene,
+                          std::string *sharedState, std::string &game) {
+	if (audioActions) {
+		audioActions->insert(audioActions->end(), requestedAudio.begin(),
+		                     requestedAudio.end());
+		std::erase_if(*audioActions, [&](const auto &action) {
+			const auto *o = scene.FindObject(action.target);
+			return !o || !o->audioSource;
+		});
+	}
+
+	if (sceneRequest && !requestedScene.empty())
+		*sceneRequest = std::move(requestedScene);
+	if (sharedState)
+		sharedState->swap(game);
+}
+} // namespace
+
 bool SceneScripts::Run(
     Scene &scene, float seconds, const CharacterInput &input,
     std::span<const TriggerEvent> events, bool startOnly, std::string &error,
@@ -233,71 +326,17 @@ bool SceneScripts::Run(
 			                       });
 		};
 
-		for (auto &[id, instance] : instances_) {
-			if (!active(id))
-				continue;
-			if (!instance.started) {
-				invoke(id, "start", 0);
-				instance.started = true;
-			}
+		RunLifecycleCallbacks(instances_, advanceGameplay, active, invoke);
 
-			if (advanceGameplay && active(id))
-				invoke(id, "update", 0);
-		}
-
-		if (advanceGameplay) {
-			const auto canReceiveContact = [&](SceneObjectId id) {
-				return instances_.contains(id) && active(id);
-			};
-
-			auto queued = std::move(pending_);
-			pending_.clear();
-			queued.insert(queued.end(), events.begin(), events.end());
-
-			for (const auto &event : queued)
-				DispatchScriptContact(scene, event, {"trigger_enter", "trigger_stay", "trigger_exit"},
-				                      canReceiveContact, invoke);
-			for (const auto &event : collisions)
-				DispatchScriptContact(scene, event, {"collision_enter", "collision_stay", "collision_exit"},
-				                      canReceiveContact, invoke);
-		}
-
-		if (!startOnly) {
-			std::set<SceneObjectId> delivered;
-
-			for (auto id : uiClicks) {
-				const auto *object = scene.FindObject(id);
-				if (delivered.insert(id).second && instances_.contains(id) &&
-				    active(id) && object->button && object->button->enabled &&
-				    object->button->interactable)
-					invoke(id, "click", 0);
-			}
-		}
-
-		for (const auto &message : incoming) {
-			if (instances_.contains(message.receiver) &&
-			    active(message.receiver) &&
-			    instances_.at(message.receiver).started)
-				invoke(message.receiver, "message", message.sender, &message);
-		}
+		DispatchFrameEvents(scene, pending_, events, collisions, uiClicks, incoming,
+		                    instances_, active, invoke, advanceGameplay, startOnly);
 
 		if (!SceneDestruction::Apply(scene, pendingDestructions, error))
 			throw std::runtime_error(error);
 		mailbox_.RemoveMissingReceivers(scene);
 
-		if (audioActions) {
-			audioActions->insert(audioActions->end(), requestedAudio.begin(),
-			                     requestedAudio.end());
-			std::erase_if(*audioActions, [&](const auto &action) {
-				const auto *o = scene.FindObject(action.target);
-				return !o || !o->audioSource;
-			});
-		}
-
-		if (sceneRequest && !requestedScene.empty())
-			*sceneRequest = std::move(requestedScene);
-		if (sharedState)
-			sharedState->swap(game);
+		PublishScriptOutputs(scene, audioActions, requestedAudio, sceneRequest,
+		                     requestedScene, sharedState, game);
 		error.clear();
 		return true;
 	} catch (const std::exception &exception) {
