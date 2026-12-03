@@ -623,6 +623,91 @@ bool PrefabInstances::Unpack(EditorHistory &history, SceneObjectId member,
 	}
 }
 
+namespace {
+
+std::pair<IdMap, IdMap> MapPrefabSources(const Scene &scene, SceneObjectId root,
+                                        std::span<const SceneObjectId> subtree,
+                                        SceneObjectId &counter) {
+	IdMap inverse, adopt;
+
+	for (const auto id : subtree) {
+		const auto &object = *scene.FindObject(id);
+
+		if (object.prefabLink && object.prefabLink->root != root) {
+			throw std::runtime_error(
+			    "Unpack nested Prefabs before saving this asset.");
+		}
+
+		SceneObjectId source = 0;
+
+		if (object.prefabLink) {
+			source = object.prefabLink->source;
+		} else {
+			if (counter == (std::numeric_limits<SceneObjectId>::max)()) {
+				throw std::runtime_error(
+				    "The Prefab source ID space is exhausted.");
+			}
+
+			source = counter++;
+		}
+
+		inverse.emplace(id, source);
+		adopt.emplace(source, id);
+	}
+	return {std::move(inverse), std::move(adopt)};
+}
+
+std::map<SceneObjectId, SceneObject> MakePrefabAssetObjects(
+    const Scene &scene, const Scene &base, SceneObjectId root,
+    std::span<const SceneObjectId> subtree, const IdMap &inverse,
+    const Transform &diskRootTransform, const DirectX::XMFLOAT3 &anchor,
+    const SceneWorldTransform &world) {
+	std::map<SceneObjectId, SceneObject> objects;
+
+	for (const auto id : subtree) {
+		auto object = *scene.FindObject(id);
+		object.prefabLink.reset();
+
+		if (SceneObjectReferences::HasExternal(object, subtree)) {
+			throw std::runtime_error(
+			    "Include external object references under the Prefab root "
+			    "before saving.");
+		}
+
+		const auto source = inverse.at(id);
+		const auto parent = id == root ? 0 : inverse.at(object.GetParentId());
+		SceneObjectReferences::Remap(object, inverse);
+
+		if (id == root) {
+			object.transform = diskRootTransform;
+		}
+
+		if (object.respawn) {
+			const auto *old = base.FindObject(source);
+			const auto prior = old ? old->respawn : std::nullopt;
+			const auto samePosition = [](const auto &a, const auto &b) {
+				return a.x == b.x && a.y == b.y && a.z == b.z;
+			};
+			const auto at = prior && samePosition(prior->position,
+			                                      object.respawn->position)
+			                    ? anchor
+			                    : world.GetPosition();
+			object.respawn->position = {object.respawn->position.x - at.x,
+			                            object.respawn->position.y - at.y,
+			                            object.respawn->position.z - at.z};
+			auto &respawn = *object.respawn;
+			const bool retained = prior && prior->axis == respawn.axis &&
+			                      prior->threshold == respawn.threshold;
+			respawn.threshold -= respawn.Coordinate(retained ? anchor : world.GetPosition());
+		}
+
+		objects.try_emplace(source, std::move(object), parent);
+	}
+	return objects;
+}
+
+} // namespace
+
 bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
                                   std::string &error) {
 	try {
@@ -667,75 +752,10 @@ bool PrefabInstances::SaveToAsset(EditorHistory &history, SceneObjectId member,
 			    "The current Prefab hierarchy is invalid.");
 		}
 
-		IdMap inverse, adopt;
-
-		for (const auto id : subtree) {
-			const auto &object = *scene.FindObject(id);
-
-			if (object.prefabLink && object.prefabLink->root != root) {
-				throw std::runtime_error(
-				    "Unpack nested Prefabs before saving this asset.");
-			}
-
-			SceneObjectId source = 0;
-
-			if (object.prefabLink) {
-				source = object.prefabLink->source;
-			} else {
-				if (counter == (std::numeric_limits<SceneObjectId>::max)()) {
-					throw std::runtime_error(
-					    "The Prefab source ID space is exhausted.");
-				}
-
-				source = counter++;
-			}
-
-			inverse.emplace(id, source);
-			adopt.emplace(source, id);
-		}
-
-		std::map<SceneObjectId, SceneObject> objects;
+		const auto [inverse, adopt] = MapPrefabSources(scene, root, subtree, counter);
 		const auto anchor = base.FindObject(link.source)->transform.translation;
-
-		for (const auto id : subtree) {
-			auto object = *scene.FindObject(id);
-			object.prefabLink.reset();
-
-			if (SceneObjectReferences::HasExternal(object, subtree)) {
-				throw std::runtime_error(
-				    "Include external object references under the Prefab root "
-				    "before saving.");
-			}
-
-			const auto source = inverse.at(id);
-			const auto parent = id == root ? 0 : inverse.at(object.GetParentId());
-			SceneObjectReferences::Remap(object, inverse);
-
-			if (id == root) {
-				object.transform = diskRootTransform;
-			}
-
-			if (object.respawn) {
-				const auto *old = base.FindObject(source);
-				const auto prior = old ? old->respawn : std::nullopt;
-				const auto samePosition = [](const auto &a, const auto &b) {
-					return a.x == b.x && a.y == b.y && a.z == b.z;
-				};
-				const auto at = prior && samePosition(prior->position,
-				                                      object.respawn->position)
-				                    ? anchor
-				                    : world.GetPosition();
-				object.respawn->position = {object.respawn->position.x - at.x,
-				                            object.respawn->position.y - at.y,
-				                            object.respawn->position.z - at.z};
-				auto &respawn = *object.respawn;
-				const bool retained = prior && prior->axis == respawn.axis &&
-				                      prior->threshold == respawn.threshold;
-				respawn.threshold -= respawn.Coordinate(retained ? anchor : world.GetPosition());
-			}
-
-			objects.try_emplace(source, std::move(object), parent);
-		}
+		auto objects = MakePrefabAssetObjects(scene, base, root, subtree, inverse,
+		                                      diskRootTransform, anchor, world);
 
 		Scene source;
 		source.ReplaceObjects(std::move(objects));
