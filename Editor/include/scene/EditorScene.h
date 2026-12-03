@@ -234,6 +234,20 @@ class EditorScene final : public IScene {
 	/// </summary>
 	/// <returns>選択された操作</returns>
 	EditorAction DrawMenuBar();
+	void DrawRecentProjectsMenu(bool enabled, EditorAction &action);
+	void DrawStartupSceneMenu(
+	    bool enabled, bool hasProject, const std::filesystem::path &startup, EditorAction &action);
+	void DrawRecentScenesMenu(
+	    bool enabled, const std::filesystem::path &current, EditorAction &action);
+	void DrawFileSaveAndSettingsItems(
+	    bool enabled, bool hasProject, const std::filesystem::path &current, EditorAction &action);
+	void DrawEditSelectionItems(bool enabled, EditorAction &action);
+	void DrawSceneCameraMenu(bool enabled, EditorAction &action);
+	void DrawViewPanelItems();
+	void DrawFileMenu(EditorAction &action);
+	void DrawEditMenu(EditorAction &action);
+	void DrawCreateMenu(EditorAction &action);
+	void DrawViewMenu(EditorAction &action);
 
 	/// <summary>
 	/// カメラ操作設定のポップアップを描画する

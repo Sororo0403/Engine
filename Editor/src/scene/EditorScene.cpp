@@ -1345,15 +1345,210 @@ std::string EditorScene::GetWindowTitle() const {
 	                   document_.IsModified() ? "*" : "");
 }
 
-EditorScene::EditorAction EditorScene::DrawMenuBar() {
-	EditorAction action = EditorAction::NONE;
+void EditorScene::DrawRecentProjectsMenu(bool enabled, EditorAction &action) {
+	const auto &recentProjects = preferences_.recentProjects;
+	const auto &activeRoot = project_.GetRoot();
+	const auto isActiveProject = [&](const auto &root) {
+		return !activeRoot.empty() && PathUtils::IsSameFile(activeRoot, root);
+	};
+	if (!recentProjects.empty() &&
+	    (recentProjects.size() > 1 || !isActiveProject(recentProjects.front())) &&
+	    ImGui::BeginMenu("Recent Projects", enabled)) {
+		std::size_t index = 0;
+		for (const auto &root : recentProjects) {
+			if (isActiveProject(root))
+				continue;
 
-	if (!ui_.BeginMainMenuBar()) {
-		return action;
+			const auto label = std::format("{}###RecentProject{}",
+			                               RecentPathName(root, recentProjects), index++);
+			if (ui_.MenuItem(label.c_str(), nullptr, enabled)) {
+				pendingOpenPath_ = root;
+				action = EditorAction::OPEN_PROJECT_PATH;
+			}
+			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(root).c_str());
+		}
+		ui_.EndMenu();
+	}
+}
+
+void EditorScene::DrawStartupSceneMenu(
+    bool enabled, bool hasProject, const std::filesystem::path &startup, EditorAction &action) {
+	if (hasProject && ImGui::BeginMenu("Startup Scene", enabled)) {
+		if (ui_.MenuItem("Choose Startup Scene...")) {
+			action = EditorAction::BROWSE_STARTUP_SCENE;
+		}
+		if (!startup.empty()) {
+			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(startup).c_str());
+			if (ui_.MenuItem("Clear Startup Scene")) {
+				action = EditorAction::CLEAR_STARTUP_SCENE;
+			}
+			ImGui::SetItemTooltip("Play and export will use the scene you are editing.");
+		}
+		ImGui::EndMenu();
+	}
+}
+
+void EditorScene::DrawRecentScenesMenu(
+    bool enabled, const std::filesystem::path &current, EditorAction &action) {
+	const auto recent = recentScenes_.GetPaths();
+	auto reopenable = recent | std::views::filter([&](const auto &path) {
+		return current.empty() || !PathUtils::IsSameFile(path, current);
+	});
+	if (!reopenable.empty() && ImGui::BeginMenu("Open Recent", enabled)) {
+		std::size_t index = 0;
+		for (const auto &path : reopenable) {
+			const auto label = std::format("{}###RecentScene{}",
+			                               RecentPathName(path, recent), index++);
+
+			if (ui_.MenuItem(label.c_str(), nullptr, enabled)) {
+				// 保存確認中に一覧が更新されても、開くパスは変えない
+				pendingOpenPath_ = path;
+				action = EditorAction::OPEN_PATH;
+			}
+
+			ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(path).c_str());
+		}
+
+		ui_.EndMenu();
+	}
+}
+
+void EditorScene::DrawFileSaveAndSettingsItems(
+    bool enabled, bool hasProject, const std::filesystem::path &current, EditorAction &action) {
+	if (ui_.MenuItem("Save", "Ctrl+S", enabled)) {
+		action = EditorAction::SAVE;
 	}
 
-	ui_.BeginDisabled(playMode_.IsPlaying());
+	if (ui_.MenuItem("Save As...", "Ctrl+Shift+S", enabled)) {
+		action = EditorAction::SAVE_AS;
+	}
 
+	if (ui_.MenuItem("Recover Scene...", nullptr, enabled)) {
+		action = EditorAction::RECOVER_SCENE;
+	}
+
+	if (!hasProject && ui_.MenuItem("Assets Folder...", nullptr, enabled)) {
+		action = EditorAction::ASSETS_FOLDER;
+	}
+
+	if (ui_.MenuItem("Scene Settings...", nullptr, enabled)) {
+		action = EditorAction::SCENE_SETTINGS;
+	}
+
+	if (ui_.MenuItem("Game Settings...", nullptr, enabled)) {
+		action = EditorAction::GAME_SETTINGS;
+	}
+
+	if (ui_.MenuItem("Export Game...", nullptr, enabled)) {
+		action = EditorAction::EXPORT_GAME;
+	}
+
+	if (ui_.MenuItem("Open Existing Game Export...", nullptr, enabled)) {
+		action = EditorAction::OPEN_GAME_EXPORT;
+	}
+
+	if (!current.empty() && ui_.MenuItem("Reload Scene...", nullptr, enabled)) {
+		action = EditorAction::RELOAD_SCENE;
+	}
+}
+
+void EditorScene::DrawEditSelectionItems(bool enabled, EditorAction &action) {
+	const bool hasSelection = HasSelection();
+	const bool objectEnabled =
+	    enabled && !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
+	    !ImGui::IsMouseDown(ImGuiMouseButton_Middle);
+
+	if (ui_.MenuItem("Select All", "Ctrl+A", enabled)) {
+		action = EditorAction::SELECT_ALL;
+	}
+
+	const bool hasCopiedObjects = clipboard_.HasObjects();
+	if (hasSelection || hasCopiedObjects)
+		ui_.Separator();
+
+	if (hasSelection && ui_.MenuItem("Copy", "Ctrl+C", objectEnabled)) {
+		action = EditorAction::COPY_OBJECTS;
+	}
+
+	if (hasSelection && ui_.MenuItem("Cut", "Ctrl+X", objectEnabled)) {
+		action = EditorAction::CUT_OBJECTS;
+	}
+
+	if (hasCopiedObjects && ui_.MenuItem("Paste", "Ctrl+V", enabled)) {
+		action = EditorAction::PASTE_OBJECTS;
+	}
+}
+
+void EditorScene::DrawSceneCameraMenu(bool enabled, EditorAction &action) {
+	if (!playMode_.IsPlaying()) {
+		if (ImGui::BeginMenu("Camera View", enabled)) {
+			if (ui_.MenuItem("Front (-Z)")) {
+				action = EditorAction::VIEW_FRONT;
+			}
+
+			if (ui_.MenuItem("Back (+Z)")) {
+				action = EditorAction::VIEW_BACK;
+			}
+
+			if (ui_.MenuItem("Left (-X)")) {
+				action = EditorAction::VIEW_LEFT;
+			}
+
+			if (ui_.MenuItem("Right (+X)")) {
+				action = EditorAction::VIEW_RIGHT;
+			}
+
+			if (ui_.MenuItem("Top (+Y)")) {
+				action = EditorAction::VIEW_TOP;
+			}
+
+			if (ui_.MenuItem("Bottom (-Y)")) {
+				action = EditorAction::VIEW_BOTTOM;
+			}
+
+			ui_.EndMenu();
+		}
+
+		if (ui_.MenuItem("Camera Settings...", nullptr, enabled)) {
+			cameraSettingsRequested_ = true;
+		}
+	}
+}
+
+void EditorScene::DrawViewPanelItems() {
+	if (ui_.MenuItem("Reset Layout", nullptr, !IsBusy())) {
+		resetDockLayout_ = true;
+	}
+
+	if (ui_.MenuItem("History...", nullptr, !IsBusy())) {
+		historyPanel_.Show();
+		windowFocusRequest_ = "History";
+	}
+
+	if (ui_.MenuItem("Console...", nullptr, !IsBusy())) {
+		consolePanel_.Show();
+		windowFocusRequest_ = "Console";
+	}
+
+	if (ui_.MenuItem("Scene Check...", nullptr,
+	                 !IsBusy() && !playMode_.IsPlaying())) {
+		sceneCheckPanel_.Show();
+	}
+
+	if (ui_.MenuItem("Performance...", nullptr, !IsBusy())) {
+		performancePanel_.Show();
+		windowFocusRequest_ = "Performance";
+	}
+
+	if (playMode_.IsPlaying() &&
+	    ui_.MenuItem("Play State...", nullptr,
+	                 stage_ == DialogStage::IDLE && !exitQueued_)) {
+		playStatePanel_.Show();
+		windowFocusRequest_ = "Play State";
+	}
+}
+
+void EditorScene::DrawFileMenu(EditorAction &action) {
 	if (ui_.BeginMenu("File")) {
 		const bool enabled = !IsBusy();
 
@@ -1365,47 +1560,13 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::OPEN_PROJECT;
 		}
 
-		const auto &recentProjects = preferences_.recentProjects;
-		const auto &activeRoot = project_.GetRoot();
-		const auto isActiveProject = [&](const auto &root) {
-			return !activeRoot.empty() && PathUtils::IsSameFile(activeRoot, root);
-		};
-		if (!recentProjects.empty() &&
-		    (recentProjects.size() > 1 || !isActiveProject(recentProjects.front())) &&
-		    ImGui::BeginMenu("Recent Projects", enabled)) {
-			std::size_t index = 0;
-			for (const auto &root : recentProjects) {
-				if (isActiveProject(root))
-					continue;
-
-				const auto label = std::format("{}###RecentProject{}",
-				                               RecentPathName(root, recentProjects), index++);
-				if (ui_.MenuItem(label.c_str(), nullptr, enabled)) {
-					pendingOpenPath_ = root;
-					action = EditorAction::OPEN_PROJECT_PATH;
-				}
-				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(root).c_str());
-			}
-			ui_.EndMenu();
-		}
+		DrawRecentProjectsMenu(enabled, action);
 
 		const auto startup = project_.GetStartupScene();
 		const auto &current = document_.GetFilePath();
 
 		const bool hasProject = !project_.GetRoot().empty();
-		if (hasProject && ImGui::BeginMenu("Startup Scene", enabled)) {
-			if (ui_.MenuItem("Choose Startup Scene...")) {
-				action = EditorAction::BROWSE_STARTUP_SCENE;
-			}
-			if (!startup.empty()) {
-				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(startup).c_str());
-				if (ui_.MenuItem("Clear Startup Scene")) {
-					action = EditorAction::CLEAR_STARTUP_SCENE;
-				}
-				ImGui::SetItemTooltip("Play and export will use the scene you are editing.");
-			}
-			ImGui::EndMenu();
-		}
+		DrawStartupSceneMenu(enabled, hasProject, startup, action);
 
 		ui_.Separator();
 
@@ -1421,69 +1582,17 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			action = EditorAction::IMPORT_SCENE;
 		}
 
-		const auto recent = recentScenes_.GetPaths();
-		auto reopenable = recent | std::views::filter([&](const auto &path) {
-			return current.empty() || !PathUtils::IsSameFile(path, current);
-		});
-		if (!reopenable.empty() && ImGui::BeginMenu("Open Recent", enabled)) {
-			std::size_t index = 0;
-			for (const auto &path : reopenable) {
-				const auto label = std::format("{}###RecentScene{}",
-				                               RecentPathName(path, recent), index++);
-
-				if (ui_.MenuItem(label.c_str(), nullptr, enabled)) {
-					// 保存確認中に一覧が更新されても、開くパスは変えない
-					pendingOpenPath_ = path;
-					action = EditorAction::OPEN_PATH;
-				}
-
-				ImGui::SetItemTooltip("%s", PathUtils::ToUtf8(path).c_str());
-			}
-
-			ui_.EndMenu();
-		}
+		DrawRecentScenesMenu(enabled, current, action);
 
 		ui_.Separator();
 
-		if (ui_.MenuItem("Save", "Ctrl+S", enabled)) {
-			action = EditorAction::SAVE;
-		}
-
-		if (ui_.MenuItem("Save As...", "Ctrl+Shift+S", enabled)) {
-			action = EditorAction::SAVE_AS;
-		}
-
-		if (ui_.MenuItem("Recover Scene...", nullptr, enabled)) {
-			action = EditorAction::RECOVER_SCENE;
-		}
-
-		if (!hasProject && ui_.MenuItem("Assets Folder...", nullptr, enabled)) {
-			action = EditorAction::ASSETS_FOLDER;
-		}
-
-		if (ui_.MenuItem("Scene Settings...", nullptr, enabled)) {
-			action = EditorAction::SCENE_SETTINGS;
-		}
-
-		if (ui_.MenuItem("Game Settings...", nullptr, enabled)) {
-			action = EditorAction::GAME_SETTINGS;
-		}
-
-		if (ui_.MenuItem("Export Game...", nullptr, enabled)) {
-			action = EditorAction::EXPORT_GAME;
-		}
-
-		if (ui_.MenuItem("Open Existing Game Export...", nullptr, enabled)) {
-			action = EditorAction::OPEN_GAME_EXPORT;
-		}
-
-		if (!current.empty() && ui_.MenuItem("Reload Scene...", nullptr, enabled)) {
-			action = EditorAction::RELOAD_SCENE;
-		}
+		DrawFileSaveAndSettingsItems(enabled, hasProject, current, action);
 
 		ui_.EndMenu();
 	}
+}
 
+void EditorScene::DrawEditMenu(EditorAction &action) {
 	if (ui_.BeginMenu("Edit")) {
 		const EditorHistory &history = document_.GetHistory();
 
@@ -1512,34 +1621,13 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		ui_.Separator();
 
-		const bool hasSelection = HasSelection();
-		const bool objectEnabled =
-		    enabled && !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
-		    !ImGui::IsMouseDown(ImGuiMouseButton_Middle);
-
-		if (ui_.MenuItem("Select All", "Ctrl+A", enabled)) {
-			action = EditorAction::SELECT_ALL;
-		}
-
-		const bool hasCopiedObjects = clipboard_.HasObjects();
-		if (hasSelection || hasCopiedObjects)
-			ui_.Separator();
-
-		if (hasSelection && ui_.MenuItem("Copy", "Ctrl+C", objectEnabled)) {
-			action = EditorAction::COPY_OBJECTS;
-		}
-
-		if (hasSelection && ui_.MenuItem("Cut", "Ctrl+X", objectEnabled)) {
-			action = EditorAction::CUT_OBJECTS;
-		}
-
-		if (hasCopiedObjects && ui_.MenuItem("Paste", "Ctrl+V", enabled)) {
-			action = EditorAction::PASTE_OBJECTS;
-		}
+		DrawEditSelectionItems(enabled, action);
 
 		ui_.EndMenu();
 	}
+}
 
+void EditorScene::DrawCreateMenu(EditorAction &action) {
 	if (ui_.BeginMenu("Create")) {
 		const bool enabled = !IsBusy() && !document_.GetHistory().IsEditing() &&
 		                     !gizmo_.IsUsing() &&
@@ -1567,9 +1655,9 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		ui_.EndMenu();
 	}
+}
 
-	ui_.EndDisabled();
-
+void EditorScene::DrawViewMenu(EditorAction &action) {
 	if (ui_.BeginMenu("View")) {
 		const bool enabled = !IsBusy() && !document_.GetHistory().IsEditing() &&
 		                     !gizmo_.IsUsing() &&
@@ -1588,39 +1676,7 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 			ShowSceneView();
 		}
 
-		if (!playMode_.IsPlaying()) {
-			if (ImGui::BeginMenu("Camera View", enabled)) {
-				if (ui_.MenuItem("Front (-Z)")) {
-					action = EditorAction::VIEW_FRONT;
-				}
-
-				if (ui_.MenuItem("Back (+Z)")) {
-					action = EditorAction::VIEW_BACK;
-				}
-
-				if (ui_.MenuItem("Left (-X)")) {
-					action = EditorAction::VIEW_LEFT;
-				}
-
-				if (ui_.MenuItem("Right (+X)")) {
-					action = EditorAction::VIEW_RIGHT;
-				}
-
-				if (ui_.MenuItem("Top (+Y)")) {
-					action = EditorAction::VIEW_TOP;
-				}
-
-				if (ui_.MenuItem("Bottom (-Y)")) {
-					action = EditorAction::VIEW_BOTTOM;
-				}
-
-				ui_.EndMenu();
-			}
-
-			if (ui_.MenuItem("Camera Settings...", nullptr, enabled)) {
-				cameraSettingsRequested_ = true;
-			}
-		}
+		DrawSceneCameraMenu(enabled, action);
 
 		ui_.Separator();
 		ImGui::MenuItem("Grid", nullptr, &showGrid_, !IsBusy());
@@ -1637,39 +1693,27 @@ EditorScene::EditorAction EditorScene::DrawMenuBar() {
 
 		ui_.Separator();
 
-		if (ui_.MenuItem("Reset Layout", nullptr, !IsBusy())) {
-			resetDockLayout_ = true;
-		}
-
-		if (ui_.MenuItem("History...", nullptr, !IsBusy())) {
-			historyPanel_.Show();
-			windowFocusRequest_ = "History";
-		}
-
-		if (ui_.MenuItem("Console...", nullptr, !IsBusy())) {
-			consolePanel_.Show();
-			windowFocusRequest_ = "Console";
-		}
-
-		if (ui_.MenuItem("Scene Check...", nullptr,
-		                 !IsBusy() && !playMode_.IsPlaying())) {
-			sceneCheckPanel_.Show();
-		}
-
-		if (ui_.MenuItem("Performance...", nullptr, !IsBusy())) {
-			performancePanel_.Show();
-			windowFocusRequest_ = "Performance";
-		}
-
-		if (playMode_.IsPlaying() &&
-		    ui_.MenuItem("Play State...", nullptr,
-		                 stage_ == DialogStage::IDLE && !exitQueued_)) {
-			playStatePanel_.Show();
-			windowFocusRequest_ = "Play State";
-		}
+		DrawViewPanelItems();
 
 		ui_.EndMenu();
 	}
+}
+
+EditorScene::EditorAction EditorScene::DrawMenuBar() {
+	EditorAction action = EditorAction::NONE;
+
+	if (!ui_.BeginMainMenuBar()) {
+		return action;
+	}
+
+	ui_.BeginDisabled(playMode_.IsPlaying());
+
+	DrawFileMenu(action);
+	DrawEditMenu(action);
+	DrawCreateMenu(action);
+	ui_.EndDisabled();
+
+	DrawViewMenu(action);
 
 	if (ui_.BeginMenu("Help")) {
 		if (ui_.MenuItem("Controls...", nullptr, !IsBusy())) {
