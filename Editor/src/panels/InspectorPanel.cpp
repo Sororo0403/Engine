@@ -961,48 +961,37 @@ bool InspectorPanel::Draw(
 	return changed;
 }
 
-std::optional<Transform> InspectorPanel::DrawReadOnly(
-    const ImGuiSystem &ui, const Scene &scene, SceneObjectId selectedObjectId,
-    std::optional<std::string_view> scriptState) const {
-	if (!ui.BeginWindow("Inspector")) {
-		ui.EndWindow();
-		return std::nullopt;
-	}
-
-	const auto *object = scene.FindObject(selectedObjectId);
-
-	if (!object) {
-		ui.Text("No object selected.");
-		ui.EndWindow();
-		return std::nullopt;
-	}
-
-	ui.Text(std::format("Name: {}", object->name));
+namespace {
+void DrawReadOnlyIdentity(const ImGuiSystem &ui, const Scene &scene,
+                          SceneObjectId selectedObjectId, const SceneObject &object) {
+	ui.Text(std::format("Name: {}", object.name));
 	if (ImGui::BeginItemTooltip()) {
 		ui.Text(std::format("ID: {}", selectedObjectId));
 		ImGui::EndTooltip();
 	}
-	if (!object->tag.empty())
-		ui.Text(std::format("Tag: {}", object->tag));
-	ui.Text(object->active ? "Active: Yes" : "Active: No");
-	if (object->active && !SceneActivity::IsActive(scene, selectedObjectId))
+	if (!object.tag.empty())
+		ui.Text(std::format("Tag: {}", object.tag));
+	ui.Text(object.active ? "Active: Yes" : "Active: No");
+	if (object.active && !SceneActivity::IsActive(scene, selectedObjectId))
 		ui.Text("Inactive in Hierarchy");
+}
 
+std::optional<Transform> DrawReadOnlyTransform(const ImGuiSystem &ui,
+                                               const Transform &transform) {
 	std::optional<Transform> copied;
 
 	const bool transformOpen = ui.CollapsingHeader("Local Transform###Transform");
-	if (TransformUtils::IsValid(object->transform)) {
+	if (TransformUtils::IsValid(transform)) {
 		ImGui::SetItemTooltip("Right-click to copy the current transform.");
 		if (ImGui::BeginPopupContextItem("RuntimeTransformActions")) {
 			if (ui.MenuItem("Copy Transform")) {
-				copied = object->transform;
+				copied = transform;
 			}
 			ImGui::EndPopup();
 		}
 	}
 
 	if (transformOpen) {
-		const auto &transform = object->transform;
 		const auto rotation = TransformUtils::RotationToEuler(transform.rotation);
 		ImGui::Text("Position: %.3f, %.3f, %.3f", transform.translation.x,
 		            transform.translation.y, transform.translation.z);
@@ -1013,12 +1002,13 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 		ImGui::Text("Scale: %.3f, %.3f, %.3f", transform.scale.x,
 		            transform.scale.y, transform.scale.z);
 	}
+	return copied;
+}
 
-	PrefabInspector{}.Draw(ui, scene, selectedObjectId, false);
-
-	if (object->mesh) {
-		if (object->HasMesh()) {
-			const auto &path = object->mesh->modelPath;
+void DrawReadOnlyMesh(const ImGuiSystem &ui, const SceneObject &object) {
+	if (object.mesh) {
+		if (object.HasMesh()) {
+			const auto &path = object.mesh->modelPath;
 			ui.Text("Mesh: " + PathUtils::ToUtf8(path.filename()));
 			if (ImGui::BeginItemTooltip()) {
 				ImGui::TextUnformatted(PathUtils::ToUtf8(path).c_str());
@@ -1029,8 +1019,8 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 		}
 	}
 
-	if (object->meshRenderer) {
-		const auto &renderer = *object->meshRenderer;
+	if (object.meshRenderer) {
+		const auto &renderer = *object.meshRenderer;
 		const bool hasUvTransform = renderer.HasUvTransform();
 		if (!hasUvTransform && renderer.materials.slots.empty() &&
 		    renderer.textures.slots.empty()) {
@@ -1050,9 +1040,11 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 				ui.Text(std::format("Texture Slot {}: {}", slot, PathUtils::ToUtf8(path)));
 		}
 	}
+}
 
-	if (object->collider && ui.CollapsingHeader("Collider")) {
-		const auto &collider = *object->collider;
+void DrawReadOnlyCollider(const ImGuiSystem &ui, const SceneObject &object) {
+	if (object.collider && ui.CollapsingHeader("Collider")) {
+		const auto &collider = *object.collider;
 		ImGui::Text("Collider Center: %.3f, %.3f, %.3f", collider.center.x,
 		            collider.center.y, collider.center.z);
 		ui.Text(collider.shape == Collider::Shape::BOX      ? "Shape: Box"
@@ -1077,21 +1069,16 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 			ui.Text(std::format("Collides With: 0x{:08X}", collider.filter.mask));
 		}
 	}
+}
 
-	UIInspector{}.DrawReadOnly(ui, *object);
-	RigidBodyInspector{}.DrawReadOnly(ui, *object);
-	scriptInspector_.DrawReadOnly(ui, *object, scriptState);
-	audioInspector_.DrawReadOnly(ui, *object);
-
-	PointLightInspector{}.DrawReadOnly(ui, *object);
-	SpotLightInspector{}.DrawReadOnly(ui, *object);
-	if (object->directionalLight) {
-		ImGui::Text("Directional Light Intensity: %.2f", object->directionalLight->intensity);
+void DrawReadOnlyAnimationAndEffects(const ImGuiSystem &ui, const SceneObject &object) {
+	if (object.directionalLight) {
+		ImGui::Text("Directional Light Intensity: %.2f", object.directionalLight->intensity);
 	}
-	MotionPathInspector{}.DrawReadOnly(ui, *object);
-	TransformAnimationInspector{}.DrawReadOnly(ui, *object);
-	if (object->animationClip) {
-		const auto &clip = *object->animationClip;
+	MotionPathInspector{}.DrawReadOnly(ui, object);
+	TransformAnimationInspector{}.DrawReadOnly(ui, object);
+	if (object.animationClip) {
+		const auto &clip = *object.animationClip;
 		if (clip.usesAsset) {
 			const auto name = clip.asset.empty() ? "no clip" : PathUtils::ToUtf8(clip.asset.filename());
 			ui.Text("Animation Player (" + name + ")");
@@ -1100,13 +1087,13 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 			ImGui::SetItemTooltip("%.2f s  /  %zu tracks", clip.duration, clip.tracks.size());
 		}
 	}
-	ParticleEmitterInspector{}.DrawReadOnly(ui, *object);
-	AnimatorInspector{}.DrawReadOnly(ui, *object);
+	ParticleEmitterInspector{}.DrawReadOnly(ui, object);
+	AnimatorInspector{}.DrawReadOnly(ui, object);
+}
 
-	TriggerActionsInspector{}.DrawReadOnly(ui, scene, *object);
-
-	if (object->character && ui.CollapsingHeader("Character Controller")) {
-		const auto &settings = *object->character;
+void DrawReadOnlyCharacterAndCamera(const ImGuiSystem &ui, const SceneObject &object) {
+	if (object.character && ui.CollapsingHeader("Character Controller")) {
+		const auto &settings = *object.character;
 		ImGui::Text("Move Speed: %.3f", settings.moveSpeed);
 		ImGui::Text("Jump Speed: %.3f", settings.jumpSpeed);
 		ImGui::Text("Gravity: %.3f", settings.gravity);
@@ -1115,21 +1102,23 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 		ImGui::Text("Jump Buffer Time: %.3f s", settings.jumpBufferTime);
 	}
 
-	if (object->camera && ui.CollapsingHeader("Camera")) {
-		const auto &camera = *object->camera;
+	if (object.camera && ui.CollapsingHeader("Camera")) {
+		const auto &camera = *object.camera;
 		ui.Text(camera.primary ? "Primary: Yes" : "Primary: No");
 		ImGui::Text("Vertical FOV: %.3f", camera.settings.verticalFovDegrees);
 		ImGui::Text("Clip Range: %.3f - %.3f", camera.settings.nearClip,
 		            camera.settings.farClip);
 	}
 
-	if (object->colorTint && ui.CollapsingHeader("Color Tint")) {
-		const auto &color = object->colorTint->color;
+	if (object.colorTint && ui.CollapsingHeader("Color Tint")) {
+		const auto &color = object.colorTint->color;
 		ImGui::Text("RGB: %.3f, %.3f, %.3f", color.x, color.y, color.z);
 	}
+}
 
-	if (object->followCamera && ui.CollapsingHeader("Follow Camera")) {
-		const auto &settings = *object->followCamera;
+void DrawReadOnlyFollowAndRespawn(const ImGuiSystem &ui, const Scene &scene, const SceneObject &object) {
+	if (object.followCamera && ui.CollapsingHeader("Follow Camera")) {
+		const auto &settings = *object.followCamera;
 		const auto *target = scene.FindObject(settings.target);
 		ui.Text(std::format("Target: {} (ID {})",
 		                    target ? target->name : "None", settings.target));
@@ -1154,8 +1143,8 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 
 	}
 
-	if (object->respawn && ui.CollapsingHeader("Respawn")) {
-		const auto &settings = *object->respawn;
+	if (object.respawn && ui.CollapsingHeader("Respawn")) {
+		const auto &settings = *object.respawn;
 		using Axis = RespawnSettings::Axis;
 		const char *axis = settings.axis == Axis::X ? "X" : settings.axis == Axis::Y ? "Y" : "Z";
 		ImGui::Text("Fall Boundary: %s %.3f (%s)", axis, settings.threshold,
@@ -1167,6 +1156,49 @@ std::optional<Transform> InspectorPanel::DrawReadOnly(
 			            settings.position.y, settings.position.z);
 		}
 	}
+}
+} // namespace
+
+std::optional<Transform> InspectorPanel::DrawReadOnly(
+    const ImGuiSystem &ui, const Scene &scene, SceneObjectId selectedObjectId,
+    std::optional<std::string_view> scriptState) const {
+	if (!ui.BeginWindow("Inspector")) {
+		ui.EndWindow();
+		return std::nullopt;
+	}
+
+	const auto *object = scene.FindObject(selectedObjectId);
+
+	if (!object) {
+		ui.Text("No object selected.");
+		ui.EndWindow();
+		return std::nullopt;
+	}
+
+	DrawReadOnlyIdentity(ui, scene, selectedObjectId, *object);
+
+	const auto copied = DrawReadOnlyTransform(ui, object->transform);
+
+	PrefabInspector{}.Draw(ui, scene, selectedObjectId, false);
+
+	DrawReadOnlyMesh(ui, *object);
+
+	DrawReadOnlyCollider(ui, *object);
+
+	UIInspector{}.DrawReadOnly(ui, *object);
+	RigidBodyInspector{}.DrawReadOnly(ui, *object);
+	scriptInspector_.DrawReadOnly(ui, *object, scriptState);
+	audioInspector_.DrawReadOnly(ui, *object);
+
+	PointLightInspector{}.DrawReadOnly(ui, *object);
+	SpotLightInspector{}.DrawReadOnly(ui, *object);
+	DrawReadOnlyAnimationAndEffects(ui, *object);
+
+	TriggerActionsInspector{}.DrawReadOnly(ui, scene, *object);
+
+	DrawReadOnlyCharacterAndCamera(ui, *object);
+
+	DrawReadOnlyFollowAndRespawn(ui, scene, *object);
 
 	ui.EndWindow();
 	return copied;
