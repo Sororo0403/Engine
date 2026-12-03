@@ -42,6 +42,16 @@ class GameSettingsDialog {
 	}
 
   private:
+	bool DrawConfigurationMenu(const ImGuiSystem &ui);
+	void DrawGameFields(const ImGuiSystem &ui);
+	void DrawGameplayKeys(const ImGuiSystem &ui);
+	void DrawGamepadFields(const ImGuiSystem &ui);
+	void DrawCameraInput(const ImGuiSystem &ui);
+	void DrawUIInput(const ImGuiSystem &ui);
+	void DrawNamedActions(const ImGuiSystem &ui);
+	void DrawScriptSaveChanges(const ImGuiSystem &ui);
+	void UpdateConfigurationPicker(const ImGuiSystem &ui);
+
 	/// <summary>
 	/// 起動設定を検証し、起動シーンと予備カメラを除くゲーム設定を下書きへ読み込む
 	/// </summary>

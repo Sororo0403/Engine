@@ -25,40 +25,52 @@ void GameSettingsDialog::Reopen(std::string error) {
 	opening_ = true;
 }
 
-GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
-	constexpr const char *title = "Game Settings###GameSettingsDialog";
+namespace {
+template <class Selected, class Options>
+void DrawButtonCombo(const ImGuiSystem &ui, const char *label, Selected &selected,
+                     const Options &options) {
+	const char *preview = "None";
 
-	if (opening_) {
-		ui.OpenPopup(title);
-		opening_ = false;
+	for (const auto &option : options) {
+		if (selected == option.button)
+			preview = option.name;
 	}
 
-	ImGui::SetNextWindowSize({560, 0}, ImGuiCond_Appearing);
-
-	if (!ui.BeginPopupModal(title)) {
-		return GameSettingsResult::NONE;
-	}
-
-	ui.BeginDisabled(fileSelection_ != FileSelection::NONE);
-
-	bool saveConfiguration = false;
-	if (ui.Button("Configuration File"))
-		ImGui::OpenPopup("GameConfigurationFile");
-	if (ImGui::BeginPopup("GameConfigurationFile")) {
-		if (ui.MenuItem("Load Game Configuration")) {
-			picker_.Show(FileDialogMode::OPEN, source_,
-			             FileDialogFilter::GAME_CONFIG);
-			fileSelection_ = FileSelection::LOAD;
+	if (ImGui::BeginCombo(label, preview)) {
+		if (ui.Selectable("None", !selected))
+			selected.reset();
+		for (const auto &option : options) {
+			if (ui.Selectable(option.name,
+			                  selected == option.button))
+				selected = option.button;
 		}
-		saveConfiguration = ui.MenuItem("Save Game Configuration");
-		ImGui::EndPopup();
-	}
 
-	ImGui::BeginChild(
-	    "GameSettingsFields",
-	    {0, (std::max)(120.0f,
-	                   (std::min)(550.0f, ImGui::GetMainViewport()->WorkSize.y -
-	                                          200.0f))});
+		ImGui::EndCombo();
+	}
+}
+
+void DrawStickCombo(const char *label, GameInputBindings::MoveStick &stick) {
+	int selection = static_cast<int>(stick);
+	if (ImGui::Combo(label, &selection, "None\0Left Stick\0Right Stick\0"))
+		stick = static_cast<GameInputBindings::MoveStick>(selection);
+}
+
+void DrawKeyCombo(const ImGuiSystem &ui, const char *label, std::optional<Key> &value) {
+	if (ImGui::BeginCombo(label, value ? GameActionBinding::GetKeyName(*value).data() : "None")) {
+		if (ui.Selectable("None", !value))
+			value.reset();
+		for (const auto &option : GameInputBindings::kOptions)
+			if (ui.Selectable(option.name.data(), value == option.key))
+				value = option.key;
+		for (const auto &option : GameActionBinding::kAdditionalKeyboardOptions)
+			if (ui.Selectable(option.name.data(), value == option.key))
+				value = option.key;
+		ImGui::EndCombo();
+	}
+}
+} // namespace
+
+void GameSettingsDialog::DrawGameFields(const ImGuiSystem &ui) {
 	ImGui::SeparatorText("Game");
 	ui.InputText("Game Title", draft_.title);
 	ImGui::InputInt("Width", &draft_.width);
@@ -84,6 +96,9 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 
 	ImGui::SliderFloat("Default Ambient Light", &draft_.lighting.ambient, 0.0f, 1.0f,
 	                   "%.2f", ImGuiSliderFlags_AlwaysClamp);
+}
+
+void GameSettingsDialog::DrawGameplayKeys(const ImGuiSystem &ui) {
 	ImGui::SeparatorText("Gameplay Input");
 	ImGui::Checkbox("Enable Gamepad", &draft_.gamepadEnabled);
 	ImGui::Checkbox("Also Move with Arrow Keys", &draft_.input.arrowMovement);
@@ -105,38 +120,14 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::EndCombo();
 		}
 	}
+}
 
-	const auto drawButtonCombo = [&](const char *label, auto &selected,
-	                         const auto &options) {
-		const char *preview = "None";
-
-		for (const auto &option : options) {
-			if (selected == option.button)
-				preview = option.name;
-		}
-
-		if (ImGui::BeginCombo(label, preview)) {
-			if (ui.Selectable("None", !selected))
-				selected.reset();
-			for (const auto &option : options) {
-				if (ui.Selectable(option.name,
-				                  selected == option.button))
-					selected = option.button;
-			}
-
-			ImGui::EndCombo();
-		}
-	};
-	const auto drawStickCombo = [](const char *label, GameInputBindings::MoveStick &stick) {
-		int selection = static_cast<int>(stick);
-		if (ImGui::Combo(label, &selection, "None\0Left Stick\0Right Stick\0"))
-			stick = static_cast<GameInputBindings::MoveStick>(selection);
-	};
+void GameSettingsDialog::DrawGamepadFields(const ImGuiSystem &ui) {
 	if (draft_.gamepadEnabled && ImGui::TreeNode("Gamepad Bindings")) {
-		drawStickCombo("Gamepad Move Stick", draft_.input.moveStick);
+		DrawStickCombo("Gamepad Move Stick", draft_.input.moveStick);
 		ImGui::Checkbox("Also Move with D-Pad", &draft_.input.dpadMovement);
-		drawButtonCombo("Gamepad Jump", draft_.input.gamepadJump, GameActionBinding::kGamepadOptions);
-		drawButtonCombo("Gamepad Interact", draft_.input.gamepadInteract, GameActionBinding::kGamepadOptions);
+		DrawButtonCombo(ui, "Gamepad Jump", draft_.input.gamepadJump, GameActionBinding::kGamepadOptions);
+		DrawButtonCombo(ui, "Gamepad Interact", draft_.input.gamepadInteract, GameActionBinding::kGamepadOptions);
 		ImGui::TreePop();
 	}
 	const bool invalidAxisThresholds = !draft_.input.HasValidAxisThresholds();
@@ -152,35 +143,28 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			ImGui::SliderFloat("Axis Release Threshold", &draft_.input.axisReleaseThreshold, 0, .99f);
 		}
 	}
+}
+
+void GameSettingsDialog::DrawCameraInput(const ImGuiSystem &ui) {
 	if (ImGui::CollapsingHeader("Camera Input")) {
 		if (draft_.gamepadEnabled) {
-			drawStickCombo("Orbit Stick", draft_.input.camera.stick);
-			drawButtonCombo("Gamepad Camera Reset", draft_.input.camera.padReset, GameActionBinding::kGamepadOptions);
+			DrawStickCombo("Orbit Stick", draft_.input.camera.stick);
+			DrawButtonCombo(ui, "Gamepad Camera Reset", draft_.input.camera.padReset, GameActionBinding::kGamepadOptions);
 		}
 		ImGui::Checkbox("Mouse Wheel Zoom", &draft_.input.camera.wheelZoom);
-		drawButtonCombo("Orbit Drag", draft_.input.camera.rotate, GameActionBinding::kMouseOptions);
-		drawButtonCombo("Mouse Camera Reset", draft_.input.camera.mouseReset, GameActionBinding::kMouseOptions);
+		DrawButtonCombo(ui, "Orbit Drag", draft_.input.camera.rotate, GameActionBinding::kMouseOptions);
+		DrawButtonCombo(ui, "Mouse Camera Reset", draft_.input.camera.mouseReset, GameActionBinding::kMouseOptions);
 	}
-	const auto drawKeyCombo = [&](const char *label, std::optional<Key> &value) {
-		if (ImGui::BeginCombo(label, value ? GameActionBinding::GetKeyName(*value).data() : "None")) {
-			if (ui.Selectable("None", !value))
-				value.reset();
-			for (const auto &option : GameInputBindings::kOptions)
-				if (ui.Selectable(option.name.data(), value == option.key))
-					value = option.key;
-			for (const auto &option : GameActionBinding::kAdditionalKeyboardOptions)
-				if (ui.Selectable(option.name.data(), value == option.key))
-					value = option.key;
-			ImGui::EndCombo();
-		}
-	};
+}
+
+void GameSettingsDialog::DrawUIInput(const ImGuiSystem &ui) {
 	if (ImGui::CollapsingHeader("Game UI Input")) {
 		constexpr std::array uiLabels{"Left", "Right", "Up", "Down", "Submit"};
 		for (std::size_t i = 0; i < uiLabels.size(); ++i) {
 			const auto keyLabel = std::string("UI Key ") + uiLabels[i];
-			drawKeyCombo(keyLabel.c_str(), draft_.input.ui.keys[i]);
+			DrawKeyCombo(ui, keyLabel.c_str(), draft_.input.ui.keys[i]);
 		}
-		drawKeyCombo("UI Cycle Focus", draft_.input.ui.next);
+		DrawKeyCombo(ui, "UI Cycle Focus", draft_.input.ui.next);
 		if (draft_.input.ui.next) {
 			using Modifier = GameInputBindings::UI::ReverseModifier;
 			constexpr auto &modifiers = GameInputBindings::UI::kReverseNames;
@@ -196,17 +180,20 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 				ImGui::EndPopup();
 			}
 		}
-		drawKeyCombo("UI Alternate Submit", draft_.input.ui.alternateSubmit);
-		drawButtonCombo("UI Pointer Button", draft_.input.ui.pointer, GameActionBinding::kMouseOptions);
+		DrawKeyCombo(ui, "UI Alternate Submit", draft_.input.ui.alternateSubmit);
+		DrawButtonCombo(ui, "UI Pointer Button", draft_.input.ui.pointer, GameActionBinding::kMouseOptions);
 		ImGui::Checkbox("UI Captures Gameplay Input", &draft_.input.ui.capturesGameplay);
 		if (draft_.gamepadEnabled && ImGui::TreeNode("UI Gamepad Bindings")) {
 			for (std::size_t i = 0; i < uiLabels.size(); ++i) {
-				drawButtonCombo(uiLabels[i], draft_.input.ui.buttons[i],
+				DrawButtonCombo(ui, uiLabels[i], draft_.input.ui.buttons[i],
 				                GameActionBinding::kGamepadOptions);
 			}
 			ImGui::TreePop();
 		}
 	}
+}
+
+void GameSettingsDialog::DrawNamedActions(const ImGuiSystem &ui) {
 	ImGui::SeparatorText("Named Input Actions");
 
 	const bool showActions = !draft_.actions.empty();
@@ -226,12 +213,12 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 				draft_.actions.erase(draft_.actions.begin() + static_cast<std::ptrdiff_t>(i));
 				continue;
 			}
-			drawKeyCombo("Keyboard", action.keyboard);
-			drawButtonCombo("Mouse", action.mouse, GameActionBinding::kMouseOptions);
+			DrawKeyCombo(ui, "Keyboard", action.keyboard);
+			DrawButtonCombo(ui, "Mouse", action.mouse, GameActionBinding::kMouseOptions);
 			if (draft_.gamepadEnabled) {
-				drawButtonCombo("Gamepad", action.gamepad,
+				DrawButtonCombo(ui, "Gamepad", action.gamepad,
 				        GameActionBinding::kGamepadOptions);
-				drawButtonCombo("Gamepad Axis", action.gamepadAxis,
+				DrawButtonCombo(ui, "Gamepad Axis", action.gamepadAxis,
 				        GameActionBinding::kGamepadAxisOptions);
 			}
 			if (i + 1 < draft_.actions.size())
@@ -257,37 +244,17 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			}
 		}
 	}
+}
 
-	ImGui::EndChild();
-	ui.EndDisabled();
-
-	if (saveConfiguration) {
-		if (ValidateDraft()) {
-			picker_.Show(FileDialogMode::SAVE,
-			             destination_.empty()
-			                 ? std::filesystem::path(L"Game.settings.json")
-			                 : destination_,
-			             FileDialogFilter::GAME_CONFIG);
-			fileSelection_ = FileSelection::SAVE;
-		}
-	}
-
-	if (!error_.empty()) {
-		ImGui::TextWrapped("%s", error_.c_str());
-	}
-
-	GameSettingsResult result = GameSettingsResult::NONE;
-
-	ui.BeginDisabled(fileSelection_ != FileSelection::NONE);
+void GameSettingsDialog::DrawScriptSaveChanges(const ImGuiSystem &ui) {
 	const auto hasKey = [](const auto &keys, const auto &key) {
 		return std::ranges::find(keys, key) != keys.end();
 	};
 	const auto removed = [&](const auto &key) { return !hasKey(draft_.persistentScriptKeys, key); };
 	const auto added = [&](const auto &key) { return !hasKey(config_.persistentScriptKeys, key); };
 	const bool keysChanged =
-	    draft_.persistentScriptKeys != config_.persistentScriptKeys &&
-	    (std::ranges::any_of(config_.persistentScriptKeys, removed) ||
-	     std::ranges::any_of(draft_.persistentScriptKeys, added));
+	    std::ranges::any_of(config_.persistentScriptKeys, removed) ||
+	    std::ranges::any_of(draft_.persistentScriptKeys, added);
 	const bool saveIdChanged = draft_.settingsId != config_.settingsId;
 	if (saveIdChanged || keysChanged) {
 		ImGui::TextWrapped("The loaded configuration changes the script save settings.");
@@ -316,22 +283,9 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			draft_.persistentScriptKeys = config_.persistentScriptKeys;
 		}
 	}
-	const bool apply = ui.Button("Apply");
-	ui.SameLine();
-	const bool cancel =
-	    ui.Button("Cancel") ||
-	    (fileSelection_ == FileSelection::NONE && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
-	ui.EndDisabled();
+}
 
-	if (cancel) {
-		result = GameSettingsResult::CANCELLED;
-	} else if (apply && ValidateDraft()) {
-		config_ = draft_;
-		result = GameSettingsResult::ACCEPTED;
-	}
-
-	ImGui::SetItemDefaultFocus();
-
+void GameSettingsDialog::UpdateConfigurationPicker(const ImGuiSystem &ui) {
 	if (fileSelection_ != FileSelection::NONE) {
 		const auto selected = picker_.Draw(ui);
 		if (selected == FileDialogResult::CANCELLED) {
@@ -356,6 +310,95 @@ GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
 			}
 		}
 	}
+}
+
+bool GameSettingsDialog::DrawConfigurationMenu(const ImGuiSystem &ui) {
+	bool saveConfiguration = false;
+	if (ui.Button("Configuration File"))
+		ImGui::OpenPopup("GameConfigurationFile");
+	if (ImGui::BeginPopup("GameConfigurationFile")) {
+		if (ui.MenuItem("Load Game Configuration")) {
+			picker_.Show(FileDialogMode::OPEN, source_,
+			             FileDialogFilter::GAME_CONFIG);
+			fileSelection_ = FileSelection::LOAD;
+		}
+		saveConfiguration = ui.MenuItem("Save Game Configuration");
+		ImGui::EndPopup();
+	}
+	return saveConfiguration;
+}
+
+GameSettingsResult GameSettingsDialog::Draw(const ImGuiSystem &ui) {
+	constexpr const char *title = "Game Settings###GameSettingsDialog";
+
+	if (opening_) {
+		ui.OpenPopup(title);
+		opening_ = false;
+	}
+
+	ImGui::SetNextWindowSize({560, 0}, ImGuiCond_Appearing);
+
+	if (!ui.BeginPopupModal(title)) {
+		return GameSettingsResult::NONE;
+	}
+
+	ui.BeginDisabled(fileSelection_ != FileSelection::NONE);
+
+	const bool saveConfiguration = DrawConfigurationMenu(ui);
+
+	ImGui::BeginChild(
+	    "GameSettingsFields",
+	    {0, (std::max)(120.0f,
+	                   (std::min)(550.0f, ImGui::GetMainViewport()->WorkSize.y -
+	                                          200.0f))});
+	DrawGameFields(ui);
+	DrawGameplayKeys(ui);
+
+
+	DrawGamepadFields(ui);
+	DrawCameraInput(ui);
+	DrawUIInput(ui);
+	DrawNamedActions(ui);
+
+	ImGui::EndChild();
+	ui.EndDisabled();
+
+	if (saveConfiguration) {
+		if (ValidateDraft()) {
+			picker_.Show(FileDialogMode::SAVE,
+			             destination_.empty()
+			                 ? std::filesystem::path(L"Game.settings.json")
+			                 : destination_,
+			             FileDialogFilter::GAME_CONFIG);
+			fileSelection_ = FileSelection::SAVE;
+		}
+	}
+
+	if (!error_.empty()) {
+		ImGui::TextWrapped("%s", error_.c_str());
+	}
+
+	GameSettingsResult result = GameSettingsResult::NONE;
+
+	ui.BeginDisabled(fileSelection_ != FileSelection::NONE);
+	DrawScriptSaveChanges(ui);
+	const bool apply = ui.Button("Apply");
+	ui.SameLine();
+	const bool cancel =
+	    ui.Button("Cancel") ||
+	    (fileSelection_ == FileSelection::NONE && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
+	ui.EndDisabled();
+
+	if (cancel) {
+		result = GameSettingsResult::CANCELLED;
+	} else if (apply && ValidateDraft()) {
+		config_ = draft_;
+		result = GameSettingsResult::ACCEPTED;
+	}
+
+	ImGui::SetItemDefaultFocus();
+
+	UpdateConfigurationPicker(ui);
 
 	if (result != GameSettingsResult::NONE) {
 		ui.CloseCurrentPopup();
