@@ -298,52 +298,26 @@ bool AssetsPanel::SelectAsset(const std::filesystem::path &path,
 	return false;
 }
 
-std::filesystem::path
-AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
-                  bool canEditAssets, bool canCreatePrefab) {
-	refreshed_ = false;
-	ResetRequests();
+bool AssetsPanel::RefreshDrawIndex(AssetDatabase &assets, bool &refreshAttempted) {
+	if (std::exchange(refreshAttempted, true))
+		return false;
+	refreshed_ = assets.Refresh();
+	return refreshed_;
+}
 
-	const bool focusWindow = focusRequested_ || !revealPath_.empty() ||
-	                         (requestedDirectory_ && assets.GetError().empty());
-
-	if (focusWindow) {
-		ImGui::SetNextWindowCollapsed(false);
-		ImGui::SetNextWindowFocus();
-	}
-
-	const bool windowVisible = ui.BeginWindow("Assets");
-
-	if (focusWindow) {
-		ui.FocusWindow("Assets");
-	}
-
-	if (!windowVisible) {
-		ui.EndWindow();
-		return {};
-	}
-	focusRequested_ = false;
-
-	std::filesystem::path requestedPath;
-
-	bool refreshAttempted = false;
-	const auto refreshIndex = [&] {
-		if (std::exchange(refreshAttempted, true))
-			return false;
-		refreshed_ = assets.Refresh();
-		return refreshed_;
-	};
-	const auto refresh = [&] {
-		if (refreshIndex()) {
-			auto retry = std::exchange(unavailableRevealPath_, {});
-			revealMessage_.clear();
-			RestoreDirectory(currentDirectory_, assets);
-			RemoveMissingPaths();
-			if (!retry.empty()) {
-				revealPath_ = std::move(retry);
-			}
+void AssetsPanel::RefreshDrawAssets(AssetDatabase &assets, bool &refreshAttempted) {
+	if (RefreshDrawIndex(assets, refreshAttempted)) {
+		auto retry = std::exchange(unavailableRevealPath_, {});
+		revealMessage_.clear();
+		RestoreDirectory(currentDirectory_, assets);
+		RemoveMissingPaths();
+		if (!retry.empty()) {
+			revealPath_ = std::move(retry);
 		}
-	};
+	}
+}
+
+void AssetsPanel::RefreshAfterExplorer(AssetDatabase &assets, bool &refreshAttempted) {
 	if (explorerFocus_ != ExplorerFocus::IDLE) {
 		DWORD foregroundProcess = 0;
 		GetWindowThreadProcessId(GetForegroundWindow(), &foregroundProcess);
@@ -353,14 +327,16 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		} else if (foregroundProcess == editorProcess &&
 		           explorerFocus_ == ExplorerFocus::WAITING_FOR_RETURN) {
 			explorerFocus_ = ExplorerFocus::IDLE;
-			refresh();
+			RefreshDrawAssets(assets, refreshAttempted);
 		}
 	}
+}
 
+void AssetsPanel::ProcessRevealRequest(AssetDatabase &assets, bool &refreshAttempted) {
 	if (!revealPath_.empty()) {
 		try {
 			bool selected = SelectAsset(revealPath_, assets);
-			if (!selected && refreshIndex()) {
+			if (!selected && RefreshDrawIndex(assets, refreshAttempted)) {
 				selected = SelectAsset(revealPath_, assets);
 			}
 			if (selected) {
@@ -383,8 +359,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		}
 		revealPath_.clear();
 	}
+}
 
-	const auto &directories = assets.GetDirectories();
+void AssetsPanel::SelectOperationResults(const AssetDatabase &assets) {
 	if (!resultPaths_.empty() && assets.GetError().empty()) {
 		std::erase_if(resultPaths_, IsMissingAsset);
 		if (resultPaths_.empty()) {
@@ -407,7 +384,10 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			scrollToSelected_ = true;
 		}
 	}
+}
 
+void AssetsPanel::ProcessDirectoryRequest(const AssetDatabase &assets) {
+	const auto &directories = assets.GetDirectories();
 	if (requestedDirectory_ && assets.GetError().empty()) {
 		try {
 			const auto target = AssetFolders::Resolve(assets.GetRootDirectory(),
@@ -440,35 +420,117 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 
 		requestedDirectory_.reset();
 	}
+}
 
-	RestoreDirectory(currentDirectory_, assets);
-
-	const auto &root = assets.GetRootDirectory();
-	const bool hasAssetRoot = !root.empty();
-	const bool canWriteAssets = hasAssetRoot && canEditAssets && assets.GetError().empty();
-	const bool canManageFiles = canWriteAssets && root.is_absolute();
+struct AssetsPanel::DrawFrame {
+	AssetsPanel &panel;
+	const ImGuiSystem &ui;
+	const AssetDatabase &assets;
+	const std::filesystem::path &root;
+	bool canEditAssets;
+	bool hasAssetRoot;
+	bool canWriteAssets;
+	bool canManageFiles;
+	std::filesystem::path currentFolder;
 	std::filesystem::path draggedPath;
 	std::filesystem::path dropDirectory;
-	const auto acceptFolder = [&](const std::filesystem::path &directory) {
-		if (!canManageFiles) {
-			return;
-		}
-
-		auto source = AssetDragDrop::AcceptAssetTarget();
-
-		if (!source.empty()) {
-			draggedPath = std::move(source);
-			dropDirectory = directory;
-		}
-	};
-
 	bool refreshRequested = false;
-	const auto currentFolder = currentDirectory_.empty() ? root : root / currentDirectory_;
+	std::optional<std::filesystem::path> nextDirectory;
+	std::wstring search;
+	std::filesystem::path executableDirectory;
+	bool absoluteSearch = false;
+	bool searching = false;
+	bool mixedTypes = false;
+	using VisibleEntry = std::pair<AssetType, const std::filesystem::path *>;
+	std::vector<VisibleEntry> visibleEntries;
+	std::size_t visibleFolderCount = 0;
+	const VisibleEntry *selectedEntry = nullptr;
+	const VisibleEntry *primary = nullptr;
+	const char *primaryLabel = nullptr;
+	std::filesystem::path *primaryRequest = nullptr;
+
+	struct AssetGroup {
+		AssetGroup(AssetType type, const char *label,
+		           const std::vector<std::filesystem::path> &paths)
+		    : type(type), label(label), paths(paths) {}
+
+		AssetType type;
+		const char *label;
+		const std::vector<std::filesystem::path> &paths;
+	};
+	const AssetGroup filesByType[8]{
+	    {AssetType::MODEL, "Models", assets.GetModels()},
+	    {AssetType::TEXTURE, "Textures", assets.GetTextures()},
+	    {AssetType::AUDIO, "Audio", assets.GetAudioClips()},
+	    {AssetType::SCENE, "Scenes", assets.GetScenes()},
+	    {AssetType::PREFAB, "Prefabs", assets.GetPrefabs()},
+	    {AssetType::SCRIPT, "Scripts", assets.GetScripts()},
+	    {AssetType::ANIMATION_CLIP, "Animation Clips", assets.GetAnimationClips()},
+	    {AssetType::MATERIAL, "Materials", assets.GetMaterials()}};
+
+	DrawFrame(AssetsPanel &panel, const ImGuiSystem &ui, const AssetDatabase &assets,
+	          bool canEditAssets)
+	    : panel(panel), ui(ui), assets(assets), root(assets.GetRootDirectory()),
+	      canEditAssets(canEditAssets), hasAssetRoot(!root.empty()),
+	      canWriteAssets(hasAssetRoot && canEditAssets && assets.GetError().empty()),
+	      canManageFiles(canWriteAssets && root.is_absolute()),
+	      currentFolder(panel.currentDirectory_.empty() ? root : root / panel.currentDirectory_) {}
+
+	auto Paths() {
+		return visibleEntries | std::views::transform(
+		    [](const auto &entry) -> const auto & { return *entry.second; });
+	}
+	auto Files() const {
+		return std::span{visibleEntries}.subspan(visibleFolderCount);
+	}
+
+	void AcceptFolder(const std::filesystem::path &directory);
+	void DrawExplorer();
+	void DrawAddMenu(bool canCreatePrefab);
+	void DrawParentFolder();
+	bool DrawTypePicker();
+	void DrawSearch();
+	bool IsVisiblePath(const std::filesystem::path &path);
+	void CollectVisibleEntries();
+	bool IsSelected(const std::filesystem::path &path);
+	void SyncSingleSelection();
+	void PruneSelection();
+	void SelectRow(const std::filesystem::path &path, bool modifiers);
+	void SelectContextRow(const std::filesystem::path &path);
+	void StoreClipboard(bool cut);
+	void RequestPaste();
+	void DrawAssetMenu(const std::filesystem::path &path);
+	void DrawStatus();
+	void SelectPrimaryAction(std::filesystem::path &requestedPath);
+	void DrawFolderRow(const std::filesystem::path &directory);
+	void DrawFileRow(AssetType assetType, const std::filesystem::path &assetPath);
+	static bool IsRowDoubleClicked();
+	void DrawEntries();
+	bool CanHandleShortcuts();
+	void HandleFileShortcuts();
+	void HandleShortcuts();
+	void FinishRequests();
+};
+
+void AssetsPanel::DrawFrame::AcceptFolder(const std::filesystem::path &directory) {
+	if (!canManageFiles) {
+		return;
+	}
+
+	auto source = AssetDragDrop::AcceptAssetTarget();
+
+	if (!source.empty()) {
+		draggedPath = std::move(source);
+		dropDirectory = directory;
+	}
+}
+
+void AssetsPanel::DrawFrame::DrawExplorer() {
 	if (hasAssetRoot) {
 		if (ui.Button("Explorer")) {
-			unavailableRevealPath_.clear();
-			if (ShellUtils::OpenDirectory(currentFolder, revealMessage_))
-				explorerFocus_ = ExplorerFocus::WAITING_FOR_LEAVE;
+			panel.unavailableRevealPath_.clear();
+			if (ShellUtils::OpenDirectory(currentFolder, panel.revealMessage_))
+				panel.explorerFocus_ = ExplorerFocus::WAITING_FOR_LEAVE;
 		}
 		if (ImGui::BeginItemTooltip()) {
 			ImGui::TextUnformatted("Open in Explorer\nRight-click to refresh Assets.");
@@ -480,7 +542,9 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			ImGui::EndPopup();
 		}
 	}
+}
 
+void AssetsPanel::DrawFrame::DrawAddMenu(bool canCreatePrefab) {
 	if (canWriteAssets) {
 		ui.SameLine();
 		if (ui.Button("Add Asset"))
@@ -489,254 +553,247 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 	if (ImGui::BeginPopup("AddAsset")) {
 		if (canWriteAssets) {
 			if (ui.MenuItem("Import Texture..."))
-				importRequest_ = AssetImportKind::TEXTURE;
+				panel.importRequest_ = AssetImportKind::TEXTURE;
 			if (ui.MenuItem("Import Model..."))
-				importRequest_ = AssetImportKind::MODEL;
+				panel.importRequest_ = AssetImportKind::MODEL;
 			if (ui.MenuItem("Import Audio..."))
-				importRequest_ = AssetImportKind::AUDIO;
+				panel.importRequest_ = AssetImportKind::AUDIO;
 
 			ui.Separator();
 			if (canCreatePrefab && ui.MenuItem("Create Prefab from Selection"))
-				prefabCreateRequested_ = true;
+				panel.prefabCreateRequested_ = true;
 			if (ui.MenuItem("Create Script"))
-				scriptCreateRequested_ = true;
+				panel.scriptCreateRequested_ = true;
 			if (ui.MenuItem("Create Animation Clip"))
-				clipCreateRequested_ = true;
+				panel.clipCreateRequested_ = true;
 		} else {
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::EndPopup();
 	}
+}
 
-	std::optional<std::filesystem::path> nextDirectory;
-	if (!currentDirectory_.empty()) {
+void AssetsPanel::DrawFrame::DrawParentFolder() {
+	if (!panel.currentDirectory_.empty()) {
 		if (ImGui::GetContentRegionAvail().x >= 340.f)
 			ui.SameLine();
 		if (ui.Button("Up"))
-			nextDirectory = currentDirectory_.parent_path();
+			nextDirectory = panel.currentDirectory_.parent_path();
 		ui.SameLine();
-		const auto folder = PathUtils::ToUtf8(currentDirectory_.filename());
+		const auto folder = PathUtils::ToUtf8(panel.currentDirectory_.filename());
 		ImGui::TextUnformatted(folder.c_str());
 	}
+}
 
-	struct AssetGroup {
-		AssetGroup(AssetType type, const char *label,
-		           const std::vector<std::filesystem::path> &paths)
-		    : type(type), label(label), paths(paths) {}
+bool AssetsPanel::DrawFrame::DrawTypePicker() {
+	bool scopeChanged = false;
+	const bool searchingAllTypes = !panel.filter_.empty() && panel.searchAllTypes_;
+	const auto activeGroup = std::ranges::find(filesByType, panel.type_, &AssetGroup::type);
+	const auto typePreview = searchingAllTypes ? "All Asset Types"
+	    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
+	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .42f);
+	if (ImGui::BeginCombo("##AssetType", typePreview)) {
+		if (!panel.filter_.empty() && ui.Selectable("All Asset Types", searchingAllTypes) &&
+		    !searchingAllTypes) {
+			panel.searchAllTypes_ = true;
+			scopeChanged = true;
+		}
+		for (const auto &group : filesByType) {
+			if (ui.Selectable(group.label, !searchingAllTypes && panel.type_ == group.type)) {
+				panel.SetAssetType(group.type);
+				if (searchingAllTypes) {
+					panel.searchAllTypes_ = false;
+					scopeChanged = true;
+				}
+			}
+		}
 
-		AssetType type;
-		const char *label;
-		const std::vector<std::filesystem::path> &paths;
-	};
-	const AssetGroup filesByType[]{
-	    {AssetType::MODEL, "Models", assets.GetModels()},
-	    {AssetType::TEXTURE, "Textures", assets.GetTextures()},
-	    {AssetType::AUDIO, "Audio", assets.GetAudioClips()},
-	    {AssetType::SCENE, "Scenes", assets.GetScenes()},
-	    {AssetType::PREFAB, "Prefabs", assets.GetPrefabs()},
-	    {AssetType::SCRIPT, "Scripts", assets.GetScripts()},
-	    {AssetType::ANIMATION_CLIP, "Animation Clips", assets.GetAnimationClips()},
-	    {AssetType::MATERIAL, "Materials", assets.GetMaterials()}};
-	auto search = NormalizeSearch(filter_);
+		ImGui::EndCombo();
+	}
+	ui.SameLine();
+	return scopeChanged;
+}
+
+void AssetsPanel::DrawFrame::DrawSearch() {
+	search = NormalizeSearch(panel.filter_);
 	auto searchPath = FullSearchPath(search);
 	if (hasAssetRoot) {
 		bool scopeChanged = false;
 		if (searchPath.empty()) {
-			const bool searchingAllTypes = !filter_.empty() && searchAllTypes_;
-			const auto activeGroup = std::ranges::find(filesByType, type_, &AssetGroup::type);
-			const auto typePreview = searchingAllTypes ? "All Asset Types"
-			    : activeGroup == std::end(filesByType) ? "" : activeGroup->label;
-			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * .42f);
-			if (ImGui::BeginCombo("##AssetType", typePreview)) {
-				if (!filter_.empty() && ui.Selectable("All Asset Types", searchingAllTypes) &&
-				    !searchingAllTypes) {
-					searchAllTypes_ = true;
-					scopeChanged = true;
-				}
-				for (const auto &group : filesByType) {
-					if (ui.Selectable(group.label, !searchingAllTypes && type_ == group.type)) {
-						SetAssetType(group.type);
-						if (searchingAllTypes) {
-							searchAllTypes_ = false;
-							scopeChanged = true;
-						}
-					}
-				}
-
-				ImGui::EndCombo();
-			}
-			ui.SameLine();
+			scopeChanged = DrawTypePicker();
 		}
 		ImGui::SetNextItemWidth(-1.f);
-		const bool searchChanged = ImGui::InputTextWithHint("##AssetSearch", "Search", &filter_);
+		const bool searchChanged = ImGui::InputTextWithHint("##AssetSearch", "Search", &panel.filter_);
 		ImGui::SetItemTooltip("Search by name, or paste a full path to search all asset types.");
 		if (searchChanged) {
-			search = NormalizeSearch(filter_);
+			search = NormalizeSearch(panel.filter_);
 			searchPath = FullSearchPath(search);
 		}
 
 		if (searchChanged || scopeChanged) {
-			unavailableRevealPath_.clear();
-			scrollToTop_ = true;
+			panel.unavailableRevealPath_.clear();
+			panel.scrollToTop_ = true;
 			// 検索で隠れたアセットを誤って操作しないよう選択を解除する
-			ClearSelection();
-			scrollToSelected_ = false;
-			revealMessage_.clear();
+			panel.ClearSelection();
+			panel.scrollToSelected_ = false;
+			panel.revealMessage_.clear();
 		}
 	}
-	const bool absoluteSearch = !searchPath.empty();
+	absoluteSearch = !searchPath.empty();
 	if (absoluteSearch) {
 		search = searchPath.generic_wstring();
 	}
 
-	const bool searching = !filter_.empty();
-	const bool mixedTypes = absoluteSearch || (searching && searchAllTypes_);
-	std::filesystem::path executableDirectory;
-	const auto visiblePath = [&](const std::filesystem::path &path) {
-		if (absoluteSearch) {
-			std::filesystem::path absolute;
-			if (path.is_relative()) {
-				if (executableDirectory.empty()) {
-					executableDirectory = PathUtils::ResolveFromExecutable(L".");
-				}
-				absolute = executableDirectory / path;
-			} else {
-				absolute = path;
-			}
-			const auto text = absolute.lexically_normal().generic_wstring();
-			return CompareStringOrdinal(text.c_str(), -1, search.c_str(), -1,
-			                            TRUE) == CSTR_EQUAL;
-		}
-		const auto relative = path.lexically_relative(assets.GetRootDirectory());
-		if (!searching) {
-			return relative.parent_path() == currentDirectory_;
-		}
-		const auto text = relative.generic_wstring();
-		return !search.empty() &&
-		       FindStringOrdinal(FIND_FROMSTART, text.data(),
-		                         static_cast<int>(text.size()), search.c_str(),
-		                         static_cast<int>(search.size()), TRUE) >= 0;
-	};
-	using VisibleEntry = std::pair<AssetType, const std::filesystem::path *>;
-	std::vector<VisibleEntry> visibleEntries;
+	searching = !panel.filter_.empty();
+	mixedTypes = absoluteSearch || (searching && panel.searchAllTypes_);
+}
 
-	for (const auto &directory : directories) {
-		if (visiblePath(directory)) {
+bool AssetsPanel::DrawFrame::IsVisiblePath(const std::filesystem::path &path) {
+	if (absoluteSearch) {
+		std::filesystem::path absolute;
+		if (path.is_relative()) {
+			if (executableDirectory.empty()) {
+				executableDirectory = PathUtils::ResolveFromExecutable(L".");
+			}
+			absolute = executableDirectory / path;
+		} else {
+			absolute = path;
+		}
+		const auto text = absolute.lexically_normal().generic_wstring();
+		return CompareStringOrdinal(text.c_str(), -1, search.c_str(), -1,
+		                            TRUE) == CSTR_EQUAL;
+	}
+	const auto relative = path.lexically_relative(root);
+	if (!searching) {
+		return relative.parent_path() == panel.currentDirectory_;
+	}
+	const auto text = relative.generic_wstring();
+	return !search.empty() &&
+	       FindStringOrdinal(FIND_FROMSTART, text.data(),
+	                         static_cast<int>(text.size()), search.c_str(),
+	                         static_cast<int>(search.size()), TRUE) >= 0;
+}
+
+void AssetsPanel::DrawFrame::CollectVisibleEntries() {
+	for (const auto &directory : assets.GetDirectories()) {
+		if (IsVisiblePath(directory)) {
 			visibleEntries.emplace_back(AssetType::FOLDER, &directory);
 		}
 	}
 
-	const auto visibleFolderCount = visibleEntries.size();
+	visibleFolderCount = visibleEntries.size();
 	for (const auto &group : filesByType) {
-		if (!mixedTypes && group.type != type_) {
+		if (!mixedTypes && group.type != panel.type_) {
 			continue;
 		}
 		for (const auto &path : group.paths) {
-			if (visiblePath(path)) {
+			if (IsVisiblePath(path)) {
 				visibleEntries.emplace_back(group.type, &path);
 			}
 		}
 	}
+}
 
-	const auto visibleFiles = std::span{visibleEntries}.subspan(visibleFolderCount);
-	auto visible = visibleEntries | std::views::transform(
-	    [](const auto &entry) -> const auto & { return *entry.second; });
+bool AssetsPanel::DrawFrame::IsSelected(const std::filesystem::path &path) {
+	return std::ranges::find(panel.selectedItems_, path) != panel.selectedItems_.end();
+}
 
-	const auto isSelected = [&](const std::filesystem::path &path) {
-		return std::ranges::find(selectedItems_, path) != selectedItems_.end();
-	};
-	const VisibleEntry *selectedEntry = nullptr;
-	const auto syncSingle = [&] {
-		selectedEntry = nullptr;
-		if (selectedItems_.size() == 1) {
-			const auto found = std::ranges::find(
-			    visibleFiles, selectedItems_.front(),
-			    [](const auto &entry) -> const auto & { return *entry.second; });
-			if (found != visibleFiles.end()) {
-				selectedEntry = &*found;
-			}
+void AssetsPanel::DrawFrame::SyncSingleSelection() {
+	const auto visibleFiles = Files();
+	selectedEntry = nullptr;
+	if (panel.selectedItems_.size() == 1) {
+		const auto found = std::ranges::find(
+		    visibleFiles, panel.selectedItems_.front(),
+		    [](const auto &entry) -> const auto & { return *entry.second; });
+		if (found != visibleFiles.end()) {
+			selectedEntry = &*found;
 		}
-	};
-	std::erase_if(selectedItems_, [&](const auto &path) {
+	}
+}
+
+void AssetsPanel::DrawFrame::PruneSelection() {
+	auto visible = Paths();
+	std::erase_if(panel.selectedItems_, [&](const auto &path) {
 		return std::ranges::find(visible, path) == visible.end();
 	});
-	if (std::ranges::find(visible, selectionAnchor_) == visible.end()) {
-		selectionAnchor_ = selectedItems_.empty() ? std::filesystem::path{}
-		                                         : selectedItems_.back();
+	if (std::ranges::find(visible, panel.selectionAnchor_) == visible.end()) {
+		panel.selectionAnchor_ = panel.selectedItems_.empty() ? std::filesystem::path{}
+		                                         : panel.selectedItems_.back();
 	}
-	syncSingle();
+	SyncSingleSelection();
+}
 
-	const auto selectRow = [&](const std::filesystem::path &path, bool modifiers) {
-		const auto &io = ImGui::GetIO();
-		auto anchor = std::ranges::find(visible, selectionAnchor_);
+void AssetsPanel::DrawFrame::SelectRow(const std::filesystem::path &path, bool modifiers) {
+	auto visible = Paths();
+	const auto &io = ImGui::GetIO();
+	auto anchor = std::ranges::find(visible, panel.selectionAnchor_);
 
-		auto last = std::ranges::find(visible, path);
+	auto last = std::ranges::find(visible, path);
 
-		if (modifiers && io.KeyShift && anchor != visible.end() &&
-		    last != visible.end()) {
-			if (last < anchor) {
-				std::swap(anchor, last);
+	if (modifiers && io.KeyShift && anchor != visible.end() &&
+	    last != visible.end()) {
+		if (last < anchor) {
+			std::swap(anchor, last);
+		}
+		panel.selectedItems_.assign(anchor, std::next(last));
+	} else {
+		if (modifiers && io.KeyCtrl) {
+			if (!std::erase(panel.selectedItems_, path)) {
+				panel.selectedItems_.push_back(path);
 			}
-			selectedItems_.assign(anchor, std::next(last));
 		} else {
-			if (modifiers && io.KeyCtrl) {
-				if (!std::erase(selectedItems_, path)) {
-					selectedItems_.push_back(path);
-				}
-			} else {
-				selectedItems_ = {path};
-			}
-			selectionAnchor_ = path;
+			panel.selectedItems_ = {path};
 		}
-
-		syncSingle();
-		scrollToSelected_ = false;
-		revealMessage_.clear();
-	};
-	const auto selectContext = [&](const std::filesystem::path &path) {
-		if (!isSelected(path)) {
-			selectRow(path, false);
-		}
-	};
-
-	if (!clipboardItems_.empty() && clipboardRoot_ != root) {
-		clipboardItems_.clear();
-		clipboardCut_ = false;
+		panel.selectionAnchor_ = path;
 	}
 
-	const auto storeClipboard = [&](bool cut) {
-		clipboardItems_ = SelectedAssetRoots(selectedItems_);
-		clipboardRoot_ = root;
-		clipboardCut_ = cut;
-	};
-	const auto requestPaste = [&] {
-		if (std::ranges::any_of(clipboardItems_, IsMissingAsset)) {
-			unavailableRevealPath_.clear();
-			revealMessage_ = "Some copied or cut items are missing. "
-			                 "Restore them or copy or cut a new selection.";
-		} else {
-			pasteRequest_ = {clipboardItems_, currentFolder};
-		}
-	};
-	const auto drawAssetMenu = [&](const std::filesystem::path &path) {
-		if (ui.MenuItem("Show in Explorer")) {
-			unavailableRevealPath_.clear();
-			if (ShellUtils::RevealInExplorer(path, revealMessage_))
-				explorerFocus_ = ExplorerFocus::WAITING_FOR_LEAVE;
-		}
-		if (canManageFiles && !selectedItems_.empty()) {
-			ImGui::Separator();
-			if (ui.MenuItem("Copy", "Ctrl+C"))
-				storeClipboard(false);
-			if (selectedItems_.size() == 1 && ui.MenuItem("Rename...", "F2"))
-				renamePath_ = path;
-			if (ui.MenuItem("Move to Recycle Bin...", "Delete"))
-				recyclePaths_ = SelectedAssetRoots(selectedItems_);
-		}
-		if (canEditAssets && root.is_absolute() && ui.MenuItem("Find References..."))
-			referencePaths_ = selectedItems_;
-	};
+	SyncSingleSelection();
+	panel.scrollToSelected_ = false;
+	panel.revealMessage_.clear();
+}
 
+void AssetsPanel::DrawFrame::SelectContextRow(const std::filesystem::path &path) {
+	if (!IsSelected(path)) {
+		SelectRow(path, false);
+	}
+}
+
+void AssetsPanel::DrawFrame::StoreClipboard(bool cut) {
+	panel.clipboardItems_ = SelectedAssetRoots(panel.selectedItems_);
+	panel.clipboardRoot_ = root;
+	panel.clipboardCut_ = cut;
+}
+
+void AssetsPanel::DrawFrame::RequestPaste() {
+	if (std::ranges::any_of(panel.clipboardItems_, IsMissingAsset)) {
+		panel.unavailableRevealPath_.clear();
+		panel.revealMessage_ = "Some copied or cut items are missing. "
+		                 "Restore them or copy or cut a new selection.";
+	} else {
+		panel.pasteRequest_ = {panel.clipboardItems_, currentFolder};
+	}
+}
+
+void AssetsPanel::DrawFrame::DrawAssetMenu(const std::filesystem::path &path) {
+	if (ui.MenuItem("Show in Explorer")) {
+		panel.unavailableRevealPath_.clear();
+		if (ShellUtils::RevealInExplorer(path, panel.revealMessage_))
+			panel.explorerFocus_ = ExplorerFocus::WAITING_FOR_LEAVE;
+	}
+	if (canManageFiles && !panel.selectedItems_.empty()) {
+		ImGui::Separator();
+		if (ui.MenuItem("Copy", "Ctrl+C"))
+			StoreClipboard(false);
+		if (panel.selectedItems_.size() == 1 && ui.MenuItem("Rename...", "F2"))
+			panel.renamePath_ = path;
+		if (ui.MenuItem("Move to Recycle Bin...", "Delete"))
+			panel.recyclePaths_ = SelectedAssetRoots(panel.selectedItems_);
+	}
+	if (canEditAssets && root.is_absolute() && ui.MenuItem("Find References..."))
+		panel.referencePaths_ = panel.selectedItems_;
+}
+
+void AssetsPanel::DrawFrame::DrawStatus() {
 	if (!hasAssetRoot) {
 		ImGui::TextWrapped("Choose an Assets folder before importing or organizing assets.");
 	} else if (!assets.GetError().empty()) {
@@ -744,18 +801,18 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 		ImGui::SetItemTooltip("%s", assets.GetError().c_str());
 	}
 
-	if (!revealMessage_.empty()) {
-		ImGui::TextWrapped("%s", revealMessage_.c_str());
-		if (!unavailableRevealPath_.empty() && ImGui::BeginItemTooltip()) {
-			ImGui::TextUnformatted(PathUtils::ToUtf8(unavailableRevealPath_).c_str());
+	if (!panel.revealMessage_.empty()) {
+		ImGui::TextWrapped("%s", panel.revealMessage_.c_str());
+		if (!panel.unavailableRevealPath_.empty() && ImGui::BeginItemTooltip()) {
+			ImGui::TextUnformatted(PathUtils::ToUtf8(panel.unavailableRevealPath_).c_str());
 			ImGui::EndTooltip();
 		}
 	}
+}
 
+void AssetsPanel::DrawFrame::SelectPrimaryAction(std::filesystem::path &requestedPath) {
 	// 対象がある時だけ一覧の下に主操作を出す。
-	const auto *primary = selectedEntry;
-	const char *primaryLabel = nullptr;
-	std::filesystem::path *primaryRequest = nullptr;
+	primary = selectedEntry;
 	if (canEditAssets && primary) {
 		switch (primary->first) {
 		case AssetType::MODEL:
@@ -764,181 +821,263 @@ AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
 			break;
 		case AssetType::SCENE:
 			primaryLabel = "Open Scene";
-			primaryRequest = &sceneOpenPath_;
+			primaryRequest = &panel.sceneOpenPath_;
 			break;
 		case AssetType::PREFAB:
 			primaryLabel = "Add Prefab";
-			primaryRequest = &prefabAppendPath_;
+			primaryRequest = &panel.prefabAppendPath_;
 			break;
 		default:
 			break;
 		}
 	}
+}
+
+void AssetsPanel::DrawFrame::DrawFolderRow(const std::filesystem::path &directory) {
+	const auto name = !searching
+	                      ? directory.filename()
+	                      : directory.lexically_relative(root);
+	const auto label = std::format(
+	    "[Folder] {}", PathUtils::ToUtf8(name));
+	ImGui::PushID(PathUtils::ToUtf8(directory).c_str());
+
+	if (ui.Selectable(label.c_str(), IsSelected(directory))) {
+		SelectRow(directory, true);
+	}
+	if (panel.scrollToSelected_ && panel.selectionAnchor_ == directory) {
+		ImGui::SetScrollHereY(0.5f);
+		panel.scrollToSelected_ = false;
+	}
+	if (IsRowDoubleClicked()) {
+		SelectRow(directory, false);
+		nextDirectory = searching ? name : directory.lexically_relative(root);
+	}
+
+	AcceptFolder(directory);
+
+	if (canManageFiles) {
+		if (AssetDragDrop::DrawSource(directory, AssetDragDrop::Kind::FOLDER)) {
+			SelectContextRow(directory);
+		}
+	}
+
+	if (ImGui::BeginPopupContextItem()) {
+		SelectContextRow(directory);
+		DrawAssetMenu(directory);
+		ImGui::EndPopup();
+	}
+
+	ImGui::PopID();
+}
+
+void AssetsPanel::DrawFrame::DrawFileRow(AssetType assetType, const std::filesystem::path &assetPath) {
+	ImGui::PushID(PathUtils::ToUtf8(assetPath).c_str());
+	const auto label = PathUtils::ToUtf8(
+	    !searching ? assetPath.filename()
+	                    : assetPath.lexically_relative(root));
+
+	const bool selected =
+	    ui.Selectable(label.c_str(), IsSelected(assetPath));
+	auto *openRequest = assetType == AssetType::SCRIPT ? &panel.scriptEditPath_
+	                  : assetType == AssetType::ANIMATION_CLIP ? &panel.clipEditPath_
+	                  : assetType == AssetType::SCENE ? &panel.sceneOpenPath_
+	                                                 : nullptr;
+	// 通常の選択確定はボタンを離した時。ダブルクリックの押下は別に受け取る。
+	const bool doubleClicked = canEditAssets && openRequest &&
+	    IsRowDoubleClicked();
+	if (selected || doubleClicked) {
+		SelectRow(assetPath, !doubleClicked);
+	}
+	if (doubleClicked) {
+		*openRequest = assetPath;
+	}
+
+	if (ImGui::BeginPopupContextItem()) {
+		SelectContextRow(assetPath);
+		DrawAssetMenu(assetPath);
+
+		ImGui::EndPopup();
+	}
+
+	if (panel.scrollToSelected_ && panel.selectionAnchor_ == assetPath) {
+		ImGui::SetScrollHereY(0.5f);
+		panel.scrollToSelected_ = false;
+	}
+
+	if (AssetDragDrop::DrawSource(assetPath, assetType)) {
+		SelectContextRow(assetPath);
+	}
+
+	ui.PopID();
+}
+
+bool AssetsPanel::DrawFrame::IsRowDoubleClicked() {
+	return ImGui::IsItemHovered() &&
+	       ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
+	       !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift;
+}
+
+void AssetsPanel::DrawFrame::DrawEntries() {
 	const bool drawEntries = ui.BeginChild(
 	    "AssetEntries", 0.0f, primaryRequest ? -ImGui::GetFrameHeightWithSpacing() : 0.0f);
 
 	if (drawEntries) {
-		if (scrollToTop_) {
+		if (panel.scrollToTop_) {
 			ImGui::SetScrollY(0.0f);
-			scrollToTop_ = false;
+			panel.scrollToTop_ = false;
 		}
 
-		for (const auto &directory : visible | std::views::take(visibleFolderCount)) {
-			const auto name = !searching
-			                      ? directory.filename()
-			                      : directory.lexically_relative(root);
-			const auto label = std::format(
-			    "[Folder] {}", PathUtils::ToUtf8(name));
-			ImGui::PushID(PathUtils::ToUtf8(directory).c_str());
-
-			if (ui.Selectable(label.c_str(), isSelected(directory))) {
-				selectRow(directory, true);
-			}
-			if (scrollToSelected_ && selectionAnchor_ == directory) {
-				ImGui::SetScrollHereY(0.5f);
-				scrollToSelected_ = false;
-			}
-			if (ImGui::IsItemHovered() &&
-			    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
-			    !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift) {
-				selectRow(directory, false);
-				nextDirectory = searching ? name : directory.lexically_relative(root);
-			}
-
-			acceptFolder(directory);
-
-			if (canManageFiles) {
-				if (AssetDragDrop::DrawSource(directory, AssetDragDrop::Kind::FOLDER)) {
-					selectContext(directory);
-				}
-			}
-
-			if (ImGui::BeginPopupContextItem()) {
-				selectContext(directory);
-				drawAssetMenu(directory);
-				ImGui::EndPopup();
-			}
-
-			ImGui::PopID();
+		for (const auto &directory : Paths() | std::views::take(visibleFolderCount)) {
+			DrawFolderRow(directory);
+		}
+		for (const auto &[assetType, path] : Files()) {
+			DrawFileRow(assetType, *path);
 		}
 
-		for (const auto &[assetType, path] : visibleFiles) {
-			const auto &assetPath = *path;
-
-			ImGui::PushID(PathUtils::ToUtf8(assetPath).c_str());
-			const auto label = PathUtils::ToUtf8(
-			    !searching ? assetPath.filename()
-			                    : assetPath.lexically_relative(root));
-
-			const bool selected =
-			    ui.Selectable(label.c_str(), isSelected(assetPath));
-			auto *openRequest = assetType == AssetType::SCRIPT ? &scriptEditPath_
-			                  : assetType == AssetType::ANIMATION_CLIP ? &clipEditPath_
-			                  : assetType == AssetType::SCENE ? &sceneOpenPath_
-			                                                 : nullptr;
-			// 通常の選択確定はボタンを離した時。ダブルクリックの押下は別に受け取る。
-			const bool doubleClicked = canEditAssets && openRequest &&
-			    ImGui::IsItemHovered() &&
-			    ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
-			    !ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyShift;
-			if (selected || doubleClicked) {
-				selectRow(assetPath, !doubleClicked);
-			}
-			if (doubleClicked) {
-				*openRequest = assetPath;
-			}
-
-			if (ImGui::BeginPopupContextItem()) {
-				selectContext(assetPath);
-				drawAssetMenu(assetPath);
-
-				ImGui::EndPopup();
-			}
-
-			if (scrollToSelected_ && selectionAnchor_ == assetPath) {
-				ImGui::SetScrollHereY(0.5f);
-				scrollToSelected_ = false;
-			}
-
-			if (AssetDragDrop::DrawSource(assetPath, assetType)) {
-				selectContext(assetPath);
-			}
-
-			ui.PopID();
-		}
-
-		if (hasAssetRoot && visible.empty()) {
+		if (hasAssetRoot && visibleEntries.empty()) {
 			ui.Text(!searching ? "No folders or assets."
 			                        : "No matching assets.");
 		}
 
-		if (canManageFiles && !clipboardItems_.empty() &&
+		if (canManageFiles && !panel.clipboardItems_.empty() &&
 		    ImGui::BeginPopupContextWindow("AssetsBackground",
 		                                   ImGuiPopupFlags_MouseButtonRight |
 		                                       ImGuiPopupFlags_NoOpenOverItems)) {
 			if (ui.MenuItem("Paste", "Ctrl+V")) {
-				requestPaste();
+				RequestPaste();
 			}
 			ImGui::EndPopup();
 		}
 	}
 
 	ui.EndChild();
+}
 
-	if (nextDirectory) {
-		OpenDirectory(std::move(*nextDirectory));
-	}
-
+bool AssetsPanel::DrawFrame::CanHandleShortcuts() {
 	const auto &io = ImGui::GetIO();
-
-	if (!nextDirectory &&
+	return !nextDirectory &&
 	    ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows |
 	                           ImGuiFocusedFlags_NoPopupHierarchy) &&
 	    !io.AppFocusLost && !ui.IsTextInputActive() && !ImGui::IsAnyItemActive() &&
 	    !ImGui::GetDragDropPayload() &&
 	    !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId |
 	                                     ImGuiPopupFlags_AnyPopupLevel) &&
-	    !io.KeyShift && !io.KeyAlt && !io.KeySuper) {
-		if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_A, false)) {
-			selectedItems_.assign(visible.begin(), visible.end());
-			selectionAnchor_ = visible.empty() ? std::filesystem::path{} : visible.front();
-			syncSingle();
-		} else if (!io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-			ClearSelection();
-			scrollToSelected_ = false;
-			syncSingle();
-		} else if (canManageFiles && io.KeyCtrl) {
-			const bool copy = ImGui::IsKeyPressed(ImGuiKey_C, false);
-			const bool cut = ImGui::IsKeyPressed(ImGuiKey_X, false);
+	    !io.KeyShift && !io.KeyAlt && !io.KeySuper;
+}
 
-			if (!selectedItems_.empty() && (copy || cut)) {
-				storeClipboard(cut);
-			}
+void AssetsPanel::DrawFrame::HandleFileShortcuts() {
+	const auto &io = ImGui::GetIO();
+	if (io.KeyCtrl) {
+		const bool copy = ImGui::IsKeyPressed(ImGuiKey_C, false);
+		const bool cut = ImGui::IsKeyPressed(ImGuiKey_X, false);
 
-			if (!clipboardItems_.empty() && ImGui::IsKeyPressed(ImGuiKey_V, false)) {
-				requestPaste();
-			}
-		} else if (canManageFiles && !io.KeyCtrl && selectedItems_.size() == 1 &&
-		           ImGui::IsKeyPressed(ImGuiKey_F2, false)) {
-			renamePath_ = selectedItems_.front();
-		} else if (canManageFiles && !io.KeyCtrl && !selectedItems_.empty() &&
-		           ImGui::IsKeyPressed(ImGuiKey_Delete, false)) {
-			recyclePaths_ = SelectedAssetRoots(selectedItems_);
+		if (!panel.selectedItems_.empty() && (copy || cut)) {
+			StoreClipboard(cut);
 		}
-	}
 
+		if (!panel.clipboardItems_.empty() && ImGui::IsKeyPressed(ImGuiKey_V, false)) {
+			RequestPaste();
+		}
+	} else if (panel.selectedItems_.size() == 1 &&
+	           ImGui::IsKeyPressed(ImGuiKey_F2, false)) {
+		panel.renamePath_ = panel.selectedItems_.front();
+	} else if (!panel.selectedItems_.empty() &&
+	           ImGui::IsKeyPressed(ImGuiKey_Delete, false)) {
+		panel.recyclePaths_ = SelectedAssetRoots(panel.selectedItems_);
+	}
+}
+
+void AssetsPanel::DrawFrame::HandleShortcuts() {
+	if (!CanHandleShortcuts()) {
+		return;
+	}
+	const auto &io = ImGui::GetIO();
+	auto visible = Paths();
+	if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_A, false)) {
+		panel.selectedItems_.assign(visible.begin(), visible.end());
+		panel.selectionAnchor_ = visible.empty() ? std::filesystem::path{} : visible.front();
+		SyncSingleSelection();
+	} else if (!io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+		panel.ClearSelection();
+		panel.scrollToSelected_ = false;
+		SyncSingleSelection();
+	} else if (canManageFiles) {
+		HandleFileShortcuts();
+	}
+}
+
+void AssetsPanel::DrawFrame::FinishRequests() {
+	auto visible = Paths();
 	if (primaryRequest && selectedEntry == primary && ui.Button(primaryLabel)) {
 		*primaryRequest = *primary->second;
 	}
 
 	if (!draggedPath.empty() && std::ranges::find(visible, draggedPath) != visible.end()) {
-		moveRequest_.sources = isSelected(draggedPath)
-		                           ? SelectedAssetRoots(selectedItems_)
+		panel.moveRequest_.sources = IsSelected(draggedPath)
+		                           ? SelectedAssetRoots(panel.selectedItems_)
 		                           : std::vector<std::filesystem::path>{std::move(draggedPath)};
-		moveRequest_.directory = std::move(dropDirectory);
+		panel.moveRequest_.directory = std::move(dropDirectory);
 	}
-	if (refreshRequested)
-		refresh();
+}
+
+std::filesystem::path
+AssetsPanel::Draw(const ImGuiSystem &ui, AssetDatabase &assets,
+                  bool canEditAssets, bool canCreatePrefab) {
+	refreshed_ = false;
+	ResetRequests();
+
+	const bool focusWindow = focusRequested_ || !revealPath_.empty() ||
+	                         (requestedDirectory_ && assets.GetError().empty());
+
+	if (focusWindow) {
+		ImGui::SetNextWindowCollapsed(false);
+		ImGui::SetNextWindowFocus();
+	}
+
+	const bool windowVisible = ui.BeginWindow("Assets");
+
+	if (focusWindow) {
+		ui.FocusWindow("Assets");
+	}
+
+	if (!windowVisible) {
+		ui.EndWindow();
+		return {};
+	}
+	focusRequested_ = false;
+
+	bool refreshAttempted = false;
+	RefreshAfterExplorer(assets, refreshAttempted);
+	ProcessRevealRequest(assets, refreshAttempted);
+	SelectOperationResults(assets);
+	ProcessDirectoryRequest(assets);
+	RestoreDirectory(currentDirectory_, assets);
+
+	DrawFrame frame(*this, ui, assets, canEditAssets);
+	frame.DrawExplorer();
+	frame.DrawAddMenu(canCreatePrefab);
+	frame.DrawParentFolder();
+	frame.DrawSearch();
+	frame.CollectVisibleEntries();
+	frame.PruneSelection();
+
+	if (!clipboardItems_.empty() && clipboardRoot_ != frame.root) {
+		clipboardItems_.clear();
+		clipboardCut_ = false;
+	}
+
+	std::filesystem::path requestedPath;
+	frame.DrawStatus();
+	frame.SelectPrimaryAction(requestedPath);
+	frame.DrawEntries();
+	if (frame.nextDirectory) {
+		OpenDirectory(std::move(*frame.nextDirectory));
+	}
+	frame.HandleShortcuts();
+	frame.FinishRequests();
+	if (frame.refreshRequested) {
+		RefreshDrawAssets(assets, refreshAttempted);
+	}
 	ui.EndWindow();
 	return requestedPath;
 }

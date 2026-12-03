@@ -163,6 +163,14 @@ class AssetsPanel {
 	/// </summary>
 	using AssetType = AssetDragDrop::Kind;
 
+	struct DrawFrame;
+	bool RefreshDrawIndex(AssetDatabase &assets, bool &refreshAttempted);
+	void RefreshDrawAssets(AssetDatabase &assets, bool &refreshAttempted);
+	void RefreshAfterExplorer(AssetDatabase &assets, bool &refreshAttempted);
+	void ProcessRevealRequest(AssetDatabase &assets, bool &refreshAttempted);
+	void SelectOperationResults(const AssetDatabase &assets);
+	void ProcessDirectoryRequest(const AssetDatabase &assets);
+
 	/// <summary>
 	/// 表示の種類を切り替え、前の種類の選択と操作要求を解除する
 	/// </summary>
