@@ -495,6 +495,18 @@ class SceneSimulation {
 	/// <param name="invalidObject">問題のIDの出力先</param>
 	/// <param name="mode">開始時か、実行状態を引き継ぐか。Trigger更新の延期は引き継ぎ時に限る</param>
 	/// <returns>true:確定成功 false:検証失敗。現在のシーンと実行状態は保持する</returns>
+	struct ConfiguredScene;
+	bool PrepareConfigureOrbits(Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject);
+	bool PrepareConfigureFollowPoses(Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject);
+	bool ValidateConfigureScene(Scene &working, bool preserve, const CameraPose &fallbackPose, std::string &error, SceneObjectId *invalidObject);
+	bool PrepareConfigureCharacter(const Scene &working, ConfiguredScene &state,
+	                               SceneObjectId id, const SceneObject &object,
+	                               bool preserve, std::string &error, SceneObjectId *invalidObject);
+	bool PrepareConfigureCharacters(const Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject);
+	bool PrepareConfigureCameras(Scene &working, ConfiguredScene &state, bool preserve, const CameraPose &fallbackPose, std::string &error, SceneObjectId *invalidObject);
+	bool PrepareConfigureSystems(Scene &working, ConfiguredScene &state, bool preserve, bool deferTriggerUpdate, std::string &error, SceneObjectId *invalidObject);
+	void CommitConfiguration(Scene &working, ConfiguredScene &state, bool preserve, const CameraPose &fallbackPose);
+
 	bool Configure(Scene &working, std::string &error,
 	               const CameraPose &fallbackPose, SceneObjectId *invalidObject,
 	               ConfigureMode mode);

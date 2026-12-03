@@ -439,6 +439,346 @@ bool SceneSimulation::SetActive(std::span<const SceneActiveChange> changes,
 	}
 }
 
+struct SceneSimulation::ConfiguredScene {
+	SceneAnimations animations;
+	std::vector<SceneObjectId> order;
+	std::map<SceneObjectId, FollowCameraOrbit> orbits;
+	SceneObjectId character{};
+	SceneObjectId camera{};
+	ScenePhysics physics;
+	CollisionWorld world;
+	std::map<SceneObjectId, CharacterController> controllers;
+	std::map<SceneObjectId, DirectX::XMFLOAT3> spawns;
+	std::map<SceneObjectId, CameraPose> follows;
+	CameraPose pose{};
+	CameraSettings lens{};
+	std::optional<TriggerWorld> triggers;
+	SceneParticles particles;
+	SceneMotion motion;
+	SceneScripts scripts;
+	SceneUI ui;
+	SceneAnimators animators;
+};
+
+namespace {
+bool ReportConfigureFailure(const Scene &working, SceneObjectId id, std::string_view reason,
+                            std::string &error, SceneObjectId *invalidObject) {
+	const auto *object = working.FindObject(id);
+	error = std::format(
+	    "{} Object: \"{}\" (ID {}).", reason,
+	    object && !object->name.empty() ? object->name : "Object", id);
+	if (invalidObject) {
+		*invalidObject = id;
+	}
+
+	return false;
+}
+} // namespace
+
+bool SceneSimulation::PrepareConfigureOrbits(Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject) {
+	const auto report = [&](SceneObjectId id, std::string_view reason) {
+		return ReportConfigureFailure(working, id, reason, error, invalidObject);
+	};
+
+	if (!SceneCameraUtils::GetUpdateOrder(working, state.order, error,
+	                                      invalidObject)) {
+		return false;
+	}
+
+
+	for (const auto id : state.order) {
+		const auto &object = *working.FindObject(id);
+
+		if (!object.followCamera || !object.followCamera->orbit.enabled) {
+			continue;
+		}
+
+		const auto found = orbitStates_.find(id);
+
+		if (preserve && found != orbitStates_.end()) {
+			state.orbits.emplace(id, found->second);
+		} else if (SceneActivity::IsActive(working, id) &&
+		           !state.orbits[id].Initialize(*object.followCamera)) {
+			return report(id, "Orbit Camera settings are invalid.");
+		}
+	}
+	return true;
+}
+
+bool SceneSimulation::PrepareConfigureFollowPoses(Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject) {
+	const auto report = [&](SceneObjectId id, std::string_view reason) {
+		return ReportConfigureFailure(working, id, reason, error, invalidObject);
+	};
+	if (!preserve) {
+		Scene resolved;
+		if (!SceneCameraUtils::ResolveInitialScene(working, resolved, error,
+		                                           invalidObject)) {
+			return false;
+		}
+		working.AdoptValidated(resolved);
+	} else {
+		// 継続する追従は現在姿勢を保ち、新しく有効になった枝だけを依存順で初期化する。
+		SceneCameraUtils::FollowObstacleCache obstacles(working);
+		for (const auto id : state.order) {
+			const auto &object = *working.FindObject(id);
+
+			if (!SceneActivity::IsActive(working, id) ||
+			    !object.followCamera || followPoses_.contains(id)) {
+				continue;
+			}
+
+			DirectX::XMFLOAT3 target;
+
+			if (!SceneHierarchy::GetWorldPosition(
+			        working, object.followCamera->target, target)) {
+				return report(id,
+				            "Follow Camera target transform is invalid.");
+			}
+
+			auto state.pose = MakeFollowTargetPose(state.orbits, id, target, *object.followCamera).pose;
+			if (!obstacles.AvoidObstacles(id, state.pose) ||
+			    !SceneCameraUtils::ApplyWorldPose(working, id, state.pose)) {
+				return report(
+				    id, "The newly active Follow Camera pose is invalid.");
+			}
+			obstacles.TransformChanged(id);
+		}
+	}
+	return true;
+}
+
+bool SceneSimulation::ValidateConfigureScene(Scene &working, bool preserve, const CameraPose &fallbackPose, std::string &error, SceneObjectId *invalidObject) {
+	const auto report = [&](SceneObjectId id, std::string_view reason) {
+		return ReportConfigureFailure(working, id, reason, error, invalidObject);
+	};
+	for (const auto &[id, object] : working.GetObjects()) {
+		if (object.animationClip && object.animationClip->usesAsset) {
+			AnimationClipComponent resolved;
+			std::string issue;
+			if (!AnimationClipAsset::Resolve(*object.animationClip, resolved, issue))
+				return report(id, issue);
+			working.FindObject(id)->animationClip = std::move(resolved);
+		}
+	}
+
+	// 現在の姿勢を検証し、既存の追従や移動を開始時へ巻き戻さない。
+	const auto issues =
+	    SceneValidation::Inspect(working, fallbackPose, false,
+	                             preserve ? &world_ : nullptr);
+	if (!issues.empty()) {
+		error = issues.front().message;
+
+		if (invalidObject) {
+			*invalidObject = issues.front().objectId;
+		}
+
+		return false;
+	}
+	return true;
+}
+
+namespace {
+bool ValidateConfigureSpawn(const SceneObject &object, const CharacterController &controller,
+                            const SceneWorldTransform &transform, const CollisionWorld &characterWorld,
+                            bool continuing, DirectX::XMFLOAT3 &spawn) {
+	if (object.respawn) {
+		const auto &settings = *object.respawn;
+		if (!settings.useStartPosition)
+			spawn = settings.position;
+		auto placement = controller;
+		if (!settings.IsSafe(spawn) ||
+		    (!continuing && !settings.IsSafe(transform.GetPosition())) ||
+		    !placement.Teleport(spawn, characterWorld))
+			return false;
+	}
+	return true;
+}
+} // namespace
+
+bool SceneSimulation::PrepareConfigureCharacter(
+    const Scene &working, ConfiguredScene &state, SceneObjectId id, const SceneObject &object,
+    bool preserve, std::string &error, SceneObjectId *invalidObject) {
+	const auto report = [&](SceneObjectId target, std::string_view reason) {
+		return ReportConfigureFailure(working, target, reason, error, invalidObject);
+	};
+	SceneObjectId invalidCollider = 0;
+	auto characterWorld = state.world;
+	if (!characterWorld.RebuildExcludingSubtree(working, id, &invalidCollider, state.physics.GetWorld()))
+		return report(invalidCollider ? invalidCollider : id, "Character collision world is invalid.");
+
+	auto &controller = state.controllers[id];
+	const auto existing = controllers_.find(id);
+	const bool continuing = preserve && existing != controllers_.end();
+	if (continuing)
+		controller = existing->second;
+	SceneWorldTransform transform;
+	if (!SceneHierarchy::GetWorldTransform(working, id, transform) ||
+	    (continuing ? (!controller.SetSettings(*object.character) ||
+	                   !controller.SynchronizeWorldMatrix(transform.matrix, characterWorld) ||
+	                   !controller.RefreshContacts(characterWorld))
+	                : !controller.Initialize(transform.matrix, *object.collider,
+	                                         *object.character, characterWorld)))
+		return report(id, "The character overlaps a collider or has an invalid world transform.");
+
+	auto &spawn = state.spawns[id];
+	spawn = continuing ? spawns_.at(id) : transform.GetPosition();
+	if (!ValidateConfigureSpawn(object, controller, transform, characterWorld, continuing, spawn))
+		return report(id, "The character and its respawn point must be on the safe side of "
+		                  "the respawn boundary and outside solid colliders.");
+
+	if (id == state.character)
+		state.world = std::move(characterWorld);
+	return true;
+}
+
+bool SceneSimulation::PrepareConfigureCharacters(const Scene &working, ConfiguredScene &state, bool preserve, std::string &error, SceneObjectId *invalidObject) {
+	const auto report = [&](SceneObjectId id, std::string_view reason) {
+		return ReportConfigureFailure(working, id, reason, error, invalidObject);
+	};
+	const auto *previousInput = preserve ? scene_.FindObject(character_) : nullptr;
+	const auto previous = previousInput && previousInput->character &&
+	                      !previousInput->character->preferredInputTarget ? character_ : 0;
+	state.character = SelectInputCharacter(working, previous);
+	state.camera = SceneCameraUtils::FindPrimary(working);
+
+	state.physics = preserve ? physics_ : ScenePhysics{rigidBodyGravity_};
+	if (!state.physics.Configure(working, preserve, error, invalidObject))
+		return false;
+	state.world = preserve ? world_ : CollisionWorld{};
+	for (const auto &[id, object] : working.GetObjects()) {
+		if (!object.character || !SceneActivity::IsActive(working, id))
+			continue;
+		if (!PrepareConfigureCharacter(working, state, id, object, preserve, error, invalidObject))
+			return false;
+	}
+	if (!state.character && !state.world.Rebuild(working, {}, nullptr, state.physics.GetWorld()))
+		return report(0, "Collider cannot be represented at its world transform.");
+	return true;
+}
+
+bool SceneSimulation::PrepareConfigureCameras(Scene &working, ConfiguredScene &state, bool preserve, const CameraPose &fallbackPose, std::string &error, SceneObjectId *invalidObject) {
+	const auto report = [&](SceneObjectId id, std::string_view reason) {
+		return ReportConfigureFailure(working, id, reason, error, invalidObject);
+	};
+	SceneCameraUtils::FollowObstacleCache initialObstacles(working);
+
+	for (const auto id : state.order) {
+		const auto &object = *working.FindObject(id);
+
+		if (!SceneActivity::IsActive(working, id) || !object.followCamera) {
+			continue;
+		}
+
+		if (preserve) {
+			const auto found = followPoses_.find(id);
+
+			if (found != followPoses_.end()) {
+				state.follows.emplace(id, found->second);
+				continue;
+			}
+		}
+
+		DirectX::XMFLOAT3 target;
+		if (!SceneHierarchy::GetWorldPosition(
+		        working, object.followCamera->target, target)) {
+			return report(id, "Follow Camera target transform is invalid.");
+		}
+
+		auto state.pose = MakeFollowTargetPose(state.orbits, id, target, *object.followCamera).pose;
+		if (!initialObstacles.AvoidObstacles(id, state.pose)) {
+			return report(id, "Follow Camera pose is invalid.");
+		}
+
+		state.follows.emplace(id, state.pose);
+	}
+
+	state.pose = fallbackPose;
+
+	if (state.camera) {
+		if (!SceneCameraUtils::GetWorldPose(working, state.camera, state.pose)) {
+			return report(state.camera, "Camera world transform is invalid.");
+		}
+
+	}
+
+	state.lens = state.camera ? working.FindObject(state.camera)->camera->settings
+	                         : CameraSettings{};
+	if (!Camera::IsValidPose(state.pose) || !state.lens.IsValid()) {
+		return report(state.camera, "Camera pose or projection is invalid.");
+	}
+	return true;
+}
+
+bool SceneSimulation::PrepareConfigureSystems(Scene &working, ConfiguredScene &state, bool preserve, bool deferTriggerUpdate, std::string &error, SceneObjectId *invalidObject) {
+	const auto report = [&](SceneObjectId id, std::string_view reason) {
+		return ReportConfigureFailure(working, id, reason, error, invalidObject);
+	};
+	if (!deferTriggerUpdate) {
+		if (preserve)
+			state.triggers.emplace(triggers_);
+		else
+			state.triggers.emplace();
+		if (preserve ? !state.triggers->Update(working) : !state.triggers->Reset(working))
+			return report(0, "Trigger world shapes or hierarchy are invalid.");
+	}
+
+	state.particles = particles_;
+	if (!state.particles.Configure(working, preserve, error, invalidObject))
+		return false;
+	state.motion = motion_;
+	if (!state.motion.Configure(working, preserve))
+		return report(0, "Motion Path settings are invalid.");
+	state.scripts = scripts_;
+	if (!state.scripts.Configure(working, preserve, error, invalidObject))
+		return false;
+	state.ui = preserve ? ui_ : SceneUI{};
+	if (!state.ui.Refresh(working, error))
+		return false;
+	if (resourceLoaders_.preparePrefabs &&
+	    !resourceLoaders_.preparePrefabs(state.scripts.GetPrefabScenes(), error))
+		return false;
+	state.animators = animators_;
+	if (!state.animators.Configure(working, preserve, error, invalidObject,
+	                         resourceLoaders_.loadAnimatorModel, state.scripts.GetPrefabScenes()))
+		return false;
+	return true;
+}
+
+void SceneSimulation::CommitConfiguration(Scene &working, ConfiguredScene &state, bool preserve, const CameraPose &fallbackPose) {
+	// 全候補が有効な場合だけ確定し、失敗時は再生シーンと実行状態をすべて保持する。
+	scene_.AdoptValidated(working);
+	world_ = std::move(state.world);
+	if (state.triggers)
+		triggers_ = std::move(*state.triggers);
+	controllers_.swap(state.controllers);
+	motion_ = std::move(state.motion);
+	animations_ = std::move(state.animations);
+	particles_ = std::move(state.particles);
+	animators_ = std::move(state.animators);
+	physics_ = std::move(state.physics);
+	scripts_ = std::move(state.scripts);
+	ui_ = std::move(state.ui);
+	const bool sameInputTarget = preserve && state.character && state.character == character_;
+	character_ = state.character;
+	if (!preserve || state.camera != camera_)
+		cameraTransition_.reset();
+	camera_ = state.camera;
+	updateOrder_ = std::move(state.order);
+	followPoses_ = std::move(state.follows);
+	orbitStates_ = std::move(state.orbits);
+	cameraSettings_ = state.lens;
+	spawns_.swap(state.spawns);
+
+	if (!sameInputTarget) {
+		respawnCount_ = 0;
+	}
+
+	if (!cameraTransition_)
+		pose_ = state.pose;
+	fallbackPose_ = fallbackPose;
+	playing_ = true;
+}
+
 bool SceneSimulation::Configure(Scene &working, std::string &error,
                                 const CameraPose &fallbackPose,
                                 SceneObjectId *invalidObject, ConfigureMode mode) {
@@ -450,270 +790,23 @@ bool SceneSimulation::Configure(Scene &working, std::string &error,
 
 	try {
 		error.clear();
-		auto animations = animations_;
-		if (!animations.Configure(working, preserve, error, invalidObject))
+		ConfiguredScene state;
+		state.animations = animations_;
+		if (!state.animations.Configure(working, preserve, error, invalidObject))
 			return false;
-
-		const auto fail = [&](SceneObjectId id, std::string_view reason) {
-			const auto *object = working.FindObject(id);
-			error = std::format(
-			    "{} Object: \"{}\" (ID {}).", reason,
-			    object && !object->name.empty() ? object->name : "Object", id);
-			if (invalidObject) {
-				*invalidObject = id;
-			}
-
+		if (!PrepareConfigureOrbits(working, state, preserve, error, invalidObject))
 			return false;
-		};
-		std::vector<SceneObjectId> order;
-
-		if (!SceneCameraUtils::GetUpdateOrder(working, order, error,
-		                                      invalidObject)) {
+		if (!PrepareConfigureFollowPoses(working, state, preserve, error, invalidObject))
 			return false;
-		}
-
-		std::map<SceneObjectId, FollowCameraOrbit> orbits;
-
-		for (const auto id : order) {
-			const auto &object = *working.FindObject(id);
-
-			if (!object.followCamera || !object.followCamera->orbit.enabled) {
-				continue;
-			}
-
-			const auto found = orbitStates_.find(id);
-
-			if (preserve && found != orbitStates_.end()) {
-				orbits.emplace(id, found->second);
-			} else if (SceneActivity::IsActive(working, id) &&
-			           !orbits[id].Initialize(*object.followCamera)) {
-				return fail(id, "Orbit Camera settings are invalid.");
-			}
-		}
-
-		if (!preserve) {
-			Scene resolved;
-			if (!SceneCameraUtils::ResolveInitialScene(working, resolved, error,
-			                                           invalidObject)) {
-				return false;
-			}
-			working.AdoptValidated(resolved);
-		} else {
-			// 継続する追従は現在姿勢を保ち、新しく有効になった枝だけを依存順で初期化する。
-			SceneCameraUtils::FollowObstacleCache obstacles(working);
-			for (const auto id : order) {
-				const auto &object = *working.FindObject(id);
-
-				if (!SceneActivity::IsActive(working, id) ||
-				    !object.followCamera || followPoses_.contains(id)) {
-					continue;
-				}
-
-				DirectX::XMFLOAT3 target;
-
-				if (!SceneHierarchy::GetWorldPosition(
-				        working, object.followCamera->target, target)) {
-					return fail(id,
-					            "Follow Camera target transform is invalid.");
-				}
-
-				auto pose = MakeFollowTargetPose(orbits, id, target, *object.followCamera).pose;
-				if (!obstacles.AvoidObstacles(id, pose) ||
-				    !SceneCameraUtils::ApplyWorldPose(working, id, pose)) {
-					return fail(
-					    id, "The newly active Follow Camera pose is invalid.");
-				}
-				obstacles.TransformChanged(id);
-			}
-		}
-
-		for (const auto &[id, object] : working.GetObjects()) {
-			if (object.animationClip && object.animationClip->usesAsset) {
-				AnimationClipComponent resolved;
-				std::string issue;
-				if (!AnimationClipAsset::Resolve(*object.animationClip, resolved, issue))
-					return fail(id, issue);
-				working.FindObject(id)->animationClip = std::move(resolved);
-			}
-		}
-
-		// 現在の姿勢を検証し、既存の追従や移動を開始時へ巻き戻さない。
-		const auto issues =
-		    SceneValidation::Inspect(working, fallbackPose, false,
-		                             preserve ? &world_ : nullptr);
-		if (!issues.empty()) {
-			error = issues.front().message;
-
-			if (invalidObject) {
-				*invalidObject = issues.front().objectId;
-			}
-
+		if (!ValidateConfigureScene(working, preserve, fallbackPose, error, invalidObject))
 			return false;
-		}
-
-		const auto *previousInput = preserve ? scene_.FindObject(character_) : nullptr;
-		const auto previous = previousInput && previousInput->character &&
-		                      !previousInput->character->preferredInputTarget ? character_ : 0;
-		const auto character = SelectInputCharacter(working, previous);
-		const auto camera = SceneCameraUtils::FindPrimary(working);
-
-		auto physics = preserve ? physics_ : ScenePhysics{rigidBodyGravity_};
-		if (!physics.Configure(working, preserve, error, invalidObject))
+		if (!PrepareConfigureCharacters(working, state, preserve, error, invalidObject))
 			return false;
-		auto world = preserve ? world_ : CollisionWorld{};
-		std::map<SceneObjectId, CharacterController> controllers;
-		std::map<SceneObjectId, DirectX::XMFLOAT3> spawns;
-		for (const auto &[id, object] : working.GetObjects()) {
-			if (!object.character || !SceneActivity::IsActive(working, id))
-				continue;
-			SceneObjectId invalidCollider = 0;
-			auto characterWorld = world;
-			if (!characterWorld.RebuildExcludingSubtree(working, id, &invalidCollider, physics.GetWorld()))
-				return fail(invalidCollider ? invalidCollider : id, "Character collision world is invalid.");
-
-			auto &controller = controllers[id];
-			const auto existing = controllers_.find(id);
-			const bool continuing = preserve && existing != controllers_.end();
-			if (continuing)
-				controller = existing->second;
-			SceneWorldTransform transform;
-			if (!SceneHierarchy::GetWorldTransform(working, id, transform) ||
-			    (continuing ? (!controller.SetSettings(*object.character) ||
-			                   !controller.SynchronizeWorldMatrix(transform.matrix, characterWorld) ||
-			                   !controller.RefreshContacts(characterWorld))
-			                : !controller.Initialize(transform.matrix, *object.collider,
-			                                         *object.character, characterWorld)))
-				return fail(id, "The character overlaps a collider or has an invalid world transform.");
-
-			auto &spawn = spawns[id];
-			spawn = continuing ? spawns_.at(id) : transform.GetPosition();
-			if (object.respawn) {
-				const auto &settings = *object.respawn;
-				if (!settings.useStartPosition)
-					spawn = settings.position;
-				auto placement = controller;
-				if (!settings.IsSafe(spawn) ||
-				    (!continuing && !settings.IsSafe(transform.GetPosition())) ||
-				    !placement.Teleport(spawn, characterWorld))
-					return fail(id, "The character and its respawn point must be on the safe side of "
-					                "the respawn boundary and outside solid colliders.");
-			}
-
-			if (id == character)
-				world = std::move(characterWorld);
-		}
-		if (!character && !world.Rebuild(working, {}, nullptr, physics.GetWorld()))
-			return fail(0, "Collider cannot be represented at its world transform.");
-
-		std::map<SceneObjectId, CameraPose> follows;
-		SceneCameraUtils::FollowObstacleCache initialObstacles(working);
-
-		for (const auto id : order) {
-			const auto &object = *working.FindObject(id);
-
-			if (!SceneActivity::IsActive(working, id) || !object.followCamera) {
-				continue;
-			}
-
-			if (preserve) {
-				const auto found = followPoses_.find(id);
-
-				if (found != followPoses_.end()) {
-					follows.emplace(id, found->second);
-					continue;
-				}
-			}
-
-			DirectX::XMFLOAT3 target;
-			if (!SceneHierarchy::GetWorldPosition(
-			        working, object.followCamera->target, target)) {
-				return fail(id, "Follow Camera target transform is invalid.");
-			}
-
-			auto pose = MakeFollowTargetPose(orbits, id, target, *object.followCamera).pose;
-			if (!initialObstacles.AvoidObstacles(id, pose)) {
-				return fail(id, "Follow Camera pose is invalid.");
-			}
-
-			follows.emplace(id, pose);
-		}
-
-		auto pose = fallbackPose;
-
-		if (camera) {
-			if (!SceneCameraUtils::GetWorldPose(working, camera, pose)) {
-				return fail(camera, "Camera world transform is invalid.");
-			}
-
-		}
-
-		const auto lens = camera ? working.FindObject(camera)->camera->settings
-		                         : CameraSettings{};
-		if (!Camera::IsValidPose(pose) || !lens.IsValid()) {
-			return fail(camera, "Camera pose or projection is invalid.");
-		}
-
-		std::optional<TriggerWorld> triggers;
-		if (!deferTriggerUpdate) {
-			if (preserve)
-				triggers.emplace(triggers_);
-			else
-				triggers.emplace();
-			if (preserve ? !triggers->Update(working) : !triggers->Reset(working))
-				return fail(0, "Trigger world shapes or hierarchy are invalid.");
-		}
-
-		auto particles = particles_;
-		if (!particles.Configure(working, preserve, error, invalidObject))
+		if (!PrepareConfigureCameras(working, state, preserve, fallbackPose, error, invalidObject))
 			return false;
-		auto motion = motion_;
-		if (!motion.Configure(working, preserve))
-			return fail(0, "Motion Path settings are invalid.");
-		auto scripts = scripts_;
-		if (!scripts.Configure(working, preserve, error, invalidObject))
+		if (!PrepareConfigureSystems(working, state, preserve, deferTriggerUpdate, error, invalidObject))
 			return false;
-		auto ui = preserve ? ui_ : SceneUI{};
-		if (!ui.Refresh(working, error))
-			return false;
-		if (resourceLoaders_.preparePrefabs &&
-		    !resourceLoaders_.preparePrefabs(scripts.GetPrefabScenes(), error))
-			return false;
-		auto animators = animators_;
-		if (!animators.Configure(working, preserve, error, invalidObject,
-		                         resourceLoaders_.loadAnimatorModel, scripts.GetPrefabScenes()))
-			return false;
-		// 全候補が有効な場合だけ確定し、失敗時は再生シーンと実行状態をすべて保持する。
-		scene_.AdoptValidated(working);
-		world_ = std::move(world);
-		if (triggers)
-			triggers_ = std::move(*triggers);
-		controllers_.swap(controllers);
-		motion_ = std::move(motion);
-		animations_ = std::move(animations);
-		particles_ = std::move(particles);
-		animators_ = std::move(animators);
-		physics_ = std::move(physics);
-		scripts_ = std::move(scripts);
-		ui_ = std::move(ui);
-		const bool sameInputTarget = preserve && character && character == character_;
-		character_ = character;
-		if (!preserve || camera != camera_)
-			cameraTransition_.reset();
-		camera_ = camera;
-		updateOrder_ = std::move(order);
-		followPoses_ = std::move(follows);
-		orbitStates_ = std::move(orbits);
-		cameraSettings_ = lens;
-		spawns_.swap(spawns);
-
-		if (!sameInputTarget) {
-			respawnCount_ = 0;
-		}
-
-		if (!cameraTransition_)
-			pose_ = pose;
-		fallbackPose_ = fallbackPose;
-		playing_ = true;
+		CommitConfiguration(working, state, preserve, fallbackPose);
 		return true;
 	} catch (const std::exception &exception) {
 		error = exception.what();
