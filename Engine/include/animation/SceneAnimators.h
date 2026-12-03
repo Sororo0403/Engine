@@ -5,9 +5,11 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <utility>
 #include <optional>
 #include <span>
 class Scene;
+struct SceneObject;
 
 /// <summary>
 /// モデルの共有データと、物体ごとのクリップ・時計・評価姿勢を編集シーンから分離する
@@ -91,6 +93,16 @@ class SceneAnimators {
 		std::size_t vertices = 0, keys = 0;
 	};
 
+	using ModelCache =
+	    std::map<std::filesystem::path, std::shared_ptr<const Resource>, PathLess>;
+
+	struct ModelPreparation {
+		const LoadModel &load;
+		bool allowLoad;
+		std::size_t vertices;
+		std::size_t keys;
+	};
+
 	struct State {
 		AnimatorComponent settings;
 		std::filesystem::path path;
@@ -120,8 +132,21 @@ class SceneAnimators {
 	                          bool fade, std::string_view clip, double number,
 	                          bool flag, std::string &error);
 	static void SeekPlayback(State &state, double number);
+	static std::shared_ptr<const Resource>
+	LoadResource(const std::filesystem::path &path, const LoadModel &load,
+	             std::string &error);
+	static std::pair<std::filesystem::path, std::shared_ptr<const Resource>>
+	PrepareModel(const SceneObject &object, ModelCache &models,
+	             ModelPreparation &preparation, std::string &error);
+	static std::size_t FindInitialClip(const Resource &resource, std::string_view name);
+	State MakeInitialState(SceneObjectId id, const AnimatorComponent &settings,
+	                       const std::filesystem::path &path,
+	                       const std::shared_ptr<const Resource> &resource,
+	                       std::size_t initialClip, bool preserve) const;
+	static void PreparePrefabModels(
+	    std::span<const std::shared_ptr<const Scene>> prefabs, ModelCache &models,
+	    ModelPreparation &preparation, std::string &error);
 	static bool Apply(State &state, std::string &error);
 	std::map<SceneObjectId, State> states_;
-	std::map<std::filesystem::path, std::shared_ptr<const Resource>, PathLess>
-	    models_;
+	ModelCache models_;
 };

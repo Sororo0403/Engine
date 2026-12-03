@@ -40,6 +40,117 @@ bool SceneAnimators::Apply(State &state, std::string &error) {
 	return true;
 }
 
+std::shared_ptr<const SceneAnimators::Resource>
+SceneAnimators::LoadResource(const std::filesystem::path &path, const LoadModel &load,
+                             std::string &error) {
+	auto resource = std::make_shared<Resource>();
+	if (load)
+		resource->data = load(path, error);
+	else {
+		ModelData model;
+		if (ModelLoader::Load(path, model))
+			resource->data = std::move(model.animation);
+	}
+
+	if (!resource->data || resource->data->clips.empty())
+		throw std::runtime_error(
+		    error.empty()
+		        ? "Animator needs a model containing an animation clip."
+		        : error);
+	if (!resource->sampler.Initialize(resource->data, error))
+		throw std::runtime_error(error);
+	for (const auto &part : resource->data->meshes)
+		resource->vertices += part.mesh.vertices.size();
+	for (const auto &clip : resource->data->clips)
+		for (const auto &track : clip.tracks)
+			resource->keys += track.positions.size() +
+			                  track.rotations.size() +
+			                  track.scales.size();
+	return resource;
+}
+
+std::pair<std::filesystem::path, std::shared_ptr<const SceneAnimators::Resource>>
+SceneAnimators::PrepareModel(const SceneObject &object, ModelCache &models,
+                             ModelPreparation &preparation, std::string &error) {
+	if (!object.HasMesh())
+		throw std::runtime_error(
+		    "Animator requires a Mesh with a model.");
+	const auto path =
+	    PathUtils::ResolveFromExecutable(object.mesh->modelPath)
+	        .lexically_normal();
+	if (auto at = models.find(path); at != models.end())
+		return std::pair{path, at->second};
+	if (!preparation.allowLoad)
+		throw std::runtime_error(
+		    "Animator model must be prepared before the callback.");
+	if (models.size() >= kMaximumModels)
+		throw std::runtime_error(
+		    "Animator model cache exceeds 128 assets.");
+	const auto resource = LoadResource(path, preparation.load, error);
+	if (resource->vertices > kMaximumVertices - preparation.vertices ||
+	    resource->keys > kMaximumKeys - preparation.keys)
+		throw std::runtime_error(
+		    "Animator model cache exceeds four million vertices or two "
+		    "million keys.");
+	preparation.vertices += resource->vertices;
+	preparation.keys += resource->keys;
+	models.emplace(path, resource);
+	return {path, resource};
+}
+
+std::size_t SceneAnimators::FindInitialClip(const Resource &resource, std::string_view name) {
+	if (name.empty())
+		return std::size_t{0};
+	const auto &clips = resource.data->clips;
+	for (std::size_t i = 0; i < clips.size(); ++i)
+		if (clips[i].name == name)
+			return i;
+	throw std::runtime_error(
+	    std::format("Animator clip was not found: {}", name));
+}
+
+SceneAnimators::State SceneAnimators::MakeInitialState(
+    SceneObjectId id, const AnimatorComponent &settings, const std::filesystem::path &path,
+    const std::shared_ptr<const Resource> &resource, std::size_t initialClip, bool preserve) const {
+	State state;
+	const auto old = states_.find(id);
+	if (preserve && old != states_.end() &&
+	    old->second.settings == settings &&
+	    !PathLess{}(old->second.path, path) &&
+	    !PathLess{}(path, old->second.path))
+		state = old->second;
+	else {
+		state.settings = settings;
+		state.path = path;
+		state.resource = resource;
+		state.clip = initialClip;
+		state.speed = settings.speed;
+		state.loop = settings.loop;
+		state.playing = state.pendingStart = settings.playOnStart;
+	}
+	return state;
+}
+
+void SceneAnimators::PreparePrefabModels(
+    std::span<const std::shared_ptr<const Scene>> prefabs, ModelCache &models,
+    ModelPreparation &preparation, std::string &error) {
+	for (const auto &prefab : prefabs) {
+		if (!prefab)
+			throw std::runtime_error("Animator Prefab data is missing.");
+		for (const auto &[id, object] : prefab->GetObjects()) {
+			(void)id;
+			if (!object.animator)
+				continue;
+			if (!object.animator->IsValid())
+				throw std::runtime_error(
+				    "Prefab Animator settings are invalid.");
+			const auto [path, resource] = PrepareModel(object, models, preparation, error);
+			(void)path;
+			(void)FindInitialClip(*resource, object.animator->clip);
+		}
+	}
+}
+
 bool SceneAnimators::Configure(
     const Scene &scene, bool preserve, std::string &error,
     SceneObjectId *invalidObject, const LoadModel &load,
@@ -58,66 +169,8 @@ bool SceneAnimators::Configure(
 			totalKeys += resource->keys;
 		}
 
-		const auto resourceFor = [&](const SceneObject &object) {
-			if (!object.HasMesh())
-				throw std::runtime_error(
-				    "Animator requires a Mesh with a model.");
-			const auto path =
-			    PathUtils::ResolveFromExecutable(object.mesh->modelPath)
-			        .lexically_normal();
-			if (auto at = models.find(path); at != models.end())
-				return std::pair{path, at->second};
-			if (!allowLoad)
-				throw std::runtime_error(
-				    "Animator model must be prepared before the callback.");
-			if (models.size() >= kMaximumModels)
-				throw std::runtime_error(
-				    "Animator model cache exceeds 128 assets.");
-			auto resource = std::make_shared<Resource>();
-			if (load)
-				resource->data = load(path, error);
-			else {
-				ModelData model;
-				if (ModelLoader::Load(path, model))
-					resource->data = std::move(model.animation);
-			}
+		ModelPreparation preparation{load, allowLoad, totalVertices, totalKeys};
 
-			if (!resource->data || resource->data->clips.empty())
-				throw std::runtime_error(
-				    error.empty()
-				        ? "Animator needs a model containing an animation clip."
-				        : error);
-			if (!resource->sampler.Initialize(resource->data, error))
-				throw std::runtime_error(error);
-			for (const auto &part : resource->data->meshes)
-				resource->vertices += part.mesh.vertices.size();
-			for (const auto &clip : resource->data->clips)
-				for (const auto &track : clip.tracks)
-					resource->keys += track.positions.size() +
-					                  track.rotations.size() +
-					                  track.scales.size();
-			if (resource->vertices > kMaximumVertices - totalVertices ||
-			    resource->keys > kMaximumKeys - totalKeys)
-				throw std::runtime_error(
-				    "Animator model cache exceeds four million vertices or two "
-				    "million keys.");
-			totalVertices += resource->vertices;
-			totalKeys += resource->keys;
-			std::shared_ptr<const Resource> shared = resource;
-			models.emplace(path, shared);
-			return std::pair{path, shared};
-		};
-		const auto clipFor = [](const Resource &resource,
-		                        std::string_view name) {
-			if (name.empty())
-				return std::size_t{0};
-			const auto &clips = resource.data->clips;
-			for (std::size_t i = 0; i < clips.size(); ++i)
-				if (clips[i].name == name)
-					return i;
-			throw std::runtime_error(
-			    std::format("Animator clip was not found: {}", name));
-		};
 		SceneActivity::States active;
 		if (!SceneActivity::BuildStates(scene, active))
 			throw std::runtime_error("Animator hierarchy is invalid.");
@@ -128,24 +181,10 @@ bool SceneAnimators::Configure(
 			const auto &settings = *object.animator;
 			if (!settings.IsValid())
 				throw std::runtime_error("Animator settings are invalid.");
-			const auto [path, resource] = resourceFor(object);
-			const auto initialClip = clipFor(*resource, settings.clip);
-			State state;
-			const auto old = states_.find(id);
-			if (preserve && old != states_.end() &&
-			    old->second.settings == settings &&
-			    !PathLess{}(old->second.path, path) &&
-			    !PathLess{}(path, old->second.path))
-				state = old->second;
-			else {
-				state.settings = settings;
-				state.path = path;
-				state.resource = resource;
-				state.clip = initialClip;
-				state.speed = settings.speed;
-				state.loop = settings.loop;
-				state.playing = state.pendingStart = settings.playOnStart;
-			}
+			const auto [path, resource] =
+			    PrepareModel(object, models, preparation, error);
+			const auto initialClip = FindInitialClip(*resource, settings.clip);
+			auto state = MakeInitialState(id, settings, path, resource, initialClip, preserve);
 
 			if (state.pendingStart && active.at(id)) {
 				state.pendingStart = false;
@@ -159,21 +198,7 @@ bool SceneAnimators::Configure(
 
 		current = 0;
 
-		for (const auto &prefab : prefabs) {
-			if (!prefab)
-				throw std::runtime_error("Animator Prefab data is missing.");
-			for (const auto &[id, object] : prefab->GetObjects()) {
-				(void)id;
-				if (!object.animator)
-					continue;
-				if (!object.animator->IsValid())
-					throw std::runtime_error(
-					    "Prefab Animator settings are invalid.");
-				const auto [path, resource] = resourceFor(object);
-				(void)path;
-				(void)clipFor(*resource, object.animator->clip);
-			}
-		}
+		PreparePrefabModels(prefabs, models, preparation, error);
 
 		models_ = std::move(models);
 		states_ = std::move(next);
