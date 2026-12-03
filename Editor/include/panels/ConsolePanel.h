@@ -60,6 +60,27 @@ class ConsolePanel {
 	             bool failedTestSave = false);
 
   private:
+	struct MessageRow {
+		const LogEntry *first;
+		const LogEntry *last;
+	};
+
+	bool DrawFilters(const ImGuiSystem &ui);
+	const LogEntry *FindError(std::uint64_t id, std::optional<LogEntry> &retainedError) const;
+	std::vector<MessageRow> BuildMessageRows(const std::filesystem::path &searchPath) const;
+	std::optional<int> FindScrollRow(const std::vector<MessageRow> &rows,
+	                                 bool jumpToSelection, bool scrollToLatest) const;
+	void DrawMessageList(const ImGuiSystem &ui, const std::vector<MessageRow> &rows,
+	                     bool jumpToSelection, bool splitDetails, std::uint64_t retryPlayLogId);
+	void DrawMessageRow(const ImGuiSystem &ui, const MessageRow &row, std::uint64_t retryPlayLogId,
+	                    bool jumpToSelection, bool splitDetails, bool scrollToLatest);
+	Request DrawDetails(const ImGuiSystem &ui, const LogEntry &selected, bool canEditScript,
+	                    bool stopPlayToEdit, std::uint64_t retryPlayLogId,
+	                    const std::filesystem::path &retryScene,
+	                    const std::filesystem::path &retryScript,
+	                    const std::optional<std::filesystem::path> &failedScene,
+	                    bool failedTestSave, bool retained);
+
 	/// <summary>
 	/// メッセージの重要度と本文が現在の絞り込みに一致するか確認する
 	/// </summary>
