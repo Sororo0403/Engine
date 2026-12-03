@@ -233,6 +233,20 @@ class EditorScene final : public IScene {
 	/// メニューバーを構築する
 	/// </summary>
 	/// <returns>選択された操作</returns>
+	struct EditingFrame;
+	struct PlayFailureReplay;
+	bool HasUncapturedPlayShortcutInput();
+	EditorPlayMode::Action ReadPlayFrameAction(EditorAction action);
+	SceneObjectId TakePendingPlayCamera(EditorAction action, EditorPlayMode::Action &playAction);
+	void ApplyPlayFrameAction(EditorAction action, EditorPlayMode::Action playAction);
+	void UpdatePlaySelectionState();
+	bool OpenRuntimeConsoleScript();
+	void DrawRuntimeInspectorAndState(const Scene &runtime);
+	bool UpdatePlayingFrame(float deltaTime, EditorAction action);
+	void OpenFailedPlayScene(const PlayFailureReplay &replay);
+	bool ApplyConsoleReplayRequest(const ConsolePanel::Request &consoleScript, const PlayFailureReplay *replay);
+	bool DrawEditingConsole(EditorAction action, ConsolePanel::Request &consoleScript);
+
 	EditorAction DrawMenuBar();
 	void DrawRecentProjectsMenu(bool enabled, EditorAction &action);
 	void DrawStartupSceneMenu(

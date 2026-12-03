@@ -200,6 +200,1201 @@ bool EditorScene::Initialize() {
 	return true;
 }
 
+bool EditorScene::HasUncapturedPlayShortcutInput() {
+	return !ui_.IsTextInputActive() && !ImGui::IsAnyItemActive() &&
+	       !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId |
+	                                        ImGuiPopupFlags_AnyPopupLevel) &&
+	       !gizmo_.IsUsing() && !gizmoEditActive_ &&
+	       !sceneViewPanel_.IsSelecting() && !document_.GetHistory().IsEditing() &&
+	       !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
+	       !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
+	       !ImGui::IsMouseDown(ImGuiMouseButton_Middle);
+}
+
+EditorPlayMode::Action EditorScene::ReadPlayFrameAction(EditorAction action) {
+	const auto &playSession = playMode_.GetSession();
+	const auto *loadedPlayScene = playSession.GetLoadedScenePath();
+	const std::filesystem::path noPlaySource;
+	const auto &playSource = loadedPlayScene ? *loadedPlayScene
+	                         : playMode_.IsPlaying() && !playUsesEditingScene_
+	                             ? playInitialScenePath_
+	                             : noPlaySource;
+	auto playAction = playMode_.DrawUI(ui_, !IsBusy(), exportConfig_,
+	                                   document_.GetFilePath(),
+	                                   project_.GetStartupScene(), playSource);
+	const bool playShortcutEnabled =
+	    input_.IsActive() && playInputWasActive_ && !exitQueued_ &&
+	    action == EditorAction::NONE && !cameraSettingsRequested_ &&
+	    !gridSettingsRequested_ && stage_ == DialogStage::IDLE &&
+	    HasUncapturedPlayShortcutInput();
+
+	playInputWasActive_ = input_.IsActive();
+
+	if (playAction == EditorPlayMode::Action::NONE) {
+		playAction =
+		    PlayShortcuts::Read(input_.GetKeyboard(), playMode_.IsPlaying(),
+		                        playMode_.IsPaused(), playShortcutEnabled);
+	}
+
+	return playAction;
+}
+
+SceneObjectId EditorScene::TakePendingPlayCamera(EditorAction action, EditorPlayMode::Action &playAction) {
+	const auto requestedCamera =
+	    std::exchange(pendingPlayCamera_, SceneObjectId{0});
+	const bool useRequestedCamera =
+	    requestedCamera != 0 && playAction == EditorPlayMode::Action::NONE &&
+	    action == EditorAction::NONE && !IsBusy() && !playMode_.IsPlaying() &&
+	    !exitQueued_;
+
+	if (useRequestedCamera) {
+		playAction = EditorPlayMode::Action::PLAY;
+	}
+
+	return useRequestedCamera ? requestedCamera : 0;
+}
+
+void EditorScene::ApplyPlayFrameAction(EditorAction action, EditorPlayMode::Action playAction) {
+	const auto requestedCamera = TakePendingPlayCamera(action, playAction);
+
+	if (playAction == EditorPlayMode::Action::STOP) {
+		playMode_.Stop();
+	}
+
+	if (playAction == EditorPlayMode::Action::RENDER_ERROR) {
+		playMode_.Stop();
+		ShowError("Could not create or resize the Game render target.");
+	}
+
+	if ((playAction == EditorPlayMode::Action::PLAY ||
+	     playAction == EditorPlayMode::Action::PLAY_STARTUP) &&
+	    !IsBusy()) {
+		const auto path = playAction == EditorPlayMode::Action::PLAY_STARTUP
+		                      ? project_.GetStartupScene()
+		                      : std::filesystem::path{};
+		StartPlay(path, requestedCamera);
+	}
+
+	if (playAction == EditorPlayMode::Action::RESTART && playMode_.IsPlaying()) {
+		RestartPlay();
+	}
+
+	if (playAction == EditorPlayMode::Action::TOGGLE_PAUSE) {
+		playMode_.TogglePause();
+	} else if (playAction == EditorPlayMode::Action::STEP) {
+		playMode_.RequestStep();
+	}
+}
+
+void EditorScene::UpdatePlaySelectionState() {
+	if (!playMode_.IsPlaying() && playSelectionActive_) {
+		ClearPlaySelection();
+	}
+
+	if (playMode_.IsPlaying() && !playSelectionActive_) {
+		try {
+			if (playUsesEditingScene_) {
+				const auto ids = selection_.GetIds();
+				playSelection_.Set(
+				    std::vector<SceneObjectId>(ids.begin(), ids.end()));
+			}
+			playHierarchyPanel_.Clear();
+			playSelectionActive_ = true;
+		} catch (const std::exception &error) {
+			Logger::Error(
+			    std::format("EditorScene::PlaySelection: {}", error.what()));
+			playMode_.Stop();
+			ShowError("Could not prepare runtime selection. Your editing scene "
+			          "is unchanged.");
+		}
+	}
+}
+
+bool EditorScene::OpenRuntimeConsoleScript() {
+	const auto script = consolePanel_.Draw(ui_, !IsBusy(), true);
+	if (!script.path.empty()) {
+		std::string error;
+		if (scriptEditorDialog_.ShowEdit(script.path, error, script.diagnostic,
+		                                 script.diagnosticPath)) {
+			playMode_.Stop();
+			ClearPlaySelection();
+			stage_ = DialogStage::EDIT_SCRIPT;
+		} else {
+			ShowError(std::move(error));
+		}
+		UpdateDialogs();
+		return true;
+	}
+	return false;
+}
+
+void EditorScene::DrawRuntimeInspectorAndState(const Scene &runtime) {
+	if (const auto copied = inspectorPanel_.DrawReadOnly(
+	        ui_, playMode_.GetSession().GetScene(),
+	        playSelection_.GetActiveId(),
+	        playMode_.GetSession().GetScriptState(
+	            playSelection_.GetActiveId()))) {
+		if (!clipboard_.CopyTransform(*copied)) {
+			ShowError("Could not copy an invalid runtime Transform.");
+		}
+	}
+
+	ui_.BeginDisabled(IsBusy());
+	const auto stateObject =
+	    playStatePanel_.Draw(ui_, playMode_.GetSession(), playInitialScenePath_);
+	ui_.EndDisabled();
+
+	if (!IsBusy() && playMode_.IsPlaying() && playSelectionActive_ &&
+	    runtime.Contains(stateObject)) {
+		try {
+			playSelection_.SelectOnly(stateObject);
+			playHierarchyPanel_.RequestReveal(stateObject);
+		} catch (const std::exception &error) {
+			Logger::Error(std::format(
+			    "EditorScene::SelectPlayStateObject: {}", error.what()));
+			ShowError("Could not select the runtime object.");
+		}
+	}
+}
+
+bool EditorScene::UpdatePlayingFrame(float deltaTime, EditorAction action) {
+	playFrame_ = true;
+
+	if (OpenRuntimeConsoleScript()) {
+		return true;
+	}
+	controlsPanel_.Draw();
+	const auto &runtime = playMode_.GetSession().GetScene();
+	const auto hierarchy =
+	    playHierarchyPanel_.Draw(ui_, runtime, playSelection_, false);
+
+	if (hierarchy.action == HierarchyPanel::Action::FRAME_SELECTED) {
+		action = EditorAction::FRAME_SELECTED;
+	}
+
+	ui_.BeginDisabled(true);
+	assetsPanel_.Draw(ui_, assets_);
+	historyPanel_.Draw(ui_, document_.GetHistory(), false);
+	ui_.EndDisabled();
+
+	const auto previousRevision = playMode_.GetSession().GetSceneRevision();
+	SceneObjectId playErrorObject = 0;
+	if (!sceneViewPanel_.DrawUI(ui_, gizmo_,
+	                            TransformGizmo::SelectionMode::SINGLE,
+	                            false)) {
+		playMode_.Stop();
+		ShowError("Could not create or resize the Scene render target.");
+	} else if (!playMode_.Update(deltaTime, input_,
+	                             sceneViewPanel_.GetInput().windowFocused ||
+	                                 hierarchy.windowFocused,
+	                             sceneViewPanel_.GetRenderTexture() != nullptr,
+	                             &playErrorObject, IsBusy())) {
+		ReportPlayUpdateFailure(playErrorObject, previousRevision);
+	}
+
+	SynchronizePlayScene();
+
+	if (playMode_.IsPlaying() &&
+	    !UpdatePlaySceneView(deltaTime, action, hierarchy.windowFocused)) {
+		playMode_.Stop();
+		ShowError("Play stopped because Scene rendering failed. Your "
+		          "editing scene is unchanged.");
+	}
+
+	DrawRuntimeInspectorAndState(runtime);
+
+	performancePanel_.Draw(ui_);
+
+	if (windowFocusRequest_) {
+		ui_.FocusWindow(windowFocusRequest_);
+	}
+
+	DrawGridSettings();
+	UpdateDialogs();
+
+	if (!playMode_.IsPlaying()) {
+		ClearPlaySelection();
+	}
+
+	return true;
+}
+
+void EditorScene::OpenFailedPlayScene(const PlayFailureReplay &replay) {
+	const auto path = *replay.failedScene;
+	const auto object = replay.failedObject;
+	const auto &editingPath = document_.GetFilePath();
+	const bool alreadyOpen = path.empty()
+	                             ? editingPath.empty()
+	                             : !editingPath.empty() && PathUtils::IsSameFile(editingPath, path);
+	if (alreadyOpen) {
+		FinishEdit();
+		if (object != 0) {
+			RevealReferenceObject(object);
+		}
+	} else if (!path.empty()) {
+		pendingOpenPath_ = path;
+		StartAction(EditorAction::OPEN_PATH, object);
+	}
+}
+
+bool EditorScene::ApplyConsoleReplayRequest(const ConsolePanel::Request &consoleScript, const PlayFailureReplay *replay) {
+	if (consoleScript.openFailedScene && replay && replay->failedScene &&
+	    consoleScript.logId == replay->logId) {
+		OpenFailedPlayScene(*replay);
+		UpdateDialogs();
+		return true;
+	}
+	if (consoleScript.retryPlay && playFailureReplay_ &&
+	    consoleScript.logId == playFailureReplay_->logId) {
+		const auto retry = *playFailureReplay_;
+		StartPlay(retry.path, retry.camera, true,
+		          consoleScript.playWithoutTestSave && retry.failedTestSave);
+		UpdateDialogs();
+		return true;
+	}
+	return false;
+}
+
+bool EditorScene::DrawEditingConsole(EditorAction action, ConsolePanel::Request &consoleScript) {
+	const auto *replay = !IsBusy() && action == EditorAction::NONE && playFailureReplay_
+	                         ? &*playFailureReplay_ : nullptr;
+	consoleScript = consolePanel_.Draw(
+	    ui_, !IsBusy(), false, replay ? replay->logId : 0,
+	    replay ? replay->path : std::filesystem::path{},
+	    replay ? replay->scriptPath : std::filesystem::path{},
+	    replay ? replay->failedScene : std::nullopt,
+	    replay && replay->failedTestSave);
+	return ApplyConsoleReplayRequest(consoleScript, replay);
+}
+
+struct EditorScene::EditingFrame {
+	EditorScene &editor;
+	Scene &scene;
+	EditorHistory &history;
+	EditorAction action;
+	bool wasBusy;
+	ConsolePanel::Request consoleScript;
+	SceneCheckPanel::Request checkedRequest;
+	HierarchyPanel::Result hierarchyRequest;
+	PrefabInspector::Request prefabRequest;
+	const InspectorPanel::ObjectRequest &objectRequest;
+	const InspectorPanel::ModelRequest &modelRequest;
+	const InspectorPanel::VisibilityRequest &visibilityRequest;
+	SceneObjectId colliderFitRequest = 0;
+	SceneObjectId sceneOpenObject = 0;
+	std::filesystem::path requestedModelPath;
+	std::filesystem::path requestedPrefab;
+	std::optional<std::size_t> historyRequest;
+	const SceneViewPanel::AssetDropRequest &modelDrop;
+	const SceneViewPanel::AssetDropRequest &sceneDrop;
+	bool hasCheckRequest = false;
+	bool hasPrefabRequest = false;
+	bool hasObjectRequest = false;
+	bool hasAssetDrop = false;
+
+	EditingFrame(EditorScene &editor, EditorAction action, ConsolePanel::Request consoleScript)
+	    : editor(editor), scene(editor.document_.GetScene()), history(editor.document_.GetHistory()),
+	      action(action), wasBusy(editor.IsBusy()), consoleScript(std::move(consoleScript)),
+	      objectRequest(editor.inspectorPanel_.GetObjectRequest()),
+	      modelRequest(editor.inspectorPanel_.GetModelRequest()),
+	      visibilityRequest(editor.inspectorPanel_.GetVisibilityRequest()),
+	      modelDrop(editor.sceneViewPanel_.GetModelDrop()), sceneDrop(editor.sceneViewPanel_.GetObjectDrop()) {}
+
+	bool CanApplyPanelRequest();
+	void DrawSceneCheck();
+	void DrawInspector();
+	bool DrawPanels();
+	void ApplyPrefabRequest();
+	void ApplyAssetRenameRequest();
+	void ApplyAssetCopyRequest(const AssetsPanel::MoveRequest &paste);
+	void ApplyAssetFileRequests();
+	void ApplyAssetReferenceRequest();
+	void ApplyPrefabAppendRequest();
+	void ApplyOpenSceneRequest();
+	void ApplyScriptRequest();
+	void ApplyClipRequest();
+	void ApplyAssetCreationRequests();
+	void ApplyHierarchyRequest();
+	void ApplyObjectAndReloadRequests();
+	bool CanReadHistoryOrShortcut();
+	void ApplyHistoryAndMenuRequests();
+	void ApplyPanelRequests();
+	bool IsSceneViewInputBlocked();
+	void UpdateSceneCamera(float deltaTime, const ViewportInput &viewport);
+	bool UpdatePreviewWithoutSceneTarget();
+	bool UpdateSceneViewRenderer(const RenderTexture &target, bool afterFraming,
+	    DirectX::XMFLOAT4X4 &view, DirectX::XMFLOAT4X4 &projection);
+	bool ApplySceneFraming(const RenderTexture &target, const ViewportInput &viewport, bool inputBlocked,
+	    DirectX::XMFLOAT4X4 &view, DirectX::XMFLOAT4X4 &projection);
+	bool PlaceSceneViewDrop(const RenderTexture &target);
+	bool BeginGizmoEdit(bool multipleSelection, SceneObjectId activeId, const Transform &beforeGizmo,
+	    const Transform &beforeLocal);
+	bool ApplySingleGizmoEdit(SceneObjectId activeId, SceneObject *selected, const Transform &singleGizmo);
+	bool ApplyGizmoChange(const RenderTexture &target, bool multipleSelection, SceneObjectId activeId,
+	    SceneObject *selected, const Transform &beforeGizmo, const Transform &beforeLocal,
+	    const Transform &singleGizmo);
+	Transform * ResolveGizmoTransform(bool multipleSelection, SceneObjectId activeId, const SceneObject *selected,
+	    Transform &singleGizmo);
+	bool DrawAndApplyGizmo(const RenderTexture &target, const ViewportInput &viewport, bool inputBlocked,
+	    const DirectX::XMFLOAT4X4 &view, const DirectX::XMFLOAT4X4 &projection,
+	    bool &blocksSelection);
+	void UpdateSceneSelection(bool inputBlocked, bool blocksSelection, const DirectX::XMFLOAT4X4 &view,
+	    const DirectX::XMFLOAT4X4 &projection);
+	bool UpdateSceneDebugOverlays();
+	bool DrawSceneView(float deltaTime);
+	bool Run(float deltaTime);
+};
+
+bool EditorScene::EditingFrame::CanApplyPanelRequest() {
+	return !editor.IsBusy() && action == EditorAction::NONE &&
+	       hierarchyRequest.action == HierarchyPanel::Action::NONE;
+}
+
+void EditorScene::EditingFrame::DrawSceneCheck() {
+	checkedRequest = editor.sceneCheckPanel_.Draw(
+	    editor.ui_, scene, editor.cameraController_.GetPose(), editor.exportConfig_.actions,
+	    history.GetCurrentStateId());
+	hasCheckRequest =
+	    checkedRequest.objectId != 0 || !checkedRequest.scenePath.empty() ||
+	    !checkedRequest.reloadPath.empty();
+
+	if (!wasBusy && checkedRequest.objectId != 0) {
+		editor.FinishEdit();
+
+		if (editor.selection_.SelectOnly(checkedRequest.objectId)) {
+			editor.hierarchyPanel_.RequestReveal(editor.selection_.GetActiveId());
+		}
+	}
+}
+
+void EditorScene::EditingFrame::DrawInspector() {
+	// ギズモ操作とInspectorの編集を、同じ履歴として混在させない
+	editor.ui_.BeginDisabled(editor.gizmo_.IsUsing() || editor.gizmoEditActive_ ||
+	                  editor.sceneViewPanel_.IsSelecting());
+	editor.inspectorPanel_.Draw(
+	    editor.ui_, scene, editor.selection_.GetActiveId(), editor.HasSingleSelection(), history,
+	    editor.clipboard_.GetTransform() != nullptr, &editor.models_, &editor.assets_,
+	    editor.exportConfig_.actions);
+	prefabRequest = editor.inspectorPanel_.GetPrefabRequest();
+	hasPrefabRequest =
+	    prefabRequest.action != PrefabInspector::Action::NONE;
+	hasObjectRequest =
+	    objectRequest.action != InspectorPanel::ObjectAction::NONE;
+	colliderFitRequest = editor.inspectorPanel_.GetColliderFitRequest();
+	editor.ui_.EndDisabled();
+
+	if (!wasBusy && !editor.inspectorPanel_.GetAssetRevealPath().empty()) {
+		editor.assetsPanel_.RequestReveal(editor.inspectorPanel_.GetAssetRevealPath());
+	}
+	const auto &sceneLocation = editor.inspectorPanel_.GetSceneLocationRequest();
+	if (!wasBusy && !sceneLocation.empty()) {
+		std::string error;
+		if (!ShellUtils::RevealLocationInExplorer(sceneLocation, error)) {
+			editor.ShowError(std::move(error));
+		}
+	}
+}
+
+bool EditorScene::EditingFrame::DrawPanels() {
+	editor.ui_.BeginDisabled(wasBusy);
+
+	DrawSceneCheck();
+
+	hierarchyRequest = editor.hierarchyPanel_.Draw(
+	    editor.ui_, scene, editor.selection_);
+
+	if (hierarchyRequest.selectionChanged) {
+		editor.FinishEdit();
+	}
+
+	DrawInspector();
+
+	requestedModelPath = editor.assetsPanel_.Draw(
+	    editor.ui_, editor.assets_,
+	    !editor.gizmo_.IsUsing() && !editor.gizmoEditActive_ &&
+	        !editor.sceneViewPanel_.IsSelecting(),
+	    editor.selection_.GetCount() == 1);
+	if (!wasBusy && editor.assetsPanel_.DidRefresh()) {
+		editor.sceneCheckPanel_.RequestRecheckIfOpen();
+	}
+	requestedPrefab = editor.assetsPanel_.GetPrefabAppendRequest();
+
+	historyRequest =
+	    editor.historyPanel_.Draw(editor.ui_, history,
+	                       !wasBusy && !editor.gizmo_.IsUsing() && !editor.gizmoEditActive_ &&
+	                           !editor.sceneViewPanel_.IsSelecting());
+
+	const auto selectionCount = editor.selection_.GetCount();
+	const auto toolbarMode = selectionCount == 0 ? TransformGizmo::SelectionMode::NONE
+	                         : selectionCount > 1
+	                             ? TransformGizmo::SelectionMode::MULTIPLE
+	                             : TransformGizmo::SelectionMode::SINGLE;
+	const bool sceneViewReady =
+	    editor.sceneViewPanel_.DrawUI(editor.ui_, editor.gizmo_, toolbarMode, true);
+	hasAssetDrop =
+	    !modelDrop.path.empty() || !sceneDrop.path.empty();
+
+	if (hierarchyRequest.windowFocused) {
+		editor.hierarchySelectionScope_ = true;
+	} else if (editor.sceneViewPanel_.GetInput().windowFocused) {
+		editor.hierarchySelectionScope_ = false;
+	}
+
+	editor.ui_.EndDisabled();
+
+	return sceneViewReady;
+}
+
+void EditorScene::EditingFrame::ApplyPrefabRequest() {
+	if (!wasBusy && hasPrefabRequest && CanApplyPanelRequest()) {
+		editor.FinishEdit();
+		std::string error;
+		bool success = true;
+
+		switch (prefabRequest.action) {
+		case PrefabInspector::Action::REFRESH:
+		case PrefabInspector::Action::REVERT:
+			success = PrefabInstances::Refresh(
+			    history, prefabRequest.root, error,
+			    prefabRequest.action == PrefabInspector::Action::REVERT);
+			break;
+		case PrefabInspector::Action::SAVE_ASSET:
+			success = PrefabInstances::SaveToAsset(history, prefabRequest.root,
+			                                       error);
+			if (success) {
+				editor.assets_.Refresh();
+			}
+
+			break;
+		case PrefabInspector::Action::UNPACK:
+			success =
+			    PrefabInstances::Unpack(history, prefabRequest.root, error);
+			break;
+		case PrefabInspector::Action::SELECT_ROOT:
+			editor.selection_.SelectOnly(prefabRequest.root);
+			editor.hierarchyPanel_.RequestReveal(prefabRequest.root);
+			break;
+		case PrefabInspector::Action::REVEAL_ASSET:
+			editor.assetsPanel_.RequestReveal(
+			    scene.FindObject(prefabRequest.root)->prefabLink->asset);
+			break;
+		case PrefabInspector::Action::NONE:
+			break;
+		}
+
+		if (!success) {
+			editor.ShowError(error);
+		}
+	}
+}
+
+void EditorScene::EditingFrame::ApplyAssetRenameRequest() {
+	const auto &rename = editor.assetsPanel_.GetRenameRequest();
+
+	if (!rename.empty() && CanApplyPanelRequest()) {
+		editor.FinishEdit();
+		editor.pendingRenamePath_ = rename;
+		editor.assetRenameName_ = PathUtils::ToUtf8(rename.filename());
+		editor.assetRenameError_.clear();
+		editor.assetRenameFailurePath_.clear();
+		editor.stage_ = DialogStage::RENAME_ASSET;
+	}
+}
+
+void EditorScene::EditingFrame::ApplyAssetCopyRequest(const AssetsPanel::MoveRequest &paste) {
+	if (!paste.sources.empty() && CanApplyPanelRequest()) {
+		std::string error;
+		auto copies = AssetUsage::CopyTo(paste.sources, paste.directory,
+		                                editor.assets_.GetRootDirectory(), editor.project_.GetRoot(), error);
+		if (copies.empty()) {
+			editor.ShowError(std::move(error));
+		} else {
+			editor.assets_.Refresh();
+			editor.assetsPanel_.RequestSelectResults(std::move(copies));
+		}
+	}
+}
+
+void EditorScene::EditingFrame::ApplyAssetFileRequests() {
+	const auto &paste = editor.assetsPanel_.GetPasteRequest();
+	const bool cutPaste = !paste.sources.empty() && editor.assetsPanel_.IsCutPaste();
+	const auto &move = cutPaste ? paste : editor.assetsPanel_.GetMoveRequest();
+
+	if (!move.sources.empty() && CanApplyPanelRequest()) {
+		AssetUsage::Moves moves;
+		for (const auto &source : move.sources) {
+			if (!PathUtils::IsSameFile(source.parent_path(), move.directory)) {
+				moves.emplace_back(source, move.directory / source.filename());
+			}
+		}
+
+		if (!moves.empty())
+			editor.FinishEdit();
+
+		std::string error;
+		std::filesystem::path failurePath;
+		bool nameConflict = false;
+		if (!moves.empty() && !editor.RelocateAssets(moves, error, failurePath, &nameConflict)) {
+			editor.ShowError(std::move(error));
+			editor.failedAssetMoves_ = std::move(moves);
+			editor.assetMoveFailurePath_ = std::move(failurePath);
+			editor.assetMoveNameConflict_ = nameConflict;
+			editor.failedAssetMoveWasCutPaste_ = cutPaste;
+		} else if (cutPaste) {
+			editor.assetsPanel_.FinishPaste();
+		}
+	}
+
+	ApplyAssetRenameRequest();
+
+	if (!cutPaste) {
+		ApplyAssetCopyRequest(paste);
+	}
+}
+
+void EditorScene::EditingFrame::ApplyAssetReferenceRequest() {
+	const auto &recycle = editor.assetsPanel_.GetRecycleRequest();
+	const auto &references = editor.assetsPanel_.GetReferenceRequest();
+
+	if ((!recycle.empty() || !references.empty()) && CanApplyPanelRequest()) {
+		editor.FinishEdit();
+		const bool moveToRecycleBin = !recycle.empty();
+		editor.pendingAssetPaths_ = moveToRecycleBin ? recycle : references;
+		editor.assetReferenceFilter_.clear();
+		editor.CheckAssetReferences(moveToRecycleBin);
+		editor.stage_ = moveToRecycleBin ? DialogStage::RECYCLE_ASSET
+		                          : DialogStage::ASSET_REFERENCES;
+	}
+}
+
+void EditorScene::EditingFrame::ApplyPrefabAppendRequest() {
+	if (!requestedPrefab.empty() && CanApplyPanelRequest()) {
+		editor.AppendPrefab(requestedPrefab);
+	}
+}
+
+void EditorScene::EditingFrame::ApplyOpenSceneRequest() {
+	const bool openSceneFromCheck = !checkedRequest.scenePath.empty();
+	const auto &requestedScene = openSceneFromCheck
+	                                 ? checkedRequest.scenePath
+	                                 : editor.assetsPanel_.GetSceneOpenRequest();
+	if (!requestedScene.empty() && CanApplyPanelRequest()) {
+		sceneOpenObject = openSceneFromCheck ? checkedRequest.destinationObjectId : 0;
+		const bool sameScene =
+		    !editor.document_.GetFilePath().empty() &&
+		    PathUtils::IsSameFile(requestedScene, editor.document_.GetFilePath());
+		if (!sameScene) {
+			// 保存確認が終わるまで、表示中の選択が変わっても開く対象を保持する。
+			editor.pendingOpenPath_ = requestedScene;
+			action = openSceneFromCheck ? EditorAction::OPEN_SCENE_CHECK_REFERENCE
+			                            : EditorAction::OPEN_PATH;
+		} else if (sceneOpenObject != 0) {
+			editor.FinishEdit();
+			editor.RevealReferenceObject(sceneOpenObject);
+		}
+	}
+}
+
+void EditorScene::EditingFrame::ApplyScriptRequest() {
+	const auto &inspectorScript = editor.inspectorPanel_.GetScriptEditRequest();
+	const bool editScriptFromCheck = !checkedRequest.scriptPath.empty();
+	const auto &scriptEdit = editScriptFromCheck ? checkedRequest.scriptPath
+	                         : !consoleScript.path.empty() ? consoleScript.path
+	                         : !inspectorScript.empty() ? inspectorScript
+	                                                   : editor.assetsPanel_.GetScriptEditRequest();
+	if ((editor.assetsPanel_.IsScriptCreateRequested() || !scriptEdit.empty()) &&
+	    CanApplyPanelRequest()) {
+		editor.FinishEdit();
+		std::string error;
+		const bool opened =
+		    !scriptEdit.empty()
+		        ? editor.scriptEditorDialog_.ShowEdit(
+		              scriptEdit, error, editScriptFromCheck
+		                                     ? checkedRequest.scriptDiagnostic
+		                                     : consoleScript.diagnostic,
+		              editScriptFromCheck ? std::filesystem::path{}
+		                                  : consoleScript.diagnosticPath)
+		        : editor.scriptEditorDialog_.ShowCreate(
+		              editor.assets_.GetRootDirectory(),
+		              editor.assetsPanel_.GetOpenDirectory(), error);
+		if (opened) {
+			editor.stage_ = editScriptFromCheck ? DialogStage::EDIT_SCENE_CHECK_SCRIPT
+			                             : DialogStage::EDIT_SCRIPT;
+		} else {
+			editor.ShowError(error);
+		}
+	}
+}
+
+void EditorScene::EditingFrame::ApplyClipRequest() {
+	const auto &clipEdit = editor.assetsPanel_.GetAnimationClipEditRequest();
+	if ((editor.assetsPanel_.IsAnimationClipCreateRequested() || !clipEdit.empty()) &&
+	    CanApplyPanelRequest()) {
+		editor.FinishEdit();
+		try {
+			std::string error;
+			if (clipEdit.empty()) {
+				editor.animationClipEditor_.ShowCreate(AssetFolders::Resolve(
+				    editor.assets_.GetRootDirectory(), editor.assetsPanel_.GetOpenDirectory()));
+				editor.stage_ = DialogStage::EDIT_ANIMATION_CLIP;
+			} else if (editor.animationClipEditor_.ShowEdit(clipEdit, editor.document_.GetScene(), error)) {
+				editor.stage_ = DialogStage::EDIT_ANIMATION_CLIP;
+			} else {
+				editor.ShowError(std::move(error));
+			}
+		} catch (const std::exception &error) {
+			editor.ShowError(error.what());
+		}
+	}
+}
+
+void EditorScene::EditingFrame::ApplyAssetCreationRequests() {
+	if (editor.assetsPanel_.IsPrefabCreateRequested() &&
+	    editor.selection_.GetCount() == 1 && CanApplyPanelRequest()) {
+		editor.FinishEdit();
+		std::string error;
+		if (editor.prefabCreateDialog_.Show(
+		        scene, editor.selection_.GetActiveId(), editor.assets_.GetRootDirectory(),
+		        editor.assetsPanel_.GetOpenDirectory(), error)) {
+			editor.stage_ = DialogStage::CREATE_PREFAB;
+		} else {
+			editor.ShowError(error);
+		}
+	}
+
+	const auto import = editor.assetsPanel_.GetImportRequest();
+	if (import &&
+	    CanApplyPanelRequest()) {
+		try {
+			editor.FinishEdit();
+			editor.assetImportDialog_.Show(editor.assets_, editor.assetsPanel_.GetOpenDirectory(), *import);
+			editor.stage_ = DialogStage::IMPORT_ASSET;
+		} catch (const std::exception &error) {
+			Logger::Error(std::format("EditorScene::ImportAsset: {}", error.what()));
+			editor.ShowError("Could not open asset import. See the log for details.");
+		}
+	}
+}
+
+void EditorScene::EditingFrame::ApplyHierarchyRequest() {
+	if (hierarchyRequest.action != HierarchyPanel::Action::NONE) {
+		// 編集中の内容を、物体を消す前に確定する
+		editor.FinishEdit();
+
+		try {
+			switch (hierarchyRequest.action) {
+			case HierarchyPanel::Action::REPARENT_OBJECTS:
+				if (!editor.document_.GetHistory().SetParent(
+				        hierarchyRequest.parentObjects,
+				        hierarchyRequest.parentId,
+				        hierarchyRequest.keepWorld)) {
+					editor.ShowError("Could not change parent. A parent cannot be "
+					          "one of its descendants. If the world "
+					          "transform requires shear, hold Alt while "
+					          "dropping to keep the local transform.");
+				} else {
+					editor.hierarchyPanel_.RequestReveal(editor.selection_.GetActiveId());
+				}
+
+				break;
+			case HierarchyPanel::Action::CREATE_EMPTY:
+				editor.CreateObject(SceneObject{});
+				break;
+			case HierarchyPanel::Action::DELETE_OBJECTS:
+				editor.DeleteSelectedObjects();
+				break;
+			case HierarchyPanel::Action::COPY_OBJECTS:
+				editor.CopySelectedObjects(false);
+				break;
+			case HierarchyPanel::Action::DUPLICATE_OBJECTS:
+				editor.DuplicateSelectedObjects();
+				break;
+			case HierarchyPanel::Action::RENAME_OBJECT:
+				if (editor.HasSingleSelection()) {
+					editor.inspectorPanel_.RequestRename(editor.selection_.GetActiveId());
+				}
+
+				break;
+			case HierarchyPanel::Action::FRAME_SELECTED:
+				editor.frameRequest_ = FrameRequest::SELECTED;
+				break;
+			case HierarchyPanel::Action::HIDE_OBJECTS:
+				editor.ChangeVisibility(editor.selection_.GetIds(), false);
+				break;
+			case HierarchyPanel::Action::SHOW_OBJECTS:
+				editor.ChangeVisibility(editor.selection_.GetIds(), true);
+				break;
+			case HierarchyPanel::Action::NONE:
+				break;
+			}
+		} catch (const std::exception &error) {
+			Logger::Error(std::format(
+			    "EditorScene: 物体の編集に失敗しました: {}", error.what()));
+
+			editor.ShowError(
+			    "Could not edit the object. See the log for details.");
+		}
+	}
+}
+
+void EditorScene::EditingFrame::ApplyObjectAndReloadRequests() {
+	if (colliderFitRequest != 0 && CanApplyPanelRequest()) {
+		editor.FitCollider(colliderFitRequest);
+	}
+
+	if (!checkedRequest.reloadPath.empty() && CanApplyPanelRequest()) {
+		editor.ReloadAsset(checkedRequest.reloadPath);
+	}
+
+	if (!editor.IsBusy() && !requestedModelPath.empty()) {
+		editor.PlaceModel(requestedModelPath);
+	}
+
+	if (modelRequest.objectId != 0 && CanApplyPanelRequest()) {
+		editor.AssignModel(modelRequest.objectId, modelRequest.path);
+	}
+
+	if (visibilityRequest.objectId != 0 && CanApplyPanelRequest()) {
+		editor.ChangeVisibility({&visibilityRequest.objectId, 1},
+		                 visibilityRequest.visible);
+	}
+
+	if (!editor.IsBusy() && action == EditorAction::NONE && hasObjectRequest &&
+	    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
+		editor.ApplyInspectorRequest(objectRequest);
+	}
+}
+
+bool EditorScene::EditingFrame::CanReadHistoryOrShortcut() {
+	return
+	    action == EditorAction::NONE && colliderFitRequest == 0 &&
+	    !hasAssetDrop && modelRequest.objectId == 0 &&
+	    visibilityRequest.objectId == 0 && !hasObjectRequest &&
+	    !hasCheckRequest && requestedPrefab.empty();
+}
+
+void EditorScene::EditingFrame::ApplyHistoryAndMenuRequests() {
+	if (!editor.IsBusy()) {
+		const bool canReadHistoryOrShortcut = CanReadHistoryOrShortcut();
+
+		if (canReadHistoryOrShortcut && historyRequest &&
+		    requestedModelPath.empty() &&
+		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
+			editor.RestoreHistory(*historyRequest);
+		}
+
+		if (canReadHistoryOrShortcut && !historyRequest) {
+			const bool objectPanelFocused =
+			    hierarchyRequest.windowFocused ||
+			    editor.sceneViewPanel_.GetInput().windowFocused;
+
+			action = editor.ReadShortcut(objectPanelFocused);
+		}
+
+		if (action != EditorAction::NONE) {
+			editor.StartAction(action, action == EditorAction::OPEN_SCENE_CHECK_REFERENCE
+			                        ? sceneOpenObject : 0);
+		}
+	}
+}
+
+void EditorScene::EditingFrame::ApplyPanelRequests() {
+	if (wasBusy) {
+		return;
+	}
+	ApplyAssetFileRequests();
+	ApplyAssetReferenceRequest();
+	ApplyPrefabAppendRequest();
+	ApplyOpenSceneRequest();
+	ApplyScriptRequest();
+	ApplyClipRequest();
+	ApplyAssetCreationRequests();
+	ApplyHierarchyRequest();
+	ApplyObjectAndReloadRequests();
+	ApplyHistoryAndMenuRequests();
+}
+
+bool EditorScene::EditingFrame::IsSceneViewInputBlocked() {
+	return
+	    wasBusy || editor.IsBusy() || action != EditorAction::NONE ||
+	    hasCheckRequest || hasPrefabRequest ||
+	    !requestedModelPath.empty() ||
+	    !requestedPrefab.empty() || hasAssetDrop ||
+	    modelRequest.objectId != 0 || visibilityRequest.objectId != 0 ||
+	    colliderFitRequest != 0 || hasObjectRequest ||
+	    historyRequest.has_value() ||
+	    hierarchyRequest.action != HierarchyPanel::Action::NONE;
+}
+
+void EditorScene::EditingFrame::UpdateSceneCamera(float deltaTime, const ViewportInput &viewport) {
+	ViewportInput cameraInput = viewport;
+
+	if (editor.gizmo_.IsUsing() || editor.sceneViewPanel_.IsSelecting()) {
+		cameraInput = {};
+	}
+
+	Transform orbitTransform;
+	const DirectX::XMFLOAT3 *orbitTarget = nullptr;
+
+	if (cameraInput.leftPressed && editor.input_.GetKeyboard().IsDown(Key::ALT)) {
+		if (editor.selection_.GetCount() == 1) {
+			if (SceneHierarchy::GetWorldPosition(
+			        scene, editor.selection_.GetActiveId(), orbitTransform.translation)) {
+				orbitTarget = &orbitTransform.translation;
+			}
+		} else if (SelectionPivot::Make(scene, editor.selection_,
+		                                SelectionPivot::Mode::CENTER,
+		                                orbitTransform)) {
+			orbitTarget = &orbitTransform.translation;
+		}
+	}
+
+	editor.cameraController_.Update(editor.input_, cameraInput, deltaTime, orbitTarget);
+}
+
+bool EditorScene::EditingFrame::UpdatePreviewWithoutSceneTarget() {
+	editor.sceneViewPanel_.CancelSelection();
+
+	if (editor.gizmoEditActive_) {
+		history.CommitEdit();
+		editor.gizmoEditActive_ = false;
+	}
+
+	editor.gizmo_.Cancel();
+
+	if (editor.windowFocusRequest_) {
+		editor.ui_.FocusWindow(editor.windowFocusRequest_);
+	}
+
+	return editor.playMode_.UpdatePreview(scene, editor.cameraController_.GetPose());
+}
+
+bool EditorScene::EditingFrame::UpdateSceneViewRenderer(const RenderTexture &target, bool afterFraming,
+	    DirectX::XMFLOAT4X4 &view, DirectX::XMFLOAT4X4 &projection) {
+	if (!editor.renderer_.SetCameraPose(editor.cameraController_.GetPose())) {
+		Logger::Error(afterFraming
+		                  ? "EditorScene: 移動後のカメラの姿勢が無効です。"
+		                  : "EditorScene: カメラの姿勢が無効です。");
+		return false;
+	}
+	if (!editor.renderer_.SetCameraSettings(editor.sceneProjection_) ||
+	    !editor.renderer_.SetFallbackAmbient(editor.exportConfig_.lighting.ambient) ||
+	    !editor.renderer_.Update(target.GetWidth(), target.GetHeight())) {
+		return false;
+	}
+	if (!editor.renderer_.GetCameraMatrices(view, projection)) {
+		Logger::Error(afterFraming
+		                  ? "EditorScene: 移動後のカメラ行列を取得できませんでした。"
+		                  : "EditorScene: カメラ行列を取得できませんでした。");
+		return false;
+	}
+	return true;
+}
+
+bool EditorScene::EditingFrame::ApplySceneFraming(const RenderTexture &target, const ViewportInput &viewport, bool inputBlocked,
+	    DirectX::XMFLOAT4X4 &view, DirectX::XMFLOAT4X4 &projection) {
+	FrameRequest frameRequest = editor.frameRequest_;
+	editor.frameRequest_ = FrameRequest::NONE;
+
+	if (!inputBlocked && frameRequest == FrameRequest::NONE) {
+		frameRequest =
+		    editor.ReadFrameShortcut(viewport, hierarchyRequest.windowFocused);
+	}
+
+	if (frameRequest != FrameRequest::NONE &&
+	    editor.FrameObjects(frameRequest, projection)) {
+		// 移動後のカメラを、ギズモや選択判定にも同じフレームで反映する
+		if (!UpdateSceneViewRenderer(target, true, view, projection)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+bool EditorScene::EditingFrame::PlaceSceneViewDrop(const RenderTexture &target) {
+	if (!wasBusy && CanApplyPanelRequest() &&
+	    hasAssetDrop) {
+		Ray ray;
+		const auto &drop = sceneDrop.path.empty() ? modelDrop : sceneDrop;
+
+		if (!editor.renderer_.CreatePickingRay(drop.imagePosition.x,
+		                                drop.imagePosition.y, ray)) {
+			editor.ShowError("Could not determine the asset placement position.");
+		} else {
+			const bool placed = sceneDrop.path.empty()
+			                        ? editor.PlaceModel(drop.path, &ray)
+			                        : editor.PlaceDroppedObjects(drop.path, ray);
+			if (placed &&
+			    !editor.renderer_.Update(target.GetWidth(), target.GetHeight())) {
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+bool EditorScene::EditingFrame::BeginGizmoEdit(bool multipleSelection, SceneObjectId activeId, const Transform &beforeGizmo,
+	    const Transform &beforeLocal) {
+	if (!editor.gizmoEditActive_) {
+		if (multipleSelection) {
+			// ギズモ用の値だけが変わった段階で、全物体の開始値を保持する
+			if (!history.BeginTransforms(editor.selection_.GetIds())) {
+				Logger::Error("EditorScene: "
+				              "複数物体の編集履歴を開始できませんでした。");
+				return false;
+			}
+
+			editor.selectionGizmoStart_ = beforeGizmo;
+		} else if (!history.BeginTransform(activeId, beforeLocal)) {
+			Logger::Error(
+			    "EditorScene: ギズモの編集履歴を開始できませんでした。");
+			return false;
+		}
+
+		editor.gizmoEditActive_ = true;
+	}
+
+	return true;
+}
+
+bool EditorScene::EditingFrame::ApplySingleGizmoEdit(SceneObjectId activeId, SceneObject *selected, const Transform &singleGizmo) {
+	bool applied = true;
+	switch (editor.gizmo_.GetOperation()) {
+	case TransformGizmo::Operation::TRANSLATE:
+		applied = SceneHierarchy::SetWorldPosition(
+		    scene, activeId, singleGizmo.translation);
+		break;
+	case TransformGizmo::Operation::ROTATE:
+		applied = SceneHierarchy::SetWorldPose(scene, activeId,
+		                                       singleGizmo.translation,
+		                                       singleGizmo.rotation);
+		break;
+	case TransformGizmo::Operation::SCALE:
+		// 単体の拡縮は親のワールド拡縮ではなく、Inspectorと同じローカルの値を編集する。
+		if (TransformUtils::IsValid(singleGizmo))
+			selected->transform.scale = singleGizmo.scale;
+		else
+			applied = false;
+		break;
+	}
+
+	if (!applied)
+		editor.FinishEdit();
+	return applied;
+}
+
+bool EditorScene::EditingFrame::ApplyGizmoChange(const RenderTexture &target, bool multipleSelection, SceneObjectId activeId,
+	    SceneObject *selected, const Transform &beforeGizmo, const Transform &beforeLocal,
+	    const Transform &singleGizmo) {
+	if (!BeginGizmoEdit(multipleSelection, activeId, beforeGizmo, beforeLocal)) {
+		return false;
+	}
+
+	bool applied = true;
+
+	if (multipleSelection) {
+		applied = history.UpdateTransforms(editor.selectionGizmoStart_,
+		                                   editor.selectionGizmoTransform_);
+
+		if (!applied) {
+			// 無効な変形は反映せず、直前の有効な状態で編集を確定する
+			editor.selectionGizmoTransform_ = beforeGizmo;
+			editor.FinishEdit();
+			Logger::Error("EditorScene: 複数物体の変形情報が無効です。");
+		}
+	}
+
+	if (!multipleSelection) {
+		applied = ApplySingleGizmoEdit(activeId, selected, singleGizmo);
+	}
+
+	if (applied &&
+	    !editor.renderer_.Update(target.GetWidth(), target.GetHeight())) {
+		return false;
+	}
+	return true;
+}
+
+Transform *EditorScene::EditingFrame::ResolveGizmoTransform(bool multipleSelection, SceneObjectId activeId, const SceneObject *selected,
+	    Transform &singleGizmo) {
+	Transform *transform = nullptr;
+
+	if (multipleSelection) {
+		if (editor.gizmoEditActive_ ||
+		    editor.MakeSelectionTransform(editor.selectionGizmoTransform_)) {
+			transform = &editor.selectionGizmoTransform_;
+		}
+	} else if (editor.HasSingleSelection() && selected) {
+		SceneWorldTransform world;
+
+		if (SceneHierarchy::GetWorldTransform(scene, activeId, world)) {
+			singleGizmo = selected->transform;
+			singleGizmo.translation = world.GetPosition();
+			singleGizmo.rotation = world.rotation;
+			transform = &singleGizmo;
+		}
+	}
+
+	return transform;
+}
+
+bool EditorScene::EditingFrame::DrawAndApplyGizmo(const RenderTexture &target, const ViewportInput &viewport, bool inputBlocked,
+	    const DirectX::XMFLOAT4X4 &view, const DirectX::XMFLOAT4X4 &projection,
+	    bool &blocksSelection) {
+	const SceneObjectId activeId = editor.selection_.GetActiveId();
+	const bool multipleSelection = editor.selection_.GetCount() > 1;
+	const auto selectionMode = multipleSelection
+	                               ? TransformGizmo::SelectionMode::MULTIPLE
+	                               : TransformGizmo::SelectionMode::SINGLE;
+
+	SceneObject *selected = scene.FindObject(activeId);
+
+	Transform singleGizmo;
+	const Transform beforeLocal = selected ? selected->transform : Transform{};
+	auto *transform = ResolveGizmoTransform(multipleSelection, activeId, selected, singleGizmo);
+
+	const Transform beforeGizmo = transform ? *transform : Transform{};
+
+	const bool gizmoEnabled =
+	    !inputBlocked && transform != nullptr && viewport.applicationFocused &&
+	    !viewport.rightDown && !viewport.middleDown && !ImGui::GetIO().KeyAlt &&
+	    (!viewport.widgetActive || editor.gizmo_.IsUsing());
+
+	const auto gizmoResult =
+	    editor.sceneViewPanel_.DrawGizmo(editor.ui_, editor.gizmo_, view, projection, activeId,
+	                              transform, gizmoEnabled, selectionMode);
+
+	if (gizmoResult.changed &&
+	    !ApplyGizmoChange(target, multipleSelection, activeId, selected, beforeGizmo, beforeLocal,
+	                      singleGizmo)) {
+		return false;
+	}
+
+	if (editor.gizmoEditActive_ && !editor.gizmo_.IsUsing()) {
+		history.CommitEdit();
+		editor.gizmoEditActive_ = false;
+	}
+
+	blocksSelection = gizmoResult.blocksSelection;
+	return true;
+}
+
+void EditorScene::EditingFrame::UpdateSceneSelection(bool inputBlocked, bool blocksSelection, const DirectX::XMFLOAT4X4 &view,
+	    const DirectX::XMFLOAT4X4 &projection) {
+	const auto selectionRequest = editor.sceneViewPanel_.UpdateSelection(
+	    editor.ui_, !inputBlocked, blocksSelection);
+
+	try {
+		if (editor.ApplySceneSelection(selectionRequest, view, projection)) {
+			editor.FinishEdit();
+		}
+	} catch (const std::exception &error) {
+		Logger::Error(std::format(
+		    "EditorScene: 物体の選択に失敗しました: {}", error.what()));
+		editor.ShowError("Could not select objects. See the log for details.");
+	}
+}
+
+bool EditorScene::EditingFrame::UpdateSceneDebugOverlays() {
+	// ギズモによる再更新とクリック選択が終わってから登録する
+	if (editor.showGrid_ && !editor.sceneGrid_.Update(editor.renderer_, editor.cameraController_.GetPose().position,
+	                                    editor.sceneProjection_.farClip)) {
+		Logger::Error("EditorScene: グリッドを登録できませんでした。");
+		return false;
+	}
+
+	if (editor.showSelectedColliders_ &&
+	    !editor.colliderBounds_.Update(editor.renderer_, scene, editor.selection_.GetIds())) {
+		Logger::Error("EditorScene: 衝突形状を表示できませんでした。");
+		return false;
+	}
+
+	if (editor.showObjectMarkers_ &&
+	    !editor.objectMarkers_.Update(editor.renderer_, scene, editor.selection_.GetIds())) {
+		Logger::Error("EditorScene: 物体の目印を登録できませんでした。");
+		return false;
+	}
+
+	for (const SceneObjectId id : editor.selection_.GetIds()) {
+		if (!CameraFrustum::Update(editor.renderer_, scene, id, editor.exportConfig_.width,
+		                           editor.exportConfig_.height)) {
+			Logger::Error(
+			    "EditorScene: カメラの撮影範囲を登録できませんでした。");
+			return false;
+		}
+
+		if (!editor.selectionBounds_.Update(editor.renderer_, id)) {
+			Logger::Error(
+			    "EditorScene: 選択物体の外接ボックスを登録できませんでした。");
+			return false;
+		}
+	}
+
+	// 全ての線を登録した後、一度だけ頂点バッファへ転送する
+	if (!editor.renderer_.UpdateDebugLines()) {
+		Logger::Error("EditorScene: 線の頂点バッファを更新できませんでした。");
+		return false;
+	}
+
+	return true;
+}
+
+bool EditorScene::EditingFrame::DrawSceneView(float deltaTime) {
+	const bool inputBlocked = IsSceneViewInputBlocked();
+	ViewportInput viewport = editor.sceneViewPanel_.GetInput();
+	if (inputBlocked) {
+		viewport = {};
+	}
+	UpdateSceneCamera(deltaTime, viewport);
+
+	auto *target = editor.sceneViewPanel_.GetRenderTexture();
+	if (!target) {
+		return UpdatePreviewWithoutSceneTarget();
+	}
+
+	DirectX::XMFLOAT4X4 view;
+	DirectX::XMFLOAT4X4 projection;
+	if (!UpdateSceneViewRenderer(*target, false, view, projection) ||
+	    !ApplySceneFraming(*target, viewport, inputBlocked, view, projection) ||
+	    !PlaceSceneViewDrop(*target)) {
+		return false;
+	}
+
+	bool blocksSelection = false;
+	if (!DrawAndApplyGizmo(*target, viewport, inputBlocked, view, projection, blocksSelection)) {
+		return false;
+	}
+	UpdateSceneSelection(inputBlocked, blocksSelection, view, projection);
+	if (!UpdateSceneDebugOverlays()) {
+		return false;
+	}
+	if (editor.windowFocusRequest_) {
+		editor.ui_.FocusWindow(editor.windowFocusRequest_);
+	}
+	return editor.playMode_.UpdatePreview(scene, editor.cameraController_.GetPose());
+}
+
+bool EditorScene::EditingFrame::Run(float deltaTime) {
+	if (!DrawPanels()) {
+		return false;
+	}
+	editor.performancePanel_.Draw(editor.ui_);
+	if (!editor.gizmoEditActive_ && !ImGui::IsAnyItemActive()) {
+		history.CommitEdit();
+	}
+	ApplyPrefabRequest();
+	ApplyPanelRequests();
+	editor.UpdateDialogs();
+
+	// 消えた物体だけを除き、残っている選択は維持する
+	if (editor.selection_.RemoveMissing(scene)) {
+		editor.FinishEdit();
+	}
+	return DrawSceneView(deltaTime);
+}
+
 bool EditorScene::Update(float deltaTime) {
 	if (!std::isfinite(deltaTime) || deltaTime < 0.0f) {
 		Logger::Error("EditorScene::Update: 経過時間が無効です。");
@@ -228,194 +1423,10 @@ bool EditorScene::Update(float deltaTime) {
 		playMode_.Stop();
 	}
 
-	const auto &playSession = playMode_.GetSession();
-	const auto *loadedPlayScene = playSession.GetLoadedScenePath();
-	const std::filesystem::path noPlaySource;
-	const auto &playSource = loadedPlayScene ? *loadedPlayScene
-	                         : playMode_.IsPlaying() && !playUsesEditingScene_
-	                             ? playInitialScenePath_
-	                             : noPlaySource;
-	auto playAction = playMode_.DrawUI(ui_, !IsBusy(), exportConfig_,
-	                                   document_.GetFilePath(),
-	                                   project_.GetStartupScene(), playSource);
-	const bool playShortcutEnabled =
-	    input_.IsActive() && playInputWasActive_ && !exitQueued_ &&
-	    action == EditorAction::NONE && !cameraSettingsRequested_ &&
-	    !gridSettingsRequested_ && stage_ == DialogStage::IDLE &&
-	    !ui_.IsTextInputActive() && !ImGui::IsAnyItemActive() &&
-	    !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId |
-	                                     ImGuiPopupFlags_AnyPopupLevel) &&
-	    !gizmo_.IsUsing() && !gizmoEditActive_ &&
-	    !sceneViewPanel_.IsSelecting() && !document_.GetHistory().IsEditing() &&
-	    !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
-	    !ImGui::IsMouseDown(ImGuiMouseButton_Right) &&
-	    !ImGui::IsMouseDown(ImGuiMouseButton_Middle);
-
-	playInputWasActive_ = input_.IsActive();
-
-	if (playAction == EditorPlayMode::Action::NONE) {
-		playAction =
-		    PlayShortcuts::Read(input_.GetKeyboard(), playMode_.IsPlaying(),
-		                        playMode_.IsPaused(), playShortcutEnabled);
-	}
-
-	const auto requestedCamera =
-	    std::exchange(pendingPlayCamera_, SceneObjectId{0});
-	const bool useRequestedCamera =
-	    requestedCamera != 0 && playAction == EditorPlayMode::Action::NONE &&
-	    action == EditorAction::NONE && !IsBusy() && !playMode_.IsPlaying() &&
-	    !exitQueued_;
-
-	if (useRequestedCamera) {
-		playAction = EditorPlayMode::Action::PLAY;
-	}
-
-	if (playAction == EditorPlayMode::Action::STOP) {
-		playMode_.Stop();
-	}
-
-	if (playAction == EditorPlayMode::Action::RENDER_ERROR) {
-		playMode_.Stop();
-		ShowError("Could not create or resize the Game render target.");
-	}
-
-	if ((playAction == EditorPlayMode::Action::PLAY ||
-	     playAction == EditorPlayMode::Action::PLAY_STARTUP) &&
-	    !IsBusy()) {
-		const auto path = playAction == EditorPlayMode::Action::PLAY_STARTUP
-		                      ? project_.GetStartupScene()
-		                      : std::filesystem::path{};
-		StartPlay(path, useRequestedCamera ? requestedCamera : 0);
-	}
-
-	if (playAction == EditorPlayMode::Action::RESTART && playMode_.IsPlaying()) {
-		RestartPlay();
-	}
-
-	if (playAction == EditorPlayMode::Action::TOGGLE_PAUSE) {
-		playMode_.TogglePause();
-	} else if (playAction == EditorPlayMode::Action::STEP) {
-		playMode_.RequestStep();
-	}
-
-	if (!playMode_.IsPlaying() && playSelectionActive_) {
-		ClearPlaySelection();
-	}
-
-	if (playMode_.IsPlaying() && !playSelectionActive_) {
-		try {
-			if (playUsesEditingScene_) {
-				const auto ids = selection_.GetIds();
-				playSelection_.Set(
-				    std::vector<SceneObjectId>(ids.begin(), ids.end()));
-			}
-			playHierarchyPanel_.Clear();
-			playSelectionActive_ = true;
-		} catch (const std::exception &error) {
-			Logger::Error(
-			    std::format("EditorScene::PlaySelection: {}", error.what()));
-			playMode_.Stop();
-			ShowError("Could not prepare runtime selection. Your editing scene "
-			          "is unchanged.");
-		}
-	}
-
-	SceneObjectId playErrorObject = 0;
+	ApplyPlayFrameAction(action, ReadPlayFrameAction(action));
+	UpdatePlaySelectionState();
 	if (playMode_.IsPlaying()) {
-		playFrame_ = true;
-
-		const auto script = consolePanel_.Draw(ui_, !IsBusy(), true);
-		if (!script.path.empty()) {
-			std::string error;
-			if (scriptEditorDialog_.ShowEdit(script.path, error, script.diagnostic,
-			                                 script.diagnosticPath)) {
-				playMode_.Stop();
-				ClearPlaySelection();
-				stage_ = DialogStage::EDIT_SCRIPT;
-			} else {
-				ShowError(std::move(error));
-			}
-			UpdateDialogs();
-			return true;
-		}
-		controlsPanel_.Draw();
-		const auto &runtime = playMode_.GetSession().GetScene();
-		const auto hierarchy =
-		    playHierarchyPanel_.Draw(ui_, runtime, playSelection_, false);
-
-		if (hierarchy.action == HierarchyPanel::Action::FRAME_SELECTED) {
-			action = EditorAction::FRAME_SELECTED;
-		}
-
-		ui_.BeginDisabled(true);
-		assetsPanel_.Draw(ui_, assets_);
-		historyPanel_.Draw(ui_, document_.GetHistory(), false);
-		ui_.EndDisabled();
-
-		const auto previousRevision = playSession.GetSceneRevision();
-		if (!sceneViewPanel_.DrawUI(ui_, gizmo_,
-		                            TransformGizmo::SelectionMode::SINGLE,
-		                            false)) {
-			playMode_.Stop();
-			ShowError("Could not create or resize the Scene render target.");
-		} else if (!playMode_.Update(deltaTime, input_,
-		                             sceneViewPanel_.GetInput().windowFocused ||
-		                                 hierarchy.windowFocused,
-		                             sceneViewPanel_.GetRenderTexture() != nullptr,
-		                             &playErrorObject, IsBusy())) {
-			ReportPlayUpdateFailure(playErrorObject, previousRevision);
-		}
-
-		SynchronizePlayScene();
-
-		if (playMode_.IsPlaying() &&
-		    !UpdatePlaySceneView(deltaTime, action, hierarchy.windowFocused)) {
-			playMode_.Stop();
-			ShowError("Play stopped because Scene rendering failed. Your "
-			          "editing scene is unchanged.");
-		}
-
-		if (const auto copied = inspectorPanel_.DrawReadOnly(
-		        ui_, playMode_.GetSession().GetScene(),
-		        playSelection_.GetActiveId(),
-		        playMode_.GetSession().GetScriptState(
-		            playSelection_.GetActiveId()))) {
-			if (!clipboard_.CopyTransform(*copied)) {
-				ShowError("Could not copy an invalid runtime Transform.");
-			}
-		}
-
-		ui_.BeginDisabled(IsBusy());
-		const auto stateObject =
-		    playStatePanel_.Draw(ui_, playMode_.GetSession(), playInitialScenePath_);
-		ui_.EndDisabled();
-
-		if (!IsBusy() && playMode_.IsPlaying() && playSelectionActive_ &&
-		    runtime.Contains(stateObject)) {
-			try {
-				playSelection_.SelectOnly(stateObject);
-				playHierarchyPanel_.RequestReveal(stateObject);
-			} catch (const std::exception &error) {
-				Logger::Error(std::format(
-				    "EditorScene::SelectPlayStateObject: {}", error.what()));
-				ShowError("Could not select the runtime object.");
-			}
-		}
-
-		performancePanel_.Draw(ui_);
-
-		if (windowFocusRequest_) {
-			ui_.FocusWindow(windowFocusRequest_);
-		}
-
-		DrawGridSettings();
-		UpdateDialogs();
-
-		if (!playMode_.IsPlaying()) {
-			ClearPlaySelection();
-		}
-
-		return true;
+		return UpdatePlayingFrame(deltaTime, action);
 	}
 
 	if (exitQueued_ && stage_ == DialogStage::IDLE) {
@@ -427,787 +1438,13 @@ bool EditorScene::Update(float deltaTime) {
 	DrawGridSettings();
 
 	controlsPanel_.Draw();
-	const auto *replay = !IsBusy() && action == EditorAction::NONE && playFailureReplay_
-	                         ? &*playFailureReplay_ : nullptr;
-	const auto consoleScript = consolePanel_.Draw(
-	    ui_, !IsBusy(), false, replay ? replay->logId : 0,
-	    replay ? replay->path : std::filesystem::path{},
-	    replay ? replay->scriptPath : std::filesystem::path{},
-	    replay ? replay->failedScene : std::nullopt,
-	    replay && replay->failedTestSave);
-	if (consoleScript.openFailedScene && replay && replay->failedScene &&
-	    consoleScript.logId == replay->logId) {
-		const auto path = *replay->failedScene;
-		const auto object = replay->failedObject;
-		const auto &editingPath = document_.GetFilePath();
-		const bool alreadyOpen = path.empty()
-		                             ? editingPath.empty()
-		                             : !editingPath.empty() && PathUtils::IsSameFile(editingPath, path);
-		if (alreadyOpen) {
-			FinishEdit();
-			if (object != 0) {
-				RevealReferenceObject(object);
-			}
-		} else if (!path.empty()) {
-			pendingOpenPath_ = path;
-			StartAction(EditorAction::OPEN_PATH, object);
-		}
-		UpdateDialogs();
+	ConsolePanel::Request consoleScript;
+	if (DrawEditingConsole(action, consoleScript)) {
 		return true;
 	}
-	if (consoleScript.retryPlay && playFailureReplay_ &&
-	    consoleScript.logId == playFailureReplay_->logId) {
-		const auto retry = *playFailureReplay_;
-		StartPlay(retry.path, retry.camera, true,
-		          consoleScript.playWithoutTestSave && retry.failedTestSave);
-		UpdateDialogs();
-		return true;
-	}
-	const bool wasBusy = IsBusy();
 
-	Scene &scene = document_.GetScene();
-	EditorHistory &history = document_.GetHistory();
-
-	ui_.BeginDisabled(wasBusy);
-
-	const auto checkedRequest = sceneCheckPanel_.Draw(
-	    ui_, scene, cameraController_.GetPose(), exportConfig_.actions,
-	    history.GetCurrentStateId());
-	const bool hasCheckRequest =
-	    checkedRequest.objectId != 0 || !checkedRequest.scenePath.empty() ||
-	    !checkedRequest.reloadPath.empty();
-	SceneObjectId sceneOpenObject = 0;
-
-	if (!wasBusy && checkedRequest.objectId != 0) {
-		FinishEdit();
-
-		if (selection_.SelectOnly(checkedRequest.objectId)) {
-			hierarchyPanel_.RequestReveal(selection_.GetActiveId());
-		}
-	}
-
-	const auto hierarchyRequest = hierarchyPanel_.Draw(
-	    ui_, scene, selection_);
-
-	if (hierarchyRequest.selectionChanged) {
-		FinishEdit();
-	}
-
-	// ギズモ操作とInspectorの編集を、同じ履歴として混在させない
-	ui_.BeginDisabled(gizmo_.IsUsing() || gizmoEditActive_ ||
-	                  sceneViewPanel_.IsSelecting());
-	inspectorPanel_.Draw(
-	    ui_, scene, selection_.GetActiveId(), HasSingleSelection(), history,
-	    clipboard_.GetTransform() != nullptr, &models_, &assets_,
-	    exportConfig_.actions);
-	const auto prefabRequest = inspectorPanel_.GetPrefabRequest();
-	const bool hasPrefabRequest =
-	    prefabRequest.action != PrefabInspector::Action::NONE;
-	const auto &objectRequest = inspectorPanel_.GetObjectRequest();
-	const bool hasObjectRequest =
-	    objectRequest.action != InspectorPanel::ObjectAction::NONE;
-	const auto &modelRequest = inspectorPanel_.GetModelRequest();
-	const auto &visibilityRequest = inspectorPanel_.GetVisibilityRequest();
-	const auto colliderFitRequest = inspectorPanel_.GetColliderFitRequest();
-	ui_.EndDisabled();
-
-	if (!wasBusy && !inspectorPanel_.GetAssetRevealPath().empty()) {
-		assetsPanel_.RequestReveal(inspectorPanel_.GetAssetRevealPath());
-	}
-	const auto &sceneLocation = inspectorPanel_.GetSceneLocationRequest();
-	if (!wasBusy && !sceneLocation.empty()) {
-		std::string error;
-		if (!ShellUtils::RevealLocationInExplorer(sceneLocation, error)) {
-			ShowError(std::move(error));
-		}
-	}
-
-	const auto requestedModelPath = assetsPanel_.Draw(
-	    ui_, assets_,
-	    !gizmo_.IsUsing() && !gizmoEditActive_ &&
-	        !sceneViewPanel_.IsSelecting(),
-	    selection_.GetCount() == 1);
-	if (!wasBusy && assetsPanel_.DidRefresh()) {
-		sceneCheckPanel_.RequestRecheckIfOpen();
-	}
-	const auto requestedPrefab = assetsPanel_.GetPrefabAppendRequest();
-	const auto &requestedAssetReload = checkedRequest.reloadPath;
-
-	const auto historyRequest =
-	    historyPanel_.Draw(ui_, history,
-	                       !wasBusy && !gizmo_.IsUsing() && !gizmoEditActive_ &&
-	                           !sceneViewPanel_.IsSelecting());
-
-	const auto selectionCount = selection_.GetCount();
-	const auto toolbarMode = selectionCount == 0 ? TransformGizmo::SelectionMode::NONE
-	                         : selectionCount > 1
-	                             ? TransformGizmo::SelectionMode::MULTIPLE
-	                             : TransformGizmo::SelectionMode::SINGLE;
-	const bool sceneViewReady =
-	    sceneViewPanel_.DrawUI(ui_, gizmo_, toolbarMode, true);
-	const auto &modelDrop = sceneViewPanel_.GetModelDrop();
-	const auto &sceneDrop = sceneViewPanel_.GetObjectDrop();
-	const bool hasAssetDrop =
-	    !modelDrop.path.empty() || !sceneDrop.path.empty();
-
-	if (hierarchyRequest.windowFocused) {
-		hierarchySelectionScope_ = true;
-	} else if (sceneViewPanel_.GetInput().windowFocused) {
-		hierarchySelectionScope_ = false;
-	}
-
-	ui_.EndDisabled();
-
-	if (!sceneViewReady) {
-		return false;
-	}
-
-	performancePanel_.Draw(ui_);
-
-	if (!gizmoEditActive_ && !ImGui::IsAnyItemActive()) {
-		history.CommitEdit();
-	}
-
-	if (!wasBusy && hasPrefabRequest && !IsBusy() &&
-	    action == EditorAction::NONE &&
-	    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-		FinishEdit();
-		std::string error;
-		bool success = true;
-
-		switch (prefabRequest.action) {
-		case PrefabInspector::Action::REFRESH:
-		case PrefabInspector::Action::REVERT:
-			success = PrefabInstances::Refresh(
-			    history, prefabRequest.root, error,
-			    prefabRequest.action == PrefabInspector::Action::REVERT);
-			break;
-		case PrefabInspector::Action::SAVE_ASSET:
-			success = PrefabInstances::SaveToAsset(history, prefabRequest.root,
-			                                       error);
-			if (success) {
-				assets_.Refresh();
-			}
-
-			break;
-		case PrefabInspector::Action::UNPACK:
-			success =
-			    PrefabInstances::Unpack(history, prefabRequest.root, error);
-			break;
-		case PrefabInspector::Action::SELECT_ROOT:
-			selection_.SelectOnly(prefabRequest.root);
-			hierarchyPanel_.RequestReveal(prefabRequest.root);
-			break;
-		case PrefabInspector::Action::REVEAL_ASSET:
-			assetsPanel_.RequestReveal(
-			    scene.FindObject(prefabRequest.root)->prefabLink->asset);
-			break;
-		case PrefabInspector::Action::NONE:
-			break;
-		}
-
-		if (!success) {
-			ShowError(error);
-		}
-	}
-
-	if (!wasBusy) {
-		const auto &paste = assetsPanel_.GetPasteRequest();
-		const bool cutPaste = !paste.sources.empty() && assetsPanel_.IsCutPaste();
-		const auto &move = cutPaste ? paste : assetsPanel_.GetMoveRequest();
-
-		if (!move.sources.empty() && !IsBusy() && action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			AssetUsage::Moves moves;
-			for (const auto &source : move.sources) {
-				if (!PathUtils::IsSameFile(source.parent_path(), move.directory)) {
-					moves.emplace_back(source, move.directory / source.filename());
-				}
-			}
-
-			if (!moves.empty())
-				FinishEdit();
-
-			std::string error;
-			std::filesystem::path failurePath;
-			bool nameConflict = false;
-			if (!moves.empty() && !RelocateAssets(moves, error, failurePath, &nameConflict)) {
-				ShowError(std::move(error));
-				failedAssetMoves_ = std::move(moves);
-				assetMoveFailurePath_ = std::move(failurePath);
-				assetMoveNameConflict_ = nameConflict;
-				failedAssetMoveWasCutPaste_ = cutPaste;
-			} else if (cutPaste) {
-				assetsPanel_.FinishPaste();
-			}
-		}
-
-		const auto &rename = assetsPanel_.GetRenameRequest();
-
-		if (!rename.empty() && !IsBusy() && action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			FinishEdit();
-			pendingRenamePath_ = rename;
-			assetRenameName_ = PathUtils::ToUtf8(rename.filename());
-			assetRenameError_.clear();
-			assetRenameFailurePath_.clear();
-			stage_ = DialogStage::RENAME_ASSET;
-		}
-
-		if (!paste.sources.empty() && !cutPaste && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			std::string error;
-			auto copies = AssetUsage::CopyTo(paste.sources, paste.directory,
-			                                assets_.GetRootDirectory(), project_.GetRoot(), error);
-			if (copies.empty()) {
-				ShowError(std::move(error));
-			} else {
-				assets_.Refresh();
-				assetsPanel_.RequestSelectResults(std::move(copies));
-			}
-		}
-
-		const auto &recycle = assetsPanel_.GetRecycleRequest();
-		const auto &references = assetsPanel_.GetReferenceRequest();
-
-		if ((!recycle.empty() || !references.empty()) && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			FinishEdit();
-			const bool moveToRecycleBin = !recycle.empty();
-			pendingAssetPaths_ = moveToRecycleBin ? recycle : references;
-			assetReferenceFilter_.clear();
-			CheckAssetReferences(moveToRecycleBin);
-			stage_ = moveToRecycleBin ? DialogStage::RECYCLE_ASSET
-			                          : DialogStage::ASSET_REFERENCES;
-		}
-
-		if (!requestedPrefab.empty() && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			AppendPrefab(requestedPrefab);
-		}
-
-		const bool openSceneFromCheck = !checkedRequest.scenePath.empty();
-		const auto &requestedScene = openSceneFromCheck
-		                                 ? checkedRequest.scenePath
-		                                 : assetsPanel_.GetSceneOpenRequest();
-		if (!requestedScene.empty() && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			sceneOpenObject = openSceneFromCheck ? checkedRequest.destinationObjectId : 0;
-			const bool sameScene =
-			    !document_.GetFilePath().empty() &&
-			    PathUtils::IsSameFile(requestedScene, document_.GetFilePath());
-			if (!sameScene) {
-				// 保存確認が終わるまで、表示中の選択が変わっても開く対象を保持する。
-				pendingOpenPath_ = requestedScene;
-				action = openSceneFromCheck ? EditorAction::OPEN_SCENE_CHECK_REFERENCE
-				                            : EditorAction::OPEN_PATH;
-			} else if (sceneOpenObject != 0) {
-				FinishEdit();
-				RevealReferenceObject(sceneOpenObject);
-			}
-		}
-
-		const auto &inspectorScript = inspectorPanel_.GetScriptEditRequest();
-		const bool editScriptFromCheck = !checkedRequest.scriptPath.empty();
-		const auto &scriptEdit = editScriptFromCheck ? checkedRequest.scriptPath
-		                         : !consoleScript.path.empty() ? consoleScript.path
-		                         : !inspectorScript.empty() ? inspectorScript
-		                                                   : assetsPanel_.GetScriptEditRequest();
-		if ((assetsPanel_.IsScriptCreateRequested() || !scriptEdit.empty()) &&
-		    !IsBusy() && action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			FinishEdit();
-			std::string error;
-			const bool opened =
-			    !scriptEdit.empty()
-			        ? scriptEditorDialog_.ShowEdit(
-			              scriptEdit, error, editScriptFromCheck
-			                                     ? checkedRequest.scriptDiagnostic
-			                                     : consoleScript.diagnostic,
-			              editScriptFromCheck ? std::filesystem::path{}
-			                                  : consoleScript.diagnosticPath)
-			        : scriptEditorDialog_.ShowCreate(
-			              assets_.GetRootDirectory(),
-			              assetsPanel_.GetOpenDirectory(), error);
-			if (opened) {
-				stage_ = editScriptFromCheck ? DialogStage::EDIT_SCENE_CHECK_SCRIPT
-				                             : DialogStage::EDIT_SCRIPT;
-			} else {
-				ShowError(error);
-			}
-		}
-
-		const auto &clipEdit = assetsPanel_.GetAnimationClipEditRequest();
-		if ((assetsPanel_.IsAnimationClipCreateRequested() || !clipEdit.empty()) &&
-		    !IsBusy() && action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			FinishEdit();
-			try {
-				std::string error;
-				if (clipEdit.empty()) {
-					animationClipEditor_.ShowCreate(AssetFolders::Resolve(
-					    assets_.GetRootDirectory(), assetsPanel_.GetOpenDirectory()));
-					stage_ = DialogStage::EDIT_ANIMATION_CLIP;
-				} else if (animationClipEditor_.ShowEdit(clipEdit, document_.GetScene(), error)) {
-					stage_ = DialogStage::EDIT_ANIMATION_CLIP;
-				} else {
-					ShowError(std::move(error));
-				}
-			} catch (const std::exception &error) {
-				ShowError(error.what());
-			}
-		}
-
-		if (assetsPanel_.IsPrefabCreateRequested() &&
-		    selection_.GetCount() == 1 && !IsBusy() &&
-		    action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			FinishEdit();
-			std::string error;
-			if (prefabCreateDialog_.Show(
-			        scene, selection_.GetActiveId(), assets_.GetRootDirectory(),
-			        assetsPanel_.GetOpenDirectory(), error)) {
-				stage_ = DialogStage::CREATE_PREFAB;
-			} else {
-				ShowError(error);
-			}
-		}
-
-		const auto import = assetsPanel_.GetImportRequest();
-		if (import &&
-		    !IsBusy() && action == EditorAction::NONE &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			try {
-				FinishEdit();
-				assetImportDialog_.Show(assets_, assetsPanel_.GetOpenDirectory(), *import);
-				stage_ = DialogStage::IMPORT_ASSET;
-			} catch (const std::exception &error) {
-				Logger::Error(std::format("EditorScene::ImportAsset: {}", error.what()));
-				ShowError("Could not open asset import. See the log for details.");
-			}
-		}
-
-		if (hierarchyRequest.action != HierarchyPanel::Action::NONE) {
-			// 編集中の内容を、物体を消す前に確定する
-			FinishEdit();
-
-			try {
-				switch (hierarchyRequest.action) {
-				case HierarchyPanel::Action::REPARENT_OBJECTS:
-					if (!document_.GetHistory().SetParent(
-					        hierarchyRequest.parentObjects,
-					        hierarchyRequest.parentId,
-					        hierarchyRequest.keepWorld)) {
-						ShowError("Could not change parent. A parent cannot be "
-						          "one of its descendants. If the world "
-						          "transform requires shear, hold Alt while "
-						          "dropping to keep the local transform.");
-					} else {
-						hierarchyPanel_.RequestReveal(selection_.GetActiveId());
-					}
-
-					break;
-				case HierarchyPanel::Action::CREATE_EMPTY:
-					CreateObject(SceneObject{});
-					break;
-				case HierarchyPanel::Action::DELETE_OBJECTS:
-					DeleteSelectedObjects();
-					break;
-				case HierarchyPanel::Action::COPY_OBJECTS:
-					CopySelectedObjects(false);
-					break;
-				case HierarchyPanel::Action::DUPLICATE_OBJECTS:
-					DuplicateSelectedObjects();
-					break;
-				case HierarchyPanel::Action::RENAME_OBJECT:
-					if (HasSingleSelection()) {
-						inspectorPanel_.RequestRename(selection_.GetActiveId());
-					}
-
-					break;
-				case HierarchyPanel::Action::FRAME_SELECTED:
-					frameRequest_ = FrameRequest::SELECTED;
-					break;
-				case HierarchyPanel::Action::HIDE_OBJECTS:
-					ChangeVisibility(selection_.GetIds(), false);
-					break;
-				case HierarchyPanel::Action::SHOW_OBJECTS:
-					ChangeVisibility(selection_.GetIds(), true);
-					break;
-				case HierarchyPanel::Action::NONE:
-					break;
-				}
-			} catch (const std::exception &error) {
-				Logger::Error(std::format(
-				    "EditorScene: 物体の編集に失敗しました: {}", error.what()));
-
-				ShowError(
-				    "Could not edit the object. See the log for details.");
-			}
-		}
-
-		if (!IsBusy() && action == EditorAction::NONE &&
-		    colliderFitRequest != 0 &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			FitCollider(colliderFitRequest);
-		}
-
-		if (!IsBusy() && action == EditorAction::NONE &&
-		    !requestedAssetReload.empty() &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			ReloadAsset(requestedAssetReload);
-		}
-
-		if (!IsBusy() && !requestedModelPath.empty()) {
-			PlaceModel(requestedModelPath);
-		}
-
-		if (!IsBusy() && action == EditorAction::NONE &&
-		    modelRequest.objectId != 0 &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			AssignModel(modelRequest.objectId, modelRequest.path);
-		}
-
-		if (!IsBusy() && action == EditorAction::NONE &&
-		    visibilityRequest.objectId != 0 &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			ChangeVisibility({&visibilityRequest.objectId, 1},
-			                 visibilityRequest.visible);
-		}
-
-		if (!IsBusy() && action == EditorAction::NONE && hasObjectRequest &&
-		    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-			ApplyInspectorRequest(objectRequest);
-		}
-
-		if (!IsBusy()) {
-			const bool canReadHistoryOrShortcut =
-			    action == EditorAction::NONE && colliderFitRequest == 0 &&
-			    !hasAssetDrop && modelRequest.objectId == 0 &&
-			    visibilityRequest.objectId == 0 && !hasObjectRequest &&
-			    !hasCheckRequest && requestedPrefab.empty();
-
-			if (canReadHistoryOrShortcut && historyRequest &&
-			    requestedModelPath.empty() &&
-			    hierarchyRequest.action == HierarchyPanel::Action::NONE) {
-				RestoreHistory(*historyRequest);
-			}
-
-			if (canReadHistoryOrShortcut && !historyRequest) {
-				const bool objectPanelFocused =
-				    hierarchyRequest.windowFocused ||
-				    sceneViewPanel_.GetInput().windowFocused;
-
-				action = ReadShortcut(objectPanelFocused);
-			}
-
-			if (action != EditorAction::NONE) {
-				StartAction(action, action == EditorAction::OPEN_SCENE_CHECK_REFERENCE
-				                        ? sceneOpenObject : 0);
-			}
-		}
-	}
-
-	UpdateDialogs();
-
-	// 消えた物体だけを除き、残っている選択は維持する
-	if (selection_.RemoveMissing(scene)) {
-		FinishEdit();
-	}
-
-	const bool inputBlocked =
-	    wasBusy || IsBusy() || action != EditorAction::NONE ||
-	    hasCheckRequest || hasPrefabRequest ||
-	    !requestedModelPath.empty() ||
-	    !requestedPrefab.empty() || hasAssetDrop ||
-	    modelRequest.objectId != 0 || visibilityRequest.objectId != 0 ||
-	    colliderFitRequest != 0 || hasObjectRequest ||
-	    historyRequest.has_value() ||
-	    hierarchyRequest.action != HierarchyPanel::Action::NONE;
-
-	ViewportInput viewport = sceneViewPanel_.GetInput();
-
-	if (inputBlocked) {
-		viewport = {};
-	}
-
-	ViewportInput cameraInput = viewport;
-
-	if (gizmo_.IsUsing() || sceneViewPanel_.IsSelecting()) {
-		cameraInput = {};
-	}
-
-	Transform orbitTransform;
-	const DirectX::XMFLOAT3 *orbitTarget = nullptr;
-
-	if (cameraInput.leftPressed && input_.GetKeyboard().IsDown(Key::ALT)) {
-		if (selection_.GetCount() == 1) {
-			if (SceneHierarchy::GetWorldPosition(
-			        scene, selection_.GetActiveId(), orbitTransform.translation)) {
-				orbitTarget = &orbitTransform.translation;
-			}
-		} else if (SelectionPivot::Make(scene, selection_,
-		                                SelectionPivot::Mode::CENTER,
-		                                orbitTransform)) {
-			orbitTarget = &orbitTransform.translation;
-		}
-	}
-
-	cameraController_.Update(input_, cameraInput, deltaTime, orbitTarget);
-
-	auto *target = sceneViewPanel_.GetRenderTexture();
-
-	if (!target) {
-		sceneViewPanel_.CancelSelection();
-
-		if (gizmoEditActive_) {
-			history.CommitEdit();
-			gizmoEditActive_ = false;
-		}
-
-		gizmo_.Cancel();
-
-		if (windowFocusRequest_) {
-			ui_.FocusWindow(windowFocusRequest_);
-		}
-
-		return playMode_.UpdatePreview(scene, cameraController_.GetPose());
-	}
-
-	DirectX::XMFLOAT4X4 view;
-	DirectX::XMFLOAT4X4 projection;
-
-	const auto updateSceneView = [&](bool afterFraming) {
-		if (!renderer_.SetCameraPose(cameraController_.GetPose())) {
-			Logger::Error(afterFraming
-			                  ? "EditorScene: 移動後のカメラの姿勢が無効です。"
-			                  : "EditorScene: カメラの姿勢が無効です。");
-			return false;
-		}
-		if (!renderer_.SetCameraSettings(sceneProjection_) ||
-		    !renderer_.SetFallbackAmbient(exportConfig_.lighting.ambient) ||
-		    !renderer_.Update(target->GetWidth(), target->GetHeight())) {
-			return false;
-		}
-		if (!renderer_.GetCameraMatrices(view, projection)) {
-			Logger::Error(afterFraming
-			                  ? "EditorScene: 移動後のカメラ行列を取得できませんでした。"
-			                  : "EditorScene: カメラ行列を取得できませんでした。");
-			return false;
-		}
-		return true;
-	};
-
-	if (!updateSceneView(false)) {
-		return false;
-	}
-
-	FrameRequest frameRequest = frameRequest_;
-	frameRequest_ = FrameRequest::NONE;
-
-	if (!inputBlocked && frameRequest == FrameRequest::NONE) {
-		frameRequest =
-		    ReadFrameShortcut(viewport, hierarchyRequest.windowFocused);
-	}
-
-	if (frameRequest != FrameRequest::NONE &&
-	    FrameObjects(frameRequest, projection)) {
-		// 移動後のカメラを、ギズモや選択判定にも同じフレームで反映する
-		if (!updateSceneView(true)) {
-			return false;
-		}
-	}
-
-	if (!wasBusy && !IsBusy() && action == EditorAction::NONE &&
-	    hierarchyRequest.action == HierarchyPanel::Action::NONE &&
-	    hasAssetDrop) {
-		Ray ray;
-		const auto &drop = sceneDrop.path.empty() ? modelDrop : sceneDrop;
-
-		if (!renderer_.CreatePickingRay(drop.imagePosition.x,
-		                                drop.imagePosition.y, ray)) {
-			ShowError("Could not determine the asset placement position.");
-		} else {
-			const bool placed = sceneDrop.path.empty()
-			                        ? PlaceModel(drop.path, &ray)
-			                        : PlaceDroppedObjects(drop.path, ray);
-			if (placed &&
-			    !renderer_.Update(target->GetWidth(), target->GetHeight())) {
-				return false;
-			}
-		}
-	}
-
-	const SceneObjectId activeId = selection_.GetActiveId();
-	const bool multipleSelection = selection_.GetCount() > 1;
-	const auto selectionMode = multipleSelection
-	                               ? TransformGizmo::SelectionMode::MULTIPLE
-	                               : TransformGizmo::SelectionMode::SINGLE;
-
-	SceneObject *selected = scene.FindObject(activeId);
-
-	Transform *transform = nullptr;
-	Transform singleGizmo;
-	const Transform beforeLocal = selected ? selected->transform : Transform{};
-
-	if (multipleSelection) {
-		if (gizmoEditActive_ ||
-		    MakeSelectionTransform(selectionGizmoTransform_)) {
-			transform = &selectionGizmoTransform_;
-		}
-	} else if (HasSingleSelection() && selected) {
-		SceneWorldTransform world;
-
-		if (SceneHierarchy::GetWorldTransform(scene, activeId, world)) {
-			singleGizmo = selected->transform;
-			singleGizmo.translation = world.GetPosition();
-			singleGizmo.rotation = world.rotation;
-			transform = &singleGizmo;
-		}
-	}
-
-	const Transform beforeGizmo = transform ? *transform : Transform{};
-
-	const bool gizmoEnabled =
-	    !inputBlocked && transform != nullptr && viewport.applicationFocused &&
-	    !viewport.rightDown && !viewport.middleDown && !ImGui::GetIO().KeyAlt &&
-	    (!viewport.widgetActive || gizmo_.IsUsing());
-
-	const auto gizmoResult =
-	    sceneViewPanel_.DrawGizmo(ui_, gizmo_, view, projection, activeId,
-	                              transform, gizmoEnabled, selectionMode);
-
-	if (gizmoResult.changed) {
-		if (!gizmoEditActive_) {
-			if (multipleSelection) {
-				// ギズモ用の値だけが変わった段階で、全物体の開始値を保持する
-				if (!history.BeginTransforms(selection_.GetIds())) {
-					Logger::Error("EditorScene: "
-					              "複数物体の編集履歴を開始できませんでした。");
-					return false;
-				}
-
-				selectionGizmoStart_ = beforeGizmo;
-			} else if (!history.BeginTransform(activeId, beforeLocal)) {
-				Logger::Error(
-				    "EditorScene: ギズモの編集履歴を開始できませんでした。");
-				return false;
-			}
-
-			gizmoEditActive_ = true;
-		}
-
-		bool applied = true;
-
-		if (multipleSelection) {
-			applied = history.UpdateTransforms(selectionGizmoStart_,
-			                                   selectionGizmoTransform_);
-
-			if (!applied) {
-				// 無効な変形は反映せず、直前の有効な状態で編集を確定する
-				selectionGizmoTransform_ = beforeGizmo;
-				FinishEdit();
-				Logger::Error("EditorScene: 複数物体の変形情報が無効です。");
-			}
-		}
-
-		if (!multipleSelection) {
-			switch (gizmo_.GetOperation()) {
-			case TransformGizmo::Operation::TRANSLATE:
-				applied = SceneHierarchy::SetWorldPosition(
-				    scene, activeId, singleGizmo.translation);
-				break;
-			case TransformGizmo::Operation::ROTATE:
-				applied = SceneHierarchy::SetWorldPose(scene, activeId,
-				                                       singleGizmo.translation,
-				                                       singleGizmo.rotation);
-				break;
-			case TransformGizmo::Operation::SCALE:
-				// 単体の拡縮は親のワールド拡縮ではなく、Inspectorと同じローカルの値を編集する。
-				if (TransformUtils::IsValid(singleGizmo))
-					selected->transform.scale = singleGizmo.scale;
-				else
-					applied = false;
-				break;
-			}
-
-			if (!applied)
-				FinishEdit();
-		}
-
-		if (applied &&
-		    !renderer_.Update(target->GetWidth(), target->GetHeight())) {
-			return false;
-		}
-	}
-
-	if (gizmoEditActive_ && !gizmo_.IsUsing()) {
-		history.CommitEdit();
-		gizmoEditActive_ = false;
-	}
-
-	const auto selectionRequest = sceneViewPanel_.UpdateSelection(
-	    ui_, !inputBlocked, gizmoResult.blocksSelection);
-
-	try {
-		if (ApplySceneSelection(selectionRequest, view, projection)) {
-			FinishEdit();
-		}
-	} catch (const std::exception &error) {
-		Logger::Error(std::format(
-		    "EditorScene: 物体の選択に失敗しました: {}", error.what()));
-		ShowError("Could not select objects. See the log for details.");
-	}
-
-	// ギズモによる再更新とクリック選択が終わってから登録する
-	if (showGrid_ && !sceneGrid_.Update(renderer_, cameraController_.GetPose().position,
-	                                    sceneProjection_.farClip)) {
-		Logger::Error("EditorScene: グリッドを登録できませんでした。");
-		return false;
-	}
-
-	if (showSelectedColliders_ &&
-	    !colliderBounds_.Update(renderer_, scene, selection_.GetIds())) {
-		Logger::Error("EditorScene: 衝突形状を表示できませんでした。");
-		return false;
-	}
-
-	if (showObjectMarkers_ &&
-	    !objectMarkers_.Update(renderer_, scene, selection_.GetIds())) {
-		Logger::Error("EditorScene: 物体の目印を登録できませんでした。");
-		return false;
-	}
-
-	for (const SceneObjectId id : selection_.GetIds()) {
-		if (!CameraFrustum::Update(renderer_, scene, id, exportConfig_.width,
-		                           exportConfig_.height)) {
-			Logger::Error(
-			    "EditorScene: カメラの撮影範囲を登録できませんでした。");
-			return false;
-		}
-
-		if (!selectionBounds_.Update(renderer_, id)) {
-			Logger::Error(
-			    "EditorScene: 選択物体の外接ボックスを登録できませんでした。");
-			return false;
-		}
-	}
-
-	// 全ての線を登録した後、一度だけ頂点バッファへ転送する
-	if (!renderer_.UpdateDebugLines()) {
-		Logger::Error("EditorScene: 線の頂点バッファを更新できませんでした。");
-		return false;
-	}
-
-	if (windowFocusRequest_) {
-		ui_.FocusWindow(windowFocusRequest_);
-	}
-
-	return playMode_.UpdatePreview(scene, cameraController_.GetPose());
+	EditingFrame frame(*this, action, std::move(consoleScript));
+	return frame.Run(deltaTime);
 }
 
 void EditorScene::Draw() const {
